@@ -6,7 +6,7 @@ use warnings;
 
 use Object::Proto::Sugar;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 has side => (is => 'ro');
 
@@ -47,7 +47,7 @@ Game::RoyalUr::Move - one piece moved by one roll
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

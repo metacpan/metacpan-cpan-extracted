@@ -1,5 +1,5 @@
 package CPAN::InGit::ArchiveTree;
-our $VERSION = '0.007'; # VERSION
+our $VERSION = '0.008'; # VERSION
 # ABSTRACT: An object managing a CPAN file structure in a Git Tree
 
 
@@ -22,7 +22,7 @@ extends 'CPAN::InGit::MutableTree';
 
 sub BUILD($self, $args, @) {
    $self->load_config if $self->config_blob;
-   $self->name($self->branch? $self->branch->shorthand : '(anonymous)')
+   $self->name($self->branch? $self->parent->local_branch_name($self->branch) : '(anonymous)')
       unless defined $self->name;
 }
 
@@ -47,17 +47,25 @@ sub load_config($self) {
 }
 
 sub _unpack_config($self, $config) {
-   for (qw( default_import_sources corelist_perl_version canonical_url )) {
+   for (qw( default_import_sources corelist_perl_version canonical_url repo_web_url branch_web_url )) {
       $self->$_($config->{$_}) if defined $config->{$_};
    }
 }
 
 sub _pack_config($self, $config) {
-   for (qw( default_import_sources corelist_perl_version canonical_url )) {
+   for (qw( default_import_sources corelist_perl_version canonical_url repo_web_url branch_web_url )) {
       my $val= $self->$_;
       $val= "$val" if ref $val eq 'version';
       $config->{$_}= $val;
    }
+}
+
+
+sub commit_web_url($self, $commit_id) {
+   my $url= $self->repo_web_url;
+   return undef unless defined $url && length $url;
+   return $url if $url =~ s/\{commit\}/$commit_id/g;
+   return $url =~ s{/*\z}{/commit/$commit_id}r;
 }
 
 sub write_config($self) {
@@ -71,6 +79,8 @@ sub write_config($self) {
 
 
 has canonical_url          => ( is => 'rw' );
+has repo_web_url           => ( is => 'rw' );
+has branch_web_url         => ( is => 'rw' );
 has default_import_sources => ( is => 'rw' );
 has corelist_perl_version  => ( is => 'rw', default => '5.008009' );
 
@@ -725,6 +735,20 @@ List of other branch names which the L</import_modules> should search.
 Version of perl which should be considered when deciding whether a module already exists in the
 core distribution or whether it should be fetched from CPAN.
 
+=head2 repo_web_url
+
+The URL of this Git repository in a web interface such as GitHub, GitLab, or Gitea, like
+C<https://github.com/example/my-darkpan>.  It is used by L</commit_web_url>.  For an
+interface whose commit pages are not at C<< $repo_web_url/commit/$id >>, give the complete
+URL of a commit with C<{commit}> where the commit ID belongs, like
+C<https://git.example.com/cgit/my-darkpan/commit/?id={commit}>.
+
+=head2 branch_web_url
+
+The URL of this branch in the web interface of the Git repository, like
+C<https://github.com/example/my-darkpan/tree/main>.  L<CPAN::InGit::Server> links to it from
+the page of a branch, and links to L</commit_web_url> from the page of a tag or commit.
+
 =head2 package_details
 
 The parsed contents of C<modules/02package_details.txt>:
@@ -752,6 +776,13 @@ Load the configuration of this ArchiveTree from the config file within the git t
 
 Create a new /cpan_ingit.json from the L</config> attribute of this ArchiveTree.  By default
 This stages the change (see L<CPAN::InGit::MutableTree>) but does not commit it.
+
+=head2 commit_web_url
+
+  my $url= $tree->commit_web_url($commit_id);
+
+Return the URL of a commit in the web interface of L</repo_web_url>, or C<undef> if that is
+not configured.
 
 =head2 package_details_blob
 
@@ -973,7 +1004,7 @@ complete package collection.
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 AUTHOR
 

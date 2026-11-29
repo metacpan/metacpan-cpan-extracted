@@ -231,6 +231,8 @@ sub _send {
                die $failure if $failure;
                if (!$sse && length $buffer) {
                   my $response = eval { JSON::XS::decode_json $buffer };
+                  $response->{error}{http_status} = $hdr->{Status}
+                     if ref $response eq "HASH" && ref $response->{error} eq "HASH" && $hdr->{Status} >= 400;
                   if (ref $response eq "HASH" && ($hdr->{Status} >= 200 && $hdr->{Status} < 300
                      || ref $response->{error} eq "HASH")) {
                      $deliver->($response);
@@ -245,7 +247,8 @@ sub _send {
                   if exists $message->{id} && exists $message->{method} && !$received;
                1
             };
-            $done->($ok ? (1, undef) : (0, { transport => 1, message => "$@" }));
+            $done->($ok ? (1, undef) : (0, {
+               transport => 1, http_status => $hdr->{Status}, message => "$@" }));
          };
       1
    };

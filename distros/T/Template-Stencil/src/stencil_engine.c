@@ -450,6 +450,21 @@ static int validate_filters(pTHX_ const stencil_engine *e,
     return 1;
 }
 
+/* Compile flags for a template read from a file. Files are UTF-8 on disk
+ * (ENCODING in the POD), so a file with non-ASCII text compiles as UTF-8
+ * source, exactly as the same text does when passed as a string; a file
+ * that is not valid UTF-8 keeps its byte-for-byte meaning. Pure ASCII
+ * needs no flag. */
+static uint32_t file_compile_flags(pTHX_ const char *src, STRLEN len)
+{
+    STRLEN i;
+    for (i = 0; i < len; i++)
+        if ((unsigned char)src[i] & 0x80)
+            return is_utf8_string((const U8 *)src, len)
+                   ? STENCIL_PROG_SRC_UTF8 : 0;
+    return 0;
+}
+
 static stencil_program *compile_source(pTHX_ stencil_engine *e,
                                        const char *src, STRLEN len,
                                        const char *name, uint32_t flags,
@@ -457,6 +472,8 @@ static stencil_program *compile_source(pTHX_ stencil_engine *e,
 {
     stencil_program *prog;
     stencil_stat_compiles++;
+    if (e->flags & STENCIL_EF_NO_FILES)
+        flags |= STENCIL_COMPILE_NO_FILES;
     prog = stencil_compile(aTHX_ src, len, name, flags, err);
     if (prog && !validate_filters(aTHX_ e, prog, name, err)) {
         stencil_program_free(prog);
@@ -499,7 +516,8 @@ static stencil_cache_ent *get_file_ent(pTHX_ stencil_engine *e,
     src = slurp(aTHX_ path, &slen, &mtime, &fsize, err);
     if (!src)
         return NULL;
-    prog = compile_source(aTHX_ e, src, slen, path, 0, err);
+    prog = compile_source(aTHX_ e, src, slen, path,
+                          file_compile_flags(aTHX_ src, slen), err);
     free(src);
     if (!prog)
         return NULL;
@@ -663,7 +681,8 @@ static stencil_cache_ent *get_page_ent(pTHX_ stencil_engine *e,
         }
     }
 
-    if (!looks_like_source(p, len)) {
+    /* files => 0: a source is a source, never a file's name */
+    if (!(e->flags & STENCIL_EF_NO_FILES) && !looks_like_source(p, len)) {
         char        path[STENCIL_PATH_MAX];
         struct stat st;
         if (resolve_file(e, p, len, path, sizeof path, &st)) {
@@ -718,7 +737,8 @@ static int revalidate_ent(pTHX_ stencil_engine *e, stencil_cache_ent *ent,
         src = slurp(aTHX_ ent->abs_path, &slen, &mtime, &fsize, err);
         if (!src)
             return 0;
-        prog = compile_source(aTHX_ e, src, slen, ent->abs_path, 0, err);
+        prog = compile_source(aTHX_ e, src, slen, ent->abs_path,
+                              file_compile_flags(aTHX_ src, slen), err);
         free(src);
         if (!prog)
             return 0;
@@ -818,6 +838,7 @@ void stencil_engine_free(pTHX_ stencil_engine *e)
     /* during global destruction perl reclaims the filters HV itself */
     if (e->filters && !PL_dirty)
         SvREFCNT_dec((SV *)e->filters);
+    free(e->rx_cache);
     free(e);
     stencil_stat_engines--;
 }
@@ -910,6 +931,13 @@ SV *stencil_engine_render(pTHX_ stencil_engine *e, SV *tmpl, HV *data,
     if (!page)
         return NULL;
 
+    if (wrap_name && (e->flags & STENCIL_EF_NO_FILES)) {
+        if (err)
+            *err = sv_2mortal(newSVpvs(
+                "Template::Stencil: a wrapper is refused: this engine reads "
+                "no files (files => 0)"));
+        return NULL;
+    }
     if (wrap_name) {
         wrap = get_named_file_ent(aTHX_ e, wrap_name, strlen(wrap_name),
                                   err);
@@ -947,7 +975,7 @@ SV *stencil_engine_render(pTHX_ stencil_engine *e, SV *tmpl, HV *data,
         page->prog, page->incs, ent_name(page),
         wrap ? wrap->prog : NULL, wrap ? wrap->incs : NULL,
         wrap ? ent_name(wrap) : NULL,
-        eff_s, eff_f, eff_b, data, e->filters, rf, err);
+        eff_s, eff_f, eff_b, data, e->filters, &e->rx_cache, rf, err);
 
     if (out && (rf & STENCIL_RF_PRETTY)) {
         SV *dense  = pretty_strip_blank_lines(aTHX_ out);

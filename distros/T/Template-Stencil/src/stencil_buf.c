@@ -11,6 +11,7 @@ void stencil_buf_init(pTHX_ stencil_buf *b, size_t hint)
     b->cur  = SvPVX(b->sv);
     b->end  = SvPVX(b->sv) + SvLEN(b->sv) - 1;
     b->utf8 = 0;
+    b->grew = 0;
 #ifdef PERL_IMPLICIT_CONTEXT
     b->perl = aTHX;
 #endif
@@ -24,6 +25,7 @@ void stencil_buf_grow(stencil_buf *b, size_t need)
     size_t used   = (size_t)(b->cur - SvPVX(b->sv));
     size_t want   = used + need + 1;
     stencil_stat_buf_grows++;
+    b->grew = 1;
     size_t newcap = SvLEN(b->sv) + (SvLEN(b->sv) >> 1);
     if (newcap < want)
         newcap = want;

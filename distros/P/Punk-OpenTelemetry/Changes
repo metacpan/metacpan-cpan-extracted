@@ -1,5 +1,12 @@
 Revision history for Punk-OpenTelemetry
 
+0.11    2026-11-28
+        - ADDS: protocol => 'grpc', or OTEL_EXPORTER_OTLP_PROTOCOL=grpc, exports over OTLP/gRPC and reads each outcome from the grpc-status trailer. Endpoints must be https://host:port, and any other is refused when the exporter is built.
+        - ADDS: the boot line ends with a warning when grpc points at 4318 or OTLP/HTTP at 4317.
+        - FIXES: a response with status 0 is retried instead of dropped.
+        - FIXES: Propagate's default order string was read two bytes past its end.
+        - Fetch 0.30 is required.
+
 0.10    2026-09-16
         - ADDS: http.server.request.duration, recorded by the SDK itself.
           Claimed by the POD since this distribution was written and never

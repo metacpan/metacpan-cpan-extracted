@@ -91,7 +91,7 @@
             "Carp" : "0",
             "Crypt::PK::Ed25519" : "0",
             "Crypt::PK::RSA" : "0",
-            "HTTP::Message" : "0",
+            "HTTP::Message" : "6.41",
             "HTTP::Request" : "0",
             "HTTP::StructuredField" : "v0.0.5",
             "Hash::Ordered" : "0",
@@ -126,6 +126,7 @@
             "JSON::MaybeXS" : "0",
             "Module::Metadata" : "0",
             "Path::Tiny" : "0",
+            "Test2::Require::Module" : "0",
             "Test2::Tools::Exception" : "0",
             "Test2::Tools::Warnings" : "0",
             "Test2::V0" : "0",
@@ -138,7 +139,7 @@
    "provides" : {
       "HTTP::Message::Signature" : {
          "file" : "lib/HTTP/Message/Signature.pm",
-         "version" : "v0.1.0"
+         "version" : "v0.1.2"
       }
    },
    "release_status" : "stable",
@@ -152,7 +153,7 @@
          "web" : "https://github.com/robrwo/perl-HTTP-Message-Signature"
       }
    },
-   "version" : "v0.1.0",
+   "version" : "v0.1.2",
    "x_authority" : "cpan:RRWO",
    "x_generated_by_perl" : "v5.42.1",
    "x_serialization_backend" : "Cpanel::JSON::XS version 4.83",

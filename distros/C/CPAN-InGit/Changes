@@ -1,3 +1,18 @@
+0.008 - 2026-11-28
+  - CPAN::InGit:
+     - lookup_branch: new method that finds local branches *or* remote
+       branches, in case the local tracking branch wasn't created yet.
+  - MutableTree:
+     - When committing on a remote-tracking branch, automatically create a
+       matching local branch.
+  - ArchiveTree:
+     - New attributes repo_web_url and branch_web_url, to refer to GitHub
+       or similar git web interface.
+     - Method commit_web_url for computing web interface URLs for commits
+  - Server:
+     - Improved styling for the header of ArchiveTree indexes
+     - Link to browsable dist files, not a download of the dist archive
+
 0.007 - 2026-11-27
   - cpangit-add
      - New feature `--local` imports a dist to L/LO/LOCAL for customization

@@ -11,6 +11,7 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/../blib/lib", "$FindBin::Bin/../blib/arch";
 use Chandra::App;
+use Cpanel::JSON::XS ();
 
 my $app = Chandra::App->new(
     title  => 'Context Menu Example',
@@ -74,28 +75,53 @@ $app->context_menu('#editor', [
 
 # ---- Dynamic context menu on list items ----
 
+# A Perl string as a JavaScript string literal: names come from the page and
+# from renames, so they are encoded, never pasted into the script
+my $JSON = Cpanel::JSON::XS->new->ascii->allow_nonref;
+sub js { $JSON->encode($_[0]) }
+
+# The files in the list, by element id; a copy gets an id of its own
+my %names = (
+    'file-readme' => 'README.md',
+    'file-main'   => 'main.pl',
+    'file-config' => 'config.yml',
+    'file-test'   => 'test.t',
+    'file-lib'    => 'lib/App.pm',
+);
+my $copies = 0;
+
 $app->context_menu('.list-item', sub {
     my ($target) = @_;
-    my $id = $target->{id} || 'unknown';
-    my $name = $id;
-    $name =~ s/^file-//;
+    my $id = $target->{id};
+    my $name = defined $id ? $names{$id} : undef;
+    return [ { label => 'Not a file', disabled => 1 } ] unless defined $name;
     return [
         { label => "Open $name", icon => "\x{1f4c4}", action => sub {
-            $app->eval("document.getElementById('editor').textContent='# Contents of $name\\n# (loaded from sidebar)\\nprint \"Editing $name\\\\n\";\\n';");
-            $app->eval("document.querySelectorAll('.list-item').forEach(function(el){el.style.background='';});document.getElementById('$id').style.background='#b8d4f0';");
+            $app->eval("document.getElementById('editor').textContent="
+                . js("# Contents of $name\n# (loaded from sidebar)\nprint \"Editing $name\\n\";\n") . ";");
+            $app->eval("document.querySelectorAll('.list-item').forEach(function(el){el.style.background='';});"
+                . "document.getElementById(" . js($id) . ").style.background='#b8d4f0';");
             log_action("Opened $name");
           } },
         { label => "Rename $name", icon => "\x{270f}", action => sub {
-            $app->eval("var el=document.getElementById('$id');el.textContent='renamed-'+el.textContent;");
-            log_action("Renamed $name");
+            my $new = "renamed-$name";
+            $names{$id} = $new;
+            $app->eval("document.getElementById(" . js($id) . ").textContent=" . js($new) . ";");
+            log_action("Renamed $name to $new");
           } },
         { label => "Duplicate $name", icon => "\x{2398}", action => sub {
-            $app->eval("var el=document.getElementById('$id');var cl=el.cloneNode(true);cl.id='';cl.textContent=el.textContent+' (copy)';el.parentNode.insertBefore(cl,el.nextSibling);");
+            my $copy_id = $id . '-copy' . ++$copies;
+            my $copy = "$name (copy)";
+            $names{$copy_id} = $copy;
+            $app->eval("var el=document.getElementById(" . js($id) . ");var cl=el.cloneNode(true);"
+                . "cl.id=" . js($copy_id) . ";cl.textContent=" . js($copy) . ";cl.style.background='';"
+                . "el.parentNode.insertBefore(cl,el.nextSibling);");
             log_action("Duplicated $name");
           } },
         { separator => 1 },
         { label => "Delete $name", icon => "\x{1f5d1}", action => sub {
-            $app->eval("var el=document.getElementById('$id');if(el)el.remove();");
+            delete $names{$id};
+            $app->eval("var el=document.getElementById(" . js($id) . ");if(el)el.remove();");
             log_action("Deleted $name");
           } },
     ];
@@ -103,11 +129,11 @@ $app->context_menu('.list-item', sub {
 
 sub log_action {
     my ($msg) = @_;
+    # as text: a name is not markup
     $app->eval(
-        "document.getElementById('log').innerHTML += "
-        . "'<div class=\"log-entry\">" . $msg . "</div>';"
-        . "document.getElementById('log').scrollTop = "
-        . "document.getElementById('log').scrollHeight;"
+        "var log=document.getElementById('log'),d=document.createElement('div');"
+        . "d.className='log-entry';d.textContent=" . js($msg) . ";"
+        . "log.appendChild(d);log.scrollTop=log.scrollHeight;"
     );
 }
 

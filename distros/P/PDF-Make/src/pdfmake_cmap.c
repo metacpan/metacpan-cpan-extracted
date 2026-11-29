@@ -77,7 +77,8 @@ static int hex_val(uint8_t c) {
 }
 
 /* Parse a hex string <...> into a sequence of big-endian bytes.
- * out must have at least (len/2) slots.
+ * Bytes past out_cap are read and dropped, so a long string is cut short
+ * and the tokenizer still ends up past it.
  * Returns number of bytes written, or -1 on error.
  * Leaves t->p pointing past the closing '>'. */
 static int tok_hex_string(cmap_tok_t *t, uint8_t *out, size_t out_cap) {
@@ -101,14 +102,13 @@ static int tok_hex_string(cmap_tok_t *t, uint8_t *out, size_t out_cap) {
         if (nibble_hi < 0) {
             nibble_hi = v;
         } else {
-            if (written >= out_cap) return -1;
-            out[written++] = (uint8_t)((nibble_hi << 4) | v);
+            if (written < out_cap)
+                out[written++] = (uint8_t)((nibble_hi << 4) | v);
             nibble_hi = -1;
         }
     }
     /* Handle odd nibble count — pad with 0 per PDF spec */
-    if (nibble_hi >= 0) {
-        if (written >= out_cap) return -1;
+    if (nibble_hi >= 0 && written < out_cap) {
         out[written++] = (uint8_t)(nibble_hi << 4);
     }
     if (t->p >= t->end || *t->p != '>') return -1;
@@ -120,7 +120,7 @@ static int tok_hex_string(cmap_tok_t *t, uint8_t *out, size_t out_cap) {
 /* Parse a hex string as a single big-endian integer (1-4 bytes).
  * Returns byte width on success, -1 on failure. */
 static int tok_hex_int(cmap_tok_t *t, uint32_t *out_value) {
-    uint8_t buf[8];
+    uint8_t buf[5];
     int n;
     uint32_t v;
     int i;
@@ -137,9 +137,10 @@ static int tok_hex_int(cmap_tok_t *t, uint32_t *out_value) {
 
 /* Parse a hex string as a sequence of BE16 Unicode code units.
  * Handles surrogate pairs → codepoint collapse.
- * Returns count of codepoints (≤ PDFMAKE_CMAP_MAX_UNI), -1 on error. */
+ * Returns count of codepoints, at most out_cap: a longer string keeps its
+ * first out_cap. 0 is the empty string <>, -1 an error. */
 static int tok_hex_unicode(cmap_tok_t *t, uint32_t *out, size_t out_cap) {
-    uint8_t buf[32];
+    uint8_t buf[PDFMAKE_CMAP_MAX_UNI * 4];
     int n;
     size_t written;
     int i;
@@ -148,7 +149,7 @@ static int tok_hex_unicode(cmap_tok_t *t, uint32_t *out, size_t out_cap) {
     uint16_t lo;
 
     n = tok_hex_string(t, buf, sizeof(buf));
-    if (n < 0 || (n % 2) != 0) return -1;
+    if (n < 0) return -1;
 
     written = 0;
     i = 0;
@@ -166,7 +167,7 @@ static int tok_hex_unicode(cmap_tok_t *t, uint32_t *out, size_t out_cap) {
             }
         }
 
-        if (written >= out_cap) return -1;
+        if (written >= out_cap) break;
         out[written++] = cp;
     }
     return (int)written;
@@ -295,23 +296,28 @@ static int parse_bfchar_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count) {
     uint32_t uni[PDFMAKE_CMAP_MAX_UNI];
     int n;
 
-    for (i = 0; i < count; i++) {
+    /* The section runs to its end keyword. The count in front of it is
+     * not trusted: producers get it wrong, and a miscount must not cost
+     * the rest of the map. */
+    (void)count;
+    (void)i;
+    for (;;) {
+        tok_skip_ws(t);
+        if (tok_match_keyword(t, "endbfchar") ||
+            tok_match_keyword(t, "endcidchar")) {
+            return 0;
+        }
         code_w = tok_hex_int(t, &code);
         if (code_w < 0) return -1;
         if (cm->code_width == 0 || code_w > cm->code_width)
             cm->code_width = code_w;
 
         n = tok_hex_unicode(t, uni, PDFMAKE_CMAP_MAX_UNI);
-        if (n <= 0) return -1;
+        if (n < 0) return -1;
+        if (n == 0) continue;   /* <> gives the code no text */
 
         if (cmap_add_entry(cm, code, uni, (size_t)n) < 0) return -1;
     }
-    /* Skip the endbfchar/endcidchar keyword */
-    if (!tok_match_keyword(t, "endbfchar") &&
-        !tok_match_keyword(t, "endcidchar")) {
-        return -1;
-    }
-    return 0;
 }
 
 /* Parse: N beginbfrange (lo) (hi) (uni) ... endbfrange
@@ -331,7 +337,14 @@ static int parse_bfrange_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count) 
     uint32_t uni2[PDFMAKE_CMAP_MAX_UNI];
     int n2;
 
-    for (i = 0; i < count; i++) {
+    (void)count;
+    (void)i;
+    for (;;) {
+        tok_skip_ws(t);
+        if (tok_match_keyword(t, "endbfrange") ||
+            tok_match_keyword(t, "endcidrange")) {
+            return 0;
+        }
         lw = tok_hex_int(t, &lo);
         hw = tok_hex_int(t, &hi);
         if (lw < 0 || hw < 0) return -1;
@@ -344,7 +357,8 @@ static int parse_bfrange_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count) 
         if (*t->p == '<') {
             /* Range form: single unicode start */
             n = tok_hex_unicode(t, uni, PDFMAKE_CMAP_MAX_UNI);
-            if (n <= 0) return -1;
+            if (n < 0) return -1;
+            if (n == 0 || hi < lo) continue;
 
             if (n == 1) {
                 /* Simple single-codepoint range — store as compact range */
@@ -353,6 +367,9 @@ static int parse_bfrange_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count) 
                 /* Multi-codepoint sequence: only the first code uses the full
                  * sequence; subsequent codes would increment the last codepoint
                  * per the spec, but that's rarely used. Expand as entries. */
+                /* A range wider than two bytes of codes is not a real
+                 * one, and expanding it would not end. */
+                if (hi - lo > 0xFFFF) continue;
                 for (c = lo; c <= hi; c++) {
                     for (j = 0; j < n; j++) u[j] = uni[j];
                     /* Increment the last codepoint */
@@ -364,25 +381,27 @@ static int parse_bfrange_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count) 
         } else if (*t->p == '[') {
             /* Array form */
             t->p++;  /* skip '[' */
-            for (c = lo; c <= hi; c++) {
+            /* One string per code. The array is read to its bracket, so
+             * one that is shorter or longer than the range costs only
+             * the codes it has no string for. */
+            c = lo;
+            for (;;) {
                 tok_skip_ws(t);
-                if (t->p >= t->end || *t->p != '<') return -1;
+                if (t->p >= t->end) return -1;
+                if (*t->p == ']') break;
+                if (*t->p != '<') return -1;
                 n2 = tok_hex_unicode(t, uni2, PDFMAKE_CMAP_MAX_UNI);
-                if (n2 <= 0) return -1;
-                if (cmap_add_entry(cm, c, uni2, (size_t)n2) < 0) return -1;
+                if (n2 < 0) return -1;
+                if (n2 > 0 && c >= lo && c <= hi) {
+                    if (cmap_add_entry(cm, c, uni2, (size_t)n2) < 0) return -1;
+                }
+                if (c <= hi) c++;
             }
-            tok_skip_ws(t);
-            if (t->p >= t->end || *t->p != ']') return -1;
             t->p++;  /* skip ']' */
         } else {
             return -1;
         }
     }
-    if (!tok_match_keyword(t, "endbfrange") &&
-        !tok_match_keyword(t, "endcidrange")) {
-        return -1;
-    }
-    return 0;
 }
 
 /* Parse: N begincodespacerange <lo> <hi> ... endcodespacerange
@@ -393,15 +412,17 @@ static int parse_codespace_section(cmap_tok_t *t, pdfmake_cmap_t *cm, long count
     int lw, hw;
     int w;
 
-    for (i = 0; i < count; i++) {
+    (void)count;
+    (void)i;
+    for (;;) {
+        tok_skip_ws(t);
+        if (tok_match_keyword(t, "endcodespacerange")) return 0;
         lw = tok_hex_int(t, &lo);
         hw = tok_hex_int(t, &hi);
         if (lw < 0 || hw < 0) return -1;
         w = lw > hw ? lw : hw;
         if (cm->code_width == 0 || w > cm->code_width) cm->code_width = w;
     }
-    if (!tok_match_keyword(t, "endcodespacerange")) return -1;
-    return 0;
 }
 
 /*============================================================================

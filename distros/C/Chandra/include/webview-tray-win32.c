@@ -16,31 +16,9 @@ struct webview_tray_win32 {
 static LRESULT CALLBACK tray_wndproc(HWND hwnd, UINT msg, WPARAM wParam,
                                      LPARAM lParam);
 
-static HMENU tray_win32_build_menu(struct webview_tray *t,
-                                    struct webview_tray_item *items,
-                                    int count) {
-  HMENU menu = CreatePopupMenu();
-  for (int i = 0; i < count; i++) {
-    struct webview_tray_item *it = &items[i];
-    if (it->is_separator) {
-      AppendMenuA(menu, MF_SEPARATOR, 0, NULL);
-      continue;
-    }
-
-    UINT flags = MF_STRING;
-    if (it->is_disabled) flags |= MF_GRAYED;
-    if (it->is_checked) flags |= MF_CHECKED;
-
-    if (it->submenu_count > 0 && it->submenu) {
-      HMENU sub = tray_win32_build_menu(t, it->submenu, it->submenu_count);
-      AppendMenuA(menu, flags | MF_POPUP, (UINT_PTR)sub,
-                  it->label ? it->label : "");
-    } else {
-      AppendMenuA(menu, flags, (UINT_PTR)it->id,
-                  it->label ? it->label : "");
-    }
-  }
-  return menu;
+/* The tray's popup menu (webview-win32-menu.c builds it) */
+static HMENU tray_win32_build_menu(struct webview_tray *t) {
+  return webview_menu_win32_build(t->items, t->item_count, 0);
 }
 
 static LRESULT CALLBACK tray_wndproc(HWND hwnd, UINT msg, WPARAM wParam,
@@ -118,7 +96,7 @@ WEBVIEW_API int webview_tray_create(struct webview_tray *t) {
   Shell_NotifyIconA(NIM_ADD, &priv->nid);
 
   /* Build menu */
-  priv->menu = tray_win32_build_menu(t, t->items, t->item_count);
+  priv->menu = tray_win32_build_menu(t);
 
   return 0;
 }
@@ -148,7 +126,7 @@ WEBVIEW_API void webview_tray_update(struct webview_tray *t) {
   if (priv->menu) {
     DestroyMenu(priv->menu);
   }
-  priv->menu = tray_win32_build_menu(t, t->items, t->item_count);
+  priv->menu = tray_win32_build_menu(t);
 }
 
 WEBVIEW_API void webview_tray_destroy(struct webview_tray *t) {

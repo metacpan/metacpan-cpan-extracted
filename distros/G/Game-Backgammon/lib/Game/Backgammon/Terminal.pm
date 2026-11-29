@@ -13,10 +13,12 @@ use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
 use Game::Terminal::Kit::Log;
 use Game::Terminal::Kit::Picker;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my %CHECKER = (
 	white => { ascii => 'O', wide => "\x{25CB}", colour => '1;37', ink => '1;38;5;231' },
@@ -106,6 +108,10 @@ has pending => (
 	default => sub { [] }
 );
 
+has save_file => (
+	is => 'rw'
+);
+
 has history => (
 	is => 'rw'
 );
@@ -132,14 +138,23 @@ sub BUILD {
 		log => $self->log,
 		screen => $self->screen,
 	)) unless $self->picker;
-	$self->history(Game::Terminal::Kit::History->new(
-		save => sub { $_[0]->to_text },
-		load => sub { Game::Backgammon->from_text($_[0]) },
-	)) unless $self->history;
+	$self->history(_new_history()) unless $self->history;
+	$self->history->name('backgammon') unless defined $self->history->name;
+	$self->history->version($VERSION);
+	$self->history->file($self->save_file) if defined $self->save_file;
 	$self->picking($self->interactive ? 1 : 0) unless defined $self->picking;
 	$self->picking(0) unless $self->_keys_available;
 	$self->screen->utf8->flush_on;
 	return;
+}
+
+sub _new_history {
+	return Game::Terminal::Kit::History->new(
+		name    => 'backgammon',
+		version => $VERSION,
+		save    => sub { $_[0]->to_text },
+		load    => sub { Game::Backgammon->from_text($_[0]) },
+	);
 }
 
 sub say_to { my ($self, @what) = @_; $self->screen->say(join '', @what); return }
@@ -371,6 +386,10 @@ sub _ask {
 			$self->_say_notes;
 			next;
 		}
+		if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+			$self->say_to('  ' . $self->save($file));
+			next;
+		}
 		return $turns->[ $line - 1 ] if $line =~ /\A\d+\z/ && $line >= 1 && $line <= @$turns;
 		$self->say_to('  pick a number from the list, or q to stop');
 	}
@@ -458,6 +477,7 @@ sub _pick_turn {
 			$picker->game_keys({
 				k => 'up', j => 'down', v => 'view', '?' => 'help',
 				%{ Game::Terminal::Kit::History->game_keys },
+				%{ Game::Terminal::Kit::Save::game_keys() },
 				($done ? (f => 'finish') : ()),
 			});
 			$fresh = 0;
@@ -491,6 +511,12 @@ sub _pick_turn {
 			$log->note('The moves chosen this turn were dropped.') if @chosen;
 			return 'swapped';
 		}
+		if ($value eq 'save') {
+			my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->screen,
+				default => $self->save_default, head => [ @{ $self->board_lines($view) }, '' ]);
+			$log->note($self->save($file)) if defined $file;
+			next;
+		}
 		$picker->move($value eq 'up' ? -1 : 1) if $value eq 'up' || $value eq 'down';
 		$self->view($view = Game::Backgammon::Board::other($view)) if $value eq 'view';
 		$log->note(@{ $self->_key_lines }) if $value eq 'help';
@@ -504,6 +530,7 @@ sub _key_lines {
 		'a digit jumps to that move, v turns the board round',
 		'f finishes the turn where one can end, q stops the game',
 		'u takes back your last turn, r plays it again',
+		'S saves the game, to carry on with --resume or watch with --replay',
 	];
 }
 
@@ -521,7 +548,7 @@ sub _draw_choice {
 		($done ? ('', '  f finishes the turn here') : ()),
 		(map { "  $_" } $log->lines),
 		'',
-		'  up and down to choose, enter to play it, ? for the keys',
+		'  up and down to choose, enter to play it, S to save, ? for the keys',
 	]);
 	$log->shown;
 	return;
@@ -587,10 +614,56 @@ sub _seed {
 	return length($bytes) == 32 ? $bytes : Digest::SHA::sha256(rand() . $$ . time);
 }
 
+sub settings {
+	my ($self) = @_;
+	return { mode => $self->mode, level => $self->level, seat => $self->seat,
+		(length($self->view // '') ? (view => $self->view) : ()) };
+}
+
+sub save_default {
+	my ($self) = @_;
+	my $file = $self->history->file;
+	return defined $file ? $file : Game::Terminal::Kit::Save::default_file('backgammon');
+}
+
+sub save {
+	my ($self, $file) = @_;
+	$file = $self->save_default unless defined $file && length $file;
+	my $history = $self->history;
+	$history->settings($self->settings);
+	$history->version($VERSION);
+	my $path = eval { $history->saved($self->game)->write_file($file) };
+	return 'the game was not saved: ' . Game::Terminal::Kit::Save::why($@) unless $path;
+	$history->file($path);
+	return "the game is saved to $path";
+}
+
+sub read_save {
+	my ($class, $file) = @_;
+	return Game::Terminal::Kit::Save->read_game($file, 'backgammon');
+}
+
+sub replay_lines {
+	my ($self, $game) = @_;
+	my $was = $self->game;
+	$self->game($game);
+	my @lines = eval {
+		my $result = $game->result;
+		(@{ $self->board_lines($self->mode eq 'bot' ? $self->seat : undef) },
+			$result ? '  ' . $result->stringify
+			: sprintf('  %s to play %s', $game->turn, join '-', @{ $game->dice }));
+	};
+	my $died = $@;
+	$self->game($was);
+	die $died unless @lines;
+	return @lines;
+}
+
 sub _usage {
 	return <<'USAGE';
 backgammon [--mode bot|hotseat|watch] [--level 1-3] [--seat white|black]
            [--view white|black] [--ascii] [--no-colour] [--no-pick]
+           [--save FILE] [--resume FILE | --replay FILE]
 
   bot       play the computer (the default)
   hotseat   two people at one keyboard
@@ -602,6 +675,10 @@ backgammon [--mode bot|hotseat|watch] [--level 1-3] [--seat white|black]
   --ascii   O and X instead of the round checkers.
   --no-pick choose a whole turn by number from the list, as 0.01 did, rather
             than one checker at a time with the keys.
+  --save FILE    where S, or "save", writes the game: FILE, else the file
+            it was resumed from, else backgammon.save
+  --resume FILE  carry on a saved game, with its undo and redo
+  --replay FILE  watch a saved game a turn at a time; enter plays on
   --help    this
 
 The board is the usual one: your home board is the bottom right quarter and
@@ -613,9 +690,9 @@ with the dice you have left are listed, up and down choose one and enter plays
 it, backspace or escape takes the last one back, and the board shows where the checker
 under the cursor is going. A roll that can be played three hundred ways is
 still only a handful of choices at each step. v turns the board round, u takes
-back your last turn and r plays it again, and q stops. Without a terminal, or
-with --no-pick, every legal turn is numbered and you pick one, or type undo or
-redo.
+back your last turn and r plays it again, S saves the game, and q stops.
+Without a terminal, or with --no-pick, every legal turn is numbered and you
+pick one, or type undo, redo or save.
 
 Exit status is 0 when the game ended or was stopped, 2 for an option the game
 will not take.
@@ -632,25 +709,40 @@ sub options {
 
 sub run {
 	my ($class, @argv) = @_;
-	my %o = (mode => 'bot', level => 3, seat => 'white', view => '', ascii => 0);
+	my %default = (mode => 'bot', level => 3, seat => 'white', view => '');
+	my %o = (ascii => 0);
 	my ($colour, $pick, $help);
 
 	my $ok = eval {
 		local $SIG{__WARN__} = sub { print STDERR "backgammon: $_[0]" };
 		Getopt::Long::GetOptionsFromArray(\@argv,
-			'mode=s'  => \$o{mode},
-			'level=i' => \$o{level},
-			'seat=s'  => \$o{seat},
-			'view=s'  => \$o{view},
-			'ascii'   => \$o{ascii},
-			'colour!' => \$colour,
-			'pick!'   => \$pick,
-			'help'    => \$help,
+			'mode=s'   => \$o{mode},
+			'level=i'  => \$o{level},
+			'seat=s'   => \$o{seat},
+			'view=s'   => \$o{view},
+			'ascii'    => \$o{ascii},
+			'colour!'  => \$colour,
+			'pick!'    => \$pick,
+			'help'     => \$help,
+			'save=s'   => \$o{save},
+			'resume=s' => \$o{resume},
+			'replay=s' => \$o{replay},
 		);
 	};
 	if (!$ok) { print STDERR _usage(); return 2 }
 	if ($help) { print _usage(); return 0 }
 	if (@argv) { print STDERR "backgammon: not an option: $argv[0]\n", _usage(); return 2 }
+	if (my $why = Game::Terminal::Kit::Save::check_flags(\%o)) { print STDERR "backgammon: $why.\n"; return 2 }
+	my ($file, $resume, $replay) = delete @o{qw(save resume replay)};
+
+	my $save;
+	if (defined $resume || defined $replay) {
+		($save, my $why) = $class->read_save(defined $resume ? $resume : $replay);
+		unless ($save) { print STDERR "backgammon: $why.\n"; return 2 }
+		my $settings = $save->settings;
+		defined $o{$_} or $o{$_} = $settings->{$_} for grep { defined $settings->{$_} } qw(mode level seat view);
+	}
+	defined $o{$_} or $o{$_} = $default{$_} for keys %default;
 
 	my %refused = (
 		mode  => [ qr/\A(?:bot|hotseat|watch)\z/, 'bot, hotseat or watch' ],
@@ -668,7 +760,33 @@ sub run {
 		%o,
 		(defined $colour ? (colour => $colour) : ()),
 		(defined $pick ? (picking => $pick) : ()),
+		(defined $file ? (save_file => $file) : ()),
 	);
+
+	if (defined $replay) {
+		my $watch = Game::Terminal::Kit::Replay->new(
+			save   => $save,
+			load   => sub { Game::Backgammon->from_text($_[0]) },
+			draw   => sub { $terminal->replay_lines($_[0]) },
+			head   => [ 'backgammon, a replay of ' . $save->file
+				. (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+			screen => $terminal->screen,
+		);
+		my ($event, $step) = Game::Terminal::Kit::Run::guard(
+			sub { $watch->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+		return 0 unless $event eq 'chosen';
+		$save = $save->from_step($step);
+	}
+	if ($save) {
+		my $game = eval { $terminal->history->resume($save) };
+		unless ($game) {
+			print STDERR "backgammon: '" . $save->file . "' cannot be carried on: "
+				. Game::Terminal::Kit::Save::why($@) . ".\n";
+			return 2;
+		}
+		$terminal->history->file($file) if defined $file;
+		$terminal->game($game);
+	}
 
 	my $result = Game::Terminal::Kit::Run::guard(
 		sub { $terminal->start }, $terminal->keyboard, $terminal->screen,
@@ -755,7 +873,7 @@ A backgammon turn is two moves, or four on doubles, and the number of legal
 turns is the number of ways those can be combined. A roll of double one from
 the bar can be legal three hundred ways. Numbering three hundred turns and
 asking somebody to read them is not a list anybody can use, which is what
-L</offer_lines> has to do.
+L</offer_lines($turns)> has to do.
 
 So on a terminal the turn is built a move at a time. At each step the moves
 offered are the next move of every legal turn that starts with what has been
@@ -811,7 +929,7 @@ C<O> and C<X> instead of the round checkers.
 =head2 picking
 
 Whether a turn is built with the keys rather than picked by number. Defaults to
-L</interactive>, and is turned off in the constructor when the terminal cannot
+L</colour, interactive>, and is turned off in the constructor when the terminal cannot
 be read a key at a time, so asking for it where it cannot work is not an error.
 
 =head2 highlight
@@ -841,12 +959,12 @@ built.
 =head2 keyboard
 
 The L<Game::Terminal::Kit::Keys> the keys and the typed lines are read through,
-built from L</in>, C<keysource> and C<pending>.
+built from L</game, in, out, mode, level, seat>, C<keysource> and C<pending>.
 
 =head2 screen
 
 The L<Game::Terminal::Kit::Screen> everything is written through, built from
-L</out>, L</interactive>, L</colour> and L</ascii>.
+L</game, in, out, mode, level, seat>, L</colour, interactive>, L</colour, interactive> and L</ascii>.
 
 =head2 log
 
@@ -862,6 +980,25 @@ moves afresh at every step of the turn.
 
 The L<Game::Terminal::Kit::History> the turns are kept in, as L<Game::Backgammon/to_text>,
 built in C<new> unless one is given.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and the mode, the level, your seat and the view it is played
+with. On the keys it asks where, with the file already typed; the checkers chosen so far in a turn are not part of it. The seed, and so every roll to come, is in the game itself. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<backgammon.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<backgammon --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<backgammon --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
 
 =head1 METHODS
 
@@ -959,5 +1096,42 @@ off a terminal.
 =head2 say_to(@what)
 
 Write a line to C<out>.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<backgammon.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of the mode, the level, your seat and the view.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Backgammon::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of backgammon from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =cut

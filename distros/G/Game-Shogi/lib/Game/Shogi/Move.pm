@@ -7,7 +7,7 @@ use warnings;
 use Carp ();
 use Object::Proto::Sugar;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my $BOARD = qr/\A([1-9][a-i])([1-9][a-i])(\+?)\z/;
 my $DROP  = qr/\A([PLNSGBR])\*([1-9][a-i])\z/;

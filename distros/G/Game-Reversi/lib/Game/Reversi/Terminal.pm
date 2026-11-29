@@ -12,12 +12,14 @@ use Game::Reversi::Notation;
 use Game::Reversi::Opening;
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 use Getopt::Long ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my %GLYPH = (
 	b => { wide => "\x{25CF}", ascii => 'X' },
@@ -100,6 +102,8 @@ has [qw/keyboard screen/] => (is => 'rw');
 
 has history => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 has _picking => (is => 'rw', init_arg => 'picking', private => 1);
 
 has _wants_ansi => (
@@ -123,10 +127,10 @@ sub BUILD {
 		ascii => $self->ascii,
 	)) unless $self->screen;
 	$self->screen->utf8->flush_on;
-	$self->history(Game::Terminal::Kit::History->new(
-		save => sub { $_[0]->to_text },
-		load => sub { Game::Reversi->from_text($_[0]) },
-	)) unless $self->history;
+	$self->history(_new_history()) unless $self->history;
+	$self->history->name('reversi') unless defined $self->history->name;
+	$self->history->version($VERSION);
+	$self->history->file($self->save_file) if defined $self->save_file;
 
 	die "Game::Reversi::Terminal: colour must be b or w"
 		unless $self->colour eq 'b' || $self->colour eq 'w';
@@ -137,6 +141,15 @@ sub BUILD {
 		unless grep { $_ == $self->level } Game::Reversi::Bot->levels;
 
 	return $self;
+}
+
+sub _new_history {
+	return Game::Terminal::Kit::History->new(
+		name    => 'reversi',
+		version => $VERSION,
+		save    => sub { $_[0]->to_text },
+		load    => sub { Game::Reversi->from_text($_[0]) },
+	);
 }
 
 sub ansi {
@@ -180,7 +193,7 @@ sub _ask {
 	my $line = $self->_reader->read_line($prompt, $self->out);
 	return undef unless defined $line;
 	$self->_say('');
-	return lc $line;
+	return wantarray ? (lc $line, $line) : lc $line;
 }
 
 sub glyph {
@@ -400,6 +413,7 @@ sub pick_help {
 		'the line under the board says what the move would turn.',
 		'enter plays it, t goes back to typing, q gives up.',
 		'u takes your last turn back, r plays it again.',
+		'S saves the game, to carry on with --resume or watch with --replay.',
 	);
 }
 
@@ -429,7 +443,7 @@ sub pick_square {
 			'  ' . $self->square_line($game, $me, $legal[$at]),
 			(map { '  ' . $_ } @notice),
 			'  ' . $self->_paint(join(', ', 'arrows to choose, enter to play, ? for the keys',
-					$self->history->legend || ()), 'grid'),
+					$self->history->legend || (), 'S save'), 'grid'),
 		]);
 		@notice = ();
 
@@ -462,6 +476,13 @@ sub pick_square {
 			my $nothing = $self->_travel($key eq 'u' ? 'undo' : 'redo');
 			return 'swap' unless $nothing;
 			@notice = ($nothing . '.');
+			next;
+		}
+		if ($key eq 'S') {
+			my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->_writer,
+				default => $self->save_default,
+				head => [ '', $self->board_text($game, $me, $self->since, to_play => $me), '' ]);
+			@notice = ($self->save($file)) if defined $file;
 			next;
 		}
 		if ($key eq 'q') { return 1 }
@@ -497,7 +518,7 @@ sub _typed_turn {
 				: 'Your move. The squares marked * are the ones that outflank something.'),
 		);
 
-		my $answer = $self->_ask('  > ');
+		my ($answer, $typed) = $self->_ask('  > ');
 
 		return 1 unless defined $answer;
 		return 1 if $answer eq 'quit' || $answer eq 'resign';
@@ -513,6 +534,10 @@ sub _typed_turn {
 			my $nothing = $self->_travel($answer);
 			return 'swap' unless $nothing;
 			$self->_say('  ' . $nothing . '.');
+			next;
+		}
+		if (my ($saving, $file) = Game::Terminal::Kit::Save::command($typed)) {
+			$self->_say('  ' . $self->save($file));
 			next;
 		}
 
@@ -549,7 +574,8 @@ sub _help {
 		'  A turn with no legal move is forfeited for you automatically.',
 		'  The game ends when neither side can move, which can happen with',
 		'  the board not full. "undo" takes your last turn back, "redo"',
-		'  plays it again, and "quit" gives up.',
+		'  plays it again, "save" or "save FILE" saves the game to carry',
+		'  on with --resume, and "quit" gives up.',
 		'',
 	);
 	return;
@@ -595,6 +621,43 @@ sub _finish {
 	return;
 }
 
+sub settings {
+	my ($self) = @_;
+	return { level => $self->level, variant => $self->variant, colour => $self->colour, seed => $self->seed };
+}
+
+sub save_default {
+	my ($self) = @_;
+	my $file = $self->history->file;
+	return defined $file ? $file : Game::Terminal::Kit::Save::default_file('reversi');
+}
+
+sub save {
+	my ($self, $file) = @_;
+	$file = $self->save_default unless defined $file && length $file;
+	my $history = $self->history;
+	$history->settings($self->settings);
+	$history->version($VERSION);
+	my $path = eval { $history->saved($self->game)->write_file($file) };
+	return 'the game was not saved: ' . Game::Terminal::Kit::Save::why($@) . '.' unless $path;
+	$history->file($path);
+	return "the game is saved to $path.";
+}
+
+sub read_save {
+	my ($class, $file) = @_;
+	return Game::Terminal::Kit::Save->read_game($file, 'reversi');
+}
+
+sub replay_lines {
+	my ($self, $game) = @_;
+	my $count = $game->counts;
+	my $result = $game->result;
+	return ($self->board_text($game, undef),
+		'  discs: ' . $self->glyph(q{b}) . ' ' . $count->{b} . '   ' . $self->glyph(q{w}) . ' ' . $count->{w},
+		($result ? '  the game is over' . (defined $result->winner ? ': ' . $NAME{ $result->winner } . ' won.' : ': a tie.') : ()));
+}
+
 sub _usage {
 	return <<'USAGE';
 reversi - play Reversi in a terminal
@@ -610,12 +673,16 @@ reversi - play Reversi in a terminal
   --seed     makes a game reproducible, and decides how the bot opens.
   --ascii    X and O on a plain grid, for a terminal without box characters.
   --nopick   type the squares out instead of pointing at them.
+  --save FILE    where S, or "save", writes the game: FILE, else the file it
+                 was resumed from, else reversi.save.
+  --resume FILE  carry on a saved game, with its undo and redo.
+  --replay FILE  watch a saved game a turn at a time; enter plays on from there.
 
   On a terminal the arrow keys walk the squares marked *, which are the only
   ones that play, and the line under the board says what the move would turn
   and what the score would become. Enter plays it, t goes back to typing,
-  u takes your last turn back, r plays it again and ? lists the keys. Typed,
-  the same are undo and redo. Needs Term::ReadKey; without it the squares are typed.
+  u takes your last turn back, r plays it again, S saves the game and ? lists
+  the keys. Typed, the same are undo, redo and save. Needs Term::ReadKey; without it the squares are typed.
 
   The square the last move went on is bracketed and the discs it turned are
   drawn ringed, so both are visible with --ascii and with colour off.
@@ -635,16 +702,29 @@ sub options {
 
 sub run {
 	my ($class, @argv) = @_;
-	my %opt = (level => 3, variant => 'historic', colour => 'b', seed => 'reversi');
+	my %opt;
 
 	my $ok = eval {
 		local $SIG{__WARN__} = sub { print STDERR "reversi: $_[0]" };
 		Getopt::Long::GetOptionsFromArray(\@argv, \%opt,
-			'level=i', 'variant=s', 'colour=s', 'seed=s', 'ascii', 'pick!', 'help|h');
+			'level=i', 'variant=s', 'colour=s', 'seed=s', 'ascii', 'pick!', 'help|h',
+			Game::Terminal::Kit::Save::flags());
 	};
 	if (!$ok) { print STDERR _usage(); return 2 }
 	if ($opt{help}) { print _usage(); return 0 }
 	if (@argv) { print STDERR "reversi: not an option: $argv[0]\n", _usage(); return 2 }
+	if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { print STDERR "reversi: $why.\n"; return 2 }
+
+	my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+	my $save;
+	if (defined $from) {
+		($save, my $why) = $class->read_save($from);
+		unless ($save) { print STDERR "reversi: $why.\n"; return 2 }
+		my $settings = $save->settings;
+		defined $opt{$_} or $opt{$_} = $settings->{$_} for grep { defined $settings->{$_} } qw(level variant colour seed);
+	}
+	my %default = (level => 3, variant => 'historic', colour => 'b', seed => 'reversi');
+	defined $opt{$_} or $opt{$_} = $default{$_} for keys %default;
 
 	$opt{colour} = 'b' if lc $opt{colour} eq 'dark'  || lc $opt{colour} eq 'black';
 	$opt{colour} = 'w' if lc $opt{colour} eq 'light' || lc $opt{colour} eq 'white';
@@ -654,6 +734,7 @@ sub run {
 			level => $opt{level}, variant => $opt{variant},
 			colour => $opt{colour}, seed => $opt{seed},
 			ascii => $opt{ascii},
+			(defined $opt{save} ? (save_file => $opt{save}) : ()),
 			(defined $opt{pick} ? (picking => $opt{pick} ? 1 : 0) : ()));
 	};
 	if (!$terminal) {
@@ -663,6 +744,31 @@ sub run {
 		chomp $why;
 		print STDERR "reversi: $why\n";
 		return 2;
+	}
+
+	if (defined $opt{replay}) {
+		my $replay = Game::Terminal::Kit::Replay->new(
+			save   => $save,
+			load   => sub { Game::Reversi->from_text($_[0]) },
+			draw   => sub { $terminal->replay_lines($_[0]) },
+			head   => [ 'Reversi, a replay of ' . $save->file
+				. (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+			screen => $terminal->screen,
+		);
+		my ($event, $step) = Game::Terminal::Kit::Run::guard(
+			sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+		return 0 unless $event eq 'chosen';
+		$save = $save->from_step($step);
+	}
+	if ($save) {
+		my $game = eval { $terminal->history->resume($save) };
+		unless ($game) {
+			print STDERR "reversi: '" . $save->file . "' cannot be carried on: "
+				. Game::Terminal::Kit::Save::why($@) . ".\n";
+			return 2;
+		}
+		$terminal->game($game);
+		$terminal->history->file($terminal->save_file) if defined $terminal->save_file;
 	}
 
 	my $result = Game::Terminal::Kit::Run::guard(
@@ -686,7 +792,7 @@ Game::Reversi::Terminal - a playable game on two filehandles
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -824,6 +930,25 @@ so the line is recomputed on every keystroke without anybody noticing, and
 F<t/20-terminal.t> checks both halves against a second game that plays the move
 for real.
 
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and the level, the variant, your colour and the seed it is played
+with. On the keys it asks where, with the file already typed. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<reversi.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<reversi --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<reversi --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
+
 =head1 METHODS
 
 =head2 new
@@ -883,7 +1008,7 @@ C<out>, C<ascii> and L</ansi>.
 
 Whether a square is pointed at rather than typed. Settable, because a failed
 C<enter_raw> and the C<t> key turn it off for the rest of the game. Unset, it
-follows L</keys_available>.
+follows L</keys_available, enter_raw, leave_raw, raw>.
 
 =head2 keys_available, enter_raw, leave_raw, raw
 
@@ -974,6 +1099,43 @@ returns C<0>. Signal handlers are local to the call and the terminal is left in
 cooked mode on every way out, so a launcher such as L<Game::Terminal> can call it
 in its own process and carry on afterwards. Colour is off when C<NO_COLOR> is
 set, as it is off a terminal.
+
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<reversi.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of the level, the variant, your colour and the seed.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Reversi::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of reversi from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
 
 
 =head1 AUTHOR

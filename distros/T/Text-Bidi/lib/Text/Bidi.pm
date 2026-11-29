@@ -6,7 +6,7 @@ use strict 'vars';
 
 package Text::Bidi;
 # ABSTRACT: Unicode bidi algorithm using libfribidi
-$Text::Bidi::VERSION = '3.03';
+$Text::Bidi::VERSION = '3.04';
 use Exporter;
 use base qw(Exporter);
 use Carp;
@@ -292,7 +292,7 @@ Text::Bidi - Unicode bidi algorithm using libfribidi
 
 =head1 VERSION
 
-version 3.03
+version 3.04
 
 =head1 SYNOPSIS
 
@@ -719,7 +719,7 @@ L<The unicode bidi algorithm|http://www.unicode.org/unicode/reports/tr9/>
 
 =head1 AUTHOR
 
-Moshe Kamensky <kamensky@cpan.org>
+Moshe Kamensky <moshe.kamensky@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

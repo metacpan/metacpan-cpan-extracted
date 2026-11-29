@@ -468,9 +468,22 @@ static SV *ft_request_once(pTHX_ SV *self_sv, ft_ua *ua, const char *method,
      * is what a redirect chain should look like to anything measuring it. */
     obs = ft_obs_start(aTHX_ method, strlen(method), url, strlen(url), hav);
 
-    /* h2 header list (lowercased names, minus hop-by-hop/length fields): only
-     * consumed if ALPN negotiates h2, which can only happen on TLS. Skip the
-     * whole thing - a full second pass over the headers - for cleartext. */
+    /* The h2 header list is used only if ALPN picks h2, or Alt-Svc moves the
+     * request to h3, and both need TLS, so for cleartext this second pass
+     * over the headers is skipped.
+     *
+     * HTTP/2 and HTTP/3 impose rules on the field list that HTTP/1.1 does
+     * not (RFC 9113 8.2, RFC 9114 4.2), and a server must reset a request
+     * that breaks one. A header that is harmless over HTTP/1.1 can thus kill
+     * the same request over h2, so the list is adjusted rather than copied:
+     *
+     *   names are lowercased, an uppercase letter being malformed there
+     *   the names ft_h2_omits_header lists are left out
+     *   te is sent as "te: trailers", its one permitted value, when the
+     *     caller's TE listed trailers, and is left out otherwise. gRPC
+     *     needs this, since its status comes back as a trailer
+     *   a name starting with ':' is left out. The pseudo-headers are
+     *     Fetch's to write, and one in the regular list is malformed */
     h2 = NULL;
     if (tls) {
         h2 = newAV();
@@ -478,12 +491,17 @@ static SV *ft_request_once(pTHX_ SV *self_sv, ft_ua *ua, const char *method,
         for (i = 0; i + 1 < n; i += 2) {
             SV **k = av_fetch(hav, i, 0);
             SV **v = av_fetch(hav, i + 1, 0);
-            STRLEN kl;
+            STRLEN kl, vl;
             const char *ks = (k && *k) ? SvPV_const(*k, kl) : (kl = 0, "");
-            if (ft_ci_eq(ks, kl, "host", 4) || ft_ci_eq(ks, kl, "connection", 10)
-                || ft_ci_eq(ks, kl, "content-length", 14)
-                || ft_ci_eq(ks, kl, "transfer-encoding", 17))
+            if (!kl || ks[0] == ':' || ft_h2_omits_header(ks, kl)) continue;
+            if (ft_ci_eq(ks, kl, "te", 2)) {
+                const char *vs = (v && *v && SvOK(*v)) ? SvPV_const(*v, vl) : (vl = 0, "");
+                if (ft_te_lists_trailers(vs, vl)) {
+                    av_push(h2, newSVpvs("te"));
+                    av_push(h2, newSVpvs("trailers"));
+                }
                 continue;
+            }
             {
                 char *lc = ft_lc_dup(ks, kl);
                 av_push(h2, newSVpvn(lc, kl));

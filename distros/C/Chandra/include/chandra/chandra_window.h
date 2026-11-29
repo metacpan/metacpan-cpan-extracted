@@ -34,6 +34,7 @@ typedef struct {
     int  is_modal;     /* 1 = modal mode active */
     id   nswindow;
     id   wkwebview;
+    struct webview_menubar_host host;   /* its menu bar (webview-cocoa-menu.c) */
 } ChandraChildWin;
 
 static ChandraChildWin _cwin_table[CHANDRA_MAX_CHILD_WINDOWS];
@@ -130,6 +131,9 @@ _cwin_window_will_close(id self, SEL cmd, id notification)
     id win = ((id(*)(id, SEL))objc_msgSend)(
         notification, sel_registerName("object"));
     
+    /* its menu bar goes from NSApp if it showed there */
+    webview_cocoa_window_gone(win);
+
     /* Find and deactivate the window in our table */
     int i;
     for (i = 0; i < CHANDRA_MAX_CHILD_WINDOWS; i++) { /* # uncoverable branch false */
@@ -157,6 +161,11 @@ _cwin_ensure_delegate_class(void)
             cls,
             sel_registerName("windowWillClose:"),
             (IMP)_cwin_window_will_close, "v@:@");
+        /* the key window's menu bar is the application's */
+        class_addMethod(
+            cls,
+            sel_registerName("windowDidBecomeKey:"),
+            (IMP)webview_cocoa_window_became_key, "v@:@");
         objc_registerClassPair(cls);
     }
     _cwin_delegate_class_ready = 1;
@@ -277,6 +286,10 @@ cwin_create(const char *title, int width, int height,
     ((void(*)(id, SEL, id))objc_msgSend)(
         win, sel_registerName("makeKeyAndOrderFront:"), win);
 
+    /* An app of child windows alone gets the default menu bar too: its Edit
+       menu is what gives the webview Cmd+C, Cmd+V and Cmd+A. */
+    (void)webview_cocoa_install_default_menu();
+
     /* Bring the application to the foreground so the window is visible
        without requiring the user to click the dock icon. */
     ((void(*)(id, SEL, int))objc_msgSend)(
@@ -287,7 +300,18 @@ cwin_create(const char *title, int width, int height,
 
     cw->nswindow  = win;
     cw->wkwebview = wv;
+    cw->host.window  = win;
+    cw->host.webview = wv;
+    webview_cocoa_host_register(&cw->host);
     return cw->wid;
+}
+
+/* The window's menu bar host, NULL once the window is gone */
+static struct webview_menubar_host *
+cwin_menubar_host(int wid)
+{
+    ChandraChildWin *cw = _cwin_find(wid);
+    return (cw && cw->host.window) ? &cw->host : NULL;
 }
 
 static void
@@ -295,6 +319,8 @@ cwin_destroy(int wid)
 {
     ChandraChildWin *cw = _cwin_find(wid);
     if (!cw) return;
+    /* its menu bar goes from NSApp if it showed there, and its delegate */
+    webview_cocoa_window_gone(cw->nswindow);
     ((void(*)(id, SEL, id))objc_msgSend)(
         cw->nswindow, sel_registerName("orderOut:"), cw->nswindow);
     ((void(*)(id, SEL))objc_msgSend)(
@@ -502,6 +528,7 @@ typedef struct {
     int   is_modal;
     HWND  hwnd;
     IOleObject *browser;
+    struct webview_menubar_host host;   /* its menu bar (webview-win32-menu.c) */
 } ChandraChildWin;
 
 static ChandraChildWin _cwin_table[CHANDRA_MAX_CHILD_WINDOWS];
@@ -555,6 +582,13 @@ static LRESULT CALLBACK _cwin_wndproc(HWND hwnd, UINT msg,
         }
         return 0;
     }
+    case WM_COMMAND:
+        /* a menu bar item (HIWORD 0) or its accelerator (1) */
+        if (cw && cw->host.menubar_handle && HIWORD(wParam) <= 1 && lParam == 0) {
+            webview_menubar_host_activate(&cw->host, (int)LOWORD(wParam));
+            return 0;
+        }
+        break;
     case WM_CLOSE:
         /* Deactivate in table, just destroy window - don't quit app */
         if (cw) {
@@ -563,9 +597,17 @@ static LRESULT CALLBACK _cwin_wndproc(HWND hwnd, UINT msg,
                 cw->browser->lpVtbl->Close(cw->browser, OLECLOSE_NOSAVE);
                 cw->browser->lpVtbl->Release(cw->browser);
                 cw->browser = NULL;
+                cw->host.browser = NULL;
             }
         }
         DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        /* its menu goes with it, and its accelerators */
+        if (cw) {
+            webview_menubar_win32_window_gone(&cw->host);
+            cw->host.hwnd = NULL;
+        }
         return 0;
     }
     return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -687,6 +729,8 @@ cwin_create(const char *title, int width, int height,
         return -1;
     }
     cw->browser = ole;
+    cw->host.hwnd = cw->hwnd;
+    cw->host.browser = ole;
 
     WebviewSite *site = create_site(NULL, cw->hwnd);
     if (!site) {
@@ -733,11 +777,20 @@ cwin_destroy(int wid)
         cw->browser->lpVtbl->Release(cw->browser);
         cw->browser = NULL;
     }
+    cw->host.browser = NULL;
     if (cw->hwnd) {
         DestroyWindow(cw->hwnd);
         cw->hwnd = NULL;
     }
     cw->active = 0;
+}
+
+/* The window's menu bar host, NULL once the window is gone */
+static struct webview_menubar_host *
+cwin_menubar_host(int wid)
+{
+    ChandraChildWin *cw = _cwin_find(wid);
+    return (cw && cw->host.hwnd && IsWindow(cw->host.hwnd)) ? &cw->host : NULL;
 }
 
 static void
@@ -916,6 +969,7 @@ typedef struct {
     GtkWidget  *window;
     GtkWidget  *webview;
     GtkWidget  *scroller;
+    struct webview_menubar_host host;   /* its menu bar (webview-gtk-menu.c) */
 } ChandraChildWin;
 
 static ChandraChildWin _cwin_table[CHANDRA_MAX_CHILD_WINDOWS];
@@ -999,6 +1053,8 @@ _cwin_gtk_destroy_cb(GtkWidget *widget, gpointer arg)
         cw->window  = NULL;
         cw->webview = NULL;
         cw->scroller = NULL;
+        /* its menu bar went with it */
+        webview_gtk_host_gone(&cw->host);
     }
 }
 
@@ -1038,8 +1094,15 @@ cwin_create(const char *title, int width, int height,
     else
         gtk_window_set_position(GTK_WINDOW(cw->window), GTK_WIN_POS_CENTER);
 
+    /* a box, so a menu bar can go above the web view */
+    cw->host.window = cw->window;
+    cw->host.vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    cw->host.resizable = resizable;
+    cw->host.width = width;
+    cw->host.height = height;
+    gtk_container_add(GTK_CONTAINER(cw->window), cw->host.vbox);
     cw->scroller = gtk_scrolled_window_new(NULL, NULL);
-    gtk_container_add(GTK_CONTAINER(cw->window), cw->scroller);
+    gtk_box_pack_end(GTK_BOX(cw->host.vbox), cw->scroller, TRUE, TRUE, 0);
 
     /* WebKit with user content manager for JS bridge */
     WebKitUserContentManager *ucm = webkit_user_content_manager_new();
@@ -1049,6 +1112,7 @@ cwin_create(const char *title, int width, int height,
                      GINT_TO_POINTER(cw->wid));
 
     cw->webview = webkit_web_view_new_with_user_content_manager(ucm);
+    cw->host.webview = cw->webview;
     gtk_container_add(GTK_CONTAINER(cw->scroller), cw->webview);
 
     /* Inject window.external.invoke bridge */
@@ -1104,6 +1168,15 @@ cwin_destroy(int wid)
     cw->active = 0;
 }
 
+/* The window's menu bar host, NULL once the window is gone */
+static struct webview_menubar_host *
+cwin_menubar_host(int wid)
+{
+    ChandraChildWin *cw = _cwin_find(wid);
+    /* a window found is there: its destroy handler takes it out of the table */
+    return cw ? &cw->host : NULL;
+}
+
 static void
 cwin_set_html(int wid, const char *html)
 {
@@ -1134,7 +1207,10 @@ cwin_set_size(int wid, int w, int h)
 {
     ChandraChildWin *cw = _cwin_find(wid);
     if (!cw || !cw->window) return; /* # uncoverable condition left count:2 */
-    gtk_window_resize(GTK_WINDOW(cw->window), w, h);
+    /* the size is the page's: a menu bar comes on top of it */
+    gtk_window_resize(GTK_WINDOW(cw->window), w, h + webview_gtk_menubar_height(&cw->host));
+    cw->host.width = w;
+    cw->host.height = h;
 }
 
 static void
@@ -1267,6 +1343,7 @@ static void cwin_set_modal(int wid, int parent_wid)     { (void)wid;(void)parent
 static void cwin_end_modal(int wid)                     { (void)wid; }
 static int  cwin_is_modal(int wid)                      { (void)wid; return 0; }
 static int  cwin_exists(int wid)                        { (void)wid; return 0; }
+static struct webview_menubar_host *cwin_menubar_host(int wid) { (void)wid; return NULL; }
 
 #endif  /* platform selection */
 #endif  /* CHANDRA_WINDOW_IMPLEMENTATION */

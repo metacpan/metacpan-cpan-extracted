@@ -9,10 +9,29 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-our @EXPORT = qw(hit run_login client_origin idp_origin);
+our @EXPORT = qw(hit run_login client_origin idp_origin login_log);
 
 sub client_origin { 'http://app.local' }
 sub idp_origin    { $MockIdP::ISSUER }
+
+# The plugin logs why a login failed, and tells the browser nothing. hit()
+# keeps those lines off the terminal, and login_log() hands over the ones
+# since it was last called - the reason alone, without the plugin's name and
+# the "at FILE line N." perl adds - so a test can say what each failure was
+# logged as. A line no test asked for is printed when the test ends.
+my @login_log;
+sub login_log { return splice @login_log }
+sub _keep_login_log {
+    my ($line) = @_;
+    return warn $line
+        unless $line =~ /\APunk::Plugin::OAuth2: (.*?)(?: at .+ line \d+\.)?\s*\z/s;
+    push @login_log, $1;
+    return;
+}
+END {
+    warn "Punk::Plugin::OAuth2: $_ (logged, and no test looked at it)\n"
+        for @login_log;
+}
 
 # hit($app, $method, $path_query, %opts): one PSGI request. %opts:
 # cookies => \%jar (updated from Set-Cookie), headers, body, type.
@@ -44,6 +63,8 @@ sub hit {
         (my $key = uc $h) =~ tr/-/_/;
         $env{"HTTP_$key"} = $opts{headers}{$h};
     }
+    # a test that catches warnings itself keeps all of them
+    local $SIG{__WARN__} = \&_keep_login_log unless ref $SIG{__WARN__};
     my $res = $app->(\%env);
     my ($status, $harr, $barr) = @$res;
     my (%headers, @set);

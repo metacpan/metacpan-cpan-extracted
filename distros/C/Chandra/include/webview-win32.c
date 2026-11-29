@@ -16,6 +16,10 @@
 /* Include Edge/WebView2 backend for runtime detection */
 #include "webview-edge.c"
 
+/* The menu bars (webview-win32-menu.c, included after this file) */
+static int webview_menubar_win32_translate(MSG *msg);
+static void webview_menubar_win32_window_gone(struct webview_menubar_host *h);
+
 /* ---- OLE / IWebBrowser2 helpers ---- */
 
 /* CLSID_WebBrowser and IID_IWebBrowser2 */
@@ -366,21 +370,29 @@ static LRESULT CALLBACK webview_wndproc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
     }
     return 0;
   }
-  case WM_APP: {
-    webview_dispatch_fn fn = (webview_dispatch_fn)wParam;
-    void *arg = (void *)lParam;
-    if (fn && w) {
-      fn(w, arg);
-    }
+  case WM_APP:
+    /* a webview_dispatch call, by id: one cancelled since is not found */
+    webview_dispatch_run((uintptr_t)lParam);
     return 0;
-  }
+  case WM_COMMAND:
+    /* a menu bar item (HIWORD 0) or its accelerator (1); controls have lParam */
+    if (w && w->priv.host.menubar_handle && HIWORD(wParam) <= 1 && lParam == 0) {
+      webview_menubar_host_activate(&w->priv.host, (int)LOWORD(wParam));
+      return 0;
+    }
+    break;
   case WM_CLOSE:
     if (w) {
       DestroyWindow(hwnd);
     }
     return 0;
   case WM_DESTROY:
-    PostQuitMessage(0);
+    /* a window that webview_forget let go of ends no loop */
+    if (w) {
+      /* DestroyWindow destroys the window's menu with it */
+      webview_menubar_win32_window_gone(&w->priv.host);
+      PostQuitMessage(0);
+    }
     return 0;
   }
   return DefWindowProc(hwnd, msg, wParam, lParam);
@@ -442,6 +454,11 @@ WEBVIEW_API int webview_init(struct webview *w) {
   w->priv.is_fullscreen = FALSE;
   w->priv.webview2 = NULL;
   w->priv.browser = NULL;
+  w->priv.host.hwnd = w->priv.hwnd;
+  w->priv.host.view = w;
+  w->priv.host.main = w;
+  /* live before WebView2 starts: its completion handlers ask */
+  webview_live_add(w);
 
   /* Try WebView2 first (modern Edge/Chromium) */
   if (webview2_available()) {
@@ -497,12 +514,25 @@ WEBVIEW_API int webview_init(struct webview *w) {
   return 0;
 }
 
+/* The menu bars' accelerators (webview-win32-menu.c), for a key pressed in a
+ * window with a bar, the main window's or a child window's, or in a child of
+ * it (the MSHTML browser's window): TranslateAccelerator sends the window
+ * WM_COMMAND. WebView2 takes its keys in another process, and reports them
+ * through AcceleratorKeyPressed instead (webview-edge.c). */
+static int webview_win32_translate_accel(struct webview *w, MSG *msg) {
+  (void)w;
+  return webview_menubar_win32_translate(msg);
+}
+
 WEBVIEW_API int webview_loop(struct webview *w, int blocking) {
   MSG msg;
+  webview_dispatch_open(w);
   if (blocking) {
     if (GetMessage(&msg, NULL, 0, 0) > 0) {
-      TranslateMessage(&msg);
-      DispatchMessage(&msg);
+      if (!webview_win32_translate_accel(w, &msg)) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+      }
       return 0;
     }
     return -1;
@@ -511,8 +541,10 @@ WEBVIEW_API int webview_loop(struct webview *w, int blocking) {
       if (msg.message == WM_QUIT) {
         return -1;
       }
-      TranslateMessage(&msg);
-      DispatchMessage(&msg);
+      if (!webview_win32_translate_accel(w, &msg)) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+      }
     }
     return 0;
   }
@@ -687,10 +719,63 @@ WEBVIEW_API void webview_dialog(struct webview *w,
   }
 }
 
-WEBVIEW_API void webview_dispatch(struct webview *w, webview_dispatch_fn fn,
-                                  void *arg) {
-  PostMessage(w->priv.hwnd, WM_APP, (WPARAM)fn, (LPARAM)arg);
-  /* Handle WM_APP in the message loop or wndproc */
+/* ---- webview_dispatch (webview.h keeps the calls; the loop gets ids) ----
+ * The ids go to a message-only window of their own, so a call reaches
+ * whichever window's loop turns, and outlives the window it was made for. */
+
+static LRESULT CALLBACK webview_dispatch_wndproc(HWND hwnd, UINT msg, WPARAM wParam,
+                                                 LPARAM lParam) {
+  if (msg == WM_APP) {
+    webview_dispatch_run((uintptr_t)lParam);
+    return 0;
+  }
+  return DefWindowProc(hwnd, msg, wParam, lParam);
+}
+
+static HWND webview_dispatch_hwnd(void) {
+  static HWND hwnd = NULL;
+  if (!hwnd) {
+    WNDCLASSEXA wc;
+    ZeroMemory(&wc, sizeof(wc));
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = webview_dispatch_wndproc;
+    wc.hInstance = GetModuleHandle(NULL);
+    wc.lpszClassName = "Chandra_Dispatch";
+    RegisterClassExA(&wc);
+    hwnd = CreateWindowExA(0, "Chandra_Dispatch", "", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                           NULL, wc.hInstance, NULL);
+  }
+  return hwnd;
+}
+
+static int webview_dispatch_ready(struct webview *w) {
+  return w->priv.hwnd != NULL;
+}
+
+static void webview_dispatch_post(uintptr_t id) {
+  PostMessage(webview_dispatch_hwnd(), WM_APP, 0, (LPARAM)id);
+}
+
+/* ---- webview_forget ---- */
+
+static void webview_forget_native(struct webview *w) {
+  HWND hwnd = w->priv.hwnd;
+  if (hwnd && IsWindow(hwnd)) {
+    /* the window procedure finds no webview from here on, and ends no loop */
+    SetWindowLongPtr(hwnd, GWLP_USERDATA, 0);
+  }
+  webview_menubar_win32_window_gone(&w->priv.host);
+  if (w->priv.webview2) {
+    webview2_cleanup(w);
+  }
+  if (w->priv.browser) {
+    w->priv.browser->lpVtbl->Close(w->priv.browser, OLECLOSE_NOSAVE);
+    w->priv.browser->lpVtbl->Release(w->priv.browser);
+    w->priv.browser = NULL;
+  }
+  if (hwnd && IsWindow(hwnd)) DestroyWindow(hwnd);
+  memset(&w->priv.host, 0, sizeof(w->priv.host));
+  w->priv.hwnd = NULL;
 }
 
 WEBVIEW_API void webview_terminate(struct webview *w) {

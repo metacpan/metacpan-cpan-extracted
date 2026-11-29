@@ -549,7 +549,8 @@ CODE:
         cwin_end_modal(wid);
     }
     
-    /* Unregister and destroy */
+    /* Unregister and destroy; its menu bar first */
+    chandra_window_menubar_free(aTHX_ hv);
     UNREGISTER_WINDOW(wid);
     cwin_destroy(wid);
     
@@ -1060,6 +1061,9 @@ CODE:
     # uncoverable condition right count:2
     wid = (svp && SvIOK(*svp)) ? SvIV(*svp) : -1;
     
+    /* its menu bar: the native one, if the window is still there, and its state */
+    chandra_window_menubar_free(aTHX_ hv);
+
     if (wid >= 0 && GET_WINDOW(wid)) {
         /* End modal if active */
         svp = hv_fetch(hv, "modal", 5, 0);

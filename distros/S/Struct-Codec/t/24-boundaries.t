@@ -7,14 +7,9 @@ use Config;
 use Scalar::Util qw(refaddr blessed);
 use Struct::Codec qw(struct_encode struct_decode);
 
-# EDGES.
-#
-# The encoder writes the first 512 bytes on the stack and moves to an SV when
-# it outgrows them; the depth limit is 4096; a varint is at most ten bytes; a
-# short string is at most 31. Every one of those is a place where an
-# off-by-one hides, so each is crossed here one byte at a time, and the odd
-# values perl can hold - sparse arrays, restricted hashes, overloaded objects,
-# magical variables - go through too.
+# EDGES: each limit crossed a byte at a time (the 512-byte stack buffer, depth
+# 4096, ten-byte varints, 31-byte short strings), and the odd values perl can
+# hold - sparse arrays, restricted hashes, overloading, magic.
 
 sub rt { struct_decode(struct_encode($_[0])) }
 

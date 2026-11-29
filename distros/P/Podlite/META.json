@@ -44,7 +44,7 @@
    "provides" : {
       "Podlite" : {
          "file" : "lib/Podlite.pm",
-         "version" : "2.00"
+         "version" : "3.00"
       }
    },
    "release_status" : "stable",
@@ -61,6 +61,6 @@
          "web" : "https://github.com/zag/p5-Podlite"
       }
    },
-   "version" : "2.00",
+   "version" : "3.00",
    "x_serialization_backend" : "JSON::PP version 4.06"
 }

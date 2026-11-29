@@ -1,5 +1,11 @@
 Revision history for Fetch
 
+0.30    2026-11-28
+        - $res->trailers holds the trailer section of a chunked HTTP/1.1 body, and the body now ends at the blank line after that section, so a reused connection no longer reads the previous response's tail.
+        - An HTTP/2 stream the server resets fails the request instead of resolving to a status 0 or a truncated body.
+        - Over HTTP/2 the request leaves out Keep-Alive, Proxy-Connection, Upgrade and any TE but "trailers", each of which made a server reset the stream.
+        - POD for $res->trailers.
+
 0.29    2026-10-05
         - A oneshot timer the backend delivers before its deadline is
           re-armed for the remainder instead of fired: NetBSD's kqueue

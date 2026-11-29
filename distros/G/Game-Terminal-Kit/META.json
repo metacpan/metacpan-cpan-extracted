@@ -36,7 +36,7 @@
          },
          "requires" : {
             "Object::Proto::Sugar" : "0.05",
-            "State::Store" : "0.01",
+            "State::Store" : "0.02",
             "perl" : "5.014"
          }
       },
@@ -47,6 +47,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "0.05",
+   "version" : "0.06",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

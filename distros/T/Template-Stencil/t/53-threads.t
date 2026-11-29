@@ -47,4 +47,41 @@ SKIP: {
     pass('clone + join with no use does not crash');
 }
 
+# A switch in a forked child and in a thread: compiled regexes live in the
+# program's own memory (no perl regex objects), so a child inheriting the
+# warm engine and a thread rebuilding its own both run them; a data pattern
+# is compiled per evaluation and a predicate is a perl call in the thread.
+my $switch_tmpl = '{% for i in l %}{% switch i %}{% case /^\d+$/ %}n{% case =~ p %}p'
+       . '{% case \&short %}s{% case [1 .. 9] %}r{% default %}.{% end %}{% end %}';
+my %switch_data = (l => [ '12', 'xyz', 'ab', 'abcdef' ], p => qr/^x/);
+my $want = 'nps.';
+SKIP: {
+    skip 'no real fork on this platform', 2 if $^O eq 'MSWin32';
+    my $s = Template::Stencil->new(filters => { short => sub { length $_[0] < 3 } });
+    is($s->render($switch_tmpl, \%switch_data), $want, 'switch in the parent');
+    my $pid = open my $rd, '-|';
+    die "fork: $!" unless defined $pid;
+    if (!$pid) {
+        print $s->render($switch_tmpl, \%switch_data);
+        exit 0;
+    }
+    my $got = do { local $/; <$rd> };
+    close $rd;
+    is($got, $want, 'switch in a forked child, on the inherited engine');
+}
+SKIP: {
+    skip 'no ithreads in this perl', 2
+        unless $Config{useithreads} && eval { require threads; 1 };
+    my $s = Template::Stencil->new(filters => { short => sub { length $_[0] < 3 } });
+    is($s->render($switch_tmpl, \%switch_data), $want, 'switch before the thread');
+    my @res = map { $_->join } map {
+        threads->create(sub {
+            my $out = eval { join '', map { $s->render($switch_tmpl, \%switch_data) } 1 .. 50 };
+            return $@ ? "ERR:$@" : $out;
+        })
+    } 1 .. 4;
+    is_deeply(\@res, [ ($want x 50) x 4 ],
+              'switch in four threads at once, each on its own rebuilt engine');
+}
+
 done_testing;

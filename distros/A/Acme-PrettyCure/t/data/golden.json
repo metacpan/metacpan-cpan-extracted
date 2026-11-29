@@ -1,0 +1,1378 @@
+{
+   "all_series" : [
+      "AllStar",
+      "AllStarDX1",
+      "AllStarDX2",
+      "AllStarDX3",
+      "AllStarNewStage",
+      "AllStarNewStage2",
+      "DokiDoki",
+      "First",
+      "Five",
+      "FiveGoGo",
+      "Fresh",
+      "HeartCatch",
+      "MaxHeart",
+      "Smile",
+      "SplashStar",
+      "Suite"
+   ],
+   "allstar" : {
+      "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n\u001b[38;5;213m輝く命、シャイニールミナス!\n\u001b[0m\u001b[38;5;213m光の心と光の意思\n\u001b[0m\u001b[38;5;213m全てをひとつにするために\n\u001b[0m\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m\n\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m\n\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m\u001b[38;5;220mはじけるレモンの香り、キュアレモネード!\n\u001b[0m\u001b[38;5;34mやすらぎの緑の大地、キュアミント!\n\u001b[0m\u001b[38;5;20m知性の青き泉、キュアアクア!\n\u001b[0m\u001b[38;5;199m希望の力と、未来の光\n\u001b[0m\u001b[38;5;199m華麗に羽ばたく五つの心!\n\u001b[0m\u001b[38;5;199mYes! プリキュア5!\n\u001b[0m\u001b[38;5;93m青いバラは秘密の印、ミルキィローズ!\n\u001b[0m\u001b[38;5;198mチェインジ・プリキュア! ビートアップ!!!!\n\u001b[0m\u001b[38;5;198mピンクのハートは愛ある印\n\u001b[0m\u001b[38;5;198mもぎたてフレッシュ、キュアピーチ!\n\u001b[0m\u001b[38;5;63mブルーのハートは希望の印\n\u001b[0m\u001b[38;5;63mつみたてフレッシュ、キュアベリー!\n\u001b[0m\u001b[38;5;214mイエローハートは祈りの印\n\u001b[0m\u001b[38;5;214mとれたてフレッシュ、キュアパイン!\n\u001b[0m\u001b[38;5;196m真っ赤なハートは幸せの証\n\u001b[0m\u001b[38;5;196mうれたてフレッシュ、キュアパッション!\n\u001b[0m\u001b[38;5;198mフレッシュプリキュア!!!!\n\u001b[0m\u001b[38;5;207mプリキュア・オープンマイハート!!!!\n\u001b[0m\u001b[38;5;207m大地に咲く一輪の花、キュアブロッサム!\n\u001b[0m\u001b[38;5;33m海風に揺れる一輪の花、キュアマリン!\n\u001b[0m\u001b[38;5;227m陽の光浴びる一輪の花、キュアサンシャイン!\n\u001b[0m\u001b[38;5;141m月光に冴える一輪の花、キュアムーンライト!\n\u001b[0m\u001b[38;5;207mハートキャッチプリキュア!!!!\n\u001b[0m\u001b[38;5;199m絶対に許さない!!!!\n\u001b[0m\u001b[38;5;199m爪弾くは荒ぶる調べ! キュアメロディ!\n\u001b[0m\u001b[38;5;225m爪弾くはたおやかな調べ! キュアリズム!\n\u001b[0m\u001b[38;5;111m爪弾くは魂の調べ! キュアビート!\n\u001b[0m\u001b[38;5;228m爪弾くは女神の調べ! キュアミューズ!\n\u001b[0m\u001b[38;5;199m届け、みんなの組曲!\n\u001b[0m\u001b[38;5;199mスイートプリキュア!!!!\n\u001b[0m\u001b[38;5;200mキラキラ輝く未来の光! キュアハッピー!\n\u001b[0m\u001b[38;5;202m太陽サンサン熱血パワー! キュアサニー!\n\u001b[0m\u001b[38;5;226mピカピカぴかりんじゃんけんぽん♪ キュアピース!\n\u001b[0m\u001b[38;5;34m勇気リンリン直球勝負! キュアマーチ!\n\u001b[0m\u001b[38;5;27mしんしんと降りつもる清き心! キュアビューティ!\n\u001b[0m\u001b[38;5;200m五つの心が導く未来!\n\u001b[0m\u001b[38;5;200m輝け! スマイルプリキュア!\n\u001b[0m\u001b[38;5;219mプリキュア!!!!! ラブリンク!!!!! L・O・V・E!!!!!\n\u001b[0m\u001b[38;5;219mみなぎる愛!キュアハート!\n\u001b[0m\u001b[38;5;69m英知の光!キュアダイヤモンド!\n\u001b[0m\u001b[38;5;214mひだまりポカポカ♪キュアロゼッタ!\n\u001b[0m\u001b[38;5;183m勇気の刃!キュアソード!\n\u001b[0m\u001b[38;5;196m愛の切り札!キュアエース!\n\u001b[0m\u001b[38;5;219m響け、愛の鼓動!!!!! ドキドキ!プリキュア!!!!!\n\u001b[0m"
+   },
+   "alone" : {
+      "CureAce" : {
+         "name" : "キュアエース",
+         "output" : "\u001b[38;5;196mプリキュア! ラブリンク! L・O・V・E!\n\u001b[0m\u001b[38;5;196m愛の切り札!キュアエース!\n\u001b[0m\u001b[38;5;196m美しさは正義の証、ウインク1つで、あなたのハートを射抜いてさしあげますわ!\n\u001b[0m"
+      },
+      "CureAqua" : {
+         "name" : "キュアアクア",
+         "output" : "\u001b[38;5;20m知性の青き泉、キュアアクア!\n\u001b[0m"
+      },
+      "CureBeat" : {
+         "name" : "キュアビート",
+         "output" : "\u001b[38;5;111m爪弾くは魂の調べ! キュアビート!\n\u001b[0m\u001b[38;5;111m届け、の組曲!\n\u001b[0m\u001b[38;5;111mスイートプリキュア!\n\u001b[0m"
+      },
+      "CureBeauty" : {
+         "name" : "キュアビューティ",
+         "output" : "\u001b[38;5;27mしんしんと降りつもる清き心! キュアビューティ!\n\u001b[0m"
+      },
+      "CureBerry" : {
+         "name" : "キュアベリー",
+         "output" : "\u001b[38;5;63mチェインジ・プリキュア! ビートアップ!\n\u001b[0m\u001b[38;5;63mブルーのハートは希望の印\n\u001b[0m\u001b[38;5;63mつみたてフレッシュ、キュアベリー!\n\u001b[0m\u001b[38;5;63mフレッシュプリキュア!\n\u001b[0m"
+      },
+      "CureBlack" : {
+         "error" : "die: ほのかがいないと変身できないメポ!",
+         "name" : "美墨なぎさ",
+         "output" : ""
+      },
+      "CureBlackMH" : {
+         "error" : "die: ほのかがいないと変身できないメポ!",
+         "name" : "美墨なぎさ",
+         "output" : ""
+      },
+      "CureBloom" : {
+         "error" : "die: 舞がいないと変身できないラピ!",
+         "name" : "日向咲",
+         "output" : ""
+      },
+      "CureBlossom" : {
+         "name" : "キュアブロッサム",
+         "output" : "\u001b[38;5;207mプリキュア・オープンマイハート!\n\u001b[0m\u001b[38;5;207m大地に咲く一輪の花、キュアブロッサム!\n\u001b[0m\u001b[38;5;207mハートキャッチプリキュア!\n\u001b[0m"
+      },
+      "CureBright" : {
+         "error" : "die: 舞がいないと変身できないラピ!",
+         "name" : "日向咲",
+         "output" : ""
+      },
+      "CureDiamond" : {
+         "name" : "キュアダイヤモンド",
+         "output" : "\u001b[38;5;69mプリキュア! ラブリンク! L・O・V・E!\n\u001b[0m\u001b[38;5;69m英知の光!キュアダイヤモンド!\n\u001b[0m\u001b[38;5;69mこのキュアダイヤモンドがあなたの頭を冷やしてあげる!\n\u001b[0m"
+      },
+      "CureDream" : {
+         "name" : "キュアドリーム",
+         "output" : "\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m"
+      },
+      "CureEcho" : {
+         "name" : "キュアエコー",
+         "output" : "想いよ届け! キュアエコー!\n"
+      },
+      "CureEgret" : {
+         "error" : "die: 咲がいないと変身できないチョピ!",
+         "name" : "美翔舞",
+         "output" : ""
+      },
+      "CureHappy" : {
+         "name" : "キュアハッピー",
+         "output" : "\u001b[38;5;200mキラキラ輝く未来の光! キュアハッピー!\n\u001b[0m"
+      },
+      "CureHeart" : {
+         "name" : "キュアハート",
+         "output" : "\u001b[38;5;219mプリキュア! ラブリンク! L・O・V・E!\n\u001b[0m\u001b[38;5;219mみなぎる愛!キュアハート!\n\u001b[0m\u001b[38;5;219m愛を失くした悲しい{user}さん、このキュアハートがあなたのドキドキ取り戻してみせる!\n\u001b[0m"
+      },
+      "CureLemonade" : {
+         "name" : "キュアレモネード",
+         "output" : "\u001b[38;5;220mはじけるレモンの香り、キュアレモネード!\n\u001b[0m"
+      },
+      "CureMarch" : {
+         "name" : "キュアマーチ",
+         "output" : "\u001b[38;5;34m勇気リンリン直球勝負! キュアマーチ!\n\u001b[0m"
+      },
+      "CureMarine" : {
+         "name" : "キュアマリン",
+         "output" : "\u001b[38;5;33mプリキュア・オープンマイハート!\n\u001b[0m\u001b[38;5;33m海風に揺れる一輪の花、キュアマリン!\n\u001b[0m\u001b[38;5;33mハートキャッチプリキュア!\n\u001b[0m"
+      },
+      "CureMelody" : {
+         "error" : "die: 奏がいないと変身できないニャ!",
+         "name" : "北条響",
+         "output" : ""
+      },
+      "CureMint" : {
+         "name" : "キュアミント",
+         "output" : "\u001b[38;5;34mやすらぎの緑の大地、キュアミント!\n\u001b[0m"
+      },
+      "CureMoonlight" : {
+         "name" : "キュアムーンライト",
+         "output" : "\u001b[38;5;141mプリキュア・オープンマイハート!\n\u001b[0m\u001b[38;5;141m月光に冴える一輪の花、キュアムーンライト!\n\u001b[0m\u001b[38;5;141mハートキャッチプリキュア!\n\u001b[0m"
+      },
+      "CureMuse" : {
+         "name" : "キュアミューズ",
+         "output" : "\u001b[38;5;228m爪弾くは女神の調べ! キュアミューズ!\n\u001b[0m\u001b[38;5;228m届け、の組曲!\n\u001b[0m\u001b[38;5;228mスイートプリキュア!\n\u001b[0m"
+      },
+      "CurePassion" : {
+         "name" : "キュアパッション",
+         "output" : "\u001b[38;5;196mチェインジ・プリキュア! ビートアップ!\n\u001b[0m\u001b[38;5;196m真っ赤なハートは幸せの証\n\u001b[0m\u001b[38;5;196mうれたてフレッシュ、キュアパッション!\n\u001b[0m\u001b[38;5;196mフレッシュプリキュア!\n\u001b[0m"
+      },
+      "CurePeace" : {
+         "name" : "キュアピース",
+         "output" : "\u001b[38;5;226mピカピカぴかりんじゃんけんぽん♪ キュアピース!\n\u001b[0m"
+      },
+      "CurePeach" : {
+         "name" : "キュアピーチ",
+         "output" : "\u001b[38;5;198mチェインジ・プリキュア! ビートアップ!\n\u001b[0m\u001b[38;5;198mピンクのハートは愛ある印\n\u001b[0m\u001b[38;5;198mもぎたてフレッシュ、キュアピーチ!\n\u001b[0m\u001b[38;5;198mフレッシュプリキュア!\n\u001b[0m"
+      },
+      "CurePine" : {
+         "name" : "キュアパイン",
+         "output" : "\u001b[38;5;214mチェインジ・プリキュア! ビートアップ!\n\u001b[0m\u001b[38;5;214mイエローハートは祈りの印\n\u001b[0m\u001b[38;5;214mとれたてフレッシュ、キュアパイン!\n\u001b[0m\u001b[38;5;214mフレッシュプリキュア!\n\u001b[0m"
+      },
+      "CureRhythm" : {
+         "error" : "die: 響がいないと変身できないニャ!",
+         "name" : "南野奏",
+         "output" : ""
+      },
+      "CureRosetta" : {
+         "name" : "キュアロゼッタ",
+         "output" : "\u001b[38;5;214mプリキュア! ラブリンク! L・O・V・E!\n\u001b[0m\u001b[38;5;214mひだまりポカポカ♪キュアロゼッタ!\n\u001b[0m\u001b[38;5;214m世界を制するのは愛だけです。さあ、あなたも私と愛を育んでくださいな\n\u001b[0m"
+      },
+      "CureRouge" : {
+         "name" : "キュアルージュ",
+         "output" : "\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m"
+      },
+      "CureSunny" : {
+         "name" : "キュアサニー",
+         "output" : "\u001b[38;5;202m太陽サンサン熱血パワー! キュアサニー!\n\u001b[0m"
+      },
+      "CureSunshine" : {
+         "name" : "キュアサンシャイン",
+         "output" : "\u001b[38;5;227mプリキュア・オープンマイハート!\n\u001b[0m\u001b[38;5;227m陽の光浴びる一輪の花、キュアサンシャイン!\n\u001b[0m\u001b[38;5;227mハートキャッチプリキュア!\n\u001b[0m"
+      },
+      "CureSword" : {
+         "name" : "キュアソード",
+         "output" : "\u001b[38;5;183mプリキュア! ラブリンク! L・O・V・E!\n\u001b[0m\u001b[38;5;183m勇気の刃!キュアソード!\n\u001b[0m\u001b[38;5;183mこのキュアソードが、愛の剣であなたの野望を断ち切ってみせる!\n\u001b[0m"
+      },
+      "CureWhite" : {
+         "error" : "die: なぎさがいないと変身できないミポ!",
+         "name" : "雪城ほのか",
+         "output" : ""
+      },
+      "CureWhiteMH" : {
+         "error" : "die: なぎさがいないと変身できないミポ!",
+         "name" : "雪城ほのか",
+         "output" : ""
+      },
+      "CureWindy" : {
+         "error" : "die: 咲がいないと変身できないチョピ!",
+         "name" : "美翔舞",
+         "output" : ""
+      },
+      "MilkyRose" : {
+         "name" : "ミルキィーローズ",
+         "output" : "\u001b[38;5;93m青いバラは秘密の印、ミルキィローズ!\n\u001b[0m"
+      },
+      "ShinyLuminous" : {
+         "name" : "シャイニー・ルミナス",
+         "output" : "\u001b[38;5;213m輝く命、シャイニールミナス!\n\u001b[0m\u001b[38;5;213m光の心と光の意思\n\u001b[0m\u001b[38;5;213m全てをひとつにするために\n\u001b[0m"
+      }
+   },
+   "girl" : {
+      "CureAce" : {
+         "age" : 10,
+         "challenge" : [
+            "愛の切り札!キュアエース!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureAce",
+         "color" : 196,
+         "human_name" : "円亜久里",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/character/img/cure/image_cure05.png",
+         "is_precure" : 0,
+         "message" : "美しさは正義の証、ウインク1つで、あなたのハートを射抜いてさしあげますわ!",
+         "name" : "円亜久里",
+         "precure_name" : "キュアエース"
+      },
+      "CureAqua" : {
+         "age" : 15,
+         "challenge" : [
+            "知性の青き泉、キュアアクア!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureAqua",
+         "color" : 20,
+         "human_name" : "水無月かれん",
+         "image_url" : "http://www.toei-anim.co.jp/tv/yes_precure5/character/img/body_aqua.jpg",
+         "is_precure" : 0,
+         "name" : "水無月かれん",
+         "precure_name" : "キュアアクア"
+      },
+      "CureBeat" : {
+         "challenge" : [
+            "爪弾くは魂の調べ! キュアビート!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBeat",
+         "color" : 111,
+         "fairy_name" : "セイレーン",
+         "human_name" : "黒川エレン",
+         "image_url" : "http://www.toei-anim.co.jp/tv/suite_precure/character/18_01/01.jpg",
+         "is_precure" : 0,
+         "name" : "黒川エレン",
+         "precure_name" : "キュアビート"
+      },
+      "CureBeauty" : {
+         "age" : 14,
+         "challenge" : [
+            "しんしんと降りつもる清き心! キュアビューティ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBeauty",
+         "color" : 27,
+         "human_name" : "青木れいか",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/images/character/c5_1.jpg",
+         "is_precure" : 0,
+         "name" : "青木れいか",
+         "precure_name" : "キュアビューティ"
+      },
+      "CureBerry" : {
+         "age" : 14,
+         "challenge" : [
+            "ブルーのハートは希望の印",
+            "つみたてフレッシュ、キュアベリー!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBerry",
+         "color" : 63,
+         "human_name" : "蒼乃美希",
+         "image_url" : "http://www.toei-anim.co.jp/tv/fresh_precure/character/img/main/curepeach_l.jpg",
+         "is_precure" : 0,
+         "name" : "蒼乃美希",
+         "precure_name" : "キュアベリー"
+      },
+      "CureBlack" : {
+         "age" : 14,
+         "birthday" : "1990-10-10",
+         "blood_type" : "O",
+         "challenge" : [
+            "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m",
+            "\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBlack",
+         "human_name" : "美墨なぎさ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/f_precure/i-images/cha_cureblack.gif",
+         "is_precure" : 0,
+         "name" : "美墨なぎさ",
+         "precure_name" : "キュアブラック"
+      },
+      "CureBlackMH" : {
+         "age" : 15,
+         "birthday" : "1990-10-10",
+         "blood_type" : "O",
+         "challenge" : [
+            "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m",
+            "\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBlackMH",
+         "human_name" : "美墨なぎさ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_MH/image/nagisa/p01.gif",
+         "is_precure" : 0,
+         "name" : "美墨なぎさ",
+         "precure_name" : "キュアブラック"
+      },
+      "CureBloom" : {
+         "age" : 14,
+         "birthday" : "1992-08-07",
+         "blood_type" : "O",
+         "challenge" : [
+            "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m",
+            "\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m",
+            "\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBloom",
+         "human_name" : "日向咲",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_SS/character/chara_saki01.gif",
+         "is_precure" : 0,
+         "name" : "日向咲",
+         "precure_name" : "キュアブルーム"
+      },
+      "CureBlossom" : {
+         "age" : 14,
+         "challenge" : [
+            "大地に咲く一輪の花、キュアブロッサム!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBlossom",
+         "color" : 207,
+         "human_name" : "花咲つぼみ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara01.jpg",
+         "is_precure" : 0,
+         "name" : "花咲つぼみ",
+         "precure_name" : "キュアブロッサム"
+      },
+      "CureBright" : {
+         "age" : 14,
+         "birthday" : "1992-08-07",
+         "blood_type" : "O",
+         "challenge" : [
+            "\u001b[38;5;227m天空に満ちる月、キュアブライト!\u001b[0m",
+            "\u001b[38;5;195m大地に薫る風、キュアウィンディ!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;195m聖なる泉を汚す者よ!\u001b[0m",
+            "\u001b[38;5;227mアコギな真似はおやめなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureBright",
+         "human_name" : "日向咲",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_SS/character/chara_saki01.gif",
+         "is_precure" : 0,
+         "name" : "日向咲",
+         "precure_name" : "キュアブライト"
+      },
+      "CureDiamond" : {
+         "age" : 14,
+         "challenge" : [
+            "英知の光!キュアダイヤモンド!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureDiamond",
+         "color" : 69,
+         "human_name" : "菱川六花",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/character/img/cure/image_cure02.png",
+         "is_precure" : 0,
+         "message" : "このキュアダイヤモンドがあなたの頭を冷やしてあげる!",
+         "name" : "菱川六花",
+         "precure_name" : "キュアダイヤモンド"
+      },
+      "CureDream" : {
+         "age" : 14,
+         "challenge" : [
+            "大いなる希望の力、キュアドリーム!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureDream",
+         "color" : 199,
+         "human_name" : "夢原のぞみ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/yes_precure5/character/img/body_dream.jpg",
+         "is_precure" : 0,
+         "name" : "夢原のぞみ",
+         "precure_name" : "キュアドリーム"
+      },
+      "CureEcho" : {
+         "challenge" : [
+            "想いよ届け! キュアエコー!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureEcho",
+         "human_name" : "坂上あゆみ",
+         "image_url" : "",
+         "is_precure" : 0,
+         "name" : "坂上あゆみ",
+         "precure_name" : "キュアエコー"
+      },
+      "CureEgret" : {
+         "age" : 14,
+         "birthday" : "1992-11-20",
+         "blood_type" : "AB",
+         "challenge" : [
+            "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m",
+            "\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m",
+            "\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureEgret",
+         "human_name" : "美翔舞",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_SS/character/chara_mai01.gif",
+         "is_precure" : 0,
+         "name" : "美翔舞",
+         "precure_name" : "キュアイーグレット"
+      },
+      "CureFlower" : {
+         "age" : 67,
+         "challenge" : [
+            "聖なる光に輝く一輪の花、キュアフラワー！"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureFlower",
+         "human_name" : "花咲薫子",
+         "image_url" : "",
+         "is_precure" : 0,
+         "name" : "花咲薫子",
+         "precure_name" : "キュアフラワー"
+      },
+      "CureHappy" : {
+         "age" : 14,
+         "challenge" : [
+            "キラキラ輝く未来の光! キュアハッピー!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureHappy",
+         "color" : 200,
+         "human_name" : "星空みゆき",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/images/character/c1_1.jpg",
+         "is_precure" : 0,
+         "name" : "星空みゆき",
+         "precure_name" : "キュアハッピー"
+      },
+      "CureHeart" : {
+         "age" : 14,
+         "challenge" : [
+            "みなぎる愛!キュアハート!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureHeart",
+         "color" : 219,
+         "human_name" : "相田マナ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/character/img/cure/image_cure01.png",
+         "is_precure" : 0,
+         "message" : "愛を失くした悲しい%sさん、このキュアハートがあなたのドキドキ取り戻してみせる!",
+         "name" : "相田マナ",
+         "precure_name" : "キュアハート"
+      },
+      "CureLemonade" : {
+         "age" : 13,
+         "challenge" : [
+            "はじけるレモンの香り、キュアレモネード!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureLemonade",
+         "color" : 220,
+         "human_name" : "春日野うらら",
+         "image_url" : "http://www.toei-anim.co.jp/tv/yes_precure5/character/img/body_lemonade.jpg",
+         "is_precure" : 0,
+         "name" : "春日野うらら",
+         "precure_name" : "キュアレモネード"
+      },
+      "CureMarch" : {
+         "age" : 14,
+         "challenge" : [
+            "勇気リンリン直球勝負! キュアマーチ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMarch",
+         "color" : 34,
+         "human_name" : "緑川なお",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/images/character/c4_1.jpg",
+         "is_precure" : 0,
+         "name" : "緑川なお",
+         "precure_name" : "キュアマーチ"
+      },
+      "CureMarine" : {
+         "age" : 14,
+         "challenge" : [
+            "海風に揺れる一輪の花、キュアマリン!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMarine",
+         "color" : 33,
+         "human_name" : "来海えりか",
+         "image_url" : "http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara02.jpg",
+         "is_precure" : 0,
+         "name" : "来海えりか",
+         "precure_name" : "キュアマリン"
+      },
+      "CureMelody" : {
+         "age" : 14,
+         "challenge" : [
+            "爪弾くは荒ぶる調べ! キュアメロディ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMelody",
+         "color" : 199,
+         "human_name" : "北条響",
+         "image_url" : "http://www.toei-anim.co.jp/tv/suite_precure/character/00_01/01.jpg",
+         "is_precure" : 0,
+         "name" : "北条響",
+         "precure_name" : "キュアメロディ"
+      },
+      "CureMint" : {
+         "age" : 15,
+         "challenge" : [
+            "やすらぎの緑の大地、キュアミント!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMint",
+         "color" : 34,
+         "human_name" : "秋元こまち",
+         "image_url" : "http://www.toei-anim.co.jp/tv/yes_precure5/character/img/body_mint.jpg",
+         "is_precure" : 0,
+         "name" : "秋元こまち",
+         "precure_name" : "キュアミント"
+      },
+      "CureMoonlight" : {
+         "age" : 17,
+         "challenge" : [
+            "月光に冴える一輪の花、キュアムーンライト!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMoonlight",
+         "color" : 141,
+         "human_name" : "月影ゆり",
+         "image_url" : "http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara05.jpg",
+         "is_precure" : 0,
+         "name" : "月影ゆり",
+         "precure_name" : "キュアムーンライト"
+      },
+      "CureMuse" : {
+         "age" : 9,
+         "challenge" : [
+            "爪弾くは女神の調べ! キュアミューズ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureMuse",
+         "color" : 228,
+         "human_name" : "調辺アコ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/suite_precure/character/35_01/01.jpg",
+         "is_precure" : 0,
+         "name" : "調辺アコ",
+         "precure_name" : "キュアミューズ"
+      },
+      "CurePassion" : {
+         "age" : 14,
+         "challenge" : [
+            "真っ赤なハートは幸せの証",
+            "うれたてフレッシュ、キュアパッション!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CurePassion",
+         "color" : 196,
+         "human_name" : "東せつな",
+         "image_url" : "http://www.toei-anim.co.jp/tv/fresh_precure/character/img/main/curepassion_l.jpg",
+         "is_precure" : 0,
+         "name" : "東せつな",
+         "precure_name" : "キュアパッション"
+      },
+      "CurePeace" : {
+         "age" : 14,
+         "challenge" : [
+            "ピカピカぴかりんじゃんけんぽん♪ キュアピース!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CurePeace",
+         "color" : 226,
+         "human_name" : "黄瀬やよい",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/images/character/c3_1.jpg",
+         "is_precure" : 0,
+         "name" : "黄瀬やよい",
+         "precure_name" : "キュアピース"
+      },
+      "CurePeach" : {
+         "age" : 14,
+         "challenge" : [
+            "ピンクのハートは愛ある印",
+            "もぎたてフレッシュ、キュアピーチ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CurePeach",
+         "color" : 198,
+         "human_name" : "桃園ラブ",
+         "image_url" : "http://www.toei-anim.co.jp/tv/fresh_precure/character/img/main/curepeach_l.jpg",
+         "is_precure" : 0,
+         "name" : "桃園ラブ",
+         "precure_name" : "キュアピーチ"
+      },
+      "CurePine" : {
+         "age" : 14,
+         "challenge" : [
+            "イエローハートは祈りの印",
+            "とれたてフレッシュ、キュアパイン!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CurePine",
+         "color" : 214,
+         "human_name" : "山吹祈里",
+         "image_url" : "http://www.toei-anim.co.jp/tv/fresh_precure/character/img/main/curepain_l.jpg",
+         "is_precure" : 0,
+         "name" : "山吹祈里",
+         "precure_name" : "キュアパイン"
+      },
+      "CureRhythm" : {
+         "age" : 14,
+         "challenge" : [
+            "爪弾くはたおやかな調べ! キュアリズム!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureRhythm",
+         "color" : 225,
+         "human_name" : "南野奏",
+         "image_url" : "http://www.toei-anim.co.jp/tv/suite_precure/character/00_02/01.jpg",
+         "is_precure" : 0,
+         "name" : "南野奏",
+         "precure_name" : "キュアリズム"
+      },
+      "CureRosetta" : {
+         "age" : 14,
+         "challenge" : [
+            "ひだまりポカポカ♪キュアロゼッタ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureRosetta",
+         "color" : 214,
+         "human_name" : "四葉ありす",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/character/img/cure/image_cure03.png",
+         "is_precure" : 0,
+         "message" : "世界を制するのは愛だけです。さあ、あなたも私と愛を育んでくださいな",
+         "name" : "四葉ありす",
+         "precure_name" : "キュアロゼッタ"
+      },
+      "CureRouge" : {
+         "age" : 14,
+         "challenge" : [
+            "情熱の赤い炎、キュアルージュ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureRouge",
+         "color" : 160,
+         "human_name" : "夏木りん",
+         "image_url" : "http://www.toei-anim.co.jp/tv/yes_precure5/character/img/body_rouge.jpg",
+         "is_precure" : 0,
+         "name" : "夏木りん",
+         "precure_name" : "キュアルージュ"
+      },
+      "CureSunny" : {
+         "age" : 14,
+         "challenge" : [
+            "太陽サンサン熱血パワー! キュアサニー!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureSunny",
+         "color" : 202,
+         "human_name" : "日野あかね",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/images/character/c2_1.jpg",
+         "is_precure" : 0,
+         "name" : "日野あかね",
+         "precure_name" : "キュアサニー"
+      },
+      "CureSunshine" : {
+         "age" : 14,
+         "challenge" : [
+            "陽の光浴びる一輪の花、キュアサンシャイン!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureSunshine",
+         "color" : 227,
+         "human_name" : "明堂院いつき",
+         "image_url" : "http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara14.jpg",
+         "is_precure" : 0,
+         "name" : "明堂院いつき",
+         "precure_name" : "キュアサンシャイン"
+      },
+      "CureSword" : {
+         "challenge" : [
+            "勇気の刃!キュアソード!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureSword",
+         "color" : 183,
+         "human_name" : "剣崎真琴",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure/character/img/cure/image_cure04.png",
+         "is_precure" : 0,
+         "message" : "このキュアソードが、愛の剣であなたの野望を断ち切ってみせる!",
+         "name" : "剣崎真琴",
+         "precure_name" : "キュアソード"
+      },
+      "CureWhite" : {
+         "age" : 14,
+         "birthday" : "1990-04-04",
+         "blood_type" : "B",
+         "challenge" : [
+            "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m",
+            "\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureWhite",
+         "color" : 255,
+         "human_name" : "雪城ほのか",
+         "image_url" : "http://www.toei-anim.co.jp/tv/f_precure/i-images/cha_curewhite.gif",
+         "is_precure" : 0,
+         "name" : "雪城ほのか",
+         "precure_name" : "キュアホワイト"
+      },
+      "CureWhiteMH" : {
+         "age" : 15,
+         "birthday" : "1990-04-04",
+         "blood_type" : "B",
+         "challenge" : [
+            "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m",
+            "\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureWhiteMH",
+         "color" : 255,
+         "human_name" : "雪城ほのか",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_MH/image/honoka/p01.gif",
+         "is_precure" : 0,
+         "name" : "雪城ほのか",
+         "precure_name" : "キュアホワイト"
+      },
+      "CureWindy" : {
+         "age" : 14,
+         "birthday" : "1992-11-20",
+         "blood_type" : "AB",
+         "challenge" : [
+            "\u001b[38;5;229m天空に満ちる月、キュアブライト!\u001b[0m",
+            "\u001b[38;5;45m大地に薫る風、キュアウィンディ!\u001b[0m",
+            "\u001b[38;5;201mふたりはプリキュア!\u001b[0m",
+            "\u001b[38;5;45m聖なる泉を汚す者よ!\u001b[0m",
+            "\u001b[38;5;229mアコギな真似はおやめなさい!\u001b[0m"
+         ],
+         "class" : "Acme::PrettyCure::Girl::CureWindy",
+         "human_name" : "美翔舞",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_SS/character/chara_mai01.gif",
+         "is_precure" : 0,
+         "name" : "美翔舞",
+         "precure_name" : "キュアウィンディ"
+      },
+      "MilkyRose" : {
+         "age" : 14,
+         "challenge" : [
+            "青いバラは秘密の印、ミルキィローズ!"
+         ],
+         "class" : "Acme::PrettyCure::Girl::MilkyRose",
+         "color" : 93,
+         "fairy_name" : "ミルク",
+         "human_name" : "美々野くるみ",
+         "image_url" : "",
+         "is_precure" : 0,
+         "name" : "美々野くるみ",
+         "precure_name" : "ミルキィーローズ"
+      },
+      "ShinyLuminous" : {
+         "age" : 13,
+         "birthday" : "1990-02-02",
+         "blood_type" : "AB",
+         "challenge" : [
+            "輝く命、シャイニールミナス!",
+            "光の心と光の意思",
+            "全てをひとつにするために"
+         ],
+         "class" : "Acme::PrettyCure::Girl::ShinyLuminous",
+         "color" : 213,
+         "human_name" : "九条ひかり",
+         "image_url" : "http://www.toei-anim.co.jp/tv/precure_MH/image/hikari/p01.gif",
+         "is_precure" : 0,
+         "name" : "九条ひかり",
+         "precure_name" : "シャイニー・ルミナス"
+      }
+   },
+   "girls_default" : [
+      "Acme::PrettyCure::Girl::CureBlack",
+      "Acme::PrettyCure::Girl::CureWhite"
+   ],
+   "is_precure_invalid" : {
+      "error" : "die: isa check for \"is_precure\" failed: 2 is not a boolean",
+      "output" : ""
+   },
+   "janken" : {
+      "1" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "10" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "11" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "12" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "13" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "14" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "15" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "16" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "17" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "18" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "19" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "2" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "20" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "21" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "22" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "23" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "24" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "25" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "26" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "27" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "28" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "29" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "3" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "30" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "31" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "32" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "33" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "34" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "35" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "36" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "37" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "38" : "ピカピカぴかりんじゃんけんぽん（グッチョッパー）♪ キュアピース!",
+      "39" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "4" : "ピカピカぴかりんじゃんけんぽん（パー）♪ キュアピース!",
+      "40" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "41" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "42" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "43" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "44" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "45" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "46" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "47" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "48" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "49" : "ピカピカぴかりんじゃんけんぽん（）♪ キュアピース!",
+      "5" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "6" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "7" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!",
+      "8" : "ピカピカぴかりんじゃんけんぽん（グー）♪ キュアピース!",
+      "9" : "ピカピカぴかりんじゃんけんぽん（チョキ）♪ キュアピース!"
+   },
+   "members" : [
+      "Acme::PrettyCure::Girl::CureDream",
+      "Acme::PrettyCure::Girl::CureRouge",
+      "Acme::PrettyCure::Girl::CureLemonade",
+      "Acme::PrettyCure::Girl::CureMint",
+      "Acme::PrettyCure::Girl::CureAqua"
+   ],
+   "milkyrose" : [
+      "美々野くるみ",
+      "ミルキィーローズ",
+      "ミルク",
+      1,
+      0,
+      "ミルキィーローズ",
+      0
+   ],
+   "now" : [
+      "Acme::PrettyCure::Girl::CureHeart",
+      "Acme::PrettyCure::Girl::CureDiamond",
+      "Acme::PrettyCure::Girl::CureRosetta",
+      "Acme::PrettyCure::Girl::CureSword",
+      "Acme::PrettyCure::Girl::CureAce"
+   ],
+   "pair" : {
+      "CureBlackMH CureWhiteMH" : {
+         "names" : [
+            "キュアブラック",
+            "キュアホワイト"
+         ],
+         "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n"
+      },
+      "CureBloom CureWindy" : {
+         "names" : [
+            "キュアブルーム",
+            "キュアウィンディ"
+         ],
+         "output" : "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m\n\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m\n"
+      },
+      "CureBright CureWindy" : {
+         "names" : [
+            "キュアブライト",
+            "キュアウィンディ"
+         ],
+         "output" : "\u001b[38;5;227m天空に満ちる月、キュアブライト!\u001b[0m\n\u001b[38;5;195m大地に薫る風、キュアウィンディ!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;195m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;227mアコギな真似はおやめなさい!\u001b[0m\n"
+      },
+      "CureWindy CureBright" : {
+         "names" : [
+            "キュアウィンディ",
+            "キュアブライト"
+         ],
+         "output" : "\u001b[38;5;229m天空に満ちる月、キュアブライト!\u001b[0m\n\u001b[38;5;45m大地に薫る風、キュアウィンディ!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;45m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;229mアコギな真似はおやめなさい!\u001b[0m\n"
+      }
+   },
+   "powerup" : {
+      "CureBloom" : [
+         {
+            "class" : "Acme::PrettyCure::Girl::CureBright",
+            "is_precure" : 0,
+            "name" : "日向咲"
+         },
+         {
+            "class" : "Acme::PrettyCure::Girl::CureBright",
+            "is_precure" : 1,
+            "name" : "キュアブライト"
+         }
+      ],
+      "CureEgret" : [
+         {
+            "class" : "Acme::PrettyCure::Girl::CureWindy",
+            "is_precure" : 0,
+            "name" : "美翔舞"
+         },
+         {
+            "class" : "Acme::PrettyCure::Girl::CureWindy",
+            "is_precure" : 1,
+            "name" : "キュアウィンディ"
+         }
+      ]
+   },
+   "team" : {
+      "AllStar" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion",
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine",
+         "Acme::PrettyCure::Girl::CureSunshine",
+         "Acme::PrettyCure::Girl::CureMoonlight",
+         "Acme::PrettyCure::Girl::CureMelody",
+         "Acme::PrettyCure::Girl::CureRhythm",
+         "Acme::PrettyCure::Girl::CureBeat",
+         "Acme::PrettyCure::Girl::CureMuse",
+         "Acme::PrettyCure::Girl::CureHappy",
+         "Acme::PrettyCure::Girl::CureSunny",
+         "Acme::PrettyCure::Girl::CurePeace",
+         "Acme::PrettyCure::Girl::CureMarch",
+         "Acme::PrettyCure::Girl::CureBeauty",
+         "Acme::PrettyCure::Girl::CureHeart",
+         "Acme::PrettyCure::Girl::CureDiamond",
+         "Acme::PrettyCure::Girl::CureRosetta",
+         "Acme::PrettyCure::Girl::CureSword",
+         "Acme::PrettyCure::Girl::CureAce"
+      ],
+      "AllStarDX1" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine"
+      ],
+      "AllStarDX2" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion",
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine"
+      ],
+      "AllStarDX3" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion",
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine",
+         "Acme::PrettyCure::Girl::CureSunshine",
+         "Acme::PrettyCure::Girl::CureMoonlight",
+         "Acme::PrettyCure::Girl::CureMelody",
+         "Acme::PrettyCure::Girl::CureRhythm"
+      ],
+      "AllStarNewStage" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion",
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine",
+         "Acme::PrettyCure::Girl::CureSunshine",
+         "Acme::PrettyCure::Girl::CureMoonlight",
+         "Acme::PrettyCure::Girl::CureMelody",
+         "Acme::PrettyCure::Girl::CureRhythm",
+         "Acme::PrettyCure::Girl::CureBeat",
+         "Acme::PrettyCure::Girl::CureMuse",
+         "Acme::PrettyCure::Girl::CureHappy",
+         "Acme::PrettyCure::Girl::CureSunny",
+         "Acme::PrettyCure::Girl::CurePeace",
+         "Acme::PrettyCure::Girl::CureMarch",
+         "Acme::PrettyCure::Girl::CureBeauty",
+         "Acme::PrettyCure::Girl::CureEcho"
+      ],
+      "AllStarNewStage2" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous",
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret",
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose",
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion",
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine",
+         "Acme::PrettyCure::Girl::CureSunshine",
+         "Acme::PrettyCure::Girl::CureMoonlight",
+         "Acme::PrettyCure::Girl::CureMelody",
+         "Acme::PrettyCure::Girl::CureRhythm",
+         "Acme::PrettyCure::Girl::CureBeat",
+         "Acme::PrettyCure::Girl::CureMuse",
+         "Acme::PrettyCure::Girl::CureHappy",
+         "Acme::PrettyCure::Girl::CureSunny",
+         "Acme::PrettyCure::Girl::CurePeace",
+         "Acme::PrettyCure::Girl::CureMarch",
+         "Acme::PrettyCure::Girl::CureBeauty",
+         "Acme::PrettyCure::Girl::CureHeart",
+         "Acme::PrettyCure::Girl::CureDiamond",
+         "Acme::PrettyCure::Girl::CureRosetta",
+         "Acme::PrettyCure::Girl::CureSword"
+      ],
+      "DokiDoki" : [
+         "Acme::PrettyCure::Girl::CureHeart",
+         "Acme::PrettyCure::Girl::CureDiamond",
+         "Acme::PrettyCure::Girl::CureRosetta",
+         "Acme::PrettyCure::Girl::CureSword",
+         "Acme::PrettyCure::Girl::CureAce"
+      ],
+      "First" : [
+         "Acme::PrettyCure::Girl::CureBlack",
+         "Acme::PrettyCure::Girl::CureWhite"
+      ],
+      "Five" : [
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua"
+      ],
+      "FiveGoGo" : [
+         "Acme::PrettyCure::Girl::CureDream",
+         "Acme::PrettyCure::Girl::CureRouge",
+         "Acme::PrettyCure::Girl::CureLemonade",
+         "Acme::PrettyCure::Girl::CureMint",
+         "Acme::PrettyCure::Girl::CureAqua",
+         "Acme::PrettyCure::Girl::MilkyRose"
+      ],
+      "Fresh" : [
+         "Acme::PrettyCure::Girl::CurePeach",
+         "Acme::PrettyCure::Girl::CureBerry",
+         "Acme::PrettyCure::Girl::CurePine",
+         "Acme::PrettyCure::Girl::CurePassion"
+      ],
+      "HeartCatch" : [
+         "Acme::PrettyCure::Girl::CureBlossom",
+         "Acme::PrettyCure::Girl::CureMarine",
+         "Acme::PrettyCure::Girl::CureSunshine",
+         "Acme::PrettyCure::Girl::CureMoonlight"
+      ],
+      "MaxHeart" : [
+         "Acme::PrettyCure::Girl::CureBlackMH",
+         "Acme::PrettyCure::Girl::CureWhiteMH",
+         "Acme::PrettyCure::Girl::ShinyLuminous"
+      ],
+      "Smile" : [
+         "Acme::PrettyCure::Girl::CureHappy",
+         "Acme::PrettyCure::Girl::CureSunny",
+         "Acme::PrettyCure::Girl::CurePeace",
+         "Acme::PrettyCure::Girl::CureMarch",
+         "Acme::PrettyCure::Girl::CureBeauty"
+      ],
+      "SplashStar" : [
+         "Acme::PrettyCure::Girl::CureBloom",
+         "Acme::PrettyCure::Girl::CureEgret"
+      ],
+      "Suite" : [
+         "Acme::PrettyCure::Girl::CureMelody",
+         "Acme::PrettyCure::Girl::CureRhythm",
+         "Acme::PrettyCure::Girl::CureBeat",
+         "Acme::PrettyCure::Girl::CureMuse"
+      ]
+   },
+   "transform" : {
+      "DokiDoki" : {
+         "all" : {
+            "names" : [
+               "キュアハート",
+               "キュアダイヤモンド",
+               "キュアロゼッタ",
+               "キュアソード",
+               "キュアエース"
+            ],
+            "output" : "\u001b[38;5;219mプリキュア!!!!! ラブリンク!!!!! L・O・V・E!!!!!\n\u001b[0m\u001b[38;5;219mみなぎる愛!キュアハート!\n\u001b[0m\u001b[38;5;69m英知の光!キュアダイヤモンド!\n\u001b[0m\u001b[38;5;214mひだまりポカポカ♪キュアロゼッタ!\n\u001b[0m\u001b[38;5;183m勇気の刃!キュアソード!\n\u001b[0m\u001b[38;5;196m愛の切り札!キュアエース!\n\u001b[0m\u001b[38;5;219m響け、愛の鼓動!!!!! ドキドキ!プリキュア!!!!!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアハート",
+               "キュアダイヤモンド"
+            ],
+            "output" : "\u001b[38;5;219mプリキュア!! ラブリンク!! L・O・V・E!!\n\u001b[0m\u001b[38;5;219mみなぎる愛!キュアハート!\n\u001b[0m\u001b[38;5;69m英知の光!キュアダイヤモンド!\n\u001b[0m\u001b[38;5;219m響け、愛の鼓動!! ドキドキ!プリキュア!!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアハート",
+               "キュアダイヤモンド"
+            ],
+            "output" : "\u001b[38;5;69mプリキュア!! ラブリンク!! L・O・V・E!!\n\u001b[0m\u001b[38;5;69m英知の光!キュアダイヤモンド!\n\u001b[0m\u001b[38;5;219mみなぎる愛!キュアハート!\n\u001b[0m\u001b[38;5;69m響け、愛の鼓動!! ドキドキ!プリキュア!!\n\u001b[0m"
+         }
+      },
+      "First" : {
+         "all" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n"
+         },
+         "pair" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n\u001b[0m"
+         }
+      },
+      "Five" : {
+         "all" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ",
+               "キュアレモネード",
+               "キュアミント",
+               "キュアアクア"
+            ],
+            "output" : "\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m\u001b[38;5;220mはじけるレモンの香り、キュアレモネード!\n\u001b[0m\u001b[38;5;34mやすらぎの緑の大地、キュアミント!\n\u001b[0m\u001b[38;5;20m知性の青き泉、キュアアクア!\n\u001b[0m\u001b[38;5;199m希望の力と、未来の光\n\u001b[0m\u001b[38;5;199m華麗に羽ばたく五つの心!\n\u001b[0m\u001b[38;5;199mYes! プリキュア5!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ"
+            ],
+            "output" : "\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ"
+            ],
+            "output" : "\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m"
+         }
+      },
+      "FiveGoGo" : {
+         "all" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ",
+               "キュアレモネード",
+               "キュアミント",
+               "キュアアクア",
+               "ミルキィーローズ"
+            ],
+            "output" : "\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m\u001b[38;5;220mはじけるレモンの香り、キュアレモネード!\n\u001b[0m\u001b[38;5;34mやすらぎの緑の大地、キュアミント!\n\u001b[0m\u001b[38;5;20m知性の青き泉、キュアアクア!\n\u001b[0m\u001b[38;5;93m青いバラは秘密の印、ミルキィローズ!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ"
+            ],
+            "output" : "\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアドリーム",
+               "キュアルージュ"
+            ],
+            "output" : "\u001b[38;5;160m情熱の赤い炎、キュアルージュ!\n\u001b[0m\u001b[38;5;199m大いなる希望の力、キュアドリーム!\n\u001b[0m"
+         }
+      },
+      "Fresh" : {
+         "all" : {
+            "names" : [
+               "キュアピーチ",
+               "キュアベリー",
+               "キュアパイン",
+               "キュアパッション"
+            ],
+            "output" : "\u001b[38;5;198mチェインジ・プリキュア! ビートアップ!!!!\n\u001b[0m\u001b[38;5;198mピンクのハートは愛ある印\n\u001b[0m\u001b[38;5;198mもぎたてフレッシュ、キュアピーチ!\n\u001b[0m\u001b[38;5;63mブルーのハートは希望の印\n\u001b[0m\u001b[38;5;63mつみたてフレッシュ、キュアベリー!\n\u001b[0m\u001b[38;5;214mイエローハートは祈りの印\n\u001b[0m\u001b[38;5;214mとれたてフレッシュ、キュアパイン!\n\u001b[0m\u001b[38;5;196m真っ赤なハートは幸せの証\n\u001b[0m\u001b[38;5;196mうれたてフレッシュ、キュアパッション!\n\u001b[0m\u001b[38;5;198mフレッシュプリキュア!!!!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアピーチ",
+               "キュアベリー"
+            ],
+            "output" : "\u001b[38;5;198mチェインジ・プリキュア! ビートアップ!!\n\u001b[0m\u001b[38;5;198mピンクのハートは愛ある印\n\u001b[0m\u001b[38;5;198mもぎたてフレッシュ、キュアピーチ!\n\u001b[0m\u001b[38;5;63mブルーのハートは希望の印\n\u001b[0m\u001b[38;5;63mつみたてフレッシュ、キュアベリー!\n\u001b[0m\u001b[38;5;198mフレッシュプリキュア!!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアピーチ",
+               "キュアベリー"
+            ],
+            "output" : "\u001b[38;5;63mチェインジ・プリキュア! ビートアップ!!\n\u001b[0m\u001b[38;5;63mブルーのハートは希望の印\n\u001b[0m\u001b[38;5;63mつみたてフレッシュ、キュアベリー!\n\u001b[0m\u001b[38;5;198mピンクのハートは愛ある印\n\u001b[0m\u001b[38;5;198mもぎたてフレッシュ、キュアピーチ!\n\u001b[0m\u001b[38;5;63mフレッシュプリキュア!!\n\u001b[0m"
+         }
+      },
+      "HeartCatch" : {
+         "all" : {
+            "names" : [
+               "キュアブロッサム",
+               "キュアマリン",
+               "キュアサンシャイン",
+               "キュアムーンライト"
+            ],
+            "output" : "\u001b[38;5;207mプリキュア・オープンマイハート!!!!\n\u001b[0m\u001b[38;5;207m大地に咲く一輪の花、キュアブロッサム!\n\u001b[0m\u001b[38;5;33m海風に揺れる一輪の花、キュアマリン!\n\u001b[0m\u001b[38;5;227m陽の光浴びる一輪の花、キュアサンシャイン!\n\u001b[0m\u001b[38;5;141m月光に冴える一輪の花、キュアムーンライト!\n\u001b[0m\u001b[38;5;207mハートキャッチプリキュア!!!!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアブロッサム",
+               "キュアマリン"
+            ],
+            "output" : "\u001b[38;5;207mプリキュア・オープンマイハート!!\n\u001b[0m\u001b[38;5;207m大地に咲く一輪の花、キュアブロッサム!\n\u001b[0m\u001b[38;5;33m海風に揺れる一輪の花、キュアマリン!\n\u001b[0m\u001b[38;5;207mハートキャッチプリキュア!!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアブロッサム",
+               "キュアマリン"
+            ],
+            "output" : "\u001b[38;5;33mプリキュア・オープンマイハート!!\n\u001b[0m\u001b[38;5;33m海風に揺れる一輪の花、キュアマリン!\n\u001b[0m\u001b[38;5;207m大地に咲く一輪の花、キュアブロッサム!\n\u001b[0m\u001b[38;5;33mハートキャッチプリキュア!!\n\u001b[0m"
+         }
+      },
+      "MaxHeart" : {
+         "all" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト",
+               "九条ひかり"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n"
+         },
+         "pair" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアブラック",
+               "キュアホワイト"
+            ],
+            "output" : "\u001b[38;5;255m\u001b[38;5;255m\u001b[48;5;232m光の使者、キュアブラック!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;232m\u001b[48;5;255m光の使者、キュアホワイト!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;232m\u001b[48;5;255m闇の力の僕たちよ!\u001b[0m\n\u001b[0m\u001b[38;5;255m\u001b[38;5;255m\u001b[48;5;232mとっととおうちに帰りなさい!\u001b[0m\n\u001b[0m"
+         }
+      },
+      "Smile" : {
+         "all" : {
+            "names" : [
+               "キュアハッピー",
+               "キュアサニー",
+               "キュアピース",
+               "キュアマーチ",
+               "キュアビューティ"
+            ],
+            "output" : "\u001b[38;5;200mキラキラ輝く未来の光! キュアハッピー!\n\u001b[0m\u001b[38;5;202m太陽サンサン熱血パワー! キュアサニー!\n\u001b[0m\u001b[38;5;226mピカピカぴかりんじゃんけんぽん♪ キュアピース!\n\u001b[0m\u001b[38;5;34m勇気リンリン直球勝負! キュアマーチ!\n\u001b[0m\u001b[38;5;27mしんしんと降りつもる清き心! キュアビューティ!\n\u001b[0m\u001b[38;5;200m五つの心が導く未来!\n\u001b[0m\u001b[38;5;200m輝け! スマイルプリキュア!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアハッピー",
+               "キュアサニー"
+            ],
+            "output" : "\u001b[38;5;200mキラキラ輝く未来の光! キュアハッピー!\n\u001b[0m\u001b[38;5;202m太陽サンサン熱血パワー! キュアサニー!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアハッピー",
+               "キュアサニー"
+            ],
+            "output" : "\u001b[38;5;202m太陽サンサン熱血パワー! キュアサニー!\n\u001b[0m\u001b[38;5;200mキラキラ輝く未来の光! キュアハッピー!\n\u001b[0m"
+         }
+      },
+      "SplashStar" : {
+         "all" : {
+            "names" : [
+               "キュアブルーム",
+               "キュアイーグレット"
+            ],
+            "output" : "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m\n\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m\n"
+         },
+         "pair" : {
+            "names" : [
+               "キュアブルーム",
+               "キュアイーグレット"
+            ],
+            "output" : "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m\n\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m\n"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアブルーム",
+               "キュアイーグレット"
+            ],
+            "output" : "\u001b[38;5;198m輝く金の花、キュアブルーム!\u001b[0m\n\u001b[38;5;250mきらめく銀の翼、キュアイーグレット!\u001b[0m\n\u001b[38;5;201mふたりはプリキュア!\u001b[0m\n\u001b[38;5;250m聖なる泉を汚す者よ!\u001b[0m\n\u001b[38;5;198mアコギな真似はおやめなさい!\u001b[0m\n"
+         }
+      },
+      "Suite" : {
+         "all" : {
+            "names" : [
+               "キュアメロディ",
+               "キュアリズム",
+               "キュアビート",
+               "キュアミューズ"
+            ],
+            "output" : "\u001b[38;5;199m絶対に許さない!!!!\n\u001b[0m\u001b[38;5;199m爪弾くは荒ぶる調べ! キュアメロディ!\n\u001b[0m\u001b[38;5;225m爪弾くはたおやかな調べ! キュアリズム!\n\u001b[0m\u001b[38;5;111m爪弾くは魂の調べ! キュアビート!\n\u001b[0m\u001b[38;5;228m爪弾くは女神の調べ! キュアミューズ!\n\u001b[0m\u001b[38;5;199m届け、みんなの組曲!\n\u001b[0m\u001b[38;5;199mスイートプリキュア!!!!\n\u001b[0m"
+         },
+         "pair" : {
+            "names" : [
+               "キュアメロディ",
+               "キュアリズム"
+            ],
+            "output" : "\u001b[38;5;199m絶対に許さない!!\n\u001b[0m\u001b[38;5;199m爪弾くは荒ぶる調べ! キュアメロディ!\n\u001b[0m\u001b[38;5;225m爪弾くはたおやかな調べ! キュアリズム!\n\u001b[0m\u001b[38;5;199m届け、ふたりの組曲!\n\u001b[0m\u001b[38;5;199mスイートプリキュア!!\n\u001b[0m"
+         },
+         "reversed" : {
+            "names" : [
+               "キュアメロディ",
+               "キュアリズム"
+            ],
+            "output" : "\u001b[38;5;225m爪弾くはたおやかな調べ! キュアリズム!\n\u001b[0m\u001b[38;5;199m爪弾くは荒ぶる調べ! キュアメロディ!\n\u001b[0m\u001b[38;5;225m届け、ふたりの組曲!\n\u001b[0m\u001b[38;5;225mスイートプリキュア!!\n\u001b[0m"
+         }
+      }
+   },
+   "tv_series" : [
+      "DokiDoki",
+      "First",
+      "Five",
+      "FiveGoGo",
+      "Fresh",
+      "HeartCatch",
+      "MaxHeart",
+      "Smile",
+      "SplashStar",
+      "Suite"
+   ],
+   "twice" : {
+      "error" : "die: already transformed",
+      "output" : ""
+   },
+   "unknown_team" : {
+      "error" : "die: can't find NoSuchTeam at pretty cure",
+      "output" : ""
+   }
+}

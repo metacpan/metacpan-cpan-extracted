@@ -3,10 +3,8 @@ abstract: 'All about Japanese battle heroine "Pretty Cure"'
 author:
   - 'Kan Fushihara <kan.fushihara at gmail.com>'
 build_requires:
+  JSON::PP: '0'
   Test2::V0: '0'
-  Test::Exception: '0'
-  Test::More: '0.98'
-  Test::Requires: '0'
 configure_requires:
   Module::Build::Tiny: '0.035'
 dynamic_config: 0
@@ -29,7 +27,13 @@ no_index:
 provides:
   Acme::PrettyCure:
     file: lib/Acme/PrettyCure.pm
-    version: v1.0.0
+    version: v2.0.0
+  Acme::PrettyCure::Data:
+    file: lib/Acme/PrettyCure/Data.pm
+  Acme::PrettyCure::Fairy:
+    file: lib/Acme/PrettyCure/Fairy.pm
+  Acme::PrettyCure::Girl:
+    file: lib/Acme/PrettyCure/Girl.pm
   Acme::PrettyCure::Girl::CureAce:
     file: lib/Acme/PrettyCure/Girl/CureAce.pm
   Acme::PrettyCure::Girl::CureAqua:
@@ -106,40 +110,47 @@ provides:
     file: lib/Acme/PrettyCure/Girl/CureWindy.pm
   Acme::PrettyCure::Girl::MilkyRose:
     file: lib/Acme/PrettyCure/Girl/MilkyRose.pm
-  Acme::PrettyCure::Girl::Role:
-    file: lib/Acme/PrettyCure/Girl/Role.pm
-  Acme::PrettyCure::Girl::Role::DokiDoki:
-    file: lib/Acme/PrettyCure/Girl/Role/DokiDoki.pm
-  Acme::PrettyCure::Girl::Role::Five:
-    file: lib/Acme/PrettyCure/Girl/Role/Five.pm
-  Acme::PrettyCure::Girl::Role::Fresh:
-    file: lib/Acme/PrettyCure/Girl/Role/Fresh.pm
-  Acme::PrettyCure::Girl::Role::Futari:
-    file: lib/Acme/PrettyCure/Girl/Role/Futari.pm
-  Acme::PrettyCure::Girl::Role::HeartCatch:
-    file: lib/Acme/PrettyCure/Girl/Role/HeartCatch.pm
-  Acme::PrettyCure::Girl::Role::Smile:
-    file: lib/Acme/PrettyCure/Girl/Role/Smile.pm
-  Acme::PrettyCure::Girl::Role::Suite:
-    file: lib/Acme/PrettyCure/Girl/Role/Suite.pm
   Acme::PrettyCure::Girl::ShinyLuminous:
     file: lib/Acme/PrettyCure/Girl/ShinyLuminous.pm
+  Acme::PrettyCure::Image:
+    file: lib/Acme/PrettyCure/Image.pm
+  Acme::PrettyCure::Image::PNG:
+    file: lib/Acme/PrettyCure/Image/PNG.pm
+  Acme::PrettyCure::Image::Terminal:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Image::Terminal::Drawer:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Image::Terminal::HalfBlock:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Image::Terminal::ITerm2:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Image::Terminal::Kitty:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Image::Terminal::Sixel:
+    file: lib/Acme/PrettyCure/Image/Terminal.pm
+  Acme::PrettyCure::Team:
+    file: lib/Acme/PrettyCure/Team.pm
+  Acme::PrettyCure::Team::Chain:
+    file: lib/Acme/PrettyCure/Team.pm
+  Acme::PrettyCure::Team::Each:
+    file: lib/Acme/PrettyCure/Team.pm
+  Acme::PrettyCure::Team::Futari:
+    file: lib/Acme/PrettyCure/Team.pm
+  Acme::PrettyCure::Work:
+    file: lib/Acme/PrettyCure/Work.pm
+recommends:
+  Imager::File::GIF: '0'
+  Imager::File::JPEG: '0'
 requires:
-  Cache::LRU: '0'
-  Furl: '0'
+  IO::Socket::SSL: '1.968'
   Imager: '0'
-  List::MoreUtils: '0'
-  Math::Random::MT: '0'
-  Moo: '0'
-  Net::DNS::Lite: '0'
   Time::Piece: '0'
-  UNIVERSAL::require: '0'
-  perl: '5.010001'
+  perl: v5.44.0
 resources:
   bugtracker: https://github.com/kan/p5-acme-prettycure/issues
   homepage: https://github.com/kan/p5-acme-prettycure
   repository: https://github.com/kan/p5-acme-prettycure.git
-version: 1.0.0
+version: 2.0.0
 x_contributors:
   - 'Claude <noreply@anthropic.com>'
   - 'Kan Fushihara <kan.fushihara@gmail.com>'

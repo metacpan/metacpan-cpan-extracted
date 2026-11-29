@@ -66,9 +66,31 @@ static void webview_load_changed_cb(WebKitWebView *webview,
   }
 }
 
+/* The natural height of a window's menu bar, 0 without one */
+static int webview_gtk_menubar_height(struct webview_menubar_host *h) {
+  int min = 0, nat = 0;
+  if (!h->menubar_widget) return 0;
+  gtk_widget_get_preferred_height(h->menubar_widget, &min, &nat);
+  return nat;
+}
+
+/* A window with a menu bar went: so did the bar; the accelerator group is
+ * ours. (The main window's and the child windows' destroy handlers.) */
+static void webview_gtk_host_gone(struct webview_menubar_host *h) {
+  h->window = NULL;
+  h->vbox = NULL;
+  h->webview = NULL;
+  h->menubar_widget = NULL;
+  if (h->accel_group) {
+    g_object_unref(h->accel_group);
+    h->accel_group = NULL;
+  }
+}
+
 static void webview_destroy_cb(GtkWidget *widget, gpointer arg) {
   (void)widget;
   struct webview *w = (struct webview *)arg;
+  webview_gtk_host_gone(&w->priv.host);
   webview_terminate(w);
 }
 
@@ -102,7 +124,6 @@ WEBVIEW_API int webview_init(struct webview *w) {
 
   w->priv.ready = 0;
   w->priv.should_exit = 0;
-  w->priv.queue = g_async_queue_new();
   w->priv.window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   gtk_window_set_title(GTK_WINDOW(w->priv.window), w->title);
 
@@ -115,8 +136,16 @@ WEBVIEW_API int webview_init(struct webview *w) {
   gtk_window_set_resizable(GTK_WINDOW(w->priv.window), !!w->resizable);
   gtk_window_set_position(GTK_WINDOW(w->priv.window), GTK_WIN_POS_CENTER);
 
+  /* a box, so a menu bar (webview_menubar_set) can go above the web view */
+  w->priv.host.window = w->priv.window;
+  w->priv.host.vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+  w->priv.host.resizable = w->resizable;
+  w->priv.host.width = w->width;
+  w->priv.host.height = w->height;
+  w->priv.host.main = w;
+  gtk_container_add(GTK_CONTAINER(w->priv.window), w->priv.host.vbox);
   w->priv.scroller = gtk_scrolled_window_new(NULL, NULL);
-  gtk_container_add(GTK_CONTAINER(w->priv.window), w->priv.scroller);
+  gtk_box_pack_end(GTK_BOX(w->priv.host.vbox), w->priv.scroller, TRUE, TRUE, 0);
 
   WebKitUserContentManager *m = webkit_user_content_manager_new();
   webkit_user_content_manager_register_script_message_handler(m, "external");
@@ -124,6 +153,9 @@ WEBVIEW_API int webview_init(struct webview *w) {
                    G_CALLBACK(external_message_received_cb), w);
 
   w->priv.webview = webkit_web_view_new_with_user_content_manager(m);
+  w->priv.host.webview = w->priv.webview;
+  /* the new manager's reference is kept, to disconnect in webview_forget */
+  w->priv.content_manager = m;
 
   if (getenv("WEBVIEW_GTK_NO_SPURIOUS_REF") == NULL) {
     g_object_ref(w->priv.webview); // work around core dump
@@ -152,10 +184,12 @@ WEBVIEW_API int webview_init(struct webview *w) {
 
   g_signal_connect(G_OBJECT(w->priv.window), "destroy",
                    G_CALLBACK(webview_destroy_cb), w);
+  webview_live_add(w);
   return 0;
 }
 
 WEBVIEW_API int webview_loop(struct webview *w, int blocking) {
+  webview_dispatch_open(w);
   gtk_main_iteration_do(blocking);
   return w->priv.should_exit;
 }
@@ -165,7 +199,11 @@ WEBVIEW_API void webview_set_title(struct webview *w, const char *title) {
 }
 
 WEBVIEW_API void webview_set_size(struct webview *w, int width, int height) {
-  gtk_window_resize(GTK_WINDOW(w->priv.window), width, height);
+  /* the size is the page's: a menu bar comes on top of it */
+  gtk_window_resize(GTK_WINDOW(w->priv.window), width,
+                    height + webview_gtk_menubar_height(&w->priv.host));
+  w->priv.host.width = width;
+  w->priv.host.height = height;
   w->width = width;
   w->height = height;
 }
@@ -248,8 +286,12 @@ static void webview_eval_finished(GObject *object, GAsyncResult *result,
 }
 
 WEBVIEW_API int webview_eval(struct webview *w, const char *js) {
+  /* without a window (not initialised, or closed) there is no page to wait
+   * for: waiting for it to load would never end */
+  if (!w->priv.host.vbox) return -1;
   while (w->priv.ready == 0) {
     g_main_context_iteration(NULL, TRUE);
+    if (!w->priv.host.vbox) return -1;
   }
   w->priv.js_busy = 1;
   webkit_web_view_run_javascript(WEBKIT_WEB_VIEW(w->priv.webview), js, NULL,
@@ -260,33 +302,41 @@ WEBVIEW_API int webview_eval(struct webview *w, const char *js) {
   return 0;
 }
 
-static gboolean webview_dispatch_wrapper(gpointer userdata) {
-  struct webview *w = (struct webview *)userdata;
-  for (;;) {
-    struct webview_dispatch_arg *arg =
-        (struct webview_dispatch_arg *)g_async_queue_try_pop(w->priv.queue);
-    if (arg == NULL) {
-      break;
-    }
-    (arg->fn)(w, arg->arg);
-    g_free(arg);
-  }
+/* ---- webview_dispatch (webview.h keeps the calls; the loop gets ids) ---- */
+
+static gboolean webview_dispatch_idle(gpointer data) {
+  webview_dispatch_run((uintptr_t)data);
   return FALSE;
 }
 
-WEBVIEW_API void webview_dispatch(struct webview *w, webview_dispatch_fn fn,
-                                  void *arg) {
-  struct webview_dispatch_arg *context =
-      (struct webview_dispatch_arg *)g_new(struct webview_dispatch_arg, 1);
-  context->w = w;
-  context->arg = arg;
-  context->fn = fn;
-  g_async_queue_lock(w->priv.queue);
-  g_async_queue_push_unlocked(w->priv.queue, context);
-  if (g_async_queue_length_unlocked(w->priv.queue) == 1) {
-    gdk_threads_add_idle(webview_dispatch_wrapper, w);
+static int webview_dispatch_ready(struct webview *w) {
+  return w->priv.window != NULL;
+}
+
+static void webview_dispatch_post(uintptr_t id) {
+  g_idle_add(webview_dispatch_idle, (gpointer)id);
+}
+
+/* ---- webview_forget ---- */
+
+static void webview_forget_native(struct webview *w) {
+  /* nothing calls into w from here on */
+  if (w->priv.content_manager) {
+    g_signal_handlers_disconnect_by_data(w->priv.content_manager, w);
+    g_object_unref(w->priv.content_manager);
+    w->priv.content_manager = NULL;
   }
-  g_async_queue_unlock(w->priv.queue);
+  if (w->priv.host.vbox) {
+    /* the window is still there: it goes with its webview */
+    g_signal_handlers_disconnect_by_data(w->priv.webview, w);
+    g_signal_handlers_disconnect_by_data(w->priv.window, w);
+    gtk_widget_destroy(w->priv.window);
+  }
+  webview_gtk_host_gone(&w->priv.host);
+  memset(&w->priv.host.menubar, 0, sizeof(w->priv.host.menubar));
+  w->priv.window = NULL;
+  w->priv.webview = NULL;
+  w->priv.scroller = NULL;
 }
 
 WEBVIEW_API void webview_terminate(struct webview *w) {

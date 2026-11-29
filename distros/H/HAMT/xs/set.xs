@@ -4,18 +4,23 @@
 
 MODULE = HAMT    PACKAGE = HAMT::Set
 
+# THAW is the serialisers' name for it: (klass, serialiser, members...).
 void
 new(klass, ...)
         SV *klass
+    ALIAS:
+        THAW = 1
     PREINIT:
         hamt_map *m;
         SV *obj;
         I32 i;
+        static const char *const name[2] = { "HAMT::Set::new", "HAMT::Set::THAW" };
     CODE:
+        if (items < 1 + ix) croak_xs_usage(cv, "klass, serialiser, ...");
         obj = hamt_handle_new(aTHX_ &hamt_set_vtbl, hamt_class_stash(aTHX_ klass),
-                              NULL, 0, &m, "HAMT::Set::new");
-        for (i = 1; i < items; i++)
-            hamt_xs_put(aTHX_ m, ST(i), NULL, "HAMT::Set::new");
+                              NULL, 0, &m, name[ix]);
+        for (i = 1 + ix; i < items; i++)
+            hamt_xs_put(aTHX_ m, ST(i), NULL, name[ix]);
         ST(0) = obj;
         XSRETURN(1);
 
@@ -86,15 +91,20 @@ count(self)
         ST(0) = sv_2mortal(newSVuv((UV)m->count));
         XSRETURN(1);
 
+# FREEZE is the serialisers' name for it: a set is carried as its members.
 void
-members(self)
+members(self, ...)
         SV *self
+    ALIAS:
+        FREEZE = 1
     PREINIT:
         hamt_map *m;
         hamt_iter it;
         hamt_entry *e;
+        static const char *const name[2] = { "HAMT::Set::members", "HAMT::Set::FREEZE" };
     PPCODE:
-        m = hamt_handle(aTHX_ self, &hamt_set_vtbl, "HAMT::Set::members", "set");
+        if (items != 1 + ix) croak_xs_usage(cv, ix ? "self, serialiser" : "self");
+        m = hamt_handle(aTHX_ self, &hamt_set_vtbl, name[ix], "set");
         if (GIMME_V == G_VOID) XSRETURN_EMPTY;
         if (GIMME_V == G_SCALAR) {
             PUSHs(sv_2mortal(newSVuv((UV)m->count)));
@@ -103,7 +113,7 @@ members(self)
         # uncoverable branch true
         # uncoverable condition left count:1
         if (m->count > ((size_t)-1 >> 2))
-            croak("HAMT::Set::members: too many members for one list"); /* # uncoverable statement */
+            croak("%s: too many members for one list", name[ix]); /* # uncoverable statement */
         EXTEND(SP, (SSize_t)m->count);
         hamt_iter_init(&it, m->root);
         while ((e = hamt_iter_next(&it)))

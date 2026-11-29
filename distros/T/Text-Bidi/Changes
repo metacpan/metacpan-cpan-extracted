@@ -1,4 +1,8 @@
 Revision history for Perl module Text::Bidi
+3.04      2026-11-29 09:56:17+02:00 Asia/Jerusalem
+        * Reduce Unicode conformance test runtime and TAP output by formatting
+          detailed diagnostics only when an assertion fails.
+
 3.03      2026-11-21 20:18:19+02:00 Asia/Jerusalem
         * Match mirror test expectations to the Unicode version used by FriBidi.
 

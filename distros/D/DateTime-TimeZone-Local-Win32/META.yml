@@ -4,13 +4,11 @@ author:
   - 'David Pinkowitz <dapink_cpan@pinkowitz.com>'
   - 'Dave Rolsky <autarch@urth.org>'
 build_requires:
+  Exporter: '5.57'
   ExtUtils::MakeMaker: '0'
-  File::Basename: '0'
   File::Spec: '0'
-  Sys::Hostname: '0'
   Test::More: '0.88'
   constant: '0'
-  integer: '0'
   lib: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
@@ -24,7 +22,7 @@ name: DateTime-TimeZone-Local-Win32
 provides:
   DateTime::TimeZone::Local::Win32:
     file: lib/DateTime/TimeZone/Local/Win32.pm
-    version: '2.08'
+    version: '2.10'
 requires:
   Try::Tiny: '0'
   Win32::TieRegistry: '0.27'
@@ -35,7 +33,7 @@ requires:
 resources:
   bugtracker: https://github.com/dapink/DateTime-TimeZone-Local-Win32/issues
   repository: https://github.com/dapink/DateTime-TimeZone-Local-Win32
-version: '2.08'
+version: '2.10'
 x_Dist_Zilla:
   perl:
     version: '5.028000'
@@ -44,7 +42,8 @@ x_Dist_Zilla:
       class: Dist::Zilla::Plugin::GatherDir
       config:
         Dist::Zilla::Plugin::GatherDir:
-          exclude_filename: []
+          exclude_filename:
+            - README.md
           exclude_match: []
           follow_symlinks: 0
           include_dotfiles: 0
@@ -270,6 +269,13 @@ x_Dist_Zilla:
         Dist::Zilla::Role::FileWatcher:
           version: '0.006'
       name: ReadmeAnyFromPod
+      version: '0.163250'
+    -
+      class: Dist::Zilla::Plugin::ReadmeAnyFromPod
+      config:
+        Dist::Zilla::Role::FileWatcher:
+          version: '0.006'
+      name: ReadmeMarkdownInRoot
       version: '0.163250'
     -
       class: Dist::Zilla::Plugin::FinderCode

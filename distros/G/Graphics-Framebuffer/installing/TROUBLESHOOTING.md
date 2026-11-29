@@ -19,6 +19,7 @@
    If it does exist, but is not ```/dev/fb0```, then you can define it in the 'new' method with the "FB_DEVICE" parameter, although the module is pretty good at finding it automatically.
 
    * It may be possible to get a framebuffer device with a proprietary driver by forcing Grub to go into a VESA VGA mode for the console (worked for me with NVidia's proprietary drivers).
+   * IT IS NOW POSSIBLE TO RUN IN X-Windows, as of version 8.00!!  I only recommend "gfb_viewer" for debugging and coding your program, but still run from the real framebuffer.
 
 ----
 
@@ -49,6 +50,8 @@
    ```
 
    This should force a full screen flush, but only use this if you really need it.
+
+   * VirtualBox, as of version 7, has royally messed this up and frankly, I have no idea how to force flushes if VirtualBox's own driver doesn't obey.  Try VMWare.
 
 ----
 
@@ -94,13 +97,15 @@
 
 ### It's Too Slow
 
-   Ok, it does say a *PERL graphics library* in the description, if I am not mistaken.  This means Perl is doing most of the work.  This also means it is only as fast as your system and its CPU, as it does not use your GPU at all.
+   Ok, it does say a *PERL graphics library* in the description, if I am not mistaken.  This means Perl is doing most of the work.  This also means it is only as fast as your system and its CPU, as it does not use your GPU at all.  The framebuffer was never designed for it, as it was introduced before a GPU was ever made.
 
    First, check to make sure the C acceleration routines are compiling properly.  Call the "acceleration" method without parameters.  It SHOULD return 1 and not 0 if C is properly compiling.  If it's not, then you need to make sure *Inline::C* is properly installed in your Perl environment.  **THIS WILL BE THE BIGGEST HELP TO YOU, IF YOU GET THIS SOLVED FIRST**.
 
    Second, (and this is very advanced) you could try recompiling Perl with optimizations specific to your hardware.  That can help, but this is very advanced and you should know what you are doing before attempting this.  Keep in mind that if you do this, then ALL of the modules installed via your distribution packager won't work, and will have to be reinstalled via CPAN for the new perl.
 
-   You can also try simplifying your drawing to exploit the speed of horizontal lines.  Horizonal line drawing is incredibly fast, even for very slow systems.
+   * Note, this method is not as effective today as it was 15 years ago.  Both Intel and AMD CPUs are quite similar now with what they run, so this sort of optimization likely won't make a difference with modern CPUs.
+
+   You can also try simplifying your drawing to exploit the speed of horizontal lines.  Horizonal line drawing is incredibly fast, even for very slow systems as it uses the CPU's "burst" RAM write feature of many modern CPUs.
 
    Try using 'polygon' to draw complex shapes instead of a series of plot or line commands.
 

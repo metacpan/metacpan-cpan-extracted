@@ -31,7 +31,7 @@ sub text_positions {
                     w         => $word->x1 - $word->x0,
                     h         => $word->y1 - $word->y0,
                     font_size => $word->font_size,
-                    baseline  => $line->baseline,
+                    baseline  => $word->baseline,
                     (defined $word->mcid ? (mcid => $word->mcid) : ()),
                     (defined $word->tag  ? (tag  => $word->tag)  : ()),
                 };

@@ -1,0 +1,29 @@
+name: Native build
+on: [push, pull_request]
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        install: [system, share]
+    env:
+      ALIEN_INSTALL_TYPE: ${{ matrix.install }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.40'
+      - run: sudo apt-get update && sudo apt-get install -y cmake pkg-config
+      - if: matrix.install == 'system'
+        run: sudo apt-get install -y libfreetype-dev
+      - run: cpanm --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/ft-perl"
+      - run: make
+      - run: make test
+      - run: make install
+      - if: matrix.install == 'share'
+        run: |
+          mv "$RUNNER_TEMP/ft-perl" "$RUNNER_TEMP/ft-relocated"
+          perl tools/test-installed.pl "$RUNNER_TEMP/ft-relocated"
+      - run: make dist

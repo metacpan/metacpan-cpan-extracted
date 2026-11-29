@@ -10,7 +10,6 @@ use MIME::Base64;
 use JSON::Types;
 use Encode;
 use Try::Tiny;
-use Plack::Middleware::ReverseProxy;
 use AWS::Lambda;
 use Scalar::Util qw(reftype);
 use JSON::XS qw(encode_json);
@@ -32,8 +31,56 @@ sub new {
             || "BUFFERED";
         $self->{invoke_mode} = uc $mode;
     }
+
+    if (!defined $self->{allowed_hosts}) {
+        $self->{allowed_hosts} = $ENV{PERL5_LAMBDA_PSGI_ALLOWED_HOSTS};
+    }
+    $self->{allowed_hosts} = _parse_allowed_hosts($self->{allowed_hosts});
  
     return $self;
+}
+
+# returns an array ref of lower-cased host names, or undef if any host is allowed.
+# $hosts is an array ref or a comma-separated string.
+sub _parse_allowed_hosts {
+    my $hosts = shift;
+    return undef unless defined $hosts;
+    my @hosts = ref $hosts eq 'ARRAY' ? @$hosts : split /,/, $hosts;
+    @hosts = grep { $_ ne '' } map { my $h = lc($_ // ''); $h =~ s/^\s+|\s+$//g; $h =~ s/\.$//; $h } @hosts;
+    return @hosts ? \@hosts : undef;
+}
+
+# returns true if the Host header of $env is one of the allowed hosts.
+sub _is_allowed_host {
+    my ($self, $env) = @_;
+    my $allowed = $self->{allowed_hosts} or return 1;
+    my $host = $env->{HTTP_HOST} // '';
+
+    # strip the port. an IPv6 address is in brackets, e.g. "[2001:db8::1]:8080".
+    if ($host =~ /^(\[[0-9A-Fa-f:.]+\])(?::[0-9]+)?$/) {
+        $host = $1;
+    } elsif ($host =~ /^([A-Za-z0-9.-]+)(?::[0-9]+)?$/) {
+        $host = $1;
+    } else {
+        return 0;
+    }
+    $host = lc $host;
+    $host =~ s/\.$//; # "example.com." is "example.com"
+
+    for my $pattern (@$allowed) {
+        if ($pattern =~ /^\.(.+)$/) {
+            # ".example.com" matches example.com and its subdomains.
+            my $domain = $1;
+            return 1 if $host eq $domain || $host =~ /\Q$pattern\E$/;
+        } else {
+            return 1 if $host eq $pattern;
+        }
+    }
+    return 0;
+}
+
+sub _bad_request {
+    return [400, ['Content-Type' => 'text/plain'], ['Bad Request']];
 }
 
 sub prepare_app { return }
@@ -52,9 +99,11 @@ sub to_app {
 sub wrap {
     my($self, $app, @args) = @_;
 
-    # Lambda function runs as reverse proxy backend.
-    # So, we always enable ReverseProxy middleware.
-    $app = Plack::Middleware::ReverseProxy->wrap($app);
+    # Lambda function runs as reverse proxy backend,
+    # but Plack::Middleware::ReverseProxy is not enabled here.
+    # format_input sets REMOTE_ADDR, psgi.url_scheme, HTTPS and SERVER_PORT from the Lambda event.
+    # The X-Forwarded-* headers that ReverseProxy reads are not trustworthy:
+    # the AWS front ends do not set X-Forwarded-Host, X-Forwarded-Server and X-Forwarded-HTTPS at all.
 
     if (ref $self) {
         $self->{app} = $app;
@@ -74,11 +123,11 @@ sub call {
     if ($self->{invoke_mode} eq "RESPONSE_STREAM") {
         my $input = $self->_format_input_v2($env, $ctx);
         $input->{'psgi.streaming'} = Plack::Util::TRUE;
-        my $res = $self->app->($input);
+        my $res = $self->_is_allowed_host($input) ? $self->app->($input) : _bad_request();
         return $self->_handle_response_stream($res);
     } else {
         my $input = $self->format_input($env, $ctx);
-        my $res = $self->app->($input);
+        my $res = $self->_is_allowed_host($input) ? $self->app->($input) : _bad_request();
         return $self->format_output($res);
     }
 }
@@ -131,6 +180,7 @@ sub _format_input_v1 {
         %{$payload->{multiValueHeaders} // {}},
     };
     while (my ($key, $value) = each %$headers) {
+        next if _has_underscore($key);
         $key =~ s/-/_/g;
         $key = uc $key;
         if ($key !~ /^(?:CONTENT_LENGTH|CONTENT_TYPE)$/) {
@@ -182,7 +232,58 @@ sub _format_input_v1 {
         }
     }
 
+    if ($requestContext && $requestContext->{elb}) {
+        # Application Load Balancer has no sourceIp in the event.
+        # It sets X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Port instead.
+        # Read them by their exact names, so that a header such as "X_Forwarded_For" cannot be used.
+        my $xff = _last_header_value($payload, 'x-forwarded-for');
+        if (defined $xff && $xff =~ /([^,\s]+)\s*$/) {
+            $env->{REMOTE_ADDR} = $1;
+        }
+        my $proto = _last_header_value($payload, 'x-forwarded-proto') // '';
+        $env->{'psgi.url_scheme'} = lc $proto eq 'https' ? 'https' : 'http';
+        $env->{HTTPS} = 'ON' if $env->{'psgi.url_scheme'} eq 'https';
+        my $port = _last_header_value($payload, 'x-forwarded-port') // '';
+        $env->{SERVER_PORT} = $port =~ /^\s*([0-9]+)\s*$/ ? $1
+            : $env->{'psgi.url_scheme'} eq 'https' ? 443 : 80;
+    } else {
+        # API Gateway REST API accepts only HTTPS.
+        my $source_ip = $requestContext && $requestContext->{identity} && $requestContext->{identity}{sourceIp};
+        if (defined $source_ip) {
+            $env->{REMOTE_ADDR} = $source_ip;
+        }
+        $env->{'psgi.url_scheme'} = 'https';
+        $env->{HTTPS} = 'ON';
+        $env->{SERVER_PORT} = 443;
+    }
+
     return $env;
+}
+
+# Header names that contain "_" are dropped, as Apache httpd and nginx do by default.
+# "-" becomes "_" in the PSGI env, so a client could send "X_Forwarded_For" or "x_amzn_oidc_identity"
+# and overwrite "X-Forwarded-For" or "x-amzn-oidc-identity" that the AWS front end sets.
+sub _has_underscore {
+    my $key = shift;
+    return index($key, '_') >= 0;
+}
+
+# returns the last value of the header $name in the payload.
+# $name must be lower case, and it is compared with the header names as is,
+# i.e. "x_forwarded_for" does not match "x-forwarded-for".
+sub _last_header_value {
+    my ($payload, $name) = @_;
+    my $value;
+    for my $headers ($payload->{headers}, $payload->{multiValueHeaders}) {
+        next if ref $headers ne 'HASH';
+        for my $key (sort keys %$headers) {
+            next if lc $key ne $name;
+            my $v = $headers->{$key};
+            $v = $v->[-1] if ref $v eq 'ARRAY';
+            $value = $v if defined $v;
+        }
+    }
+    return $value;
 }
 
 sub _format_input_v2 {
@@ -193,6 +294,7 @@ sub _format_input_v2 {
 
     my $headers = $payload->{headers} // {};
     while (my ($key, $value) = each %$headers) {
+        next if _has_underscore($key);
         $key =~ s/-/_/g;
         $key = uc $key;
         if ($key !~ /^(?:CONTENT_LENGTH|CONTENT_TYPE)$/) {
@@ -232,6 +334,15 @@ sub _format_input_v2 {
     }
     $env->{PATH_INFO} = $requestContext->{http}{path};
     $env->{SCRIPT_NAME} = '';
+
+    # API Gateway HTTP API and Lambda Function URLs accept only HTTPS.
+    my $source_ip = $requestContext->{http}{sourceIp};
+    if (defined $source_ip) {
+        $env->{REMOTE_ADDR} = $source_ip;
+    }
+    $env->{'psgi.url_scheme'} = 'https';
+    $env->{HTTPS} = 'ON';
+    $env->{SERVER_PORT} = 443;
     return $env;
 }
 
@@ -430,6 +541,102 @@ An application MAY omit the third element (the body) when calling the responder.
 L<AWS::Lambda::PSGI> injects the request id that compatible with L<Plack::Middleware::RequestId>.
 
     env->{'psgix.request_id'} # It is same value with $context->aws_request_id
+
+=head2 Request Headers
+
+Request headers whose names contain an underscore (C<_>), such as C<X_Forwarded_For>, are dropped,
+as Apache httpd and nginx do by default.
+In the PSGI environment C<-> in header names becomes C<_>,
+so C<X_Forwarded_For> and C<X-Forwarded-For> would both be C<HTTP_X_FORWARDED_FOR>,
+and a client could overwrite a header that the AWS front end sets,
+such as C<X-Forwarded-For> or C<X-Amzn-Oidc-Identity> of Application Load Balancer.
+This is a change from the earlier versions, which passed these headers to the app.
+Use C<-> instead of C<_> in the names of your own headers.
+
+=head2 Remote Address
+
+L<AWS::Lambda::PSGI> sets C<REMOTE_ADDR> from the Lambda event, not from the C<X-Forwarded-For> header.
+
+=over 4
+
+=item API Gateway REST API
+
+C<REMOTE_ADDR> is C<requestContext.identity.sourceIp>.
+
+=item API Gateway HTTP API and Lambda Function URLs
+
+C<REMOTE_ADDR> is C<requestContext.http.sourceIp>.
+
+=item Application Load Balancer
+
+Its events have no C<sourceIp>, so C<REMOTE_ADDR> is the last address in the C<X-Forwarded-For> header
+that the load balancer sets.
+Only the header named exactly C<X-Forwarded-For> is used; a header such as C<X_Forwarded_For> is not.
+This address is the client's only while the load balancer appends to C<X-Forwarded-For>,
+which is the default of the C<routing.http.xff_header_processing.mode> attribute.
+In the C<preserve> mode the client can set it to any value,
+and in the C<remove> mode C<REMOTE_ADDR> is not set.
+
+=back
+
+This is a change from the earlier versions, which took C<REMOTE_ADDR> from the last address in C<X-Forwarded-For>.
+If another proxy, such as Amazon CloudFront, is in front of API Gateway or Lambda Function URLs,
+C<sourceIp> is the address of that proxy, not the viewer's.
+If you trust that proxy and want the viewer's address,
+take it from C<X-Forwarded-For> in your app,
+for example with L<Plack::Middleware::ReverseProxy> or L<Plack::Middleware::XForwardedFor> and the proxy's addresses.
+
+=head2 URL Scheme and Port
+
+L<AWS::Lambda::PSGI> sets C<psgi.url_scheme>, C<HTTPS> and C<SERVER_PORT> from the Lambda event.
+
+=over 4
+
+=item API Gateway and Lambda Function URLs
+
+They accept only HTTPS, so C<psgi.url_scheme> is C<https>, C<HTTPS> is C<ON> and C<SERVER_PORT> is C<443>.
+
+=item Application Load Balancer
+
+They come from the headers named exactly C<X-Forwarded-Proto> and C<X-Forwarded-Port> that the load balancer sets.
+A header such as C<X_Forwarded_Proto> is not used.
+
+=back
+
+=head2 Allowed Hosts
+
+Application Load Balancer passes the C<Host> header that the client sends to the function as is,
+unless a listener rule checks it, and its events have no other host name.
+So C<HTTP_HOST>, and the URLs that the app builds from it (for example the links in password reset emails),
+can be any value that the client chooses.
+
+Set the host names that the app serves with the C<allowed_hosts> option of C<new> or C<wrap>,
+or with the Lambda environment variable C<PERL5_LAMBDA_PSGI_ALLOWED_HOSTS> (comma-separated).
+A request whose C<Host> header is not one of them gets C<400 Bad Request>, and the app is not called.
+
+    my $func = AWS::Lambda::PSGI->wrap($app, allowed_hosts => ['example.com', '.example.net']);
+
+    # or in the SAM template
+    Environment:
+        Variables:
+            PERL5_LAMBDA_PSGI_ALLOWED_HOSTS: example.com,.example.net
+
+The port in the C<Host> header is ignored, and host names are compared case-insensitively.
+A name that starts with a dot, such as C<.example.net>, matches C<example.net> and all its subdomains.
+The option applies to all event types, so include every host name that clients use,
+such as the custom domain names of API Gateway or the Lambda Function URL.
+If neither is set, any C<Host> header is accepted, as in the earlier versions.
+
+=head2 Reverse Proxy
+
+Earlier versions of C<wrap> enabled L<Plack::Middleware::ReverseProxy>. It no longer does.
+The values that it derived from the C<X-Forwarded-For>, C<X-Forwarded-Proto> and C<X-Forwarded-Port> headers
+now come from the Lambda event as described above.
+The AWS front ends do not set C<X-Forwarded-Host>, C<X-Forwarded-Server> and C<X-Forwarded-HTTPS>.
+Their values come from the client as is,
+so they no longer change C<HTTP_HOST>, C<SERVER_PORT> or C<psgi.url_scheme>.
+The app still receives all these headers as request headers.
+If a proxy that you trust sets them, enable L<Plack::Middleware::ReverseProxy> in your own app.
 
 =head1 LICENSE
 

@@ -17,7 +17,7 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status, with no daily or monthly cap, with a key or without one.
+**No API key needed to start.** Lookups need no API key to try: the free plan answers each address's first lookups of the day without one. A free API key answers your organization's first lookups each day with every field, and the basics with no cap. The Data plan answers every field on every lookup. The free plan's answer holds `ip`, `is_vpn`, Tor and relay detection, `is_anycast`, `hostname` (the reverse DNS name), country-level `location` and `asn` with the AS's country and RPKI status, bar `is_vpn` on a free key's answer past the day's full answers.
 
 ```perl
 use VPNDetection;
@@ -45,7 +45,7 @@ print $result->vpn->{provider};      # nordvpn, on a paid plan
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free account's trial) the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -55,7 +55,7 @@ print $result->user_agent->{agent};     # Googlebot
 my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $request_user_agent });
 ```
 
-`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. Unlimited's answers, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
+`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. A free key's answers past the day's full answers, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
 
 ### Your own address
 
@@ -76,7 +76,7 @@ print $acct->{usage}{requests};    # 580
 print $acct->{usage}{window_end};  # when the allowance resets
 ```
 
-Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against its organization's trial of every field on the free plan; it is the same number a lookup is gated on. `hard_limit` is `undef` on an uncapped plan, which is not the same as zero.
+Usage counts against the anniversary of your subscription on a paid plan, not the calendar month and not the billing period, and against the UTC day's lookups answered with every field on the free plan; it is the same number a lookup is gated on. `hard_limit` is `undef` on an uncapped plan, which is not the same as zero.
 
 Show `plan.name` and compare against `plan.key`: a plan's name can change, and its key never does. A value the API adds later to a plan's `tier`, a database's `standing` or `license_type`, a format or a download's `outcome` comes back as the string it served, so check for the values you know rather than assuming the list is complete.
 
@@ -169,7 +169,7 @@ if (my $err = $@) {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs your allowance raised or the window to roll over. The library retries rate limits for you, but not if your quota is exceeded.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a spent quota needs your allowance raised or the window to roll over. A lookup with no API key past its address's lookups for the day is a spent quota too, and a free API key answers past it. The library retries rate limits for you, but not if your quota is exceeded.
 
 ### Timeouts and retries
 
@@ -300,12 +300,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Unlimited leaves out `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the carrier, satellite and service flags, the AS's `type`, `company` and `abuse`, and of the detail behind each flag it answers only Tor's and relay's; a free-plan key's answer carries `trial_expired`, true once its trial is spent, and a paid key's carries `cap_reached`, true once its organization's overage cap is reached and the answer has Unlimited's. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+The free plan leaves out `is_hosting`, `is_cdn`, `is_bot`, the four proxy flags, the carrier, satellite and service flags, the AS's `type`, `company` and `abuse`, and of the detail behind each flag it answers only Tor's and relay's; a free-plan key's answer carries `trial_expired`, true once your organization's full answers for the UTC day are used up, and a paid key's carries `cap_reached`, true once its organization's overage cap is reached and the answer has the basics and `is_vpn`. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+
+`is_vpn` is absent from a free key's answer past its organization's full answers for the day, when `trial_expired` is true: it reads `undef` then, and `has('is_vpn')` is `0`. An `undef` means "not in this answer", never "not a VPN".
 
 ```perl
 if ($result->is_hosting // 0) { ... }     # absent counts as false
 if ($result->has('is_hosting')) { ... }   # is this field in my plan? Not without a key
-if ($result->trial_expired) { ... }      # a free-plan key's trial is spent
+if ($result->trial_expired) { ... }      # a free-plan key past the day's full answers: no is_vpn
 if ($result->cap_reached) { ... }        # a paid key past its overage cap
 ```
 

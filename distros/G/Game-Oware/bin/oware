@@ -5,6 +5,6 @@ use warnings;
 
 use Game::Oware::Terminal;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 exit Game::Oware::Terminal->run(@ARGV);

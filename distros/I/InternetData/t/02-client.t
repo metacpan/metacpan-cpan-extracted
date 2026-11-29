@@ -49,7 +49,7 @@ subtest 'the API key reaches the wire, and only one way' => sub {
         is_deeply($request->{query}, {}, "$name: never as a query parameter");
         ok(!exists $request->{headers}{'X-Api-Key'}, "$name: nor under a second header");
 
-        # Without a key a lookup is Unlimited's answer, which an empty Bearer,
+        # Without a key a lookup answers the basics, which an empty Bearer,
         # an empty X-Api-Key or apikey= would turn into a 401.
         $origin->reset;
         $calls{$name}->(InternetData->new(base_url => $origin->url));

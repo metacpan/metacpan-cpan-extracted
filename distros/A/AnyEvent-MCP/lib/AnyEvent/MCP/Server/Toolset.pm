@@ -190,13 +190,21 @@ dropped by the transport; it does not complete the request.
 
 Creates an empty tool registry.
 
-=item $toolset->tool ($name, $description, $input_schema, $callback->($req, $args))
+=item $toolset->tool ($name, $description, $input_schema, %options, $callback->($req, $args))
 
 Registers a tool named C<$name>. Underscores are converted to hyphens and
 duplicate names are rejected.
 
 C<$description> is stripped of surrounding whitespace and common indentation.
 C<$input_schema> is a JSON Schema hash reference describing the arguments.
+
+Optional boolean flags C<readonly>, C<nondestructive>, C<idempotent> and
+C<closedworld> describe tool behavior; each defaults to false. Only true
+flags are emitted as MCP annotations, mapping respectively to
+C<readOnlyHint: true>, C<destructiveHint: false>, C<idempotentHint: true> and
+C<openWorldHint: false>. Explicit false values are accepted but omitted,
+leaving the MCP protocol's conservative defaults in effect. These are hints
+to clients, not permission checks.
 
 C<$callback> receives an L<AnyEvent::MCP::Server::Request> object C<$req>
 and its C<< $req->{args} >> hash reference as C<$args>, for convenience:
@@ -242,7 +250,24 @@ sub new {
 }
 
 sub tool {
-   my ($self, $name, $description, $input_schema, $callback) = @_;
+   my $callback = pop;
+   my ($self, $name, $description, $input_schema, %options) = @_;
+
+   my %hints = (readonly => 0, nondestructive => 0, idempotent => 0, closedworld => 0);
+   for (keys %options) {
+      exists $hints{$_} or die "unknown MCP tool option '$_'\n";
+      defined $options{$_} && !ref $options{$_} && $options{$_} =~ /\A[01]\z/
+         or die "invalid MCP tool option '$_' (expected 0 or 1)\n";
+   }
+   %hints = (%hints, %options);
+
+   my $json = AnyEvent::MCP::json_class ();
+   my %annotations = (
+      ($hints{readonly}       ? (readOnlyHint    => $json->true ) : ()),
+      ($hints{nondestructive} ? (destructiveHint => $json->false) : ()),
+      ($hints{idempotent}     ? (idempotentHint  => $json->true ) : ()),
+      ($hints{closedworld}    ? (openWorldHint   => $json->false) : ()),
+   );
 
    $name =~ y/_/-/;
 
@@ -253,6 +278,7 @@ sub tool {
       name        => $name,
       description => AnyEvent::MCP::_clean_text $description,
       inputSchema => $input_schema,
+      (keys %annotations ? (annotations => \%annotations) : ()),
    };
 
    $self->{tool}{$name} = {

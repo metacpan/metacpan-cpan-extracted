@@ -1,14 +1,5 @@
-package Acme::PrettyCure::Girl::CureMoonlight;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::HeartCatch/;
-
-sub human_name   {'月影ゆり'}
-sub precure_name {'キュアムーンライト'}
-sub age          {17}
-sub challenge { qw(月光に冴える一輪の花、キュアムーンライト!) }
-sub color { 141 }
-sub image_url {'http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara05.jpg'}
-
-1;
+class Acme::PrettyCure::Girl::CureMoonlight :isa(Acme::PrettyCure::Girl);

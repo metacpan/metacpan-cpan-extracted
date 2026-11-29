@@ -6,13 +6,13 @@ use warnings;
 
 use Object::Proto::Sugar -types;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 has out => (
 	is => 'rw'
 );
 
-has [qw/interactive colour columns rows/] => (
+has [qw/interactive colour depth columns rows mouse_reporting/] => (
 	is => 'rw'
 );
 
@@ -28,6 +28,8 @@ sub BUILD {
 	$self->interactive(-t $self->out ? 1 : 0) unless defined $self->interactive;
 	$self->colour($self->interactive && !no_colour() ? 1 : 0)
 		unless defined $self->colour;
+	$self->depth(!$self->colour ? 0 : ($ENV{COLORTERM} // '') =~ m/truecolor|24bit/i ? 24 : 8)
+		unless defined $self->depth;
 	return $self;
 }
 
@@ -66,6 +68,18 @@ sub say {
 	return $self->_print(map { (defined $_ ? $_ : '') . "\n" } @lines);
 }
 
+sub write {
+	my ($self, @text) = @_;
+	return $self->_print(@text);
+}
+
+sub draw {
+	my ($self, @text) = @_;
+	my $text = join '', grep { defined } @text;
+	return $self unless $self->interactive && length $text;
+	return $self->_print("\e[?2026h", $text, "\e[?2026l");
+}
+
 sub clear {
 	my ($self, %option) = @_;
 	return $self unless $self->interactive;
@@ -97,6 +111,41 @@ sub paint {
 	return "\e[${code}m" . $text . "\e[0m";
 }
 
+sub palette {
+	my ($colour) = @_;
+	my @part = ($colour >> 16 & 255, $colour >> 8 & 255, $colour & 255);
+	my @step = map { $_ < 48 ? 0 : $_ < 115 ? 1 : int(($_ - 35) / 40) } @part;
+	my @cube = map { $_ ? 55 + 40 * $_ : 0 } @step;
+	my $mean = int(($part[0] + $part[1] + $part[2]) / 3);
+	my $ramp = $mean < 8 ? 0 : $mean > 238 ? 23 : int(($mean - 8) / 10 + 0.5);
+	my $grey = 8 + 10 * $ramp;
+	my ($to_cube, $to_grey) = (0, 0);
+	for my $index (0 .. 2) {
+		$to_cube += ($part[$index] - $cube[$index]) ** 2;
+		$to_grey += ($part[$index] - $grey) ** 2;
+	}
+	return 232 + $ramp if $to_grey < $to_cube;
+	return 16 + 36 * $step[0] + 6 * $step[1] + $step[2];
+}
+
+sub _colour_code {
+	my ($self, $lead, $colour) = @_;
+	return '' unless defined $colour && $self->colour && $self->depth;
+	return join ';', $lead, 2, $colour >> 16 & 255, $colour >> 8 & 255, $colour & 255
+		if $self->depth >= 24;
+	return "$lead;5;" . palette($colour);
+}
+
+sub ink {
+	my ($self, $colour) = @_;
+	return $self->_colour_code(38, $colour);
+}
+
+sub ground {
+	my ($self, $colour) = @_;
+	return $self->_colour_code(48, $colour);
+}
+
 sub hide_cursor {
 	my ($self) = @_;
 	return $self unless $self->interactive && !$self->cursor_hidden;
@@ -111,8 +160,27 @@ sub show_cursor {
 	return $self->_print("\e[?25h");
 }
 
+sub mouse_on {
+	my ($self, %option) = @_;
+	my $motion = $option{motion} // 'drag';
+	my $mode = { click => 1000, drag => 1002, all => 1003 }->{$motion}
+		or die "mouse_on: motion is click, drag or all, not $motion\n";
+	return $self unless $self->interactive;
+	$self->mouse_off;
+	$self->mouse_reporting($mode);
+	return $self->_print("\e[?${mode}h\e[?1006h");
+}
+
+sub mouse_off {
+	my ($self) = @_;
+	my $mode = $self->mouse_reporting or return $self;
+	$self->mouse_reporting(0);
+	return $self->_print("\e[?1006l\e[?${mode}l");
+}
+
 sub restore {
 	my ($self) = @_;
+	$self->mouse_off;
 	return $self unless $self->cursor_hidden;
 	$self->show_cursor;
 	$self->_print("\e[0m") if $self->colour;
@@ -159,7 +227,7 @@ Game::Terminal::Kit::Screen - what a terminal game writes to
 
 =head1 VERSION
 
-Version 0.05
+Version 0.06
 
 =head1 SYNOPSIS
 
@@ -203,6 +271,34 @@ L</paint> takes the text and the parameters of an SGR sequence, C<'1;7'> or
 C<'38;5;208'>, and returns the text alone when colour is off. A game should
 never tell two things apart by colour only; see L<Game::Terminal::Kit::Frame>.
 
+A colour can also be given as one number, red then green then blue with eight
+bits each, so C<0xff8800> is an orange. L</ink> and L</ground> turn one into
+the parameters L</paint> takes, for the text and for what is behind it. How
+they spell it follows L</depth>: every colour there is on a terminal that
+says it has them, which it does by setting C<COLORTERM> to C<truecolor> or
+C<24bit>, and the nearest of 256 on any other. C<COLORTERM> is often lost on
+the way through C<ssh> to a terminal that has every colour, so a game does
+well to let its player say so.
+
+=head2 A frame that is not lines
+
+L</write> prints text as it is given, with no newline added. L</draw> is for
+a frame made of cursor moves and colours, such as the one
+L<Game::Terminal::Kit::Pixels/changes> makes: it goes out in one piece,
+marked so that a terminal which knows how shows it all at once and never half
+of it, and nothing is written off a terminal.
+
+=head2 The mouse
+
+L</mouse_on> asks the terminal to report the mouse and L</mouse_off> tells it
+to stop. What it reports is read by L<Game::Terminal::Kit::Keys/read_key>. A
+terminal left reporting types a run of characters into the shell at every
+click, so L</restore> turns it off as well, and a game run under
+L<Game::Terminal::Kit::Run/guard> gives it back on every way out.
+
+While the mouse is reported a drag no longer selects text. Most terminals
+select as before with shift held.
+
 =head2 Size
 
 L</size> is the window in columns and lines: from the terminal when
@@ -227,6 +323,12 @@ terminal.
 True when L</paint> colours. By default L</interactive>, and off under
 C<NO_COLOR>.
 
+=head2 depth
+
+How many colours L</ink> and L</ground> may use: 24 for all of them, 8 for
+256, and 0 for none. By default 0 when L</colour> is off, 24 when
+C<COLORTERM> says so, and 8 otherwise.
+
 =head2 ascii
 
 True when the game should draw in ASCII only. The screen does not draw; it
@@ -242,10 +344,14 @@ A size to believe in place of the terminal's, for a test or an option.
 
 True after L</hide_cursor> until the cursor is shown again.
 
+=head2 mouse_reporting
+
+True between L</mouse_on> and L</mouse_off>.
+
 =head1 METHODS
 
-Every method but L</paint>, L</size>, L</measured>, L</too_small> and
-L</no_colour> returns the screen.
+Every method but L</paint>, L</ink>, L</ground>, L</palette>, L</size>,
+L</measured>, L</too_small> and L</no_colour> returns the screen.
 
 =head2 say
 
@@ -258,6 +364,20 @@ Each line and a newline; one empty line when given none.
     $screen->show(\@lines);
 
 The whole frame, drawn over the last; see L</Drawing a frame>.
+
+=head2 write
+
+    $screen->write('Your move: ');
+
+The text as it is, with no newline after it.
+
+=head2 draw
+
+    $screen->draw($pixels->changes($screen));
+
+A frame of escape sequences, written in one piece; see
+L</A frame that is not lines>. Nothing off a terminal, and nothing for an
+empty frame.
 
 =head2 clear
 
@@ -287,16 +407,49 @@ Moves to a row and column, both counted from 1.
 The text in that SGR and a reset after it, or the text as it was when colour
 is off.
 
+=head2 ink
+
+=head2 ground
+
+    my $text = $screen->paint('lava', $screen->ink(0xff4400));
+    $canvas->put(2, 3, '~', ink => $screen->ink(0x88ccff), ground => $screen->ground(0x003366));
+
+The parameters that colour the text, or what is behind it, in a colour given
+as one number; see L</Colour>. The empty string when colour is off, which
+L</paint> and L<Game::Terminal::Kit::Canvas> both take to mean no colour.
+
+=head2 palette
+
+    my $number = Game::Terminal::Kit::Screen::palette(0xff8800);
+
+The nearest of a terminal's 256 colours to a colour given as one number,
+taken from the cube of 216 and the 24 greys. A function.
+
 =head2 hide_cursor
 
 =head2 show_cursor
 
 Hide the cursor on a terminal, and show it again if this screen hid it.
 
+=head2 mouse_on
+
+    $screen->mouse_on;
+    $screen->mouse_on(motion => 'all');
+
+Asks the terminal to report the mouse. C<motion> says how much of its
+movement: C<click> for presses, releases and the wheel only, C<drag> to hear
+of a move while a button is down as well, which is the default, or C<all> for
+every move. Nothing off a terminal. It dies on any other C<motion>.
+
+=head2 mouse_off
+
+Stops the reports, if this screen asked for them.
+
 =head2 restore
 
-Puts back what the screen changed: the cursor if it was hidden, and the
-colours with it. Safe to call twice, and from a signal handler.
+Puts back what the screen changed: the mouse if it was reported, the cursor
+if it was hidden, and the colours with it. Safe to call twice, and from a
+signal handler.
 
 =head2 utf8
 

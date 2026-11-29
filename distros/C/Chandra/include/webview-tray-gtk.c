@@ -15,77 +15,26 @@ static void tray_gtk_activate(GtkStatusIcon *icon, gpointer user_data);
 static void tray_gtk_popup(GtkStatusIcon *icon, guint button,
                            guint activate_time, gpointer user_data);
 
-/* Menu item activation callback */
-static void tray_gtk_menu_item_activated(GtkMenuItem *menuitem,
-                                         gpointer user_data) {
-  int *item_data = (int *)user_data;
-  /* item_data[0] = item_id, item_data[1..] = pointer to tray */
-  /* We pack item_id and tray pointer together */
-  (void)menuitem;
-  /* This approach is fragile. Instead, use g_object_set_data. */
-}
-
-/* Alternative: use g_object_set_data to attach callback info */
-struct tray_gtk_cb_data {
-  struct webview_tray *tray;
-  int item_id;
-};
-
-static void tray_gtk_item_activated(GtkMenuItem *menuitem, gpointer data) {
-  (void)menuitem;
-  struct tray_gtk_cb_data *cb = (struct tray_gtk_cb_data *)data;
-  if (cb && cb->tray && cb->tray->menu_cb) {
-    cb->tray->menu_cb(cb->tray->w, cb->item_id);
+/* A chosen item of the tray's menu (webview-gtk-menu.c builds it) */
+static void tray_gtk_item_chosen(void *ctx, int item_id) {
+  struct webview_tray *t = (struct webview_tray *)ctx;
+  if (t->menu_cb) {
+    t->menu_cb(t->w, item_id);
   }
 }
 
-static GtkWidget *tray_gtk_build_menu(struct webview_tray *t,
-                                       struct webview_tray_item *items,
-                                       int count) {
+static GtkWidget *tray_gtk_build_menu(struct webview_tray *t) {
   GtkWidget *menu = gtk_menu_new();
-  for (int i = 0; i < count; i++) {
-    struct webview_tray_item *it = &items[i];
-    GtkWidget *mi;
-
-    if (it->is_separator) {
-      mi = gtk_separator_menu_item_new();
-    } else if (it->is_checked) {
-      mi = gtk_check_menu_item_new_with_label(it->label ? it->label : "");
-      gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), TRUE);
-    } else {
-      mi = gtk_menu_item_new_with_label(it->label ? it->label : "");
-    }
-
-    if (it->is_disabled) {
-      gtk_widget_set_sensitive(mi, FALSE);
-    }
-
-    if (it->submenu_count > 0 && it->submenu && !it->is_separator) {
-      GtkWidget *sub = tray_gtk_build_menu(t, it->submenu, it->submenu_count);
-      gtk_menu_item_set_submenu(GTK_MENU_ITEM(mi), sub);
-    } else if (!it->is_separator) {
-      /* Connect signal for leaf items */
-      struct tray_gtk_cb_data *cb = (struct tray_gtk_cb_data *)
-          g_malloc(sizeof(struct tray_gtk_cb_data));
-      cb->tray = t;
-      cb->item_id = it->id;
-      g_signal_connect_data(G_OBJECT(mi), "activate",
-                            G_CALLBACK(tray_gtk_item_activated),
-                            cb, (GClosureNotify)g_free, 0);
-    }
-
-    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
-  }
-  gtk_widget_show_all(menu);
+  webview_menu_gtk_fill(menu, t->items, t->item_count, tray_gtk_item_chosen, t);
   return menu;
 }
 
 static void tray_gtk_activate(GtkStatusIcon *icon, gpointer user_data) {
   (void)icon;
   struct webview_tray *t = (struct webview_tray *)user_data;
-  /* Left click - invoke item 0 if it exists, or just show menu */
-  if (t->menu_cb && t->item_count > 0) {
-    t->menu_cb(t->w, -1); /* -1 = tray icon clicked */
+  /* A left click on the icon itself: -1, whether the menu has items or not */
+  if (t->menu_cb) {
+    t->menu_cb(t->w, -1);
   }
 }
 
@@ -119,7 +68,7 @@ WEBVIEW_API int webview_tray_create(struct webview_tray *t) {
   gtk_status_icon_set_visible(priv->icon, TRUE);
 
   /* Build context menu */
-  priv->menu = tray_gtk_build_menu(t, t->items, t->item_count);
+  priv->menu = tray_gtk_build_menu(t);
 
   /* Connect signals */
   g_signal_connect(G_OBJECT(priv->icon), "activate",
@@ -148,7 +97,7 @@ WEBVIEW_API void webview_tray_update(struct webview_tray *t) {
   if (priv->menu) {
     gtk_widget_destroy(priv->menu);
   }
-  priv->menu = tray_gtk_build_menu(t, t->items, t->item_count);
+  priv->menu = tray_gtk_build_menu(t);
 }
 
 WEBVIEW_API void webview_tray_destroy(struct webview_tray *t) {

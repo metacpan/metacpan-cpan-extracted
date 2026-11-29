@@ -77,14 +77,6 @@ sub escape {
 
 open my $fh, '<', 't/BidiTest.txt' 
     or plan skip_all => "can't open UCD datafile: $!";
-#open my $err, '<', 't/known.txt' or plan skip_all => "Can't open known 
-#errors file: $!";
-
-#our %known;
-#foreach ( <$err> ) {
-#    next unless /^(.*): (.*)$/;
-#    $known{$1} = $2;
-#}
 
 # we don't reorder NSM
 my $flags = $Text::Bidi::Flags::DEFAULT & ~$Text::Bidi::Flag::REORDER_NSM;
@@ -103,41 +95,27 @@ foreach ( <$fh> ) {
     if ( /^([A-Z ]*); ([1-7])/ ) {
         my $bits = $2;
         my $ing = $1;
-        my @chars = map { char($_) } (split ' ', $ing);
-        my @ords = map { ord } @chars;
-        my $in = join ('', @chars);
-        my $ine = escape($in);
+        my $line = $.;
+        my $in = join '', map { char($_) } split ' ', $ing;
         for my $pdir ( dirs($bits) ) {
-        SKIP: {
-            my $pdname = get_bidi_type_name($pdir);
-            #skip 'Test fails in libfribidi', 2
-            #    if defined $known{"$ing;$pdname"};
-            my ($p, $vis) = log2vis($in, length($in), $pdir, $flags);
-            my $lev = $p->levels;
-            my @olev = @$lev;
+            my ($p) = log2vis($in, length($in), $pdir, $flags);
+            my @olev = @{$p->levels};
             $olev[$_] = 'x' foreach @levund;
-            local $" = ',';
+            my @map = grep { not $levund{$_} } @{$p->map};
+            my $levels_ok = is("@olev", "@levels", "Levels at BidiTest.txt line $line");
+            my $reorder_ok = is("@map", "@reorder", "Reorder at BidiTest.txt line $line");
+            next if $levels_ok && $reorder_ok;
+
+            # Format detailed diagnostics only when an assertion fails.
+            my $ine = escape($in);
+            my @ords = map { ord } split //, $in;
             my @int = @{$p->_unicode};
             my @types = $p->type_names;
+            my $pdname = get_bidi_type_name($pdir);
             my $cpdname = get_bidi_type_name($p->dir);
-            #say $err "$ing;$pdname: @olev > @levels % $in" unless
-            is("@olev", "@levels", <<EOF
-
-Levels of '$ine' (line $.)
-  ord of chars:@ords
-  types in: $ing
-  Internal rep.: @int
-  Determined types: @types
-  with par dir: $pdname
-  computed par dir: $cpdname
-EOF
-                ); # or BAIL_OUT('failed');
-            my $map = $p->map;
-            my @map = grep { not $levund{$_} } @$map;
-            is("@map", "@reorder", <<EOF
-
-Reorder of '$ine' (line $.)
-  ord of chars:@ords
+            diag(<<EOF);
+Input: $ine
+  ord of chars: @ords
   types in: $ing
   Internal rep.: @int
   Determined types: @types
@@ -145,8 +123,7 @@ Reorder of '$ine' (line $.)
   computed par dir: $cpdname
   levels: @levels
 EOF
-            ); # or BAIL_OUT('failed');
-        }}
+        }
         next;
     }
     warn "Don't know what to do with '$_'\n";

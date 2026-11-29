@@ -1,5 +1,25 @@
 Revision history for PDF::Make
 
+0.16  2026-11-28
+     - Fix: extracted words and lines reported the descender line as the
+       baseline. Words now carry baseline() and lines group by it.
+     - Fix: text extraction read only files laid out the way PDF::Make
+       writes them. It now reads other producers' PDFs.
+     - Fix: /DecodeParms was ignored and a /Filter array decoded backwards.
+     - Fix: a cross-reference stream not at offset 0 was misread.
+     - Fix: a file with a /Prev chain opened only through the repair scan.
+     - Fix: an object stream was inflated again for every object in it.
+     - Fix: string escapes in a content stream were not decoded.
+     - Fix: cm composed in the wrong order and glyph boxes ignored the CTM.
+     - Fix: fonts, widths and descriptors behind references were not read.
+     - Fix: a stated glyph width of 0 was replaced by a guess.
+     - Fix: inline image data was parsed as content.
+     - Fix: one long or empty mapping cut a ToUnicode map short.
+     - Fix: the column pass split words and lines at a column boundary.
+     - New: rotated text, right-to-left words, /ActualText, Type 3 widths.
+     - New: Unicode for Adobe-Japan1, Korea1, KR, GB1 and CNS1 CIDs when a
+       font has no ToUnicode map, from Adobe's tables (BSD 3-Clause).
+
 0.15  2026-10-06
      - Fix: SOURCE_DATE_EPOCH was ignored on Windows. 
 

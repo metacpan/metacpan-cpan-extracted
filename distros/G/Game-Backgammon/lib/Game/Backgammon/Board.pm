@@ -5,7 +5,7 @@ use warnings;
 
 use Object::Proto::Sugar -types;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 use constant POINTS => 24;
 use constant CHECKERS => 15;

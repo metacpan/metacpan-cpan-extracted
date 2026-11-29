@@ -1,5 +1,5 @@
 package Linux::FD;
-$Linux::FD::VERSION = '0.017';
+$Linux::FD::VERSION = '0.018';
 use 5.006;
 
 use strict;
@@ -27,7 +27,7 @@ Linux::FD - Linux specific special filehandles
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 DESCRIPTION
 
@@ -61,7 +61,7 @@ This creates an timerfd handle. See L<Linux::FD::Timer> for more information on 
 
 =head1 AUTHOR
 
-Leon Timmermans <leont@cpan.org>
+Leon Timmermans <fawaka@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

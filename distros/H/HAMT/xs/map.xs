@@ -25,27 +25,32 @@ new(klass, ...)
         ST(0) = obj;
         XSRETURN(1);
 
+# THAW is the serialisers' name for it: (klass, serialiser, href).
 void
-from_hash(klass, href)
+from_hash(klass, ...)
         SV *klass
-        SV *href
+    ALIAS:
+        THAW = 1
     PREINIT:
         hamt_map *m;
-        SV *obj;
+        SV *obj, *href;
         HV *hv;
         HE *he;
+        static const char *const name[2] = { "HAMT::Map::from_hash", "HAMT::Map::THAW" };
     CODE:
+        if (items != 2 + ix) croak_xs_usage(cv, ix ? "klass, serialiser, href" : "klass, href");
+        href = ST(1 + ix);
         SvGETMAGIC(href);
         if (!SvROK(href) || SvTYPE(SvRV(href)) != SVt_PVHV)
-            croak("HAMT::Map::from_hash: not a hash reference");
+            croak("%s: not a hash reference", name[ix]);
         hv = (HV *)SvRV(href);
         obj = hamt_handle_new(aTHX_ &hamt_map_vtbl, hamt_class_stash(aTHX_ klass),
-                              NULL, 0, &m, "HAMT::Map::from_hash");
+                              NULL, 0, &m, name[ix]);
         hv_iterinit(hv);
         while ((he = hv_iternext(hv))) {
             hamt_key k;
             hamt_key_from_he(aTHX_ hv, he, &k);
-            hamt_xs_put_key(aTHX_ m, &k, hv_iterval(hv, he), "HAMT::Map::from_hash");
+            hamt_xs_put_key(aTHX_ m, &k, hv_iterval(hv, he), name[ix]);
         }
         ST(0) = obj;
         XSRETURN(1);
@@ -183,16 +188,22 @@ keys(self)
                                       : sv_newmortal());
         }
 
+# FREEZE is the serialisers' name for it: a map is carried as a hash of its
+# pairs. (self, serialiser).
 void
-to_hash(self)
+to_hash(self, ...)
         SV *self
+    ALIAS:
+        FREEZE = 1
     PREINIT:
         hamt_map *m;
         hamt_iter it;
         hamt_entry *e;
         HV *hv;
+        static const char *const name[2] = { "HAMT::Map::to_hash", "HAMT::Map::FREEZE" };
     CODE:
-        m = hamt_handle(aTHX_ self, &hamt_map_vtbl, "HAMT::Map::to_hash", "map");
+        if (items != 1 + ix) croak_xs_usage(cv, ix ? "self, serialiser" : "self");
+        m = hamt_handle(aTHX_ self, &hamt_map_vtbl, name[ix], "map");
         hv = newHV();
         ST(0) = sv_2mortal(newRV_noinc((SV *)hv));
         hamt_iter_init(&it, m->root);
@@ -201,7 +212,7 @@ to_hash(self)
             # uncoverable branch true
             # uncoverable condition left count:1
             if (e->klen > (size_t)I32_MAX)
-                croak("HAMT::Map::to_hash: a key is too long for a hash"); /* # uncoverable statement */
+                croak("%s: a key is too long for a hash", name[ix]); /* # uncoverable statement */
             /* A copy, so the hash is an ordinary one: writable throughout. */
             v = e->val ? newSVsv((SV *)e->val) : newSV(0); /* # uncoverable condition right count:1 */
             # uncoverable branch true

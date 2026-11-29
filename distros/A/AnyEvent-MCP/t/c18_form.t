@@ -195,4 +195,41 @@ for my $schema (
 ($status, $response) = run_form ({ mode => "url", message => "Not a form" });
 ok $status && !defined $response, "URL elicitation is explicitly unsupported";
 
+# Standard multi-select enum fields use arrays of strings, not joined text.
+my $multi = {
+   message => "Select grants", requestedSchema => {
+      type => "object", properties => {
+         a_grants => { type => "array", items => { anyOf => [
+            { const => "read", title => "Read files" },
+            { const => "write", title => "Modify files" },
+         ] }, default => ["write"] },
+         b_required => { type => "array", items => { type => "string", enum => ["one", "two"] }, minItems => 1 },
+      }, required => ["b_required"],
+   },
+};
+($status, $response, $error) = run_form ($multi, [{ status => 2,
+   values => ["TRUE", "TRUE", "TRUE", "TRUE", "FALSE"],
+}]);
+is $status, 0, "multi-select form submits";
+is_deeply $response->{content}, { a_grants => ["read", "write"], b_required => ["one"] },
+   "titled and untitled multi-select enums return arrays";
+{
+   my @dialogs = dialogs;
+   my ($separator) = grep $dialogs[-1][$_] eq "--", 0 .. $#{$dialogs[-1]};
+   is_deeply [@{$dialogs[-1]}[$separator + 1 .. $#{$dialogs[-1]}]],
+      [qw(TRUE FALSE TRUE FALSE FALSE)], "multi-select defaults select the offered values";
+}
+($status, $response) = run_form ($multi, [{ status => 2,
+   values => ["FALSE", "TRUE", "TRUE", "FALSE", "TRUE"],
+}]);
+is_deeply $response->{content}, { b_required => ["two"] }, "optional array can be omitted";
+($status, $response) = run_form ($multi, [
+   { status => 2, values => ["TRUE", "FALSE", "FALSE", "FALSE", "FALSE"] },
+   { status => 2, values => ["TRUE", "FALSE", "FALSE", "TRUE", "FALSE"] },
+]);
+is_deeply $response->{content}, { a_grants => [], b_required => ["one"] },
+   "empty selected array is distinct from omission; minimum selection is enforced";
+my @multi_dialogs = dialogs;
+like join ("\n", @{$multi_dialogs[-1]}), qr/too few selections/, "multi-select retries explain invalid cardinality";
+
 done_testing;

@@ -54,19 +54,14 @@ static id get_nsstring(const char *c_str) {
 }
 
 
-static id create_menu_item(id title, const char *action, const char *key) {
-  id item = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenuItem"), sel_registerName("alloc"));
-
-  ((void(*)(id, SEL, id, SEL, id))objc_msgSend)(item, sel_registerName("initWithTitle:action:keyEquivalent:"), title, sel_registerName(action), get_nsstring(key));
-  
-  ((void(*)(id, SEL))objc_msgSend)(item, sel_registerName("autorelease"));
-
-  return item;
-}
+/* The default menu bar (application, Edit and Window menus) and the quit path */
+#include "webview-default-menu.h"
+#include "webview-cocoa-menu.c"
 
 static void webview_window_will_close(id self, SEL cmd, id notification) {
   struct webview *w = (struct webview *)objc_getAssociatedObject(self, "webview");
-  webview_terminate(w);
+  /* NULL once webview_forget has let the window go */
+  if (w) webview_terminate(w);
 }
 
 static void webview_external_invoke(id self, SEL cmd, id contentController,
@@ -363,6 +358,9 @@ WEBVIEW_API int webview_init(struct webview *w) {
   class_addProtocol(__NSWindowDelegate, objc_getProtocol("NSWindowDelegate"));
   class_replaceMethod(__NSWindowDelegate, sel_registerName("windowWillClose:"),
                       (IMP)webview_window_will_close, "v@:@");
+  /* the key window's menu bar is the application's */
+  class_replaceMethod(__NSWindowDelegate, sel_registerName("windowDidBecomeKey:"),
+                      (IMP)webview_cocoa_window_became_key, "v@:@");
   objc_registerClassPair(__NSWindowDelegate);
 
   w->priv.windowDelegate =
@@ -480,60 +478,18 @@ WEBVIEW_API int webview_init(struct webview *w) {
                             sel_registerName("sharedApplication")),
                sel_registerName("activateIgnoringOtherApps:"), 1);
 
-  id menubar = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenu"), sel_registerName("alloc"));
-  ((void(*)(id, SEL, id))objc_msgSend)(menubar, sel_registerName("initWithTitle:"), get_nsstring(""));
-  ((void(*)(id, SEL))objc_msgSend)(menubar, sel_registerName("autorelease"));
-
-  id appName = ((id(*)(id, SEL))objc_msgSend)(((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSProcessInfo"),
-                                         sel_registerName("processInfo")),
-                            sel_registerName("processName"));
-
-  id appMenuItem = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenuItem"), sel_registerName("alloc"));
-  ((void(*)(id, SEL, id, void *, id))objc_msgSend)(appMenuItem,
-               sel_registerName("initWithTitle:action:keyEquivalent:"), appName,
-               NULL, get_nsstring(""));
-
-  id appMenu = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenu"), sel_registerName("alloc"));
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("initWithTitle:"), appName);
-  ((void(*)(id, SEL))objc_msgSend)(appMenu, sel_registerName("autorelease"));
-
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenuItem, sel_registerName("setSubmenu:"), appMenu);
-  ((void(*)(id, SEL, id))objc_msgSend)(menubar, sel_registerName("addItem:"), appMenuItem);
-
-  id title =
-      ((id(*)(id, SEL, id))objc_msgSend)(get_nsstring("Hide "),
-                   sel_registerName("stringByAppendingString:"), appName);
-  id item = create_menu_item(title, "hide:", "h");
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("addItem:"), item);
-
-  item = create_menu_item(get_nsstring("Hide Others"),
-                          "hideOtherApplications:", "h");
-  ((void(*)(id, SEL, int))objc_msgSend)(item, sel_registerName("setKeyEquivalentModifierMask:"),
-               (NSEventModifierFlagOption | NSEventModifierFlagCommand));
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("addItem:"), item);
-
-  item =
-      create_menu_item(get_nsstring("Show All"), "unhideAllApplications:", "");
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("addItem:"), item);
-
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("addItem:"),
-               ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenuItem"),
-                            sel_registerName("separatorItem")));
-
-  title = ((id(*)(id, SEL, id))objc_msgSend)(get_nsstring("Quit "),
-                       sel_registerName("stringByAppendingString:"), appName);
-  item = create_menu_item(title, "terminate:", "q");
-  ((void(*)(id, SEL, id))objc_msgSend)(appMenu, sel_registerName("addItem:"), item);
-
-  ((void(*)(id, SEL, id))objc_msgSend)(((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSApplication"),
-                            sel_registerName("sharedApplication")),
-               sel_registerName("setMainMenu:"), menubar);
+  /* The application, Edit and Window menus, unless the app has a menu of its
+   * own, and the delegate that turns Quit into the end of this event loop.
+   * Without the Edit menu there is no Cmd+C, Cmd+V or Cmd+A in the webview. */
+  webview_cocoa_menu_attach(w);
 
   w->priv.should_exit = 0;
+  webview_live_add(w);
   return 0;
 }
 
 WEBVIEW_API int webview_loop(struct webview *w, int blocking) {
+  webview_dispatch_open(w);
   id until = (blocking ? ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSDate"),
                                       sel_registerName("distantFuture"))
                        : ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSDate"),
@@ -559,6 +515,8 @@ WEBVIEW_API int webview_loop(struct webview *w, int blocking) {
 }
 
 WEBVIEW_API int webview_eval(struct webview *w, const char *js) {
+  /* without a window (not initialised, or forgotten) there is no page */
+  if (!w->priv.webview) return -1;
   ((void(*)(id, SEL, id, void *))objc_msgSend)(w->priv.webview,
                sel_registerName("evaluateJavaScript:completionHandler:"),
                get_nsstring(js), NULL);
@@ -696,20 +654,38 @@ WEBVIEW_API void webview_dialog(struct webview *w,
   }
 }
 
-static void webview_dispatch_cb(void *arg) {
-  struct webview_dispatch_arg *context = (struct webview_dispatch_arg *)arg;
-  (context->fn)(context->w, context->arg);
-  free(context);
+/* ---- webview_dispatch (webview.h keeps the calls; the loop gets ids) ---- */
+
+static void webview_dispatch_cb(void *context) {
+  webview_dispatch_run((uintptr_t)context);
 }
 
-WEBVIEW_API void webview_dispatch(struct webview *w, webview_dispatch_fn fn,
-                                  void *arg) {
-  struct webview_dispatch_arg *context = (struct webview_dispatch_arg *)malloc(
-      sizeof(struct webview_dispatch_arg));
-  context->w = w;
-  context->arg = arg;
-  context->fn = fn;
-  dispatch_async_f(dispatch_get_main_queue(), context, webview_dispatch_cb);
+static int webview_dispatch_ready(struct webview *w) {
+  return w->priv.window != NULL;
+}
+
+static void webview_dispatch_post(uintptr_t id) {
+  dispatch_async_f(dispatch_get_main_queue(), (void *)id, webview_dispatch_cb);
+}
+
+/* ---- webview_forget ---- */
+
+static void webview_forget_native(struct webview *w) {
+  if (!w->priv.window) return;
+  /* the delegates and the script message handler find no webview from here on */
+  objc_setAssociatedObject(w->priv.windowDelegate, "webview", (id)NULL, OBJC_ASSOCIATION_ASSIGN);
+  if (w->priv.webview) {
+    id config = ((id(*)(id, SEL))objc_msgSend)(w->priv.webview, sel_registerName("configuration"));
+    id uc = ((id(*)(id, SEL))objc_msgSend)(config, sel_registerName("userContentController"));
+    objc_setAssociatedObject(uc, "webview", (id)NULL, OBJC_ASSOCIATION_ASSIGN);
+  }
+  webview_cocoa_menu_detach(w);
+  ((void(*)(id, SEL, id))objc_msgSend)(w->priv.window, sel_registerName("setDelegate:"), (id)NULL);
+  /* the window's memory is the autorelease pool's: closing must not release it */
+  ((void(*)(id, SEL, BOOL))objc_msgSend)(w->priv.window, sel_registerName("setReleasedWhenClosed:"), (BOOL)0);
+  ((void(*)(id, SEL))objc_msgSend)(w->priv.window, sel_registerName("close"));
+  w->priv.window = NULL;
+  w->priv.webview = NULL;
 }
 
 WEBVIEW_API void webview_terminate(struct webview *w) {
@@ -719,6 +695,8 @@ WEBVIEW_API void webview_terminate(struct webview *w) {
 WEBVIEW_API void webview_exit(struct webview *w) {
   id app = ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSApplication"),
                         sel_registerName("sharedApplication"));
+  /* Chandra's application delegate lets this terminate: through */
+  webview_cocoa_menu_begin_exit(w);
   ((void(*)(id, SEL, id))objc_msgSend)(app, sel_registerName("terminate:"), app);
 }
 

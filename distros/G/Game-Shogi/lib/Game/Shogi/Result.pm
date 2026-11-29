@@ -7,7 +7,7 @@ use warnings;
 use Carp ();
 use Object::Proto::Sugar;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my %HOW = map { $_ => 1 } qw(mate no_move resign sennichite perpetual_check impasse_declared cap);
 

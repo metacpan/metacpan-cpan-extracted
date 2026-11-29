@@ -415,6 +415,7 @@ mcp_tool ask_user =>
          },
       },
    },
+   readonly => 1, closedworld => 1,
    \&ask_user;
 
 mcp_tool ask_form =>
@@ -434,6 +435,7 @@ mcp_tool ask_form =>
          },
       },
    },
+   readonly => 1, closedworld => 1,
    \&ask_form;
 
 mcp_config

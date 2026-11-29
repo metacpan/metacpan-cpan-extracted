@@ -5,7 +5,7 @@ use warnings;
 
 use Game::Oware::Board;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my @LETTER = ('A' .. 'F', 'a' .. 'f');
 
@@ -120,7 +120,7 @@ Game::Oware::Notation - house letters, transcripts, and boards as text
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

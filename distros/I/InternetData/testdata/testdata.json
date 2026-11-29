@@ -174,19 +174,19 @@
       }
     },
     {
-      "name": "unlimited-rate-limit-is-retryable",
-      "why": "Retry-After present: Unlimited is protecting itself, and retrying after the wait WILL succeed.",
+      "name": "free-rate-limit-is-retryable",
+      "why": "Retry-After present: the free plan is protecting itself, and retrying after the wait WILL succeed.",
       "status": 429,
       "headers": {
         "Retry-After": "1"
       },
       "body": {
-        "error": "rate limit for Unlimited lookups exceeded; retry shortly, or use a paid plan"
+        "error": "rate limit for free lookups exceeded; retry shortly, or use a paid plan"
       },
       "expect": {
         "kind": "rate_limited",
         "retryable": true,
-        "message": "rate limit for Unlimited lookups exceeded; retry shortly, or use a paid plan",
+        "message": "rate limit for free lookups exceeded; retry shortly, or use a paid plan",
         "retryAfterSeconds": 1
       }
     },
@@ -206,7 +206,7 @@
     },
     {
       "name": "a-429-without-retry-after-is-not-retryable",
-      "why": "No Retry-After: a spent allowance, which retrying does not help. The API's own 429s always carry one, and a paid plan past its overage cap is answered with cap_reached, so only something in front of the API sends this.",
+      "why": "No Retry-After: a spent allowance, which retrying does not help. A paid plan past its overage cap is answered with cap_reached, never a 429.",
       "status": 429,
       "headers": {},
       "body": {
@@ -215,6 +215,20 @@
       "expect": {
         "kind": "quota_exceeded",
         "retryable": false
+      }
+    },
+    {
+      "name": "keyless-lookups-spent-is-not-retryable",
+      "why": "The API's own 429 without Retry-After: a source address's lookups with no key are used for the UTC day. On an address, an AS and a domain lookup alike it is a spent allowance, never retried, with the API's message as served.",
+      "status": 429,
+      "headers": {},
+      "body": {
+        "error": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
+      },
+      "expect": {
+        "kind": "quota_exceeded",
+        "retryable": false,
+        "message": "lookups without an API key are used up for today; a free key answers on: https://app.internetdata.io/auth/signup"
       }
     },
     {
@@ -1901,8 +1915,8 @@
   ],
   "lookup": [
     {
-      "name": "unlimited-answer",
-      "why": "Unlimited, keyless or a key past its trial: the common set and InternetData's own points: anycast, the company, the abuse email and the hostname. Every paid member is absent, which means not in this plan and must never read as false, and so is each paid member inside a shared object (location.city, company.type, abuse.phone).",
+      "name": "free-answer",
+      "why": "The free plan with no key: the basics, InternetData's own points among them (anycast and the hostname). Every other member is absent, which means not in this plan and must never read as false, company and abuse included, and so is each paid member inside an object the basics carry (location.city, asn.type).",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -1930,19 +1944,11 @@
           "asn": 9009,
           "name": "M247 Europe SRL",
           "domain": "m247global.com",
-          "type": "hosting",
           "prefix": "146.70.116.0/24",
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
-        "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        }
+        "hostname": ""
       },
       "expect": {
         "present": {
@@ -1957,9 +1963,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -2000,7 +2004,9 @@
           "rwhois",
           "hosted_domains",
           "cap_reached",
-          "trial_expired"
+          "trial_expired",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2015,25 +2021,15 @@
             "dma_code",
             "last_changed"
           ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
+          "asn": [
+            "type"
           ]
         }
       }
     },
     {
-      "name": "trial-full-answer",
-      "why": "A free-plan key within its trial answers as a paid plan, trial_expired false.",
+      "name": "free-key-full-answer",
+      "why": "A free-plan key within its organization's full answers for the day answers as a paid plan, trial_expired false.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2233,8 +2229,8 @@
       }
     },
     {
-      "name": "trial-expired-answer",
-      "why": "Past the trial, the Unlimited answer with trial_expired true.",
+      "name": "free-key-basics-answer",
+      "why": "A free-plan key past its organization's full answers for the day: the basics, with trial_expired true.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2262,19 +2258,11 @@
           "asn": 9009,
           "name": "M247 Europe SRL",
           "domain": "m247global.com",
-          "type": "hosting",
           "prefix": "146.70.116.0/24",
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
         "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        },
         "trial_expired": true
       },
       "expect": {
@@ -2291,9 +2279,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -2333,7 +2319,9 @@
           "whois",
           "rwhois",
           "hosted_domains",
-          "cap_reached"
+          "cap_reached",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2348,25 +2336,15 @@
             "dma_code",
             "last_changed"
           ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
+          "asn": [
+            "type"
           ]
         }
       }
     },
     {
       "name": "cap-reached-answer",
-      "why": "A key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true, never a 429.",
+      "why": "A key on a paid plan past its organization's overage cap: the basics with cap_reached true, never a 429.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2394,19 +2372,11 @@
           "asn": 9009,
           "name": "M247 Europe SRL",
           "domain": "m247global.com",
-          "type": "hosting",
           "prefix": "146.70.116.0/24",
           "country": "RO",
           "rpki_status": "not_found"
         },
-        "company": {
-          "name": "M247 LTD Vienna Infrastructure",
-          "domain": "m247.ro"
-        },
         "hostname": "",
-        "abuse": {
-          "email": "abuse@m247.ro"
-        },
         "cap_reached": true
       },
       "expect": {
@@ -2423,9 +2393,7 @@
           "location",
           "tor",
           "relay",
-          "asn",
-          "company",
-          "abuse"
+          "asn"
         ],
         "empty": [
           "tor",
@@ -2465,7 +2433,9 @@
           "whois",
           "rwhois",
           "hosted_domains",
-          "trial_expired"
+          "trial_expired",
+          "company",
+          "abuse"
         ],
         "absentIn": {
           "location": [
@@ -2480,18 +2450,8 @@
             "dma_code",
             "last_changed"
           ],
-          "company": [
-            "type",
-            "country"
-          ],
-          "abuse": [
-            "name",
-            "phone",
-            "address",
-            "country",
-            "network",
-            "validated",
-            "unvalidated_since"
+          "asn": [
+            "type"
           ]
         }
       }
@@ -3195,8 +3155,8 @@
       }
     },
     {
-      "name": "asn-unlimited-answer",
-      "why": "An AS on Unlimited: the Open ASN row alone; every paid member is absent.",
+      "name": "asn-free-answer",
+      "why": "An AS on the free plan: the Open ASN row alone; every paid member is absent.",
       "call": "lookupAsn",
       "target": 9009,
       "status": 200,
@@ -3385,7 +3345,7 @@
     },
     {
       "name": "asn-cap-reached-answer",
-      "why": "An AS for a key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true.",
+      "why": "An AS for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
       "call": "lookupAsn",
       "target": 9009,
       "status": 200,
@@ -3434,8 +3394,8 @@
       }
     },
     {
-      "name": "domain-unlimited-answer",
-      "why": "A domain on Unlimited: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
+      "name": "domain-free-answer",
+      "why": "A domain on the free plan: whether it is registered and which record types it has; the records themselves, the network on each address, its co-hosted domains, its IP ranges, Disposable Domain, its home page, redirects and backlinks are absent.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -3629,7 +3589,7 @@
     },
     {
       "name": "domain-cap-reached-answer",
-      "why": "A domain for a key on a paid plan past its organization's overage cap: Unlimited's fields with cap_reached true.",
+      "why": "A domain for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -7620,19 +7580,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_hosting": true
@@ -7646,7 +7598,7 @@
       },
       {
         "name": "bot-flag-is-a-paid-member",
-        "why": "Unlimited does not serve is_bot, so a term on it can never match and is reported: a bot is a paid answer's.",
+        "why": "The free answer does not serve is_bot, so a term on it can never match and is reported: a bot is a paid answer's.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -7671,19 +7623,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_bot": true
@@ -7697,7 +7641,7 @@
       },
       {
         "name": "flag-on-every-plan-is-not-a-gap",
-        "why": "Unlimited serves is_anycast, so a false one is a real answer and nothing is reported.",
+        "why": "The free answer serves is_anycast, so a false one is a real answer and nothing is reported.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -7722,19 +7666,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_anycast": true
@@ -10505,19 +10441,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -10560,19 +10488,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -10615,19 +10535,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "resproxy": {
@@ -12901,7 +12813,7 @@
       },
       {
         "name": "location-country-matches",
-        "why": "Unlimited serves the country, so a country condition works without a key, and a code compares without regard to case.",
+        "why": "The free answer serves the country, so a country condition works without a key, and a code compares without regard to case.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -12926,19 +12838,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -12977,19 +12881,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13031,19 +12927,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13082,19 +12970,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "location": {
@@ -13260,7 +13140,7 @@
       },
       {
         "name": "paid-members-of-shared-objects-are-reported",
-        "why": "Each paid member the condition names is reported by its path, across a list.",
+        "why": "Each member the condition names that the answer lacks is reported, across a list: a paid member inside an object the basics carry by its path, and an object the basics leave out by its name.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13285,19 +13165,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": [
           {
@@ -13314,14 +13186,14 @@
         "expect": {
           "blocked": false,
           "missing": [
-            "company.type",
+            "company",
             "location.region"
           ]
         }
       },
       {
         "name": "asn-rpki-status-on-every-plan",
-        "why": "Unlimited serves the AS's RPKI status and country since 2026-11-20, so a condition on either is evaluated, never reported missing.",
+        "why": "The free answer serves the AS's RPKI status and country, so a condition on either is evaluated, never reported missing.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13346,19 +13218,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13372,7 +13236,7 @@
       },
       {
         "name": "asn-type-matches",
-        "why": "The network's type, on every plan.",
+        "why": "The network's type is a paid plan's: the free answer does not serve it, so the term can never match and is reported by its path.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13397,19 +13261,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13417,8 +13273,10 @@
           }
         },
         "expect": {
-          "blocked": true,
-          "missing": []
+          "blocked": false,
+          "missing": [
+            "asn.type"
+          ]
         }
       },
       {
@@ -13448,19 +13306,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "asn": {
@@ -13623,8 +13473,8 @@
         }
       },
       {
-        "name": "company-type-is-a-paid-member",
-        "why": "company is on every plan but its type is not.",
+        "name": "company-is-a-paid-member",
+        "why": "The free answer carries no company, so a term inside it can never match and is reported by the member the answer lacks.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -13649,19 +13499,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "company": {
@@ -13671,7 +13513,7 @@
         "expect": {
           "blocked": false,
           "missing": [
-            "company.type"
+            "company"
           ]
         }
       },
@@ -14018,7 +13860,7 @@
       },
       {
         "name": "carrier-detail-is-a-paid-member",
-        "why": "Unlimited serves neither is_carrier nor the carrier behind it, so each term can never match and both are reported.",
+        "why": "The free answer serves neither is_carrier nor the carrier behind it, so each term can never match and both are reported.",
         "body": {
           "ip": "146.70.116.130",
           "is_bogon": false,
@@ -14043,19 +13885,11 @@
             "asn": 9009,
             "name": "M247 Europe SRL",
             "domain": "m247global.com",
-            "type": "hosting",
             "prefix": "146.70.116.0/24",
             "country": "RO",
             "rpki_status": "not_found"
           },
-          "company": {
-            "name": "M247 LTD Vienna Infrastructure",
-            "domain": "m247.ro"
-          },
-          "hostname": "",
-          "abuse": {
-            "email": "abuse@m247.ro"
-          }
+          "hostname": ""
         },
         "condition": {
           "is_carrier": true,
@@ -15833,7 +15667,7 @@
     "cases": [
       {
         "name": "entitlement-plan-name",
-        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Unlimited. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
+        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Free. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
         "call": "myEntitlement",
         "answer": {
           "org_id": "85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61",
@@ -15844,7 +15678,7 @@
           },
           "plan": {
             "key": "free",
-            "name": "Unlimited",
+            "name": "Free",
             "tier": "free"
           },
           "usage": {
@@ -15857,7 +15691,7 @@
         },
         "expect": {
           "plan.key": "free",
-          "plan.name": "Unlimited",
+          "plan.name": "Free",
           "plan.tier": "free"
         }
       },
@@ -16137,6 +15971,172 @@
       "a000::/3",
       "c000::/3",
       "e000::/3"
+    ]
+  },
+  "crawlerAgents": {
+    "terms": [
+      "+http",
+      "ahrefssiteaudit",
+      "amzn-user",
+      "anthropic-ai",
+      "barkrowler",
+      "better stack",
+      "betterstack",
+      "bingpreview",
+      "bot",
+      "censysinspect",
+      "chatgpt-user",
+      "claude-user",
+      "claude-web",
+      "cohere-ai",
+      "crawl",
+      "datadogsynthetics",
+      "embedly",
+      "expanse",
+      "facebookcatalog",
+      "facebookexternalhit",
+      "flipboardproxy",
+      "flipboardrss",
+      "github-hookshot/",
+      "google-agent",
+      "google-extended",
+      "google-inspectiontool",
+      "google-read-aloud",
+      "google-site-verification",
+      "googleother",
+      "iframely",
+      "internetmeasurement",
+      "keenable-user",
+      "lumar",
+      "masscan",
+      "mediapartners-google",
+      "meta-externalagent",
+      "meta-externalfetcher",
+      "meta-webindexer",
+      "mistralai-user",
+      "nmap",
+      "notebooklm",
+      "nuclei",
+      "paloaltonetworks.com",
+      "parse.ly",
+      "parsely.com",
+      "perplexity-user",
+      "pingdom",
+      "pinterest",
+      "rssapi/",
+      "screaming frog",
+      "site24x7",
+      "skypeuripreview",
+      "slack-imgproxy",
+      "slurp",
+      "sogou",
+      "spider",
+      "statuscake",
+      "stripe/1.0",
+      "ttd-content",
+      "whatsapp",
+      "yandex",
+      "yeti/",
+      "zgrab"
+    ],
+    "crawlers": [
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+      "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)",
+      "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "Mozilla/5.0 (compatible; SomeNewBot/1.0; +http://example.com)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; KeenableBot/1.0; +https://keenable.ai/)",
+      "FeedFetcher-Google; (+http://www.google.com/feedfetcher.html)",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64; trendictionbot0.5.0; trendiction search; http://www.trendiction.de/bot)",
+      "Mozilla/5.0 (compatible; Qwantify/Bleriot/1.1; +https://help.qwant.com/bot)",
+      "BotWitness/1.0 (+https://bot-witness.com/bot; contact: hello@bot-witness.com)",
+      "PubMatic Crawler Bot",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0; 360Spider",
+      "Mozilla/5.0 (compatible; AhrefsSiteAudit/6.1; +http://ahrefs.com/robot/site-audit)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.2; +https://openai.com/gptbot",
+      "Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ShapBot/0.1.0",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +claudebot@anthropic.com)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+      "meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+      "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))",
+      "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+      "Mozilla/5.0 (compatible; CCBot/2.0; +https://commoncrawl.org/faq/)",
+      "Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)",
+      "Mozilla/5.0 (compatible; CensysInspect/1.1; +https://about.censys.io/)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent) Chrome/145.0.0.0 Safari/537.36",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-SearchBot/0.1) Chrome/119.0.6045.214 Safari/537.36",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amzn-User/0.1) Chrome/119.0.6045.214 Safari/537.36",
+      "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)",
+      "Mozilla/5.0 (compatible; TTD-Content; +https://www.thetradedesk.com/general/ttd-content)",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.11; rv:49.0) Gecko/20100101 Firefox/49.0 (FlipboardProxy/1.6; +http://flipboard.com/browserproxy)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 DatadogSynthetics",
+      "Better Uptime Bot Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      "Stripe/1.0 (+https://stripe.com/docs/webhooks)",
+      "GitHub-Hookshot/7d9a9f6",
+      "Mozilla/5.0 (compatible; Infrawatch/1.0; +https://infrawat.ch/)",
+      "AcmeSync/3.1 (+https://acme.example)",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/151.0.0.0 Safari/537.36",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ShapBot/0.1.0",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Reflectionbot/1.0; +https://reflection.ai/bot) Chrome/151.0.0.0 Safari/537.36"
+    ],
+    "others": [
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36 Edg/151.0.0.0",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36 OPR/130.0.0.0",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Vivaldi/6.5.3206.63",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 YaBrowser/25.6.0 Safari/537.36",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) Gecko/20100101 Firefox/143.0",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0",
+      "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko",
+      "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/145.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 12; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (Android 14; Mobile; rv:143.0) Gecko/143.0 Firefox/143.0",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/151.0.0.0 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+      "Mozilla/5.0 (Linux; U; Android 13; en-US; V2027 Build/TP1A) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.0.0 UCBrowser/13.4.0.1306 Mobile Safari/537.36",
+      "Opera/9.80 (J2ME/MIDP; Opera Mini/9.80/37.7327; U; en) Presto/2.12.423 Version/12.16",
+      "Mozilla/5.0 (SMART-TV; LINUX; Tizen 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/7.0 Chrome/145.0.0.0 TV Safari/537.36",
+      "Mozilla/5.0 (PlayStation; PlayStation 5/2.26) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.0 Safari/605.1.15",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_3 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 340.0.0.28.106",
+      "Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/145.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/470.0.0.35.109]",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) MicroMessenger/7.0.20",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.0.0 Safari/537.36",
+      "Lightpanda/1.0",
+      "curl/8.7.1",
+      "Wget/1.21.4",
+      "python-requests/2.32.3",
+      "Go-http-client/2.0",
+      "okhttp/4.12.0",
+      "PostmanRuntime/7.39.0",
+      "axios/1.7.2",
+      "Java/17.0.11",
+      "GuzzleHttp/7.8.1",
+      "Dart/3.4 (dart:io)",
+      "Mozilla/5.0 (Windows NT; Windows NT 10.0; en-US) WindowsPowerShell/5.1.19041.4291",
+      "Mozilla/5.0 (Windows NT 10.0; Microsoft Windows 10.0.22631; en-US) PowerShell/7.4.5",
+      "aws-cli/2.34.54 md/awscrt#0.32.2 ua/2.1 os/linux#6.8.0-71-generic md/arch#x86_64 lang/python#3.14.5 md/pyimpl#CPython m/G,Z,E,N,b cfg/retry-mode#standard md/installer#exe md/distrib#ubuntu.24 md/prompt#off md/command#s3.cp",
+      "aws-sdk-go-v2/1.32.7 ua/2.1 os/linux lang/go#1.25.6 md/GOOS#linux md/GOARCH#amd64 api/s3#1.72.0 ft/s3-transfer m/E,G",
+      "Debian APT-HTTP/1.3 (2.8.4)",
+      "",
+      "Mozilla/5.0",
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
+      "python-requests/2.32.3",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.0.0 Safari/537.36",
+      "Mozilla/5.0 (Linux; Android 10; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/157.0.0.0 Mobile Safari/537.36 TwitterAndroid/12.42.0-prod.01"
     ]
   }
 }

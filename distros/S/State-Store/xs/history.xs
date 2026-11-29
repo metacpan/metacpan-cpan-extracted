@@ -48,6 +48,31 @@ undo_count(self)
         ST(0) = sv_2mortal(newSVuv((UV)(ix ? (STORE_HAMT->vec_count)(aTHX_ s->future) : store_past_len(aTHX_ s))));
         XSRETURN(1);
 
+# past / future: the values undo, or redo, would reach, in the order they
+# would reach them - the past oldest first, the future the next one first.
+# The stored scalars themselves, as current hands out. How many, in scalar
+# context.
+void
+past(self)
+        SV *self
+    ALIAS:
+        future = 1
+    PREINIT:
+        store *s;
+        size_t n, i;
+    PPCODE:
+        s = store_handle(aTHX_ self, ix ? "State::Store::future" : "State::Store::past");
+        n = ix ? (STORE_HAMT->vec_count)(aTHX_ s->future) : store_past_len(aTHX_ s);
+        if (GIMME_V != G_LIST) {
+            XPUSHs(sv_2mortal(newSVuv((UV)n)));
+            XSRETURN(1);
+        }
+        EXTEND(SP, (SSize_t)n);
+        for (i = 0; i < n; i++) {
+            SV *v = ix ? store_future_at(aTHX_ s, i) : store_past_at(aTHX_ s, i);
+            PUSHs(sv_2mortal(SvREFCNT_inc_simple_NN(v)));
+        }
+
 void
 clear_history(self)
         SV *self

@@ -278,11 +278,14 @@ my %WriteMakefileArgs = (
     clean => { FILES => 'Fetch-* Fetch.c Fetch.o Fetch.bs Install/Files.pm' },
     # Fetch.xs is a thin wrapper that INCLUDE:s the per-package fragments under
     # xs/; regenerate Fetch.c when any fragment changes. MakeMaker also does not
-    # scan XS #includes, so rebuild the object when any vendored header changes
-    # (edits to include/fetch/*.h always take effect).
+    # scan XS #includes, so rebuild the object when any vendored source changes.
+    # The .c glob is not decoration: ft_core.h #includes the five backend_*.c
+    # files, so without it an edit to a backend silently keeps the old object
+    # and the next test run measures code that is no longer in the tree.
     depend => {
-        'Fetch.c'            => join(' ', glob('xs/*.xs')),
-        'Fetch$(OBJ_EXT)'    => join(' ', glob('include/fetch/*.h')),
+        'Fetch.c'         => join(' ', glob('xs/*.xs')),
+        'Fetch$(OBJ_EXT)' => join(' ', glob('include/fetch/*.h'),
+                                       glob('include/fetch/*.c')),
     },
     %dep,   # ExtUtils::Depends: TYPEMAPS + PM (installs fetch_abi.h + our .pm)
 );

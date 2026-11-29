@@ -185,7 +185,9 @@ Return ordered automatic permission rules from C<[program PROGRAM]> and
 C<[instance NAME]>. C<auto-rule.SUFFIX = allow|deny TOOL[,ACTION[,CAPABILITY]]>
 entries are sorted by key. The suffix is an arbitrary ordering label; instance
 entries override matching program entries, and an empty value disables an
-inherited entry. Command-line rules take precedence over these defaults.
+inherited entry. The capability field supports C<+>-separated grant sets
+and an explicitly empty third field. Command-line rules take precedence
+over these defaults.
 
 =item $url = $config->http_url ($name, $bind, %options)
 

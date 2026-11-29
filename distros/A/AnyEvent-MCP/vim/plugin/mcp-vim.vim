@@ -404,9 +404,10 @@ function! s:rpc_apply_patch (patch, max_offsets, expected_changedtick) abort
   let newfile   = tempname ()
 
   try
+    " GNU patch operates on UTF-8, independent of Vim's internal &encoding.
     " Patch complete logical lines, independently of the buffer's &endofline.
     " writefile(..., 'b') needs a final empty list item to write the last NL.
-    if writefile (old_lines + [''], oldfile, 'b')
+    if writefile (map (copy (old_lines), 'iconv(v:val, &encoding, "utf-8")') + [''], oldfile, 'b')
       throw 'rpc/patch_write_failed'
     endif
 
@@ -418,7 +419,7 @@ function! s:rpc_apply_patch (patch, max_offsets, expected_changedtick) abort
           \ . ' ' . shellescape (oldfile)
           \ . ' 2>&1'
 
-    let output = system (cmd, a:patch)
+    let output = system (cmd, iconv (a:patch, &encoding, 'utf-8'))
     let status = v:shell_error
 
     if status
@@ -453,7 +454,12 @@ function! s:rpc_apply_patch (patch, max_offsets, expected_changedtick) abort
     " Require complete lines in nonempty patch output.  A diff containing
     " a new-side no-EOL marker can otherwise remove the final NL.
     " Empty output represents Vim's single empty logical line.
-    let new_lines = readfile (newfile, 'b')
+    let utf8_lines = readfile (newfile, 'b')
+    let new_lines = map (copy (utf8_lines), 'iconv(v:val, "utf-8", &encoding)')
+    " iconv() may substitute unrepresentable characters; never commit those.
+    if map (copy (new_lines), 'iconv(v:val, &encoding, "utf-8")') !=# utf8_lines
+      throw 'rpc/patch_encoding_failed'
+    endif
 
     if !empty (new_lines)
       if new_lines[-1] !=# ''

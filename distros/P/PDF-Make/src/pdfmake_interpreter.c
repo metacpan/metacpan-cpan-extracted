@@ -633,9 +633,7 @@ static void advance_text_matrix(pdfmake_interp_t *interp,
     if (interp->visitor && interp->visitor->get_string_advance) {
         width = interp->visitor->get_string_advance(
             interp->visitor->ctx, interp->gs, bytes, len);
-    }
-
-    if (width <= 0) {
+    } else {
         /* Fallback: 0.6-em placeholder per character, plus char/word space */
         char_count = len;
         space_count = 0;
@@ -648,8 +646,6 @@ static void advance_text_matrix(pdfmake_interp_t *interp,
               + space_count * interp->gs->word_space;
     }
 
-    width *= interp->gs->h_scale / 100.0;
-
     /* Phase 14: vertical writing advances along -y, not +x. */
     vertical = 0;
     if (interp->visitor && interp->visitor->is_vertical_writing) {
@@ -660,6 +656,7 @@ static void advance_text_matrix(pdfmake_interp_t *interp,
     if (vertical) {
         pdfmake_matrix_translate(m, 0, -width);
     } else {
+        width *= interp->gs->h_scale / 100.0;
         pdfmake_matrix_translate(m, width, 0);
     }
     pdfmake_matrix_multiply(interp->gs->text_matrix,
@@ -875,7 +872,8 @@ static pdfmake_err_t op_cm(pdfmake_interp_t *interp) {
     m[4] = get_number(e);
     m[5] = get_number(f);
     
-    pdfmake_matrix_concat(interp->gs->ctm, m);
+    /* §8.3.4: the new matrix applies before the existing CTM. */
+    pdfmake_matrix_multiply(interp->gs->ctm, m, interp->gs->ctm);
     
     return PDFMAKE_OK;
 }
@@ -1640,11 +1638,46 @@ static pdfmake_err_t op_ri(pdfmake_interp_t *interp) {
  * Inline image operators (simplified)
  *==========================================================================*/
 
-/* BI - Begin inline image */
+/* BI - Begin inline image. Its dictionary entries arrive as operands and
+ * are dropped at ID, where parse_content_stream steps over the data. */
 static pdfmake_err_t op_BI(pdfmake_interp_t *interp) {
-    /* Inline images are handled specially during tokenization */
     (void)interp;
     return PDFMAKE_OK;
+}
+
+static int is_content_space(uint8_t c) {
+    return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
+}
+
+/* The offset just past the EI that ends the inline image data following
+ * the ID that ends at `from` (§8.9.7).
+ *
+ * The data is raw bytes and may hold anything, an unbalanced parenthesis
+ * included, so it is never tokenized. It ends at the first EI that stands
+ * between white space and is followed by text a content stream could go
+ * on with: the same pair of letters inside image data is followed by more
+ * image data. */
+#define INLINE_IMAGE_LOOKAHEAD 10
+
+static size_t inline_image_end(const uint8_t *bytes, size_t len, size_t from)
+{
+    size_t i = from, k, stop;
+
+    if (i < len && is_content_space(bytes[i])) i++;
+    for (; i + 1 < len; i++) {
+        if (bytes[i] != 'E' || bytes[i + 1] != 'I') continue;
+        if (i > from && !is_content_space(bytes[i - 1])) continue;
+        if (i + 2 < len && !is_content_space(bytes[i + 2])) continue;
+        stop = i + 3 + INLINE_IMAGE_LOOKAHEAD;
+        if (stop > len) stop = len;
+        for (k = i + 3; k < stop; k++) {
+            uint8_t c = bytes[k];
+            if (!is_content_space(c) && (c < 0x20 || c > 0x7E)) break;
+        }
+        if (k < stop) continue;
+        return i + 2;
+    }
+    return len;
 }
 
 /*============================================================================
@@ -1783,11 +1816,68 @@ static op_handler_t find_operator(const char *name, size_t len) {
  * Content stream tokenizer (simplified)
  *==========================================================================*/
 
+/* A literal string as the bytes it stands for (§7.3.4.2): escapes decoded,
+ * a backslash-newline dropped, a bare end of line read as one LF. The
+ * token's own bytes are returned when there is nothing to decode. */
+static pdfmake_obj_t literal_string_operand(pdfmake_arena_t *arena,
+                                            const uint8_t *src, size_t len)
+{
+    pdfmake_obj_t obj;
+    uint8_t *decoded;
+    size_t i, out_len = 0;
+
+    obj.kind = PDFMAKE_STR;
+    obj.as.str.bytes = src;
+    obj.as.str.len = len;
+    obj.as.str.hex = 0;
+
+    if (!memchr(src, '\\', len) && !memchr(src, '\r', len)) return obj;
+    decoded = pdfmake_arena_alloc(arena, len + 1);
+    if (!decoded) return obj;
+
+    for (i = 0; i < len; i++) {
+        uint8_t c = src[i];
+        if (c == '\r') {
+            if (i + 1 < len && src[i + 1] == '\n') i++;
+            decoded[out_len++] = '\n';
+            continue;
+        }
+        if (c != '\\') { decoded[out_len++] = c; continue; }
+        if (++i >= len) break;
+        c = src[i];
+        switch (c) {
+        case 'n': decoded[out_len++] = '\n'; break;
+        case 'r': decoded[out_len++] = '\r'; break;
+        case 't': decoded[out_len++] = '\t'; break;
+        case 'b': decoded[out_len++] = '\b'; break;
+        case 'f': decoded[out_len++] = '\f'; break;
+        case '\n': break;
+        case '\r': if (i + 1 < len && src[i + 1] == '\n') i++; break;
+        default:
+            if (c >= '0' && c <= '7') {
+                int value = c - '0';
+                if (i + 1 < len && src[i + 1] >= '0' && src[i + 1] <= '7') {
+                    value = value * 8 + (src[++i] - '0');
+                    if (i + 1 < len && src[i + 1] >= '0' && src[i + 1] <= '7')
+                        value = value * 8 + (src[++i] - '0');
+                }
+                decoded[out_len++] = (uint8_t)(value & 0xFF);
+            } else {
+                decoded[out_len++] = c;
+            }
+        }
+    }
+    obj.as.str.bytes = decoded;
+    obj.as.str.len = out_len;
+    return obj;
+}
+
 /* Build a pdfmake_obj_t from a token (numbers, names, strings, booleans,
  * null).  Returns 1 if populated, 0 if the token isn't a primitive value
  * (arrays/dicts are handled inline by the callers because they recurse via
  * the tokenizer). */
-static int token_to_primitive(const uint8_t *bytes,
+static int token_to_primitive(pdfmake_arena_t *arena,
+                               const uint8_t *bytes,
                                pdfmake_tok_t t,
                                pdfmake_obj_t *out)
 {
@@ -1799,10 +1889,7 @@ static int token_to_primitive(const uint8_t *bytes,
         *out = pdfmake_real(t.payload.real_val);
         return 1;
     case PDFMAKE_TOK_LSTR:
-        out->kind = PDFMAKE_STR;
-        out->as.str.bytes = bytes + t.offset + 1;
-        out->as.str.len = t.length - 2;
-        out->as.str.hex = 0;
+        *out = literal_string_operand(arena, bytes + t.offset + 1, t.length - 2);
         return 1;
     case PDFMAKE_TOK_HSTR:
         out->kind = PDFMAKE_STR;
@@ -1846,7 +1933,7 @@ static pdfmake_obj_t parse_inline_array(pdfmake_interp_t *interp,
                 interp->arena, name_str, t.length - 1);
             v.kind = PDFMAKE_NAME;
             v.as.name.id = id;
-        } else if (!token_to_primitive(bytes, t, &v)) {
+        } else if (!token_to_primitive(interp->arena, bytes, t, &v)) {
             continue;
         }
         pdfmake_array_push(interp->arena, &arr, v);
@@ -1886,7 +1973,7 @@ static pdfmake_obj_t parse_inline_dict(pdfmake_interp_t *interp,
                 interp->arena, vstr, vt.length - 1);
             v.kind = PDFMAKE_NAME;
             v.as.name.id = vid;
-        } else if (!token_to_primitive(bytes, vt, &v)) {
+        } else if (!token_to_primitive(interp->arena, bytes, vt, &v)) {
             continue;  /* unknown — drop the key/value pair */
         }
         pdfmake_dict_set(interp->arena, &dict, key, v);
@@ -1943,11 +2030,8 @@ static pdfmake_err_t parse_content_stream(pdfmake_interp_t *interp,
         }
         
         case PDFMAKE_TOK_LSTR: {
-            pdfmake_obj_t obj;
-            obj.kind = PDFMAKE_STR;
-            obj.as.str.bytes = bytes + t.offset + 1;  /* Skip ( */
-            obj.as.str.len = t.length - 2;           /* Exclude parens */
-            obj.as.str.hex = 0;
+            pdfmake_obj_t obj = literal_string_operand(interp->arena,
+                bytes + t.offset + 1, t.length - 2);
             if (!push_operand(interp, obj)) {
                 set_error(interp, PDFMAKE_ENOMEM, t.offset, "Operand stack overflow");
                 return PDFMAKE_ENOMEM;
@@ -1990,11 +2074,8 @@ static pdfmake_err_t parse_content_stream(pdfmake_interp_t *interp,
                     pdfmake_obj_t elem = pdfmake_real(at.payload.real_val);
                     pdfmake_array_push(interp->arena, &arr, elem);
                 } else if (at.kind == PDFMAKE_TOK_LSTR) {
-                    pdfmake_obj_t elem;
-                    elem.kind = PDFMAKE_STR;
-                    elem.as.str.bytes = bytes + at.offset + 1;
-                    elem.as.str.len = at.length - 2;
-                    elem.as.str.hex = 0;
+                    pdfmake_obj_t elem = literal_string_operand(interp->arena,
+                        bytes + at.offset + 1, at.length - 2);
                     pdfmake_array_push(interp->arena, &arr, elem);
                 } else if (at.kind == PDFMAKE_TOK_HSTR) {
                     pdfmake_obj_t elem;
@@ -2052,8 +2133,16 @@ static pdfmake_err_t parse_content_stream(pdfmake_interp_t *interp,
         default: {
             /* Try to interpret as operator */
             const char *op_str = (const char *)(bytes + t.offset);
-            op_handler_t handler = find_operator(op_str, t.length);
-            
+            op_handler_t handler;
+
+            if (t.length == 2 && op_str[0] == 'I' && op_str[1] == 'D') {
+                pdfmake_tokenizer_seek(&tok,
+                    inline_image_end(bytes, len, t.offset + 2));
+                clear_operands(interp);
+                break;
+            }
+            handler = find_operator(op_str, t.length);
+
             if (handler) {
                 pdfmake_err_t err = handler(interp);
                 if (err != PDFMAKE_OK) {

@@ -1,3 +1,54 @@
+2.10    2026-11-29
+
+    - Find the Windows time zone more reliably when TimeZoneKeyName is
+      missing or the registry is incomplete: no more dying or warnings, and
+      on Windows Vista and newer StandardName is also matched against each
+      time zone's MUI_Std value.
+
+    - Document the requirements, how $ENV{TZ} is used, and why the returned
+      time zone name can differ from the table.
+
+    - Tests: no longer change this machine's time zone setting in the
+      registry, so no administrator rights are needed. The registry lookup
+      for every Windows version is tested against an in-memory registry,
+      also before DateTime is installed.
+
+    - Tests: this machine's own time zone is looked up for everyone and a
+      failure is shown; it fails, and offsets are compared, only for author
+      testing.
+
+2.09    2026-11-28
+
+    - When the local time zone cannot be determined, the error now names the
+      Windows time zone and says how to fix it: either this module does not
+      know the Windows time zone, or DateTime::TimeZone cannot load the IANA
+      time zone it maps to. Previously the error was only "Cannot determine
+      local time zone". Calling FromRegistry directly now dies in these cases
+      instead of returning nothing. See "IF THE TIME ZONE CANNOT BE
+      DETERMINED" in the documentation.
+
+    - Map the old Windows time zone names Central Asia to Asia/Bishkek and
+      Mexico Standard Time 2 to America/Mazatlan, like the time zones they
+      became.
+
+    - Tests: fix the transition day calculated for Windows daylight saving
+      rules that are not on a Sunday.
+
+    - Tests: fail instead of skipping when this module does not load.
+
+    - Tests: no minimum DateTime::TimeZone version (was 2.71) other than 1.80.
+      A Windows time zone whose IANA time zone the installed
+      DateTime::TimeZone cannot load is reported, and fails only for author
+      testing. Release and author testing now check every Windows time zone
+      in the registry.
+
+    - Tests: add a test that no Windows time zone name is ever removed from
+      the table, and that every name in the table is listed in the test.
+
+    - Add SECURITY.md and CONTRIBUTING.md.
+
+    - Remove duplicate NAME section from the documentation.
+
 2.08    2026-11-15
 
     - Update author email address and report bugs on GitHub issues instead of RT.

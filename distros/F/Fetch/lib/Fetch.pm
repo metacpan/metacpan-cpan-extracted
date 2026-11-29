@@ -4,7 +4,7 @@ use 5.008003;
 use strict;
 use warnings;
 
-our $VERSION = '0.29';
+our $VERSION = '0.30';
 
 use File::Raw::JSON ();   # JSON encode/decode via its C ABI (ft_json.h / _abi_ptr)
 
@@ -29,7 +29,7 @@ Fetch - HTTP/3, HTTP/2 and HTTP/1.1 Future-based user agent
 
 =head1 VERSION
 
-Version 0.29
+Version 0.30
 
 =head1 SYNOPSIS
 
@@ -232,6 +232,19 @@ Extra headers for this request - a hashref, an arrayref of pairs (keeping
 duplicate names, e.g. multiple C<X-*> values), or a L<Fetch::Headers>. Each
 named field overrides the agent default of the same name.
 
+Over HTTP/1.1 the headers go out as written. Over HTTP/2 and HTTP/3 they are
+adjusted to the rules of those protocols, which a server enforces by
+resetting the request (RFC 9113 section 8.2). Names are B<lowercased>. The
+connection-specific fields C<Connection>, C<Keep-Alive>,
+C<Proxy-Connection>, C<Transfer-Encoding> and C<Upgrade> are B<left out>.
+C<TE> becomes C<te: trailers> when the value given listed C<trailers>, which
+is what gRPC needs, and is left out otherwise. C<Host> and C<Content-Length>
+are left out because C<:authority> and the framing carry them, so the
+authority is always the URL's. A name starting with C<:> is left out too.
+One header set therefore serves whichever protocol the connection ends up
+speaking. A plain C<http://> URL always speaks HTTP/1.1, since HTTP/2 is
+negotiated only inside the TLS handshake.
+
 =item C<body>
 
 The request body (bytes). Content-Length is added automatically unless you
@@ -411,9 +424,13 @@ C<on_request>, which is the same contract with no Perl on the path.
 
 Awaiting a request future yields a L<Fetch::Response> with C<status>,
 C<headers> (a L<Fetch::Headers>), C<content>, C<header($name)>, C<is_success>
-and C<is_redirect>. A failed request (connection error, timeout, bad TLS, a
-rejected WebSocket upgrade) fails the future with a message; C<< ->get >>
-rethrows it, or inspect C<< $f->failure >> / C<< $f->is_failed >>.
+and C<is_redirect>, plus C<trailers> for any fields the server sent after
+the body, whether in an HTTP/2 trailing frame or after the last chunk of an
+HTTP/1.1 body (see L<Fetch::Response/trailers>). A failed request (a
+connection error, a timeout, bad TLS, a rejected WebSocket upgrade, an
+HTTP/2 stream the server reset before its response was complete) fails the
+future with a message. C<< ->get >> rethrows it, or inspect
+C<< $f->failure >> / C<< $f->is_failed >>.
 
 =head1 EVENT LOOPS
 

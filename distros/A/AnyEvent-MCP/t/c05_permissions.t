@@ -20,6 +20,8 @@ sub wait_for {
    @{$cv->recv}
 }
 
+sub offer { AnyEvent::MCP::Server::Permissions->offer ($_[0], 1) }
+
 my $dir = File::Temp::tempdir (CLEANUP => 1);
 local $ENV{XDG_CONFIG_HOME} = $dir;
 my $slash_name = AnyEvent::MCP::Server::Permissions->new (name => "fs-a/b");
@@ -101,9 +103,7 @@ my $host_request = {
    },
 };
 my $host_prepared = $host_p->check ($host_request)->{request};
-my $host_decision = AnyEvent::MCP::Permissions::Ask::build ($host_prepared,
-   { decision => "allow-always", sandbox_grants => ["read"], dim_host => "^", dim_workdir => "/work" },
-   "rule", { decision => "allow-always" });
+my $host_decision = { decision => "allow-always", sandbox_grants => ["read"], scopes => { host => "#1", workdir => "#0" } };
 $host_p->resolve ($host_request, { request => $host_prepared, decision => $host_decision });
 my $second_host = with_dim ($host_request, "host", "remote beta", [
    { label => "This host", match => "remote beta" },
@@ -138,55 +138,129 @@ is $host_p->check ($second_host)->{decision}, "ask",
 is $host_p->check ($local_request)->{decision}, "allow",
    "new local host-specific rule applies to local workdir";
 
-# A newly saved rule also supplies defaults for future rule editors; rules
-# already authorize requests independently of these UI preferences.
+# Preferences are independent of rule matching, order, and expiry.
 my $pref = AnyEvent::MCP::Server::Permissions->new (
    file => "$dir/pref-rules.ini", sandbox_grants => $graph,
 );
-$pref->save ([
-   { decision => "deny", action => "write", "sandbox-grants" => "write", "match.host" => "^" },
-   { decision => "deny", action => "exec", "sandbox-grants" => "read", "match.workdir" => "^" },
+my $pref_request = with_dim ($host_request, "subject", "command one", [
+   { id => "exact", label => "Exact command", match => "command one" },
+   { id => "prefix", label => "Command prefix", match => "^command " },
+   { id => "any", label => "Any command", match => "^" },
 ]);
-my $pref_request = $pref->check ($host_request)->{request};
-is $pref_request->{dimensions}{host}{default}, "^",
-   "remember broad host selection from earlier saved rule";
-is $pref_request->{dimensions}{workdir}{default}, "^",
-   "remember broad workdir selection independently of host";
-is +(AnyEvent::MCP::Permissions::Ask::schema ($pref_request, "rule",
-   { decision => "allow-always" }))->{properties}{dim_workdir}{default}, "^",
-   "native persistent rule form presents remembered broad workdir as default";
-is $pref->check ($second_host)->{request}{dimensions}{host}{default}, "^",
-   "broad host choice is remembered for a different remote host";
-$pref->save ([
-   @{$pref->rules},
-   { decision => "deny", action => "write", "sandbox-grants" => "read",
-      "match.host" => "remote alpha", "match.workdir" => "/work" },
+$pref_request = { %$pref_request, dimensions => {
+   %{$pref_request->{dimensions}},
+   subject => { %{$pref_request->{dimensions}{subject}}, label => "Command" },
+   host => { label => "Host", value => "remote alpha", choices => [
+      { id => "exact", label => "This host", match => "remote alpha" },
+      { id => "any", label => "All hosts", match => "^" },
+   ] },
+   workdir => { label => "Workdir", value => "/work", choices => [
+      { id => "exact", label => "This workdir", match => "/work" },
+      { id => "any", label => "Any workdir", match => "^" },
+   ] },
+} };
+my $prepared_pref = $pref->check ($pref_request)->{request};
+ok !exists $prepared_pref->{dimensions}{subject}{default}, "fresh profile uses first choice";
+is $prepared_pref->{lifetime_default}, "indefinite", "fresh profile starts indefinite";
+my $decision_pref = {
+   decision => "allow-always", sandbox_grants => ["read"],
+   scopes => { host => "exact", workdir => "any", subject => "prefix" }, lifetime => "3600",
+};
+$pref->resolve ($pref_request, { request => $prepared_pref, decision => $decision_pref });
+my $new_pref_request = with_dim ($pref_request, "subject", "different command two", [
+   { id => "any", label => "Any command", match => "^" },
+   { id => "exact", label => "Exact command", match => "different command two" },
+   { id => "prefix", label => "Command prefix", match => "^different command " },
 ]);
-my $different_workdir = with_dim ($second_host, "workdir", "/elsewhere", [
-   { label => "This workdir", match => "/elsewhere" },
-   { label => "Any workdir", match => "^" },
+$new_pref_request = with_dim ($new_pref_request, "host", "remote beta", [
+   { id => "exact", label => "This host", match => "remote beta" },
+   { id => "any", label => "All hosts", match => "^" },
 ]);
-my $different_default = $pref->check ($different_workdir)->{request};
-ok !exists $different_default->{dimensions}{host}{default}
-   && !exists $different_default->{dimensions}{workdir}{default},
-   "a different host or path falls back to the restrictive first choice";
-is $pref->check ($host_request)->{request}{dimensions}{host}{default}, "remote alpha",
-   "same-host exact choice is remembered";
-is $host_request->{dimensions}{host}{default}, undef,
-   "remembered UI defaults never modify the supplied request";
-my $empty_pref = AnyEvent::MCP::Server::Permissions->new (
-   file => "$dir/empty-pref.ini", sandbox_grants => $graph,
-);
-ok !exists $empty_pref->check ($host_request)->{request}{dimensions}{host}{default},
-   "a fresh profile retains its original conservative default";
+$new_pref_request->{dimensions}{subject}{default} = "different command two";
+$pref = AnyEvent::MCP::Server::Permissions->new (file => "$dir/pref-rules.ini", sandbox_grants => $graph);
+is $pref->check ($new_pref_request)->{decision}, "ask", "preferences do not authorize another command";
+my $remembered = $pref->check ($new_pref_request)->{request};
+is $remembered->{dimensions}{subject}{default}, "^different command ",
+   "stable choice ID selects a new matcher despite reordered choices and application default";
+is $remembered->{dimensions}{host}{default}, "remote beta", "exact host preference transfers to a new host";
+is $remembered->{dimensions}{workdir}{default}, "^", "workdir preference is independent";
+is $remembered->{lifetime_default}, "3600", "one-hour lifetime survives reopening";
+is $new_pref_request->{dimensions}{subject}{default}, "different command two", "request remains unmodified";
+my $without_prefix = with_dim ($new_pref_request, "subject", "different command two", [
+   { id => "exact", label => "Exact command", match => "different command two" },
+   { id => "any", label => "Any command", match => "^" },
+]);
+is $pref->check ($without_prefix)->{request}{dimensions}{subject}{default}, "different command two",
+   "unavailable preference falls back to application default";
+my $pref_rules = $pref->rules;
+$pref->save ([map { +{ %$_, expires => 0 } } @$pref_rules]);
+is_deeply $pref->rules, [], "expired authorization is removed";
+$pref->save ($pref->rules);
+is $pref->check ($new_pref_request)->{request}{dimensions}{subject}{default}, "^different command ",
+   "preferences survive expiry and pruning";
+is $pref->check ($new_pref_request)->{request}{lifetime_default}, "3600", "lifetime survives pruning";
+my $pending_pref = $pref->check ($new_pref_request)->{request};
+my $single_pref = with_dim ({ %$new_pref_request, action => "write" }, "subject", "different command two", [
+   { id => "exact", label => "Exact command", match => "different command two" },
+]);
+$single_pref->{dimensions}{subject}{default} = "different command two";
+my $single_prepared = $pref->check ($single_pref)->{request};
+my $single_decision = {
+   decision => "deny-always", scopes => { host => "any", workdir => "exact" }, lifetime => "900",
+};
+$pref->resolve ($single_pref, { request => $single_prepared, decision => $single_decision });
+$remembered = $pref->check ($new_pref_request)->{request};
+is $remembered->{dimensions}{subject}{default}, "^different command ", "implicit single choice does not overwrite preference";
+is $remembered->{lifetime_default}, "900", "later rule replaces lifetime preference";
+is $pref->resolve ($new_pref_request, { request => $pending_pref,
+   decision => { decision => "allow-once", sandbox_grants => ["read"] } })->{decision}, "allow",
+   "concurrent preference changes do not invalidate a pending approval";
+$pref->save ([]);
+is $pref->check ($new_pref_request)->{request}{lifetime_default}, "900", "deleting all rules preserves preferences";
+{
+   my $file = "$dir/readonly-pref.ini";
+   my $policy = AnyEvent::MCP::Server::Permissions->new (file => $file, sandbox_grants => $graph);
+   for my $readonly (1, 0) {
+      {
+         my $lock = AnyEvent::MCP::file_lock $file;
+         AnyEvent::MCP::file_save $file, "[preferences]\nreadonly = $readonly\nchoice.subject = prefix\nlifetime = 3600\n";
+      }
+      my $prepared = $policy->check ($pref_request)->{request};
+      is $prepared->{dimensions}{subject}{default}, "^command ", "readonly=$readonly uses stored scope default";
+      is $prepared->{lifetime_default}, "3600", "readonly=$readonly uses stored lifetime";
+      my $decision = {
+         decision => "allow-always", sandbox_grants => ["read"],
+         scopes => { host => "any", workdir => "exact", subject => "exact" }, lifetime => "900",
+      };
+      $policy->resolve ($pref_request, { request => $prepared, decision => $decision });
+      is_deeply [@{$policy->rules->[0]}{qw(match.host match.workdir match.subject)}], ["^", "/work", "command one"],
+         "readonly=$readonly saves the selected authorization normally";
+      is $policy->check ($pref_request)->{decision}, "allow", "readonly=$readonly rule grants access";
+      $policy->save ([]);
+      my $next = $policy->check ($new_pref_request)->{request};
+      is $next->{dimensions}{subject}{default}, $readonly ? "^different command " : "different command two",
+         "readonly=$readonly controls updating the selected scope kind";
+      is $next->{dimensions}{host}{default}, $readonly ? undef : "^",
+         "readonly=$readonly controls remembering a previously unset dimension";
+      is $next->{lifetime_default}, $readonly ? "3600" : "900",
+         "readonly=$readonly controls updating lifetime";
+      like AnyEvent::MCP::file_load ($file), qr/^readonly\s*=\s*$readonly$/m,
+         "readonly=$readonly flag survives saving and deleting rules";
+   }
+}
+for my $ids (["bad id", "other"], ["same", "same"]) {
+   eval { $pref->check (with_dim ($pref_request, "subject", "command one", [
+      { id => $ids->[0], label => "Exact", match => "command one" },
+      { id => $ids->[1], label => "Any", match => "^" },
+   ])) };
+   like $@, qr/Invalid or duplicate permission choice ID/, "malformed or duplicate choice ID rejected";
+}
 
 my $grant = $p->check ($request);
 ok $grant->{decision} eq "ask", "default asks";
 ok join (",", @{$grant->{request}{sandbox_grant_choices}}) eq "all,read,write", "offered all sandbox_grants";
 my $prepared = $grant->{request};
-my $decision = AnyEvent::MCP::Permissions::Ask::build ($prepared, {
-   decision => "allow-once", sandbox_grants => ["read"],
-});
+my $decision = { decision => "allow-once", sandbox_grants => ["read"] };
 $grant = $p->resolve ($request, { request => $prepared, decision => $decision });
 ok $grant->{decision} eq "allow" && join (",", @{$grant->{sandbox_grants}}) eq "read", "reduced one-time grant";
 ok $p->check ($request)->{decision} eq "ask", "one-time grant not saved";
@@ -206,12 +280,12 @@ my $default_request = {
    } },
 };
 my $default_prepared = $p->check ($default_request)->{request};
-my $default_schema = AnyEvent::MCP::Permissions::Ask::schema ($default_prepared, "rule",
+my $default_schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($default_prepared), "rule",
    { decision => "allow-always" });
-is $default_schema->{properties}{dim_subject}{default}, "^/one/",
+is $default_schema->{properties}{dim_subject}{default}, "#1",
    "permission dimension advertises a default matcher independent of choice order";
-is +(AnyEvent::MCP::Permissions::Ask::schema ($prepared, "rule",
-   { decision => "allow-always" }))->{properties}{dim_subject}{default}, "/one/file",
+is +(AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared), "rule",
+   { decision => "allow-always" }))->{properties}{dim_subject}{default}, "#0",
    "without explicit default the first dimension choice stays selected";
 for my $bad ("/not-offered", undef, [], "") {
    my $invalid = { %$default_request, dimensions => { subject => {
@@ -249,13 +323,11 @@ $write_bad->("[rule]\ndecision=deny\naction=^\n\n"
    . "[rule]\ndecision=allow\naction=read\nexpires=bad\nsandbox-grants=write\n");
 is_deeply $file_perm->rules, [], "invalid expiry discards all saved rules";
 my $bad_prepared = $file_perm->check ($request)->{request};
-my $bad_answer = AnyEvent::MCP::Permissions::Ask::build ($bad_prepared, {
-   decision => "allow-always", sandbox_grants => ["write"], dim_subject => "/one/file",
-});
+my $bad_answer = { decision => "allow-always", sandbox_grants => ["write"], scopes => { subject => "#0" } };
 $file_perm->resolve ($request, { request => $bad_prepared, decision => $bad_answer });
 is $file_perm->check ($request)->{decision}, "allow",
    "normal approval replaces invalid saved rules";
-is_deeply $file_perm->rules, [$bad_answer->{rule}],
+is_deeply $file_perm->rules, [{ decision => "allow", action => "read", "sandbox-grants" => "write", "match.subject" => "/one/file" }],
    "new save silently discards previous invalid rules";
 
 $p->save ([
@@ -274,9 +346,7 @@ ok $p->check ($request)->{decision} eq "ask", "ordered ask overrides later denia
 
 $p = AnyEvent::MCP::Server::Permissions->new (name => "example", sandbox_grants => $graph);
 $prepared = $p->check ($request)->{request};
-$decision = AnyEvent::MCP::Permissions::Ask::build ($prepared, {
-   decision => "allow-always", sandbox_grants => ["write"], dim_subject => "^/one/",
-});
+$decision = { decision => "allow-always", sandbox_grants => ["write"], scopes => { subject => "#1" } };
 $p->resolve ($request, { request => $prepared, decision => $decision });
 ok -f $p->{file} && !((stat $p->{file})[2] & 077), "private persistent rule file";
 ok !-e "$p->{file}.lock", "permission persistence uses no separate lock file";
@@ -286,9 +356,7 @@ ok $p->check (with_dim ($request, "subject", "/one/other"))->{decision} eq "allo
 ok $p->check (with_dim ($request, "subject", "/two/file", []))->{decision} eq "ask", "persistent scope does not expand";
 my $deny_request = { %$request, action => "other" };
 $prepared = $p->check ($deny_request)->{request};
-$decision = AnyEvent::MCP::Permissions::Ask::build ($prepared, {
-   decision => "deny-always", dim_subject => "/one/file",
-});
+$decision = { decision => "deny-always", scopes => { subject => "#0" } };
 $p->resolve ($deny_request, { request => $prepared, decision => $decision });
 is +((stat $p->{file})[2] & 0777), 0666, "rule saves preserve the existing mode";
 ok $p->check ($deny_request)->{decision} eq "deny", "persistent denial";
@@ -300,38 +368,115 @@ ok $p->resolve ($request, { request => $prepared, decision => { decision => "all
 
 $p->save ([]);
 $prepared = $p->check ($request)->{request};
-my $decline = AnyEvent::MCP::Permissions::Ask::decision ($prepared, { action => "decline" });
+my $decline = AnyEvent::MCP::Permissions::Ask::decision (offer ($prepared), { action => "decline" });
 ok $decline->{decision} eq "deny-once", "elicitation decline means denial";
-my $broader_form = AnyEvent::MCP::Permissions::Ask::decision ($prepared, {
-   action => "accept", content => { decision => "allow-once", sandbox_grants => "all" },
+my $broader_form = AnyEvent::MCP::Permissions::Ask::decision (offer ($prepared), {
+   action => "accept", content => { decision => "allow-once", sandbox_grants => ["all"] },
 });
 ok $broader_form->{sandbox_grants}[0] eq "all", "form can select broader future allowance";
-my $schema = AnyEvent::MCP::Permissions::Ask::schema ($prepared);
-my $rule_schema = AnyEvent::MCP::Permissions::Ask::schema ($prepared, "rule", {
+my $schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared));
+my $rule_schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared), "rule", {
    decision => "allow-always",
 });
 ok !exists $schema->{properties}{subject}
-   && !exists $schema->{properties}{sandbox_grants}
+   && $schema->{properties}{sandbox_grants}{type} eq "array"
    && $schema->{properties}{message}
-   && $rule_schema->{properties}{dim_subject}{enum}[1] eq "^/one/",
-   "only rule stage exposes persistent scope and editable grants";
+   && $rule_schema->{properties}{dim_subject}{oneOf}[1]{const} eq "#1"
+   && $rule_schema->{properties}{dim_subject}{oneOf}[1]{title} eq "directory",
+   "initial form permits grant reduction; only rule stage exposes persistent scope";
 
 my ($success, $result);
 my $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-e", '
    local $/; my $request = <STDIN>;
    print qq({"decision":"deny-once"});
 ']);
-($success, $result) = wait_for (sub { $helper->ask ($prepared, $_[0]) });
+($success, $result) = wait_for (sub { $helper->ask (offer ($prepared), $_[0]) });
 ok $success && $result->{decision} eq "deny-once", "external helper JSON exchange";
 $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-e", 'local $/; scalar <STDIN>; print "garbage"']);
-($success, $result) = wait_for (sub { $helper->ask ($prepared, $_[0]) });
+($success, $result) = wait_for (sub { $helper->ask (offer ($prepared), $_[0]) });
 ok !$success && $result =~ /Invalid.*JSON/, "malformed helper response rejected";
 $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-e", 'sleep 30'], timeout => 0.02);
-($success, $result) = wait_for (sub { $helper->ask ($prepared, $_[0]) });
+($success, $result) = wait_for (sub { $helper->ask (offer ($prepared), $_[0]) });
 ok !$success && $result =~ /timed out/, "helper deadline";
 $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-e", 'local $/; scalar <STDIN>; print "x" x 100'], max_size => 10);
-($success, $result) = wait_for (sub { $helper->ask ($prepared, $_[0]) });
+($success, $result) = wait_for (sub { $helper->ask (offer ($prepared), $_[0]) });
 ok !$success && $result =~ /size limit/, "helper output bounded";
+# Exit-status shorthand is exclusive to permission helpers and requires EOF.
+my $local_offer = $p->offer ($prepared);
+$local_offer->{reason} = "line one\nline two";
+for my $case (
+   [q{exit 0}, "allow-once"],
+   [q{exit 1}, "deny-once"],
+   [q{exit 2}, undef],
+   [q{exit 126}, undef],
+   [q{print " "; exit 0}, undef],
+   [q{print "null"; exit 0}, undef],
+   [q{print "[]"; exit 0}, undef],
+   [q{print qq({"decision":"allow-once"}); exit 1}, undef],
+   [q{kill TERM => $$; exit 0}, undef],
+   [q{print qq({\n"decision":"allow-once"\n}); exit 0}, "allow-once"],
+) {
+   my ($code, $expected) = @$case;
+   $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [
+      $^X, "-MJSON::XS", "-e", q{
+         my $line = <STDIN>;
+         defined $line && $line =~ /\n\z/ && !defined <STDIN> or exit 3;
+         JSON::XS::decode_json ($line)->{reason} eq "line one\nline two" or exit 4;
+      } . $code,
+   ]);
+   ($success, $result) = wait_for (sub { $helper->ask ($local_offer, $_[0]) });
+   is $success ? $result->{decision} : undef, $expected, "permission helper: $code";
+}
+$helper = AnyEvent::MCP::Permissions::Ask->new (helper => ["sh", "-c", "cat >/dev/null"]);
+($success, $result) = wait_for (sub { $helper->ask ({ %$local_offer, reason => "x" x (1 << 20) }, $_[0]) });
+ok $success && $result->{decision} eq "allow-once", "unconditional approval drains large stdin before exiting";
+$helper = AnyEvent::MCP::Helper->new (helper => ["sh", "-c", "cat >/dev/null"]);
+($success, $result) = wait_for (sub { $helper->ask ($local_offer, $_[0]) });
+ok !$success, "ordinary form helper does not treat empty stdout as approval";
+$helper = AnyEvent::MCP::Permissions::Ask->new (helper => ["$dir/nonexistent-helper"]);
+($success, $result) = wait_for (sub { $helper->ask ($local_offer, $_[0]) });
+ok !$success, "exec failure is not interpreted as a deliberate denial";
+
+{
+   my $policy = AnyEvent::MCP::Server::Permissions->new (
+      program => "test-program", sandbox_grants => $graph,
+   );
+   my $wanted = with_dim ($request, "subject", "/one/file", [
+      { id => "exact", label => "File", match => "/one/file" },
+      { id => "any", label => "Any", match => "^" },
+   ]);
+   $wanted->{context} = { argv => ["cat", "/one/file"] };
+   $wanted->{rules_file} = "/private";
+   my $prepared = $policy->check ($wanted)->{request};
+   my $offer = $policy->offer ($prepared);
+   is_deeply $offer->{dimensions}{subject}{choices}, [
+      { id => "exact", label => "File" }, { id => "any", label => "Any" },
+   ], "public scope choices expose IDs and labels only";
+   ok !exists $offer->{action_matcher} && !exists $offer->{rules_file}, "private permission fields are not exposed";
+   is_deeply $offer->{sandbox_grant_closure}, [qw(read write)], "offer exposes implied grants";
+   is_deeply $offer->{context}, $wanted->{context}, "application metadata survives projection";
+   is $offer->{program}, "test-program", "application name is independent metadata";
+   ok $offer->{dimensions}{subject}{custom_regex}, "local unrestricted scope offers custom regex";
+   ok !exists $policy->offer ($prepared, 1)->{dimensions}{subject}{custom_regex},
+      "native offers omit custom regex";
+   my $answer = { decision => "allow-always", sandbox_grants => ["read"],
+      scopes => { subject => { regex => "^/one/" } } };
+   eval { $policy->resolve ($wanted, { request => $prepared, decision => $answer }, undef, 1) };
+   like $@, qr/Invalid custom permission regex/, "native permission answer cannot select arbitrary regex";
+   for my $regex ("^/two/", "not-anchored", "^[", '^/one/(?{1})') {
+      eval { $policy->resolve ($wanted, { request => $prepared, decision => {
+         %$answer, scopes => { subject => { regex => $regex } },
+      } }) };
+      ok $@ && !@{$policy->rules}, "invalid or nonmatching custom regex cannot save a rule";
+   }
+   $policy->resolve ($wanted, { request => $prepared, decision => $answer });
+   is $policy->rules->[0]{"match.subject"}, "^/one/", "engine constructs rule from local custom regex";
+   $policy->save ([]);
+   $wanted = with_dim ($wanted, "subject", "/one/file", [{ label => "File", match => "/one/file" }]);
+   $prepared = $policy->check ($wanted)->{request};
+   eval { $policy->resolve ($wanted, { request => $prepared, decision => $answer }) };
+   like $@, qr/Invalid custom permission regex/, "custom regex requires an unrestricted offered scope";
+}
 
 $p = AnyEvent::MCP::Server::Permissions->new (sandbox_grants => $graph, ask => "mcp");
 my ($effects, $prompts, $captured_state);
@@ -351,7 +496,7 @@ my $client = AnyEvent::MCP::Client::HTTP->new (
    url => $server->url, client_capabilities => { elicitation => { form => {} } },
    on_request => sub {
       ++$prompts;
-      $_[1]->reply ({ action => "accept", content => { decision => "allow-once", sandbox_grants => "read" } });
+      $_[1]->reply ({ action => "accept", content => { decision => "allow-once", sandbox_grants => ["read"] } });
    },
 );
 ($success, $result) = wait_for (sub { $client->call (change => { value => 42 }, $_[0]) });
@@ -367,7 +512,7 @@ $captured_state = $result->{requestState};
 ok $success && $result->{resultType} eq "input_required", "raw call exposes permission challenge";
 my $continuation = {
    name => "change", arguments => { value => 8 }, requestState => $captured_state,
-   inputResponses => { permission => { action => "accept", content => { decision => "allow-once", sandbox_grants => "write" } } },
+   inputResponses => { permission => { action => "accept", content => { decision => "allow-once", sandbox_grants => ["write"] } } },
 };
 ($success, $result) = wait_for (sub { $client->rpc ("tools/call", $continuation, $_[0]) });
 ok $success && $result->{isError} && $effects == 1, "permission state cannot approve changed arguments";
@@ -437,15 +582,13 @@ $p->{rules} = [{ decision => "allow", action => "read", "sandbox-grants" => "wri
 ok $p->check ($request)->{decision} eq "allow", "explicit decision and action permit the grant";
 $p->{rules} = [];
 $prepared = $p->check ($request)->{request};
-eval { AnyEvent::MCP::Permissions::Ask::build ($prepared, { decision => "allow-always", sandbox_grants => ["read"], dim_subject => "^/" }) };
+eval { $p->resolve ($request, { request => $prepared, decision => { decision => "allow-always", sandbox_grants => ["read"], scopes => { subject => "^/" } } }) };
 ok $@ =~ /not offered/, "unoffered persistent scope rejected";
-my $valid_scope = AnyEvent::MCP::Permissions::Ask::build ($prepared, {
-   decision => "allow-always", sandbox_grants => ["write"], dim_subject => "/one/file",
-});
+my $valid_scope = { decision => "allow-always", sandbox_grants => ["write"], scopes => { subject => "#0" } };
 eval { $p->resolve ($request, { request => $prepared,
-   decision => { %$valid_scope, rule => { %{$valid_scope->{rule}}, unrelated => "surprise" } },
+   decision => { %$valid_scope, rule => { unrelated => "surprise" } },
 }) };
-ok $@ =~ /Invalid persistent permission rule/ && !@{$p->rules},
+ok $@ =~ /Unknown permission answer field/ && !@{$p->rules},
    "unexpected persistent rule fields cannot introduce additional authority";
 $p->{sandbox_grants}{read} = ["write"];
 ok keys (%{$p->closure (["read"])}) == 2, "cyclic implications terminate";
@@ -461,7 +604,7 @@ $server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_call => sub
 });
 $server->listen;
 $client = AnyEvent::MCP::Client::HTTP->new (
-   url => $server->url, client_capabilities => { elicitation => { form => {} } },
+   url => $server->url, client_capabilities => { elicitation => { form => {} } , extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       ++$prompt_runs;
       AnyEvent::MCP::Permissions::Ask->elicitation ($_[1], helper => [$^X, "-e", '
@@ -478,7 +621,7 @@ $server->close;
 # Cancellation ends a running local helper and calls completion only once.
 $helper = AnyEvent::MCP::Permissions::Ask->new (helper => [$^X, "-e", 'sleep 30']);
 my $completions = 0;
-$helper->ask ($prepared, sub { ++$completions; ($success, $result) = @_ });
+$helper->ask (offer ($prepared), sub { ++$completions; ($success, $result) = @_ });
 $helper->cancel;
 $helper->cancel;
 ok !$success && $result =~ /cancelled/ && $completions == 1, "helper cancellation completes once";
@@ -492,7 +635,7 @@ SKIP: {
       if (!fork) { sleep 1; exit }
       exit;
    ']);
-   ($success, $result) = wait_for (sub { $helper->ask ($prepared, $_[0]) });
+   ($success, $result) = wait_for (sub { $helper->ask (offer ($prepared), $_[0]) });
    ok !$success && $result =~ /timed out/ && !$helper->{pid}, "reaped helper PID is not retained while output remains open";
 
 }
@@ -509,8 +652,7 @@ for my $tool (qw(one two)) {
    if (!$pid) {
       $shared->resolve ($request, {
          request => $prepared,
-         decision => { decision => "allow-always", sandbox_grants => ["read"],
-            rule => { decision => "allow", action => $tool, "sandbox-grants" => "read" } },
+         decision => { decision => "allow-always", sandbox_grants => ["read"] },
       });
       exit 0;
    }
@@ -546,15 +688,13 @@ my %unscoped = (%$wreq, dimensions => {});
 is $wperm->check (\%unscoped)->{decision}, "ask", "missing workdir does not match";
 $wperm->save ([]);
 my $wprepared = $wperm->check ($wreq)->{request};
-my $workdir_form = AnyEvent::MCP::Permissions::Ask::schema ($wprepared, "rule",
+my $workdir_form = AnyEvent::MCP::Permissions::Ask::schema (offer ($wprepared), "rule",
    { decision => "allow-always" });
-is_deeply $workdir_form->{properties}{dim_workdir}{enum}, [$raw_workdir, "^"],
-   "native form advertises workdir matcher choices";
-my $wdecision = AnyEvent::MCP::Permissions::Ask::build ($wprepared, {
-   decision => "allow-always", sandbox_grants => ["read"], dim_workdir => "^",
-});
-is $wdecision->{rule}{"match.workdir"}, "^", "any workdir is explicit matcher";
+is_deeply [map $_->{const}, @{$workdir_form->{properties}{dim_workdir}{oneOf}}], ["#0", "#1"],
+   "native form advertises workdir choice IDs";
+my $wdecision = { decision => "allow-always", sandbox_grants => ["read"], scopes => { workdir => "#1" } };
 $wperm->resolve ($wreq, { request => $wprepared, decision => $wdecision });
+is $wperm->rules->[0]{"match.workdir"}, "^", "any workdir selection constructs unrestricted matcher";
 is $wperm->check (with_dim ($wreq, "workdir", "/projects/future"))->{decision}, "allow",
    "any-workdir matcher includes future workdirs";
 {
@@ -579,16 +719,12 @@ my $origin_req = {
    },
 };
 my $origin_prepared = $origin_perm->check ($origin_req)->{request};
-my $origin_schema = AnyEvent::MCP::Permissions::Ask::schema ($origin_prepared, "rule",
+my $origin_schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($origin_prepared), "rule",
    { decision => "allow-always" });
-is_deeply $origin_schema->{properties}{dim_origin}{enum},
-   [map $_->{match}, @{$origin_req->{dimensions}{origin}{choices}}],
+is_deeply [map $_->{const}, @{$origin_schema->{properties}{dim_origin}{oneOf}}],
+   ["#0", "#1", "#2"],
    "native rule editor exposes origin scopes";
-my $origin_decision = AnyEvent::MCP::Permissions::Ask::build ($origin_prepared, {
-   decision => "allow-always", sandbox_grants => [],
-   dim_subject => $origin_req->{dimensions}{subject}{value},
-   dim_origin => $origin_req->{dimensions}{origin}{value},
-});
+my $origin_decision = { decision => "allow-always", sandbox_grants => [], scopes => { origin => "#0" } };
 $origin_perm->resolve ($origin_req, { request => $origin_prepared, decision => $origin_decision });
 is $origin_perm->check ($origin_req)->{decision}, "allow", "exact origin rule matches";
 is $origin_perm->check (with_dim ($origin_req, "origin", "https://example.com:9443"))->{decision}, "ask",
@@ -597,11 +733,10 @@ is $origin_perm->check (with_dim ($origin_req, "subject", "other"))->{decision},
    "origin permission cannot bypass subject identity";
 $origin_perm->save ([]);
 $origin_prepared = $origin_perm->check ($origin_req)->{request};
-$origin_decision = AnyEvent::MCP::Permissions::Ask::decision ($origin_prepared, {
+$origin_decision = AnyEvent::MCP::Permissions::Ask::decision (offer ($origin_prepared), {
    action => "accept", content => {
-      decision => "allow-always", sandbox_grants => "",
-      dim_subject => $origin_req->{dimensions}{subject}{value},
-      dim_origin => $origin_req->{dimensions}{origin}{choices}[1]{match},
+      decision => "allow-always", sandbox_grants => [],
+      dim_origin => "#1",
    },
 }, "rule", { decision => "allow-always" });
 $origin_perm->resolve ($origin_req, { request => $origin_prepared, decision => $origin_decision });
@@ -610,10 +745,9 @@ is $origin_perm->check (with_dim ($origin_req, "origin", "https://example.com:94
 is $origin_perm->check (with_dim ($origin_req, "origin", "http://example.com:8443"))->{decision},
    "ask", "any-port scope preserves scheme";
 $origin_perm->save ([]);
-eval { AnyEvent::MCP::Permissions::Ask::build ($origin_prepared, {
-   decision => "allow-always", sandbox_grants => [],
-   dim_subject => $origin_req->{dimensions}{subject}{value}, dim_origin => "https://other.example",
-}) };
+eval { $origin_perm->resolve ($origin_req, { request => $origin_prepared, decision => {
+   decision => "allow-always", sandbox_grants => [], scopes => { origin => "https://other.example" },
+} }) };
 like $@, qr/scope was not offered/, "forged origin scope rejected";
 $origin_perm->save ([{ decision => "allow", action => "exec", "sandbox-grants" => "" }]);
 is $origin_perm->check ($origin_req)->{decision}, "allow", "explicit unscoped manual rule matches";
@@ -630,27 +764,24 @@ $server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_call => sub
 $server->listen;
 my $relay_forms = 0;
 $client = AnyEvent::MCP::Client::HTTP->new (
-   url => $server->url, client_capabilities => { elicitation => { form => {} } },
+   url => $server->url, client_capabilities => { elicitation => { form => {} } , extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       ++$relay_forms;
       AnyEvent::MCP::Permissions::Ask->elicitation ($_[1], helper => [
          $^X, "-Ilib", "-MJSON::XS", "-MAnyEvent::MCP::Permissions::Ask", "-e", '
             my $request = JSON::XS::decode_json (do { local $/; <STDIN> });
-            my $result = $request->{_permission_stage} eq "rule"
-               ? AnyEvent::MCP::Permissions::Ask::build ($request, {
-                    decision => "allow-always", sandbox_grants => [],
-                    dim_subject => $request->{dimensions}{subject}{choices}[0]{match},
-                    dim_origin => $request->{dimensions}{origin}{choices}[0]{match},
-                 }, "rule", $request->{_permission_selection})
-               : { decision => "allow-always" };
+            my $result = {
+               decision => "allow-always", sandbox_grants => [],
+               scopes => { origin => $request->{dimensions}{origin}{choices}[0]{id} },
+            };
             print JSON::XS::encode_json $result;
          ',
       ]);
    },
 );
 ($success, $result) = wait_for (sub { $client->call (execute => {}, $_[0]) });
-ok $success && $result->{structuredContent}{allowed} && $relay_forms == 2,
-   "external helper completes both MCP permission forms with origin scope";
+ok $success && $result->{structuredContent}{allowed} && $relay_forms == 1,
+   "external helper completes native permission in one invocation with origin scope";
 is $relay_perm->rules->[0]{"match.origin"}, $origin_req->{dimensions}{origin}{value},
    "helper-selected origin survives native elicitation and is persisted";
 is $relay_perm->check ({
@@ -672,13 +803,11 @@ my $custom_req = {
    } },
 };
 my $custom_prepared = $custom_perm->check ($custom_req)->{request};
-my $custom_schema = AnyEvent::MCP::Permissions::Ask::schema ($custom_prepared,
+my $custom_schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($custom_prepared),
    "rule", { decision => "allow-always" });
-is_deeply $custom_schema->{properties}{dim_tenant}{enum}, ["acme", "^"],
+is_deeply [map $_->{const}, @{$custom_schema->{properties}{dim_tenant}{oneOf}}], ["#0", "#1"],
    "unknown named dimension appears automatically in native rule editor";
-my $custom_decision = AnyEvent::MCP::Permissions::Ask::build ($custom_prepared, {
-   decision => "allow-always", sandbox_grants => [], dim_tenant => "acme",
-});
+my $custom_decision = { decision => "allow-always", sandbox_grants => [], scopes => { tenant => "#0" } };
 $custom_perm->resolve ($custom_req, { request => $custom_prepared, decision => $custom_decision });
 is $custom_perm->rules->[0]{"match.tenant"}, "acme",
    "unknown dimension matcher persists under generic rule key";
@@ -700,17 +829,17 @@ my $reason_req = {
    sandbox_grants => ["read"], reason => "read the file",
 };
 my $reason_prepared = $reason_perm->check ($reason_req)->{request};
-my $intermediate = AnyEvent::MCP::Permissions::Ask::decision ($reason_prepared, {
+my $intermediate = AnyEvent::MCP::Permissions::Ask::decision (offer ($reason_prepared), {
    action => "accept", content => { decision => "deny-always", message => "Use the Vim buffer instead" },
 }, "choice");
 ok $intermediate->{decision} eq "deny-always"
    && $intermediate->{message} eq "Use the Vim buffer instead",
    "first native MCP form records message and selects rule editing";
-my $reason_schema = AnyEvent::MCP::Permissions::Ask::schema ($reason_prepared, "rule", $intermediate);
+my $reason_schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($reason_prepared), "rule", $intermediate);
 ok +($reason_schema->{properties}{path}{default} eq "/root/SCHMORP-PERL.md"
    && (grep $_ eq "back", @{$reason_schema->{properties}{decision}{enum}})),
    "rule form offers exact-file scope and Back";
-my $reason_decision = AnyEvent::MCP::Permissions::Ask::decision ($reason_prepared, {
+my $reason_decision = AnyEvent::MCP::Permissions::Ask::decision (offer ($reason_prepared), {
    action => "accept", content => {
       decision => "deny-always", path => "/root/SCHMORP-PERL.md",
    },
@@ -737,12 +866,13 @@ ok $reopened->check ({ %$reason_req, sandbox_grants => ["write"],
 eval { $reopened->require_permission ({}, $reason_req) };
 ok $@ =~ /Permission denied: Use the Vim buffer instead/,
    "synchronous tool errors expose persisted denial message";
-eval { AnyEvent::MCP::Permissions::Ask::build ($reason_prepared, {
+$reason_perm->save ([]);
+eval { $reason_perm->resolve ($reason_req, { request => $reason_prepared, decision => {
    decision => "deny-always", path => "/root/another-file",
-}) };
+} }) };
 ok $@ =~ /Unrequested denial path/, "persistent path scope must be requested";
 
-my $allowed_with_reason = AnyEvent::MCP::Permissions::Ask::decision ($reason_prepared, {
+my $allowed_with_reason = AnyEvent::MCP::Permissions::Ask::decision (offer ($reason_prepared), {
    action => "accept", content => { decision => "allow-once", message => "Should not be attached" },
 }, "choice");
 ok $allowed_with_reason->{decision} eq "allow-once"
@@ -852,21 +982,23 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
       like $@, qr/Invalid permission rule expiry/, "invalid expiry is rejected on read";
    }
 
-   my $schema = AnyEvent::MCP::Permissions::Ask::schema ($prepared, "rule", { decision => "allow-always" });
-   is_deeply $schema->{properties}{lifetime}{enum}, ["indefinite", "900", "57600"],
-      "native rule form offers the three agreed lifetimes";
+   my $schema = AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared), "rule", { decision => "allow-always" });
+   is_deeply $schema->{properties}{lifetime}{oneOf}, [
+      { const => "indefinite", title => "Indefinite" }, { const => "900", title => "15 minutes" },
+      { const => "3600", title => "1 hour" }, { const => "57600", title => "16 hours" },
+   ], "native rule form offers four labelled lifetimes";
    is $schema->{properties}{lifetime}{default}, "indefinite", "native lifetime defaults to indefinite";
-   ok !exists AnyEvent::MCP::Permissions::Ask::schema ($prepared)->{properties}{lifetime},
+   ok !exists AnyEvent::MCP::Permissions::Ask::schema (offer ($prepared))->{properties}{lifetime},
       "initial decision form does not offer rule lifetime";
 
    for my $choice (qw(allow-always deny-always)) {
-      for my $lifetime ("indefinite", "900", "57600") {
+      for my $lifetime ("indefinite", "900", "3600", "57600") {
          $permissions->save ([]);
          my $prepared = $permissions->check ($request)->{request};
          my $before = time;
-         my $decision = AnyEvent::MCP::Permissions::Ask::decision ($prepared, {
+         my $decision = AnyEvent::MCP::Permissions::Ask::decision (offer ($prepared), {
             action => "accept", content => {
-               decision => $choice, sandbox_grants => "write", dim_subject => "/one/file", lifetime => $lifetime,
+               decision => $choice, ($choice eq "allow-always" ? (sandbox_grants => ["write"]) : ()), dim_subject => "#0", lifetime => $lifetime,
             },
          }, "rule", { decision => $choice });
          $permissions->resolve ($request, { request => $prepared, decision => $decision });
@@ -879,10 +1011,12 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
          }
       }
    }
-   for my $bad ("", "3600", "forever", []) {
-      eval { AnyEvent::MCP::Permissions::Ask::build ($prepared, {
-         decision => "deny-always", dim_subject => "/one/file", lifetime => $bad,
-      }) };
+   for my $bad ("", "1800", "forever", []) {
+      $permissions->save ([]);
+      my $prepared = $permissions->check ($request)->{request};
+      eval { $permissions->resolve ($request, { request => $prepared, decision => {
+         decision => "deny-always", scopes => { subject => "#0" }, lifetime => $bad,
+      } }) };
       like $@, qr/Invalid permission rule lifetime/, "unoffered lifetime is rejected";
    }
 }
@@ -898,16 +1032,16 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    });
    $server->listen;
    my $client = AnyEvent::MCP::Client::HTTP->new (
-      url => $server->url, client_capabilities => { elicitation => { form => {} } },
+      url => $server->url, client_capabilities => { elicitation => { form => {} } , extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
       on_request => sub {
          AnyEvent::MCP::Permissions::Ask->elicitation ($_[1], helper => [$^X, "-Ilib", "-e", '
             use JSON::XS ();
             use AnyEvent::MCP::Permissions::Ask ();
             local $/;
             my $request = JSON::XS::decode_json <STDIN>;
-            print JSON::XS::encode_json (AnyEvent::MCP::Permissions::Ask::build ($request, {
+            print JSON::XS::encode_json {
                decision => "allow-always", sandbox_grants => ["read"], lifetime => "57600",
-            }, $request->{_permission_stage}, $request->{_permission_selection}));
+            };
          ']);
       },
    );
@@ -957,7 +1091,9 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    eval { $perm->check ({ %$call, action => "" }, "read-lines") };
    like $@, qr/Permission action/, "automatic approval still validates action";
 
-   for my $bad ("", "a,,b", "read*,read", "read lines", "a,b,c,d", "a,read,", "a,*,nonexistent") {
+   for my $bad ("", "a,,b", "read*,read", "read lines", "a,b,c,d", "a,*,nonexistent",
+                "a,read,read+", "a,read,+write", "a,read,read++write",
+                "a,read,read+*", "a,read,*+read", "a,read,read+nonexistent") {
       eval { $perm->auto_rules ([["allow", $bad]]) };
       like $@, qr/(?:Invalid automatic permission rule|Unknown sandbox grant)/,
          "invalid automatic rule '$bad' rejected";
@@ -1017,6 +1153,46 @@ print JSON::XS::encode_json { decision => "allow-once", sandbox_grants => $reque
    like $reply->{result}{content}[0]{text}, qr/Permission denied/,
       "auto-deny is enforced when a tool reaches its permission check";
    is $runs, 2, "denied checked callback not executed";
+}
+
+# Capability sets use the implication graph, with opposite subset tests for
+# allowance and denial. An explicitly empty third field is not a wildcard.
+{
+   my $perm = AnyEvent::MCP::Server::Permissions->new (
+      sandbox_grants => { %$graph, extra => [] },
+      rules => [{ decision => "deny", action => "^" }],
+   );
+   my $call = { action => "read", sandbox_grants => [], reason => "test" };
+   $perm->auto_rules ([["allow", "*,*,write+extra"]]);
+   for my $grants ([], ["read"], ["write"], ["extra"], ["read", "extra"], ["write", "extra"]) {
+      is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "allow",
+         "combined allowance covers " . join ("+", @$grants);
+   }
+   for my $grants (["all"], ["all", "extra"]) {
+      is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "deny",
+         "combined allowance rejects broader " . join ("+", @$grants);
+   }
+
+   $perm->auto_rules ([["deny", "*,*,read+extra"], ["allow", "*"]]);
+   for my $grants (["write", "extra"], ["all", "extra"], ["read", "extra"]) {
+      is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "deny",
+         "combined denial requires both implied capabilities: " . join ("+", @$grants);
+   }
+   for my $grants ([], ["write"], ["extra"]) {
+      is $perm->check ({ %$call, sandbox_grants => $grants }, "x")->{decision}, "allow",
+         "combined denial leaves narrower request untouched: " . join ("+", @$grants);
+   }
+
+   $perm->auto_rules ([["allow", "*,*,"]]);
+   is $perm->check ($call, "x")->{decision}, "allow",
+      "empty capability field allows a grant-free request";
+   is $perm->check ({ %$call, sandbox_grants => ["read"] }, "x")->{decision}, "deny",
+      "empty capability field does not allow a request with grants";
+   $perm->auto_rules ([["deny", "*,*,"]]);
+   is $perm->check ($call, "x")->{decision}, "deny",
+      "empty capability field denies a grant-free request";
+   is $perm->check ({ %$call, sandbox_grants => ["read"] }, "x")->{decision}, "deny",
+      "empty denial set is implied by every request";
 }
 
 done_testing;

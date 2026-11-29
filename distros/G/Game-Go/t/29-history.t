@@ -145,8 +145,8 @@ subtest 'the picker shows the keys that apply' => sub {
 	my ($t, $seen, $text) = picked("\ruq");
 	my @frames = split /arrows to move/, $$text;
 	unlike($frames[1], qr/u undo/, 'no undo before the first turn is played');
-	like($$text, qr/p pass, u undo, \? for the keys/, 'u undo once there is a turn');
-	like($$text, qr/p pass, r redo, \? for the keys/, 'r redo after u');
+	like($$text, qr/p pass, u undo, S save, \? for the keys/, 'u undo once there is a turn');
+	like($$text, qr/p pass, r redo, S save, \? for the keys/, 'r redo after u');
 	my (undef, undef, $htext) = picked('?q');
 	like($$htext, qr/u takes your last turn back, r plays it again/, '? names u and r');
 	like($$htext, qr/where resign gives up/, 'and how to resign now');

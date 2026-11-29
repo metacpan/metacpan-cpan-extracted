@@ -9,7 +9,7 @@ use Scalar::Util ();
 
 use Game::RoyalUr::Dice ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 use constant {
     POS_OK     => 0,
@@ -308,7 +308,7 @@ Game::RoyalUr::Notation - moves, positions and game records of the Royal Game of
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

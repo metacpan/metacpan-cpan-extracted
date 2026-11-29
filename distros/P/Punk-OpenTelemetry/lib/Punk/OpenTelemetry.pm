@@ -4,7 +4,7 @@ use 5.008003;
 use strict;
 use warnings;
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 require XSLoader;
 XSLoader::load('Punk::OpenTelemetry', $VERSION);
@@ -86,8 +86,11 @@ application nothing.
 Protobuf over HTTP is the default, because it is three to five times smaller
 on the wire than the JSON form. JSON is supported for the times when being
 able to read a payload matters more than its size, which is most of them when
-something has gone wrong. OTLP/gRPC is there too, as the narrow fixed use of
-HTTP/2 that it is rather than as a framework dependency.
+something has gone wrong. OTLP/gRPC is there as well, with
+C<< protocol => 'grpc' >> and an C<https://> endpoint. It is treated as the
+narrow, fixed use of HTTP/2 that it is rather than as a framework to depend
+on, and each export's outcome is read from the C<grpc-status> trailer, where
+gRPC puts it.
 
 =head1 THE MODULES
 
@@ -109,10 +112,11 @@ B<Read this one too, before deploying.>
 =item * L<Punk::OpenTelemetry::Instrument> - what is instrumented, and the two
 rules it follows.
 
-=item * L<Punk::OpenTelemetry::Exporter> - OTLP over HTTP: endpoints, what a
-response means, retries and backoff.
+=item * L<Punk::OpenTelemetry::Exporter> - OTLP over HTTP and over gRPC:
+endpoints, what a response means, retries and backoff.
 
-=item * L<Punk::OpenTelemetry::GRPC> - the same, over gRPC.
+=item * L<Punk::OpenTelemetry::GRPC> - the gRPC protocol pieces the exporter
+builds on: framing, status codes, trailers and C<RetryInfo>.
 
 =item * L<Punk::OpenTelemetry::Encode> and L<Punk::OpenTelemetry::OTLP> - the
 payload shape and the two encoders that render it.

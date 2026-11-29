@@ -1,5 +1,14 @@
 Revision history for Game-Terminal-Kit
 
+0.06    2026-11-28
+	- Add save/load functionality
+	- Add LICENSE
+	- Add the mouse: Screen mouse_on and mouse_off, Keys reads it as the key mouse
+	- Add Game::Terminal::Kit::Pixels: a picture drawn two pixels to a character
+	- Add Game::Terminal::Kit::Shape: the points of a line, rectangle and circle
+	- Add Game::Terminal::Kit::Zones: what a click landed on
+	- Screen: add depth, ink, ground, palette, write and draw
+
 0.05    2026-10-14
 	- History: add turn, so a move made before the person's first turn is not a step
 	- History: undo and redo die when load gives back nothing

@@ -7,13 +7,8 @@ use Config;
 use File::Temp qw(tempfile);
 use Struct::Codec qw(struct_encode struct_decode);
 
-# ACROSS A PROCESS BOUNDARY, WHICH IS WHAT THE BYTES ARE FOR.
-#
-# Encoded in one process and decoded in another: through a pipe, and through
-# a fork where the child decodes what the parent encoded - including a
-# filehandle by descriptor, which the POD says is good in a child that
-# inherited it. And under ithreads, where a decode in a thread must not
-# disturb the parent interpreter.
+# ACROSS A PROCESS BOUNDARY: through a pipe, through a fork (a filehandle by
+# descriptor included), and in a thread that must not disturb its parent.
 
 my $fixture = {
     name  => "caf\x{263a}",   # a wide character, so the flag is really on

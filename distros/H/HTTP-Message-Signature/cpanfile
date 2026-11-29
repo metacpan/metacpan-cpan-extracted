@@ -4,7 +4,7 @@
 requires "Carp" => "0";
 requires "Crypt::PK::Ed25519" => "0";
 requires "Crypt::PK::RSA" => "0";
-requires "HTTP::Message" => "0";
+requires "HTTP::Message" => "6.41";
 requires "HTTP::Request" => "0";
 requires "HTTP::StructuredField" => "v0.0.5";
 requires "Hash::Ordered" => "0";
@@ -43,6 +43,7 @@ on 'test' => sub {
   requires "JSON::MaybeXS" => "0";
   requires "Module::Metadata" => "0";
   requires "Path::Tiny" => "0";
+  requires "Test2::Require::Module" => "0";
   requires "Test2::Tools::Exception" => "0";
   requires "Test2::Tools::Warnings" => "0";
   requires "Test2::V0" => "0";

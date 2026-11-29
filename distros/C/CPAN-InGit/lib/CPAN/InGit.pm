@@ -1,6 +1,6 @@
 package CPAN::InGit;
 
-our $VERSION = '0.007'; # VERSION
+our $VERSION = '0.008'; # VERSION
 # ABSTRACT: Manage custom CPAN trees to pin versions for your projects
 
 use Git::Raw::Repository;
@@ -174,7 +174,7 @@ sub get_archive_tree($self, $branch_or_tag_or_id) {
    return $class->new(
       parent => $self,
       tree => $tree,
-      name => $branch? $branch->shorthand : "$branch_or_tag_or_id",
+      name => $branch? $self->local_branch_name($branch) : "$branch_or_tag_or_id",
       use_workdir => $use_workdir,
       (branch => $branch)x!!$branch,
    );
@@ -201,6 +201,49 @@ sub create_archive_tree($self, $name, %params) {
 }
 
 
+sub _remote_names($self) {
+   # longest first, in case one remote name is a prefix of another
+   return sort { length $b <=> length $a or $a cmp $b } map $_->name, $self->git_repo->remotes;
+}
+
+sub lookup_branch($self, $name) {
+   my $repo= $self->git_repo;
+   my $branch= eval { Git::Raw::Branch->lookup($repo, $name, 1) };
+   return $branch if $branch;
+   my %found;
+   for my $remote ($self->_remote_names) {
+      my $b= eval { Git::Raw::Branch->lookup($repo, "$remote/$name", 0) } or next;
+      $found{$remote}= $b;
+   }
+   return undef unless %found;
+   return (values %found)[0] if keys %found == 1;
+   my $default= eval { $repo->config->str('checkout.defaultRemote') };
+   return $found{$default} if defined $default && $found{$default};
+   croak "Branch '$name' exists on more than one remote (".join(', ', sort keys %found)
+      ."); create a local branch or set checkout.defaultRemote";
+}
+
+sub local_branch_name($self, $branch) {
+   my $name= $branch->shorthand;
+   return $name unless $branch->is_remote;
+   for my $remote ($self->_remote_names) {
+      return substr($name, 1 + length $remote) if index($name, "$remote/") == 0;
+   }
+   return $name;
+}
+
+sub branch_names($self) {
+   my $repo= $self->git_repo;
+   my %names= map +( $_->shorthand => 1 ), $repo->branches('local');
+   for my $branch ($repo->branches('remote')) {
+      my $name= $self->local_branch_name($branch);
+      # skip the symbolic origin/HEAD, and anything that isn't under a known remote
+      $names{$name}= 1 unless $name eq 'HEAD' || $name eq $branch->shorthand;
+   }
+   return sort keys %names;
+}
+
+
 sub lookup_tree($self, $branch_or_tag_or_id) {
    my ($tree, $origin);
    defined $branch_or_tag_or_id or croak "missing argument";
@@ -219,7 +262,7 @@ sub lookup_tree($self, $branch_or_tag_or_id) {
       $tree= $repo->head->target->tree;
       $origin= $repo->is_head_detached? undef
              : $repo->head;
-   } elsif ($origin= eval { Git::Raw::Branch->lookup($repo, $branch_or_tag_or_id, 1) }) {
+   } elsif ($origin= $self->lookup_branch($branch_or_tag_or_id)) {
       $tree= $origin->peel('tree');
    } elsif ($origin= eval { Git::Raw::Tag->lookup($repo, $branch_or_tag_or_id) }) {
       $tree= $origin->peel('tree');
@@ -592,12 +635,40 @@ This tree must look like an archive
 
 Create a new mirror branch.  The branch must not already exist.
 
+=head2 lookup_branch
+
+  $branch= $cpan_repo->lookup_branch($name);
+
+Return the L<Git::Raw::Branch> of this name, or C<undef>.  A local branch is preferred.  If
+there is none, this falls back to the remote-tracking branch of the same name (like
+C<origin/$name>), so that a fresh clone works before its local branches have been created.
+Nothing is created by looking: the local branch comes into existence, tracking the remote
+one, when a L<tree|CPAN::InGit::MutableTree/commit> of the remote branch is committed.
+
+If more than one remote has a branch of this name, the remote named by the Git setting
+C<checkout.defaultRemote> is used, and without that setting this dies.
+
+=head2 local_branch_name
+
+  $name= $cpan_repo->local_branch_name($branch);
+
+Return the name by which L</lookup_branch> finds this branch: the short name of a local
+branch, and the short name without the remote for a remote-tracking branch.
+
+=head2 branch_names
+
+  @names= $cpan_repo->branch_names;
+
+Return the sorted names of every branch L</lookup_branch> can find, local or remote.
+
 =head2 lookup_tree
 
   $tree= $cpan_repo->lookup_tree($branch_or_tag_or_commit);
   ($tree, $origin)= $cpan_repo->lookup_tree($branch_or_tag_or_commit);
 
 Return the L<Git::Raw::Tree> object for the given branch name, git tag, or commit hash.
+A branch name is resolved by L</lookup_branch>, so it may be a branch that only exists on a
+remote.
 Returns C<undef> if not found.  In list context, it returns both the tree and the origin object
 (commit, branch, or tag) for that tree.
 
@@ -679,7 +750,7 @@ before installing them.
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 AUTHOR
 

@@ -39,10 +39,13 @@
       "test" : {
          "requires" : {
             "Test::More" : "0.88"
+         },
+         "suggests" : {
+            "Struct::Codec" : "0.11"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "0.04",
+   "version" : "0.05",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

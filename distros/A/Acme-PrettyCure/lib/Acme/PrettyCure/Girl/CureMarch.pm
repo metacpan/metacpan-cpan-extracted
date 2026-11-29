@@ -1,14 +1,5 @@
-package Acme::PrettyCure::Girl::CureMarch;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::Smile/;
-
-sub human_name   {'緑川なお'}
-sub precure_name {'キュアマーチ'}
-sub age          {14}
-sub challenge { '勇気リンリン直球勝負! キュアマーチ!' }
-sub color { 34 }
-sub image_url {'http://www.toei-anim.co.jp/tv/precure/images/character/c4_1.jpg'}
-
-1;
+class Acme::PrettyCure::Girl::CureMarch :isa(Acme::PrettyCure::Girl);

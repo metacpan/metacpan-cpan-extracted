@@ -56,6 +56,25 @@ my $dup   = 'S1' . chr(8) . "\x28\x2A\x02\x02a\x01\x02a\x02";
 my $src   = struct_encode(sub { 42 });                 # refused below, with $Struct::Codec::Eval off
 my $badre = 'S1' . chr(8) . "\x28\x2E\x02(\x00";        # a pattern that does not compile
 my $lexical = 1;
+# FREEZE's values and THAW's arguments, on success and on each croak
+{
+    package Leak::Frozen;
+    sub FREEZE {
+        my ($self) = @_;
+        my $copy = [ @$self ];
+        return ($copy, $copy, { n => $self->[0] });
+    }
+    sub THAW { my ($class, undef, $s) = @_; bless [ @$s ], $class }
+    package Leak::Cycle;
+    sub FREEZE { return [ $_[0] ] }
+    package Leak::BadThaw;
+    sub FREEZE { return [ 1 ] }
+    sub THAW { return 'not a reference' }
+}
+my $frozen   = [ map { bless [ $_, "v$_" ], 'Leak::Frozen' } 1 .. 10 ];
+my $cycle    = bless {}, 'Leak::Cycle';
+my $badthaw  = struct_encode([ bless([1], 'Leak::Frozen'), bless({}, 'Leak::BadThaw') ]);
+my $nothaw   = 'S1' . chr(8) . "\x39" . chr(2 * length "NoSuchClassXY") . "NoSuchClassXY\x00";
 
 sub settle { struct_decode(struct_encode($big)) for 1 .. 2000 }
 settle();
@@ -64,19 +83,26 @@ my $before = rss();
 struct_decode(struct_encode($big)) for 1 .. 20_000;
 struct_decode(struct_encode($obj)) for 1 .. 100_000;
 struct_decode(struct_encode($odd)) for 1 .. 50_000;
+struct_decode(struct_encode($frozen)) for 1 .. 20_000;
 my $mid = rss();
 cmp_ok(($mid - $before) * $unit, '<', 8 * 1024 * 1024,
-       sprintf('170,000 round trips grew RSS by %d KiB, under 8 MiB', ($mid - $before) * $unit / 1024));
+       sprintf('190,000 round trips grew RSS by %d KiB, under 8 MiB', ($mid - $before) * $unit / 1024));
 
 for (1 .. 50_000) {
     eval { my $x = struct_decode($trunc); 1 };
     eval { my $x = struct_decode($dup); 1 };
     eval { my $x = struct_encode([1, sub { $lexical }]); 1 };
-    { local $Struct::Codec::Eval = 0; eval { my $x = struct_decode($src); 1 }; }
+    {
+        local $Struct::Codec::Eval = 0;
+        eval { my $x = struct_decode($src); 1 };
+    }
     eval { my $x = struct_decode($badre); 1 };
+    eval { my $x = struct_encode([ 1, $cycle ]); 1 };
+    eval { my $x = struct_decode($badthaw); 1 };
+    eval { my $x = struct_decode($nothaw); 1 };
 }
 my $after = rss();
 cmp_ok(($after - $mid) * $unit, '<', 8 * 1024 * 1024,
-       sprintf('250,000 croaking calls grew RSS by %d KiB, under 8 MiB', ($after - $mid) * $unit / 1024));
+       sprintf('400,000 croaking calls grew RSS by %d KiB, under 8 MiB', ($after - $mid) * $unit / 1024));
 
 done_testing;

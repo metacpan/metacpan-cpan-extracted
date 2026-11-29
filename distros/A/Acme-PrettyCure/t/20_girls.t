@@ -1,7 +1,8 @@
-use strict;
-use warnings;
+use v5.44;
 use utf8;
 use Test2::V0;
+use lib 't/lib';
+use Test::PrettyCure;
 
 # `girls` with a team that does not exist dies with the name of that team. The message used to be
 # in single quotes, so it said "$team" itself (#7).
@@ -14,6 +15,6 @@ like(
     'the message names the team',
 );
 
-ok( lives { Acme::PrettyCure->girls }, 'no team is First' );
+ok(lives { Acme::PrettyCure->girls }, 'no team is First');
 
 done_testing;

@@ -1,5 +1,14 @@
 Revision history for Game-Go
 
+0.05    2026-11-28
+        - Save, carry on and watch again, with Game::Terminal::Kit 0.06:
+          S, or save [FILE], writes the game with its undo and redo and its
+          settings; --resume FILE carries it on; --replay FILE watches it a
+          turn at a time, and enter carries it on from the turn shown
+        - --save FILE says where S writes; nothing is written unless asked
+        - Add save, save_file, save_default, settings, read_save and replay_lines
+        - Fix two POD links, to pick_point and keys_available
+
 0.04    2026-10-13
         - Add options, the fields a launcher offers before a game
         - The keys and the screen are Game::Terminal::Kit's

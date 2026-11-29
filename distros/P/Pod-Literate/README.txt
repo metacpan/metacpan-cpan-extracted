@@ -1,4 +1,4 @@
-"Pod::Literate" Version 0.0.5
+"Pod::Literate" Version 0.0.6
 
 Abstract:
 ---------
@@ -6,9 +6,9 @@ This package provides a POD format mechanism that supports naming and referencin
 
 What's new in recent versions:
 ------------------------------
+* Indexing
 * Inline declarations
 * Multiple output target support
-* literate:command target=filename
 
 Copyright & License:
 --------------------

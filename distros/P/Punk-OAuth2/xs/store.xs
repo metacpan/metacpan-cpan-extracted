@@ -75,7 +75,8 @@ dbh(self)
 
 # client_put(\%client): client_id, secret (plaintext, digested here),
 # name, redirect_uris (arrayref), grant_types, scopes, auth_method,
-# public.
+# public, resources, subject_type, sector_identifier,
+# post_logout_redirect_uris (arrayref).
 void
 client_put(self, spec)
         SV *self
@@ -83,7 +84,7 @@ client_put(self, spec)
     CODE:
         SV *dbh = pox_store_dbh(aTHX_ self);
         HV *c;
-        SV *binds[10];
+        SV *binds[13];
         SV *uris, *secret_digest;
         if (!SvROK(spec) || SvTYPE(SvRV(spec)) != SVt_PVHV)
             croak("client_put: expects a hashref");
@@ -145,12 +146,37 @@ client_put(self, spec)
             }
             else binds[9] = (rs && *rs && SvOK(*rs)) ? *rs : &PL_sv_undef;
         }
+        /* OpenID Connect 8: 'public' or 'pairwise', and for pairwise the
+         * sector whose clients share subject identifiers. */
+        binds[10] = hv_fetchs(c, "subject_type", 0)
+            ? *hv_fetchs(c, "subject_type", 0) : &PL_sv_undef;
+        binds[11] = hv_fetchs(c, "sector_identifier", 0)
+            ? *hv_fetchs(c, "sector_identifier", 0) : &PL_sv_undef;
+        /* RP-Initiated Logout: a JSON array, exactly as redirect_uris is */
+        {
+            SV **pl = hv_fetchs(c, "post_logout_redirect_uris", 0);
+            binds[12] = &PL_sv_undef;
+            if (pl && *pl && SvROK(*pl)) {
+                dSP; int count; SV *j = NULL;
+                ENTER; SAVETMPS; PUSHMARK(SP);
+                XPUSHs(*pl); PUTBACK;
+                count = call_pv("File::Raw::JSON::file_json_encode",
+                                G_SCALAR | G_EVAL);
+                SPAGAIN;
+                if (!SvTRUE(ERRSV) && count > 0) j = SvREFCNT_inc(POPs);
+                else if (count > 0) (void)POPs;
+                PUTBACK; FREETMPS; LEAVE;
+                if (j) binds[12] = sv_2mortal(j);
+            }
+            else if (pl && *pl && SvOK(*pl)) binds[12] = *pl;
+        }
         (void)pox_dbi_do(aTHX_ dbh,
             "INSERT OR REPLACE INTO oauth2_clients (client_id, "
             "secret_digest, name, redirect_uris, grant_types, scopes, "
-            "auth_method, is_public, created, resources) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
-            binds, 10);
+            "auth_method, is_public, created, resources, subject_type, "
+            "sector_identifier, post_logout_redirect_uris) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            binds, 13);
 
 SV *
 client_get(self, client_id)
@@ -179,7 +205,7 @@ code_put(self, code, rec)
     CODE:
         SV *dbh = pox_store_dbh(aTHX_ self);
         HV *r;
-        SV *binds[9];
+        SV *binds[11];
         if (!SvROK(rec) || SvTYPE(SvRV(rec)) != SVt_PVHV)
             croak("code_put: expects a hashref");
         r = (HV *)SvRV(rec);
@@ -197,17 +223,23 @@ code_put(self, code, rec)
          * code so the token minted from it carries what the user approved
          * and not what the token request asks for. */
         binds[8] = hv_fetchs(r, "claims", 0) ? *hv_fetchs(r,"claims",0) : &PL_sv_undef;
+        /* OpenID Connect: when and how the user authenticated, for the
+         * auth_time and acr claims of the id_token this code is redeemed
+         * for. */
+        binds[9] = hv_fetchs(r, "auth_time", 0) ? *hv_fetchs(r,"auth_time",0) : &PL_sv_undef;
+        binds[10] = hv_fetchs(r, "acr", 0) ? *hv_fetchs(r,"acr",0) : &PL_sv_undef;
         {
-            SV *b2[10];
+            SV *b2[12];
             SV **e = hv_fetchs(r, "expires", 0);
             int k;
-            for (k = 0; k < 9; k++) b2[k] = binds[k];
-            b2[9] = e && *e ? *e : sv_2mortal(newSViv((IV)time(NULL) + 300));
+            for (k = 0; k < 11; k++) b2[k] = binds[k];
+            b2[11] = e && *e ? *e : sv_2mortal(newSViv((IV)time(NULL) + 300));
             (void)pox_dbi_do(aTHX_ dbh,
                 "INSERT INTO oauth2_codes (code_digest, client_id, "
                 "user_id, redirect_uri, scope, nonce, code_challenge, "
-                "resource, claims, expires) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                b2, 10);
+                "resource, claims, auth_time, acr, expires) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                b2, 12);
         }
 
 # code_take($code) -> row hashref or undef, deleting it (single use).
@@ -359,3 +391,127 @@ purge_expired(self)
         binds[0] = sv_2mortal(newSViv((IV)time(NULL)));
         (void)pox_dbi_do(aTHX_ dbh,
             "DELETE FROM oauth2_refresh WHERE expires < ?", binds, 1);
+        binds[0] = sv_2mortal(newSViv((IV)time(NULL)));
+        (void)pox_dbi_do(aTHX_ dbh,
+            "DELETE FROM oauth2_devices WHERE expires < ?", binds, 1);
+
+# --- device authorizations (RFC 8628) ---------------------------------------
+
+# device_put($device_code, $user_code, \%rec) -> 1, or 0 when the user code
+# is already live (the server draws another). Both codes are stored as
+# digests; the record carries client_id, scope, resource, status, expires,
+# poll_interval.
+IV
+device_put(self, device_code, user_code, rec)
+        SV *self
+        SV *device_code
+        SV *user_code
+        SV *rec
+    CODE:
+        SV *dbh = pox_store_dbh(aTHX_ self);
+        HV *r;
+        SV *binds[8];
+        SV *ucd = pox_digest(aTHX_ user_code);
+        if (!SvROK(rec) || SvTYPE(SvRV(rec)) != SVt_PVHV)
+            croak("device_put: expects a hashref");
+        r = (HV *)SvRV(rec);
+        binds[0] = ucd;
+        if (pox_dbi_row(aTHX_ dbh,
+                "SELECT device_digest FROM oauth2_devices "
+                "WHERE user_code_digest = ?", binds, 1))
+            XSRETURN_IV(0);
+        binds[0] = pox_digest(aTHX_ device_code);
+        binds[1] = ucd;
+        binds[2] = hv_fetchs(r, "client_id", 0) ? *hv_fetchs(r,"client_id",0) : &PL_sv_undef;
+        binds[3] = hv_fetchs(r, "scope", 0) ? *hv_fetchs(r,"scope",0) : &PL_sv_undef;
+        binds[4] = hv_fetchs(r, "resource", 0) ? *hv_fetchs(r,"resource",0) : &PL_sv_undef;
+        binds[5] = hv_fetchs(r, "status", 0) ? *hv_fetchs(r,"status",0)
+                                             : sv_2mortal(newSVpvs("pending"));
+        binds[6] = hv_fetchs(r, "poll_interval", 0) ? *hv_fetchs(r,"poll_interval",0)
+                                                    : sv_2mortal(newSViv(5));
+        binds[7] = hv_fetchs(r, "expires", 0) ? *hv_fetchs(r,"expires",0)
+            : sv_2mortal(newSViv((IV)time(NULL) + 600));
+        (void)pox_dbi_do(aTHX_ dbh,
+            "INSERT INTO oauth2_devices (device_digest, user_code_digest, "
+            "client_id, scope, resource, status, poll_interval, expires) "
+            "VALUES (?,?,?,?,?,?,?,?)", binds, 8);
+        RETVAL = 1;
+    OUTPUT:
+        RETVAL
+
+# device_get($device_code) / device_get_by_user_code($user_code) -> the
+# record, with `device_id` (the digest) to name it by afterwards, or undef.
+SV *
+device_get(self, code)
+        SV *self
+        SV *code
+    ALIAS:
+        device_get_by_user_code = 1
+    CODE:
+        SV *dbh = pox_store_dbh(aTHX_ self);
+        SV *binds[1];
+        HV *row;
+        binds[0] = pox_digest(aTHX_ code);
+        row = pox_dbi_row(aTHX_ dbh, ix
+            ? "SELECT *, device_digest AS device_id FROM oauth2_devices "
+              "WHERE user_code_digest = ?"
+            : "SELECT *, device_digest AS device_id FROM oauth2_devices "
+              "WHERE device_digest = ?", binds, 1);
+        if (!row) XSRETURN_UNDEF;
+        RETVAL = newRV_inc((SV *)row);
+    OUTPUT:
+        RETVAL
+
+# device_update($device_id, \%set [, $expect_status]) -> rows changed.
+# Sets any of status, user_id, auth_time, acr, claims, poll_interval,
+# last_poll; with $expect_status, only while the record still has that
+# status, so two approvals of one code cannot both land.
+IV
+device_update(self, device_id, set, ...)
+        SV *self
+        SV *device_id
+        SV *set
+    CODE:
+        SV *dbh = pox_store_dbh(aTHX_ self);
+        static const char *cols[] = { "status", "user_id", "auth_time", "acr",
+                                      "claims", "poll_interval", "last_poll",
+                                      NULL };
+        SV *sql = sv_2mortal(newSVpvs("UPDATE oauth2_devices SET "));
+        SV *binds[10];
+        HV *h;
+        int i, n = 0;
+        if (!SvROK(set) || SvTYPE(SvRV(set)) != SVt_PVHV)
+            croak("device_update: expects a hashref");
+        h = (HV *)SvRV(set);
+        for (i = 0; cols[i]; i++) {
+            SV **v = hv_fetch(h, cols[i], (I32)strlen(cols[i]), 0);
+            if (!v || !*v) continue;
+            if (n) sv_catpvs(sql, ", ");
+            sv_catpvf(sql, "%s = ?", cols[i]);
+            binds[n++] = *v;
+        }
+        if (!n) XSRETURN_IV(0);
+        sv_catpvs(sql, " WHERE device_digest = ?");
+        binds[n++] = device_id;
+        if (items > 3 && SvOK(ST(3))) {
+            sv_catpvs(sql, " AND status = ?");
+            binds[n++] = ST(3);
+        }
+        RETVAL = pox_dbi_do(aTHX_ dbh, SvPV_nolen(sql), binds, n);
+    OUTPUT:
+        RETVAL
+
+# device_delete($device_id) -> rows deleted: 1 for the one caller that
+# gets to redeem it, 0 for anyone who lost the race.
+IV
+device_delete(self, device_id)
+        SV *self
+        SV *device_id
+    CODE:
+        SV *dbh = pox_store_dbh(aTHX_ self);
+        SV *binds[1];
+        binds[0] = device_id;
+        RETVAL = pox_dbi_do(aTHX_ dbh,
+            "DELETE FROM oauth2_devices WHERE device_digest = ?", binds, 1);
+    OUTPUT:
+        RETVAL

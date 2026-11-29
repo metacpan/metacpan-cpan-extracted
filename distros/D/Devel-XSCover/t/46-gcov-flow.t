@@ -43,6 +43,10 @@ is(said(sub { Devel::XSCover::Gcov->new(dir => $dist, dry => 1, gcov => ['llvm-c
     "xs_cover: running llvm-cov gcov --dump -n -o src/helper.gcda helper\n", 'llvm is asked for its dump');
 is(said(sub { Devel::XSCover::Gcov->new(dir => $dist, dry => 1, gcov => ['gcov-14'], flow => 'gcc', conditions => 1)->run_flow('src/helper.gcda') }),
     "xs_cover: running gcov-14 -abct --json-format --conditions -o src/helper.gcda helper\n", 'gcc for its json, with conditions when they are on');
+is(said(sub { Devel::XSCover::Gcov->new(dir => $dist, dry => 1, gcov => ['gcov-13'], flow => 'dump', dump => ['gcov-dump-13'])->run_flow('src/helper.gcda') }),
+    "xs_cover: running gcov-dump-13 -l src/helper.gcno\nxs_cover: running gcov-dump-13 -l src/helper.gcda\n", 'an older gcc for the dump of its notes and of its counters');
+is(said(sub { Devel::XSCover::Gcov->new(dir => $dist, dry => 1, flow => 'dump')->run_flow('helper.gcda') }),
+    "xs_cover: running gcov-dump -l helper.gcno\nxs_cover: running gcov-dump -l helper.gcda\n", 'with gcov-dump when no tool is named');
 ok(!-e $log, 'a dry run does not run the tool either');
 
 my $reader = Devel::XSCover::Gcov->new(dir => $dist, silent => 1, gcov => [$llvm], flow => 'llvm');
@@ -60,6 +64,21 @@ Devel::XSCover::Gcov->new(dir => $dist, silent => 1, gcov => [$llvm], flow => 'l
 is(slurp(File::Spec->catfile($save, 'src#helper.flow.txt')), slurp($dump), 'the llvm dump is saved as flow.txt beside the gcov text');
 Devel::XSCover::Gcov->new(dir => $dist, silent => 1, gcov => [$gcc], flow => 'gcc', save => $save)->run_flow('src/helper.gcda');
 is(slurp(File::Spec->catfile($save, 'src#helper.flow.json')), slurp($json), 'the gcc json as flow.json');
+
+unlink $log;
+my $both = XSCoverTest::fake_script($tmp, 'fake-gcov-dump', "pwd >> '$log'\necho \"\$@\" >> '$log'\necho 'a note on stderr is not the graph' >&2\necho \"the dump of \$2\"");
+$reader = Devel::XSCover::Gcov->new(dir => $dist, silent => 1, gcov => [$gcc], flow => 'dump', dump => [$both], save => $save);
+is($reader->run_flow('src/helper.gcda'), "the dump of src/helper.gcno\nthe dump of src/helper.gcda\n", 'the two dumps are read from the output stream, the notes first');
+is_deeply([ split /\n/, slurp($log) ], [ Cwd::abs_path($dist), '-l src/helper.gcno', Cwd::abs_path($dist), '-l src/helper.gcda' ], 'both run inside the dist directory');
+is(slurp(File::Spec->catfile($save, 'src#helper.flow.txt')), "the dump of src/helper.gcno\nthe dump of src/helper.gcda\n", 'and saved as flow.txt');
+my $half = XSCoverTest::fake_script($tmp, 'fake-half-dump', 'case "$2" in *.gcno) echo notes ;; esac');
+my @half;
+{
+    local $SIG{__WARN__} = sub { push @half, @_ };
+    is(Devel::XSCover::Gcov->new(dir => $dist, silent => 1, flow => 'dump', dump => [$half])->run_flow('src/helper.gcda'), '', 'a dump of the notes without one of the counters gives nothing');
+}
+is_deeply(\@half, ["xs_cover: $half -l src/helper.gcda produced no flow graph in $dist, branches come from gcov's blocks alone\n"],
+    'with a warning that names the dump that failed');
 
 my $mute = XSCoverTest::fake_script($tmp, 'fake-mute', ':');
 my @warnings;

@@ -10,7 +10,7 @@ use Object::Proto::Sugar;
 
 use Game::Senet::Engine ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 my (@FIELDS, @IDENTITY, %NAMED, %ALLOWED);
 BEGIN {
@@ -136,7 +136,7 @@ Game::Senet::Variant - a rule set of Senet, as a value
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

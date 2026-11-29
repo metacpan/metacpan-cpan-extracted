@@ -1,4 +1,7 @@
-/* otel_export.h - the OTLP/HTTP transport, in C.
+/* otel_export.h - the OTLP transport, in C. OTLP/HTTP lives here, along
+ * with what both protocols share: the request call, gzip, and the verdict
+ * on a response. The gRPC side is otel_grpc.h, included after this file,
+ * and the two of its functions reached from here are declared below.
  *
  * Punk::OpenTelemetry::Exporter: endpoint resolution, the response
  * classification, the partial-success readers, the Retry-After parse and the
@@ -26,22 +29,45 @@ static const char *otel_exp_signal_path(const char *sig, STRLEN len) {
     return "";
 }
 
-/* application/x-protobuf or application/json, or NULL for a protocol that is
- * neither - which is how new() knows to refuse it. */
+/* The content type each protocol sends. NULL names a protocol this exporter
+ * does not have, which is how new() knows to refuse it. */
 static const char *otel_exp_content_type(const char *p, STRLEN len) {
     if (len == 13 && memEQ(p, "http/protobuf", 13)) return "application/x-protobuf";
     if (len == 9  && memEQ(p, "http/json", 9))      return "application/json";
+    if (len == 4  && memEQ(p, "grpc", 4))           return "application/grpc+proto";
     return NULL;
 }
 
-static int otel_exp_is_json(pTHX_ HV *self) {
+/* Is the exporter's protocol this one? */
+static int otel_exp_protocol_is(pTHX_ HV *self, const char *name, STRLEN len) {
     SV *p = otel_h(aTHX_ self, "protocol");
     STRLEN l;
     const char *s;
     if (!p) return 0;
     s = SvPV_const(p, l);
-    return (l == 9 && memEQ(s, "http/json", 9));
+    return l == len && memEQ(s, name, len);
 }
+
+static int otel_exp_is_grpc(pTHX_ HV *self) {
+    return otel_exp_protocol_is(aTHX_ self, "grpc", 4);
+}
+
+static int otel_exp_is_json(pTHX_ HV *self) {
+    return otel_exp_protocol_is(aTHX_ self, "http/json", 9);
+}
+
+static int otel_exp_wants_gzip(pTHX_ HV *self) {
+    SV *c = otel_h(aTHX_ self, "compression");
+    STRLEN l;
+    const char *s;
+    if (!c) return 0;
+    s = SvPV_const(c, l);
+    return l == 4 && memEQ(s, "gzip", 4);
+}
+
+/* Defined in otel_grpc.h. A gRPC endpoint is a host and port and the path
+ * belongs to the service, so the URL for a signal is worked out there. */
+static SV *otel_grpc_url_for(pTHX_ HV *self, SV *signal);
 
 /* The HTTP statuses OTLP says to retry. Everything else is permanent: drop it,
  * count it, and do not spend the next hour asking a collector that has already
@@ -66,6 +92,7 @@ static SV *otel_exp_endpoint_for(pTHX_ HV *self, SV *signal) {
     STRLEN bl;
     const char *bp;
     SV *out;
+    if (otel_exp_is_grpc(aTHX_ self)) return otel_grpc_url_for(aTHX_ self, signal);
     if (!SvOK(signal)) sl = 0;
 
     eps = otel_h_hv(aTHX_ self, "endpoints");
@@ -310,6 +337,166 @@ static NV otel_exp_backoff(pTHX_ IV attempt, SV *retry_after) {
     exp = Perl_pow(2.0, (NV)(attempt - 1));
     if (!(exp <= 30.0)) exp = 30.0;      /* also catches a NaN attempt */
     return Drand01() * exp;
+}
+
+/* ---- gzip, both ways ------------------------------------------------------ *
+ *
+ * The IO::Compress family shares one calling shape, FUNC(\$in => \$out),
+ * so one routine requires the module and runs the function. The result is
+ * the output as a mortal SV, or NULL when the module is absent, the call
+ * died, or nothing came out. */
+static SV *otel_exp_io_filter(pTHX_ const char *require, const char *func, SV *in) {
+    SV *out = sv_2mortal(newSVpvs(""));
+    dSP; int count; int ok = 0;
+    eval_pv(require, FALSE);
+    SPAGAIN;
+    if (SvTRUE(ERRSV)) return NULL;
+    ENTER; SAVETMPS;
+    PUSHMARK(SP); EXTEND(SP, 2);
+    PUSHs(sv_2mortal(newRV_inc(in)));
+    PUSHs(sv_2mortal(newRV_inc(out)));
+    PUTBACK;
+    count = call_pv(func, G_SCALAR | G_EVAL);
+    SPAGAIN;
+    /* POPs goes into a variable first. Before 5.30 SvTRUE is a macro that
+     * reads its argument more than once, so SvTRUE(POPs) pops several times
+     * and the stack is left corrupt, with the crash some distance away. */
+    if (!SvTRUE(ERRSV) && count > 0) {
+        SV *r = POPs;
+        ok = SvTRUE(r);
+    }
+    else if (count > 0) (void)POPs;
+    PUTBACK; FREETMPS; LEAVE;
+    return (ok && SvCUR(out)) ? out : NULL;
+}
+
+/* The payload gzipped, or NULL when it cannot be. NULL means send it as it
+ * is, never withhold it: telemetry that arrived large beats telemetry that
+ * never arrived. Both protocols compress this way and differ only in how
+ * they announce it, Content-Encoding for HTTP, the frame flag and
+ * grpc-encoding for gRPC. */
+static SV *otel_exp_gzip(pTHX_ SV *bytes) {
+    return otel_exp_io_filter(aTHX_ "require IO::Compress::Gzip;",
+                              "IO::Compress::Gzip::gzip", bytes);
+}
+
+static SV *otel_exp_gunzip(pTHX_ SV *bytes) {
+    return otel_exp_io_filter(aTHX_ "require IO::Uncompress::Gunzip;",
+                              "IO::Uncompress::Gunzip::gunzip", bytes);
+}
+
+/* ---- the request ----------------------------------------------------------- *
+ *
+ * $ua->request(POST => $url, headers => \@hdrs, body => $body, timeout => $t)
+ * for either protocol. The agent's future as a new SV, or NULL when the
+ * agent returned nothing. */
+static SV *otel_exp_request(pTHX_ SV *ua, SV *url, AV *hdrs, SV *body, SV *timeout) {
+    dSP; int count; SV *f = NULL;
+    ENTER; SAVETMPS;
+    PUSHMARK(SP); EXTEND(SP, 9);
+    PUSHs(ua);
+    PUSHs(sv_2mortal(newSVpvs("POST")));
+    PUSHs(url);
+    PUSHs(sv_2mortal(newSVpvs("headers")));
+    PUSHs(sv_2mortal(newRV_inc((SV *)hdrs)));
+    PUSHs(sv_2mortal(newSVpvs("body")));
+    PUSHs(body);
+    PUSHs(sv_2mortal(newSVpvs("timeout")));
+    PUSHs(timeout ? timeout : sv_2mortal(newSViv(10)));
+    PUTBACK;
+    count = call_method("request", G_SCALAR);
+    SPAGAIN;
+    if (count > 0) {
+        SV *r = POPs;
+        f = newSVsv(r);
+    }
+    PUTBACK; FREETMPS; LEAVE;
+    return f;
+}
+
+/* One OTLP/HTTP export. The payload is POSTed to the signal's URL under the
+ * protocol's content type, with the configured headers as written and, when
+ * asked for and possible, gzipped under Content-Encoding. The agent's future
+ * as a new SV, or NULL when no endpoint is configured for the signal. */
+static SV *otel_http_post(pTHX_ HV *h, SV *signal, SV *bytes) {
+    SV *url = otel_exp_endpoint_for(aTHX_ h, signal);
+    SV *ua, *proto, *body = bytes;
+    AV *hdrs;
+    HV *extra;
+    STRLEN pl;
+    const char *pp, *ct;
+    if (!url) return NULL;
+    ua = otel_h(aTHX_ h, "ua");
+    if (!ua) croak("Punk::OpenTelemetry::Exporter::_attempt: no ua");
+    hdrs = (AV *)sv_2mortal((SV *)newAV());
+    proto = otel_h(aTHX_ h, "protocol");
+    pp = proto ? SvPV_const(proto, pl) : (pl = 0, "");
+    ct = otel_exp_content_type(pp, pl);
+    av_push(hdrs, newSVpvs("Content-Type"));
+    av_push(hdrs, newSVpv(ct ? ct : "application/x-protobuf", 0));
+    extra = otel_h_hv(aTHX_ h, "headers");
+    if (extra) {
+        HE *e;
+        hv_iterinit(extra);
+        while ((e = hv_iternext(extra))) {
+            STRLEN kl;
+            const char *k = HePV(e, kl);
+            av_push(hdrs, newSVpvn(k, kl));
+            av_push(hdrs, newSVsv(HeVAL(e)));
+        }
+    }
+    if (otel_exp_wants_gzip(aTHX_ h)) {
+        SV *gz = otel_exp_gzip(aTHX_ bytes);
+        if (gz) {
+            body = gz;
+            av_push(hdrs, newSVpvs("Content-Encoding"));
+            av_push(hdrs, newSVpvs("gzip"));
+        }
+    }
+    return otel_exp_request(aTHX_ ua, url, hdrs, body, otel_h(aTHX_ h, "timeout"));
+}
+
+/* ---- the verdict on a response -------------------------------------------- *
+ *
+ *   ok        - accepted in full
+ *   partial   - accepted, with some of it rejected. Not a failure and not
+ *               retryable, but the count has to come out or data vanishes
+ *               while every dashboard stays green
+ *   retry     - a transient refusal. *detail is the Retry-After in seconds
+ *   permanent - a refusal that repeating will not change
+ *
+ * *detail is a mortal SV or NULL. */
+
+/* Did a parsed partial-success message reject anything? */
+static int otel_exp_rejected_some(pTHX_ SV *partial) {
+    HV *ph = partial ? otel_hv_of(aTHX_ partial) : NULL;
+    SV **r = ph ? hv_fetchs(ph, "rejected", 0) : NULL;
+    return r && *r && SvTRUE(*r);
+}
+
+static const char *otel_exp_classify_http(pTHX_ HV *h, SV *status, SV *headers,
+                                          SV *body, SV **detail) {
+    IV st;
+    *detail = NULL;
+    if (!status || !SvOK(status)) return "retry";   /* transport failure */
+    st = SvIV(status);
+    /* Status 0 is an agent reporting that no response came, which Fetch did
+     * for a reset HTTP/2 stream before 0.30 and another agent still might.
+     * The collector never answered, so a retry can still deliver this
+     * batch, and "permanent" would throw it away. */
+    if (st == 0) return "retry";
+    if (st >= 200 && st < 300) {
+        SV *p = otel_exp_is_json(aTHX_ h)
+              ? otel_exp_parse_partial_json(aTHX_ body)
+              : otel_exp_parse_partial(aTHX_ body);
+        if (otel_exp_rejected_some(aTHX_ p)) { *detail = p; return "partial"; }
+        return "ok";
+    }
+    if (otel_exp_retryable(st)) {
+        *detail = otel_exp_retry_after(aTHX_ headers);
+        return "retry";
+    }
+    return "permanent";
 }
 
 #endif /* OTEL_EXPORT_H */

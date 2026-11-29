@@ -1,5 +1,53 @@
 Change log for Graphics::Framebuffer
 
+8.03   Nov 28, 2026
+
+       Ugh, the MANIFEST file was missing MANUAL.md.  D'OH!
+
+8.02   Nov 28, 2026
+
+       I have had extreme difficulty with the latest versions of VirtualBox
+       (7.2.22) to behave.  The suite has gone very downhill lately and I do
+       not know what they are thinking with the changes they made and I
+       suspect they are vibe coding and turning the app into a mess.  I have
+       ZorinOS installed on VirtualBox, and in order to just type on the
+       terminal, you have to keep moving the mouse as you type.  It just
+       has random freezes as well.  I have tried other Linux releases and
+       they all behave like this on VirtualBox.  It's sad really, as it was
+       a great VM runner until they royally screwed it up.  Oracle, shame on
+       you.
+
+       Ok, rant over.  I have removed the "autoflush" setting for the
+       framebuffer file handle, as it made no difference on VirtualBox, nor
+       anywhere else.  This also had the side-effect of removing an error
+       reporting "autoflush not found".  It turns out a Perl library was
+       changed and the command was removed.  Instead of trying to figure out
+       the minimum version of that module required for it to work, I just
+       removed the command all together.  Problem solved.
+
+       I failed to mention in the change notes for 8.01 that when installing
+       GFB, the "make test" process runs its own custom method duplicating the
+       "gfb_viewer" functionality just for the tests, so no need to attempt to
+       run "gfb_viewer" if installing in X-Windows.
+
+8.01   Sep 17, 2026
+
+       The Perl gfb_viewer.pl had stalling issues, a X11 issue.  It's now a
+	   compiled C utility called "gfb_viewer" and is automatically installed
+	   in your bin path.
+
+       To run a GFB script in X-Windows/Wayland, you have to run "gfb_viewer"
+	   FIRST to create a shared memory file the module can draw to.   GFB
+	   will recognize "/dev/shm/gfb_screen" and "/dev/shm/gfb_screen.info",
+	   which is created by the "gfb_viewer" script.  Now you see why it needs
+	   to run first.
+
+       Now you can test your scripts in the GUI without having to go to the
+	   Linux console.  You're welcome.
+
+       NOTE:  You may need to run the prerequisite installation script again
+	   in the "installing" directory!
+
 8.00   Sep 15, 2026
 
        Drum-roll... You can now run it within X-Windows!  You are required to

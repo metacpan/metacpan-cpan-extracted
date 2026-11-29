@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '1.21.0';
+our $VERSION = '1.22.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -47,7 +47,8 @@ my %OPTIONS = map { $_ => 1 } qw(
 # requires no member, so `{}`, its answer under a false flag, is one. A `format: date`
 # member, a seen day among them, is `date`: RFC 3339's full-date on a day that exists.
 # A field's third element is 1 for a member that is required, and NOT_NULL for one an
-# answer may lack (a plan without it) but never serves as null.
+# answer may lack (a plan without it) but never serves as null, `company` and `abuse`
+# among them: a present object still requires its own members.
 use constant NOT_NULL => 2;
 
 my $CLASS_DETAIL = [fields => [
@@ -139,8 +140,8 @@ our $LOOKUP = [fields => [
     (map { [$_ => $CLASS_DETAIL] } qw(hosting cdn)), [bot => $BOT_DETAIL], [carrier => $CARRIER_DETAIL],
     [satellite => $SATELLITE_DETAIL], [ssh => $SSH_DETAIL], [smtp => $SMTP_DETAIL],
     [web => [list => $WEB_SERVER]], [dns_resolver => $DNS_RESOLVER_DETAIL], [bittorrent => $BITTORRENT_DETAIL],
-    [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY, 1], [hostname => ['string'], 1],
-    [abuse => $ABUSE, 1], [whois => $WHOIS], [rwhois => $RWHOIS],
+    [location => $LOCATION, 1], [asn => $ASN, 1], [company => $COMPANY, NOT_NULL], [hostname => ['string'], 1],
+    [abuse => $ABUSE, NOT_NULL], [whois => $WHOIS], [rwhois => $RWHOIS],
     [hosted_domains => [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]]],
     [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
     [trial_expired => ['boolean']],
@@ -1006,7 +1007,7 @@ InternetData - the official Perl client for the InternetData API
     my $client = InternetData->new;
     my $result = $client->lookup('146.70.116.130');
 
-    say $result->company->{name};
+    say $result->asn->{name};
     say 'anycast' if $result->is_anycast;
 
 =head1 DESCRIPTION
@@ -1029,10 +1030,10 @@ before writing an C<if>.
 
 =item api_key
 
-Your API key. Without one a lookup is on Unlimited, the free plan: C<ip>,
-C<is_bogon>, the Tor, relay, bot, anycast, carrier, satellite and service flags,
-C<location> to the country, C<asn>, C<company>, C<hostname> and the abuse email,
-with no daily or monthly cap. A paid plan answers every field, and a batch
+Your API key. Without one a lookup answers the basics: C<ip>, C<is_bogon>, the
+Tor, relay and anycast flags, C<location> to the country, C<asn> and
+C<hostname>. A free key answers every field on its organization's first lookups
+each UTC day, then the basics; a paid plan answers every field, and a batch
 needs one. The database calls need a key carrying the C<db.download> scope, and
 keys are default-deny, so an existing key reaches them only once the scope is
 added to it. An empty or blank key is the same as none, and sends no
@@ -1102,7 +1103,7 @@ C<user_agent> is the C<User-Agent> header of the request you are deciding on:
     my $result = $client->lookup($ip, user_agent => $ua_header);
     $result->user_agent->{verdict};   # verified, spoofed, unverifiable or not_bot
 
-With every field, on a paid plan or the trial, the answer then carries
+With every field, on a paid plan or a free key's full answers, the answer then carries
 L<InternetData::Result/user_agent>: the agent it names, and whether this address
 bears that out. An empty one is none, and one longer than 1024 characters is sent
 whole, since the API reads its first 1024. An answer to an agent is cached apart
@@ -1155,8 +1156,8 @@ Unlike a lookup there is no useful unauthenticated answer, so a client built
 without an API key gets an unauthorized error rather than a partial one.
 
 Usage counts against the allowance window - on a paid plan the anniversary of
-the subscription, not the calendar month and not the billing period, and on a
-free plan the UTC month - and it is the same number a lookup is gated on.
+the subscription, not the calendar month and not the billing period, and on the
+free plan the UTC day - and it is the same number a lookup is gated on.
 C<hard_limit> is C<undef> when we never stop serving, which is not the same as a
 limit of zero.
 
@@ -1229,7 +1230,7 @@ those promises plus a C<wait>, so nothing is duplicated and both paths retry,
 cache and short-circuit identically.
 
     $client->lookup_p('146.70.116.130')
-        ->then(sub { say shift->company->{name} })
+        ->then(sub { say shift->asn->{name} })
         ->catch(sub { warn shift })
         ->wait;
 

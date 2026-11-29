@@ -12,7 +12,7 @@ This specification describes
 
 =for literate Literate Version
 
-	our $VERSION='0.0.5';
+	our $VERSION='0.0.6';
 
 =for literate .
 
@@ -206,6 +206,185 @@ Leading and trailing spaces are ignored, but otherwise only the sequence C<E<gt>
 
 =for literate .
 
+=head1 ADDITIONAL FEATURES
+
+This chapter describes additional functionality not directly related to section construction.
+
+=head2 Indexing
+
+TODO:  There is currently no mechanism to enable/disable indexing.
+
+=for literate Enable the index
+
+	buildidx =>!($opt{noindex}//0), # set by tangle
+	idxidx   =>[],    # tracks the current heading count in the pod
+	idxloc   =>[],    # tracks the current section in the pod
+	index    =>{},    # holds all locations that define or use named sections
+
+=for literate .
+
+There are two key steps to building the index, tracking the headings and storing the entries.
+
+The current nested heading must be tracked.  Each C<=headN> starts with a head element, which includes the numeric suffix, and the following 'data' contains the sub/title.
+
+=for literate Start head tracking
+
+	if($element=~/^head/) {
+		if($$self{$cache}{buildidx}) {
+			$self->trackLocation($element,$$attribute{start_line});
+			$$self{$cache}{mode}='head';
+			$self->clearCollection();
+			$self->initCollection();
+		}
+		return;
+	}
+
+=for literate .
+
+The text collection is handled normally.  When the text collection completes, an ending C<=head> permits updating the location name.
+
+=for literate Handle header title
+
+	elsif(($element=~/^head/)&&$$self{$cache}{mode} eq 'head') {
+		$self->trackLocation(undef,undef,$self->collected());
+		$$self{$cache}{mode}='';
+		$self->clearCollection();
+	}
+
+=for literate .
+
+The C<idxloc> array tracks the current full path in the document, and C<idxidx> tracks the current sub/heading count within each group.  Names can thus be expanded as full subheading locations, such as (A, AB, ABC), or as indexed locations, such as 1.2.3.
+
+=begin literate A method to update the tracked location
+
+	sub trackLocation {
+		my ($self,$element,$line,$header)=@_;
+		if($element&&($element=~/^head(\d)/)) {
+			my $n=-1+$1;
+			splice(@{$$self{$cache}{idxidx}},1+$n);
+			splice(@{$$self{$cache}{idxloc}},1+$n);
+			$$self{$cache}{idxidx}[$n]++;
+			$$self{$cache}{idxloc}[$n]=$line//0;
+		}
+		elsif($header) {
+			$header=~s/\n$//;
+			$$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]);
+		}
+	}
+
+=end literate
+
+When the target section name is set, the currently tracked location is used to create the index entry.
+
+=begin literate A method to store index information
+
+	sub storeIndex {
+		my ($self,$section)=@_;
+		if(!$$self{$cache}{buildidx}) { return }
+		push @{$$self{$cache}{index}{declaration}{$section}},{ idx=>[@{$$self{$cache}{idxidx}}],loc=>[@{$$self{$cache}{idxloc}}] };
+	}
+
+=end literate
+
+=for literate Store index information for target
+
+	$self->storeIndex($name);
+
+=for literate .
+
+When a named section is declared, its references determine usage information for other named sections.
+
+=for literate Store reference index information
+
+	foreach my $name (codeSectionNames($text)) { $$self{$cache}{index}{reference}{$name}{$section}=1 }
+
+=for literate .
+
+Literate commands can be used to specify where index results are included during a weave operation.  During tangling they are ignored.
+
+=for literate Handle index commands
+
+	elsif(($mode eq 'command')&&($collected=~/^section (names|usage)/)) { 1 }
+
+=for literate .
+
+Finally, the index information can be saved for use during weaving.
+
+=for literate Write the index file
+
+	if($$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
+	if(open(my $fh,'>',"$ifn.idx")) {
+		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
+		close($fh);
+	} }
+
+=for literate .
+
+During a weave operation, if the index is requested via C<literate:command section names> or C<literate:command section usage>, the stored index file must be reloaded to be used.  This is currently a two-part process, which permits C<weave> to remain a lightweight command and avoid full reprocessing of the POD document using the full parser of the C<tangle> operation.  The index is cached so it is only loaded once.
+
+=begin literate +Weave index helpers
+
+	my (%index);
+
+=end literate
+
+The index may be needed in multiple helpers, so any may be called upon to load the index for the first time.
+
+=for literate Weave loads the index
+
+	if(!%index) {
+	if((-r $ifn)&&open(my $fh,'<',"$ifn.idx")) {
+		local($/);
+		my $idx=<$fh>;
+		close($fh);
+		eval $idx;
+		if($@) { die($@) }
+	} }
+
+=for literate .
+
+There are currently two supported output formats for index results.  The first is the list of names.
+
+=begin literate +Weave index helpers
+
+	sub indexNames {
+		my ($ifn)=@_;
+		my @res;
+		#< Weave loads the index >#
+		foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
+			my (@decls,%seen);
+			foreach my $decl (@{$index{declaration}{$name}}) {
+				my $tgt=$$decl{loc}[-1]; $tgt=~s/ \(\d+\)$//;
+				my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
+				my $reference=sprintf('L<%s|/"%s">',$short,$tgt);
+				if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
+			}
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
+		}
+		if(!@res) { return '' }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+=end literate
+
+The second supported output is the cross reference of section name callers.
+
+=begin literate +Weave index helpers
+
+	sub indexUsage {
+		my ($ifn)=@_;
+		my @res;
+		#< Weave loads the index >#
+		foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
+			my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
+		}
+		if(!@res) { return '' }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+=end literate
+
 =head1 TANGLE
 
 The I<tangle> operation first validates the sections, then builds them in topological order, the saves the sections to the output file.
@@ -219,6 +398,7 @@ The I<tangle> operation first validates the sections, then builds them in topolo
 		#< Topologic sort for sections >#
 		foreach my $name (@todo) { $self->tangleSection($name) }
 		#< Write the output file >#
+		#< Write the index file >#
 		return $self;
 	}
 
@@ -370,6 +550,7 @@ The C<perlpod> format is provided in a basic module, C<Pod::Literate>:
 	#< Literate Version >#
 	use strict;
 	use warnings;
+	use Data::Dumper; # index dump
 
 	#< Name the cache          >#
 	#< The section name regexp >#
@@ -395,6 +576,7 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		my $target=$$attribute{target}//'';
 		#< Fail for non-data paragraphs >#
 		#< Start inline declaration >#
+		#< Start head tracking >#
 		if($target!~/^literate(?::command)?$/) { return }
 		#< Handle a start element >#
 	}
@@ -404,10 +586,12 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		if($element eq 'for') {
 			my ($mode,$collected)=@{$$self{$cache}}{qw/mode collector/};
 			#< Handle tangle target  >#
+			#< Handle index commands >#
 			#< Handle an end element >#
 			$$self{$cache}{mode}='';
 		}
 		#< Handle declaration elements >#
+		#< Handle header title >#
 		elsif($element eq 'Document') {
 			#< Tangle the document >#
 		}
@@ -505,7 +689,7 @@ Each instance of a C<Pod::Literate> is a L<Pod::Simple> object with the addition
 =begin literate Constructor
 
 	sub new {
-		my ($class)=@_;
+		my ($class,%opt)=@_;
 		my $self=$class->SUPER::new();
 		#< Initialize the cache >#
 		return $self;
@@ -535,6 +719,8 @@ It is checked during initialization just in case:
 		target   =>undef, # defined and destroyed while scanning
 		collector=>undef, # defined and destroyed while scanning
 		#
+		#< Enable the index >#
+		#
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 
@@ -554,6 +740,8 @@ Each instance of the module will have the following functionality as described b
 	#< A method to clear collection                >#
 	#< A method to remove leading indents          >#
 	#< A method to indent code                     >#
+	#< A method to update the tracked location     >#
+	#< A method to store index information         >#
 
 =for literate .
 
@@ -566,6 +754,7 @@ The target section name may appear with a starting command, or may be part of th
 	sub targetSet {
 		my ($self,$name)=@_;
 		$$self{$cache}{target}=$name;
+		#< Store index information for target >#
 		return $self;
 	}
 
@@ -591,6 +780,7 @@ For each named section, scanned text can be appended (concatenated).
 	sub sectionAppend {
 		my ($self,$section,$text)=@_;
 		$$self{$cache}{section}{$section}.=$text;
+		#< Store reference index information >#
 	}
 
 =end literate
@@ -717,7 +907,8 @@ A straightforward script provides for parsing files containing C<literate> forma
 
 	#< Perl script header >#
 	use Pod::Literate;
-	## No options at this time
+	my $indexing=1;
+	if($ARGV[0]&&($ARGV[0] eq '--noindex')) { $indexing=0; shift(@ARGV) }
 	#< Tangle from file >#
 
 =end literate
@@ -726,7 +917,7 @@ As L<Pod::Literate> extends L<Pod::Simple>, it is straightforward to declare acc
 
 =for literate Tangle from file
 
-	my $parser=Pod::Literate->new();
+	my $parser=Pod::Literate->new(noindex=>!$indexing);
 	$parser->accept_targets('literate','literate:command');
 	#< Accept inline declarations >#
 	$parser->expand_verbatim_tabs(0);
@@ -744,10 +935,12 @@ A more complex C<weave> command may be provided in the future.  At this time, ho
 
 	#< Perl script header >#
 	my ($title);
+	#< Weave index helpers >#
 	while(<>) {
 		#< Weave handles inline declarations >#
 		if(0) { 1 }
-		#< Weave ignores target commands >#
+		#< Weave expands index commands >#
+		#< Weave ignores other target commands >#
 		#< Weave ignores ending commands >#
 		#< Weave captures section names >#
 		#< Weave appends section names >#
@@ -786,7 +979,7 @@ In similar fashion, if a name is declared within a code block, the name is appen
 
 Any target commands can be removed.
 
-=for literate Weave ignores target commands
+=for literate Weave ignores other target commands
 
 	elsif(/^=for +literate:command +target=/)  { 1 }
 	elsif(/^=for +literate +target:/)          { 1 } # deprecated
@@ -799,6 +992,18 @@ The ending indicates can both be removed, since the end of the associated code s
 
 	elsif(/^=end\h+literate/)                   { undef($title) }
 	elsif(/^=for\h+literate\h+\.\h*$/)          { undef($title) }
+
+=for literate .
+
+To load indexes, dispatch to the appropriate helper.
+
+=for literate Weave expands index commands
+
+	elsif(/^=for +literate:command section (\w+)/) {
+		my $cmd=$1;
+		if   ($cmd eq 'names') { print indexNames($ARGV) }
+		elsif($cmd eq 'usage') { print indexUsage($ARGV) }
+	}
 
 =for literate .
 
@@ -874,5 +1079,15 @@ Generally tests will appear in different sections, but it's possible to write a 
 Support C<#E<lt> Name.* E<gt>#> to select all matching names, alphabetical order
 
 =back
+
+=head1 INDEX
+
+=head2 Named code
+
+=for literate:command section names
+
+=head2 Cross reference
+
+=for literate:command section usage
 
 =cut

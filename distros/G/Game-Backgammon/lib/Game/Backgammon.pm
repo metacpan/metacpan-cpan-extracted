@@ -13,7 +13,7 @@ use Game::Backgammon::Result;
 use Game::Backgammon::Rules ();
 use Game::Backgammon::Turn;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 has seed => (
 	is => 'ro',
@@ -247,7 +247,7 @@ Game::Backgammon - backgammon as a reusable engine
 =head1 DESCRIPTION
 
 Pure rules: no input, no output, no clock, and no randomness beyond the
-seed. A game is its seed plus the turn chosen at each roll, and L</replay>
+seed. A game is its seed plus the turn chosen at each roll, and C<replay>, below,
 rebuilds it from exactly that.
 
 It is the engine behind the backgammon at L<https://peer2peergames.com>.

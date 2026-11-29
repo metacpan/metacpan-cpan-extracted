@@ -23,8 +23,18 @@ jwt(class, ...)
             SV **v;
             if ((v = hv_fetchs(opts, "issuer", 0)) && SvOK(*v))
                 (void)hv_stores(cfg, "issuer", newSVsv(*v));
-            if ((v = hv_fetchs(opts, "audience", 0)) && SvOK(*v))
+            /* Required. Without it every JWT the issuer signs verifies here,
+             * whoever it was for: an access token audienced for a different
+             * resource server (RFC 8707), and - now that the issuer also
+             * issues them with the same key - an OpenID Connect id_token,
+             * which is handed to the client and travels on from there. */
+            if ((v = hv_fetchs(opts, "audience", 0)) && SvOK(*v)
+                && !SvROK(*v) && SvCUR(*v))
                 (void)hv_stores(cfg, "audience", newSVsv(*v));
+            else {
+                SvREFCNT_dec((SV *)cfg);
+                croak("Punk::OAuth2::Checker->jwt: an audience is required");
+            }
             if ((v = hv_fetchs(opts, "algs", 0)) && SvOK(*v))
                 (void)hv_stores(cfg, "algs", newSVsv(*v));
             else {

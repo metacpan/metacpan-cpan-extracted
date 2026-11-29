@@ -1,5 +1,5 @@
 name = "Acme-PrettyCure"
-badges = ['github-actions/ci']
+badges = ['github-actions/ci', 'coveralls']
 # Build.PL is made for Module::Build::Tiny (the configure requirement of cpanfile).
 module_maker = "ModuleBuildTiny"
 markdown_maker = "Pod::Markdown::Github"
@@ -8,5 +8,10 @@ markdown_maker = "Pod::Markdown::Github"
 manage_changes = false
 
 [FileGatherer]
-# scripts/tagpr/ is the git subtree of kan/tagpr-scripts; it is not part of the distribution.
-exclude_match = ["^scripts/"]
+# Not part of the distribution: scripts/ (the git subtree of kan/tagpr-scripts at scripts/tagpr/, and
+# scripts/check-perl-version.pl), the development container, and the files for the development of this
+# repository (AGENTS.md, RELEASE.md, .github/), as the other modules of the author do (#21).
+exclude_match = [
+    "^scripts/", "^Dockerfile$", "^docker-compose\\.yml$",
+    "^AGENTS\\.md$", "^RELEASE\\.md$", "^\\.github/", "\\.pause$",
+]

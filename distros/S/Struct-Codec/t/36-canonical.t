@@ -1,16 +1,19 @@
 use strict;
 use warnings;
 use Test::More;
+use List::Util qw(shuffle);
 use Struct::Codec qw(struct_encode struct_decode);
 
 # canonical => 1: every hash's keys in order, so equal data is equal bytes
 # whatever order the hashes hold them in, in this process or another.
 
+# A hash of the keys, inserted in a random order.
 sub shuffled {
-    my (@k) = @_;
+    my (@keys) = @_;
     my %h;
-    for my $i (reverse 1 .. @k) { my $j = int rand $i; @k[ $i - 1, $j ] = @k[ $j, $i - 1 ] }
-    $h{$_} = length $_ for @k;
+    for my $k (shuffle @keys) {
+        $h{$k} = length $k;
+    }
     return \%h;
 }
 
@@ -59,7 +62,10 @@ SKIP: {
     # Latin-1 keys and UTF-8 keys compare as characters: z (7a) < e-acute (e9) < A-macron (100)
     my $lat = "\x{e9}";
     my $h1 = { z => 1, $lat => 2, "\x{100}" => 3 };
-    my %h2; $h2{"\x{100}"} = 3; $h2{$lat} = 2; $h2{z} = 1;
+    my %h2;                                   # the same keys, inserted in reverse
+    $h2{"\x{100}"} = 3;
+    $h2{$lat}      = 2;
+    $h2{z}         = 1;
     my $b1 = struct_encode($h1, canonical => 1);
     is($b1, struct_encode(\%h2, canonical => 1), 'keys held as Latin-1 and as UTF-8: one encoding');
     my ($z, $e, $m) = (index($b1, 'z'), index($b1, "\xe9"), index($b1, "\xc4\x80"));
@@ -91,12 +97,90 @@ SKIP: {
     is($b, struct_encode({ map { ($_ => 1) } @keys }, canonical => 1), '  one encoding');
 }
 
+# ---- every length of perl's UTF-8, against Latin-1 ----------------------------------------
+# A UTF-8 key meets a Latin-1 one a character at a time. Code points past
+# 0x7FFFFFFF take seven or thirteen bytes; read as single bytes they gave an
+# order that was not transitive, and the hash's own order showed through.
+
+# The LEB128 varint at $$pos in $bytes; moves $$pos past it.
+sub read_varint {
+    my ($bytes, $pos) = @_;
+    my ($value, $shift) = (0, 0);
+    while (1) {
+        my $byte = ord substr($bytes, $$pos++, 1);
+        $value |= ($byte & 0x7F) << $shift;
+        return $value unless $byte & 0x80;
+        $shift += 7;
+    }
+}
+
+# The keys of a flat canonical hash of small integers, in stream order.
+sub keys_in_stream {
+    my ($bytes) = @_;
+    my $pos = 3;                                  # past the header
+    die "not REF HASH" unless substr($bytes, $pos, 2) eq "\x28\x2A";
+    $pos += 2;
+    my $count = read_varint($bytes, \$pos);
+    my @keys;
+    for (1 .. $count) {
+        my $spec = read_varint($bytes, \$pos);    # length << 1 | utf8
+        my $len  = $spec >> 1;
+        my $key  = substr($bytes, $pos, $len);
+        $pos += $len + 1;                         # the key, then a one-byte value
+        utf8::decode($key) if $spec & 1;
+        push @keys, $key;
+    }
+    return @keys;
+}
+{
+    no warnings qw(utf8 non_unicode portable);
+    my @cp = (0x41, 0xE9, 0xFF, 0x100, 0x7FF, 0x800, 0xFFFF, 0x10000, 0x10FFFF,
+              0x200000, 0x3FFFFFF, 0x4000000, 0x7FFFFFFF);
+    push @cp, 0x80000000, 0xFFFFFFFFF, 0x1000000000, 0x7FFFFFFFFFFFFFFF if ~0 > 0xFFFFFFFF;
+    # some keys fit Latin-1 and are held that way, the rest are UTF-8
+    my @keys = map { my $c = chr $_; ($c, "a$c", "$c$c") } @cp;
+    push @keys, "", "a", "aa", "\xE9\xE9x";
+    my %h = map { ($_ => 0) } @keys;
+    my @want = sort keys %h;
+
+    my $bytes = struct_encode(\%h, canonical => 1);
+    is_deeply([ keys_in_stream($bytes) ], \@want,
+              'keys of every UTF-8 length, among Latin-1 ones, come out in the order sort gives');
+
+    my %seen;
+    for (1 .. 40) {
+        my %again;
+        $again{$_} = 0 for shuffle @keys;
+        $seen{ struct_encode(\%again, canonical => 1) }++;
+    }
+    is_deeply([ keys %seen ], [$bytes], '  and the same data built in forty orders is one encoding');
+    is_deeply(struct_decode($bytes), \%h, '  which decodes to the data');
+
+    # three keys with no consistent order before the fix
+    SKIP: {
+        skip 'code points past 0x7FFFFFFF need a 64-bit perl', 1 unless ~0 > 0xFFFFFFFF;
+        my %three = map { ($_ => 0) } "\xFF", chr(0x80000000), chr(0x100);
+        is_deeply([ keys_in_stream(struct_encode(\%three, canonical => 1)) ],
+                  [ "\xFF", chr(0x100), chr(0x80000000) ], '  U+FF, then U+100, then U+80000000');
+    }
+}
+
 # ---- everywhere in the structure ------------------------------------------------------
 
 {
+    # { o1 => [ { i1 => { j1 => 1, ... }, ... } ], ... }, keys inserted in @o's order
     my $deep = sub {
         my @o = @_;
-        return { map { ("o$_" => [ { map { ("i$_" => { map { ("j$_" => $_) } @o }) } @o } ]) } @o };
+        my %outer;
+        for my $i (@o) {
+            my %middle;
+            for my $j (@o) {
+                my %inner = map { ("j$_" => $_) } @o;
+                $middle{"i$j"} = \%inner;
+            }
+            $outer{"o$i"} = [ \%middle ];
+        }
+        return \%outer;
     };
     my $x = struct_encode($deep->(1 .. 9), canonical => 1);
     is($x, struct_encode($deep->(reverse 1 .. 9), canonical => 1), 'hashes in lists in hashes: every one in order');
@@ -166,9 +250,13 @@ SKIP: {
               '  and with strip_pointers, written as undef where it sits');
 }
 {
-    my $before = scalar keys %{ { map { $_ => 1 } 1 .. 10 } };
-    for (1 .. 2000) {
-        eval { struct_encode({ map { ("k$_" => $_) } 1 .. 30, ($_ % 2 ? (bad => bless(\do { my $x = 1 }, 'Pointer::Thing')) : ()) }, canonical => 1) };
+    for my $n (1 .. 2000) {
+        my %h = map { ("k$_" => $_) } 1 .. 30;
+        if ($n % 2) {
+            my $addr = 1;
+            $h{bad} = bless \$addr, 'Pointer::Thing';
+        }
+        eval { struct_encode(\%h, canonical => 1) };
     }
     pass('two thousand encodings, half of them refused part way: no crash');
 }

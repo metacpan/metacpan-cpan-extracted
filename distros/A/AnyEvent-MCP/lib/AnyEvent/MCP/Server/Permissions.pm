@@ -54,11 +54,25 @@ worker isolation itself.
 
 =head2 The three separate questions
 
-Authentication establishes who may call the MCP endpoint.
-The permission engine answers whether a requested B<action> on a
-B<subject> may proceed and which B<sandbox grants> the user approved.
-The application's sandbox or other enforcement then determines what
-the operation can actually do. None of the three substitutes for the others.
+=over
+
+=item Authentication
+
+Establishes who may call the MCP endpoint.
+
+=item Authorization
+
+The permission engine decides whether a requested B<action> on a B<subject>
+may proceed and which B<sandbox grants> the user approved.
+
+=item Enforcement
+
+The application's sandbox or other enforcement determines what the operation
+can actually do.
+
+=back
+
+None of the three substitutes for the others.
 
 For example, a user may approve C<write> on a project but only with
 C<workdir-write> authority. This does not authorize an arbitrary
@@ -82,6 +96,9 @@ C<sandbox_grant_descriptions> similarly describes worker privileges, and
 C<sandbox_implementation> identifies the enforcement environment (for example,
 C<bubblewrap> or C<NONE - UNSANDBOXED>). These labels are explanatory, not
 authorization identifiers, and the trusted server supplies them.
+Optional C<context> contains application-specific JSON data for helpers,
+independent of rule matching. For example, mcp-fs exec includes the actual
+argv, stdin byte count and input encoding.
 
 C<details> optionally maps plain display labels to Unicode text, for example
 C<< { "View patch" => $diff } >>. These details are display-only and never
@@ -92,11 +109,7 @@ terminal and native MCP forms include bounded previews in the prompt.
 
 =head1 RULE FILES
 
-Rules are evaluated in order, with the first match deciding. C<decision> is
-C<allow>, C<deny> or C<ask>; omitted decisions are invalid. C<action> is the
-server-defined action class, not the decision. A matcher beginning with C<^>
-is interpreted as a Perl regular expression; otherwise it matches exactly.
-Omitted C<match.NAME> fields do not restrict that dimension. For example:
+Rules are evaluated in order, with the first match deciding. For example:
 
    [rule]
    decision=allow
@@ -108,31 +121,65 @@ Omitted C<match.NAME> fields do not restrict that dimension. For example:
    decision=deny
    action=^
 
-If any saved rule is invalid (including an obsolete pre-1.0 field), the
-entire file is silently ignored and permissions are requested normally.
+If any saved rule is invalid (including an obsolete pre-1.0 field), all
+saved rules are silently ignored and permissions are requested normally.
 Reading does not modify the file; the next ordinary save replaces it,
 discarding all old rules. Explicit saves do not validate rule semantics;
 file I/O errors still fail normally.
+
+An optional C<[preferences]> section stores the last selected scope kind
+as C<choice.NAME> and the last selected C<lifetime>. These values only
+preselect choices in new rule editors; they never participate in rule
+matching. They survive deletion and expiry of rules.
+Set C<readonly=1> in this section to keep using the stored defaults
+without updating them when saving new rules. Omit it or set C<readonly=0>
+to remember new selections again.
+
+=over
+
+=item C<decision>
+
+C<allow>, C<deny> or C<ask>. Required; omitted decisions are invalid.
+An explicit ask rule takes precedence over later allow rules.
+
+=item C<action>
+
+Server-defined action class, not the allow/deny/ask decision.
+
+=item C<match.NAME>
+
+Restriction on a named dimension. A matcher beginning with C<^> is a Perl
+regular expression; otherwise it matches exactly. An omitted matcher
+does not restrict that dimension.
+
+=item C<sandbox-grants>
 
 An allow rule requires C<sandbox-grants>, which may be empty for actions
 that need no worker grants. It matches only requests whose required grants
 (including implied grants) are contained in the allowed closure. Omitted
 C<sandbox-grants> on deny and ask rules matches any requested grants.
-An explicit ask rule takes precedence over any later allow rules.
+
+=item C<path>, C<message>
+
 Deny rules may also specify an exact C<path> matched against any entry in
 the request's C<paths> array and a human-readable C<message> included in
 subsequent denial errors.
 Neither field is permitted on allow rules. Exact-path denials apply even
 when an operation requires additional sandbox grants for other files.
 File paths are lexical strings, not a sandbox or inode identity.
-With no matching rule the user is asked.
+
+=item C<expires>
 
 An optional C<expires> field is an unsigned integer Unix timestamp. Rules
 with C<expires> at or before the current time are removed from the returned
 list on every read, before matching. Omit it for indefinite rules. Reads do
 not rewrite the file; the next ordinary save removes expired entries from
-disk. Permission prompts offer indefinite (the default), 900 seconds or
-16 hours. Expiry does not interrupt operations already authorized.
+disk. Permission prompts offer indefinite, 15 minutes, 1 hour or 16 hours.
+Expiry does not interrupt operations already authorized.
+
+=back
+
+With no matching rule the user is asked.
 
 Decisions received after asynchronous prompting are rechecked against the
 current policy. Persistent answers are appended. Rule files are private,
@@ -191,6 +238,11 @@ C<$HOME/.config/anyevent-mcp/rules/NAME.ini>. Without a name or file,
 policy stays in memory. Applications can supply a different C<file>;
 C<mcp-fs> uses C<anyevent-mcp/rules/fs-NAME.ini>.
 
+=item program => $name
+
+Optional application name for helper display and application-specific decisions,
+independent of the permission profile name. It does not affect rule matching.
+
 =item ask => $method
 
 C<helper>, C<tty>, C<yad>, C<auto>, C<mcp> or C<none>. When omitted, uses
@@ -211,8 +263,9 @@ and C<auto> with clients not trusted to make permission decisions.
 
 =item ask => $callback->($prepared, $done->($success, $decision))
 
-Local asynchronous asking callback. C<$prepared> is the prepared request;
-C<$done> receives a decision hash on success or an error on failure.
+Local asynchronous asking callback. C<$prepared> is the public semantic offer
+(see L<AnyEvent::MCP::Permissions::Helper>); C<$done> receives a semantic decision
+hash on success or an error on failure.
 Callback success means a decision was obtained, not that access was granted.
 
 =item helper => $executable
@@ -233,15 +286,19 @@ zero as its default timeout.
 
 Ordered process-local permission rules, each C<[DECISION, SPEC]> where
 C<DECISION> is C<allow> or C<deny> and C<SPEC> is
-C<TOOL[,ACTION[,CAPABILITY]]>. Each field is an exact name or C<*>
-(any); omitted trailing fields mean C<*>. Tool names treat underscores
-and hyphens alike. A named capability must be known to this server.
+C<TOOL[,ACTION[,CAPABILITY]]>. Tool and action are exact names or C<*> (any);
+omitted trailing fields mean C<*>. Tool names treat underscores and
+hyphens alike. The capability field can combine named grants with C<+>,
+e.g. C<workdir-write+shared-tmp>. An explicitly empty capability field
+(C<TOOL,ACTION,>) denotes the empty grant set, unlike an omitted field.
 Allow matches when all requested grants are implied by the specified
-capability; deny matches when the requested grants imply that capability.
-C<*> matches any capability set in either direction. First match wins,
-before saved rules and prompting. Only tools which call the permission
-engine are affected. Automatic allowance grants exactly the requested
-sandbox grants; tool validation and sandbox enforcement still apply.
+capabilities; deny matches when the requested grants imply all specified
+capabilities. Thus denying the empty set matches every request, while
+allowing it matches only grant-free requests. C<*> matches any capability
+set in either direction. First match wins, before saved rules and prompting.
+Only tools which call the permission engine are affected. Automatic
+allowance grants exactly the requested sandbox grants; tool validation
+and sandbox enforcement still apply.
 
 =back
 
@@ -253,7 +310,8 @@ context. The separate optional C<$tool> argument is the trusted dispatched
 MCP tool name for automatic overrides; Server supplies it from the call.
 C<dimensions> is an optional hash of independent, named identities. Every
 dimension has a display C<label>, a nonempty C<value>, and an array of
-permitted persistent C<choices>, each with C<label> and C<match>. For example:
+permitted persistent C<choices>, each with C<label>, C<match> and an
+optional stable C<id>. For example:
 
    dimensions => {
       origin => {
@@ -261,8 +319,8 @@ permitted persistent C<choices>, each with C<label> and C<match>. For example:
          value => "https://example.org:8443",
          default => "https://example.org:8443",
          choices => [
-            { label => "This origin", match => "https://example.org:8443" },
-            { label => "Any origin", match => "^" },
+            { id => "exact", label => "This origin", match => "https://example.org:8443" },
+            { id => "any", label => "Any origin", match => "^" },
          ],
       },
    }
@@ -291,17 +349,26 @@ prompts and for optional B<deny-only> exact-file rules. Such matching does
 not restrict sandbox authority and is not a substitute for sandboxing.
 Absent a C<path> matcher, the permission rule is not limited by paths.
 
-When prompting for a new rule, each scope defaults to the latest saved
-matcher for that dimension if it is still among the offered choices.
-Otherwise the application's first (usually narrowest) choice is selected.
-Application-specified C<default> values take precedence. This only affects
-the rule editor; it never grants permission by itself.
+Choice IDs identify the kind of scope, not its current matcher. Use unique
+IDs within a dimension, matching C<[a-z][a-z0-9_-]*>, and reuse an ID for
+the same kind of scope across requests. A rule editor preselects the last
+chosen ID for each dimension, if offered, otherwise the application's
+C<default> or the first choice. Saving a rule remembers choices only for
+dimensions offering more than one choice, and remembers the selected
+lifetime. A choice without an ID clears the remembered choice for that
+dimension. These preferences never grant permission by themselves.
 
 Returns C<{decision =E<gt> "allow", sandbox_grants =E<gt> [...]}>,
 C<{decision =E<gt> "deny", sandbox_grants =E<gt> []}>, or
 C<{decision =E<gt> "ask", request =E<gt> $prepared}>.
 Denials can also include a saved C<message>. C<check> does not prompt or
 execute the operation.
+
+=item $offer = $permissions->offer ($prepared)
+
+Projects the private prepared request returned by C<check> into the semantic
+permission helper request. See L<AnyEvent::MCP::Permissions::Helper> for its
+fields. Retain the original prepared request for C<resolve>.
 
 =item $grant = $permissions->resolve ($request, $approval)
 
@@ -310,10 +377,11 @@ C<{ request =E<gt> $prepared, decision =E<gt> $decision }>, where
 C<$prepared> is the request returned by C<check> and C<$decision> is the
 helper's decision hash. Resolves the answer to that prepared request. Approval decisions are
 C<allow-once>, C<allow-always>, C<deny-once>, and C<deny-always>.
-Allow-once uses exactly the requested sandbox grants. Allow-always may save
-a broader or narrower set of grants for future invocations; the present
-invocation still receives no more than requested. Permanent decisions
-contain a validated rule restricted to the offered action and dimension scopes.
+Allow-once defaults to the requested sandbox grants and can specify a smaller
+set. Allow-always may save a broader or narrower set of grants for future
+invocations; the present invocation still receives no more than requested.
+Persistent answers select offered scope IDs; the engine constructs the rule
+and calculates expiry.
 Denial decisions may include an optional human C<message>; allowed tool
 results are never modified by permission prompting.
 
@@ -364,8 +432,8 @@ File-backed rules are reread, so changes apply to subsequent checks.
 
 =item $permissions->save ($rules)
 
-Replaces the ordered rules without semantic validation, using atomic file
-replacement if backed by a file.
+Replaces the ordered rules without semantic validation, preserving prompt
+preferences and using atomic file replacement if backed by a file.
 
 =back
 
@@ -393,7 +461,8 @@ sub new {
    die "Invalid permission ask mode (expected helper, tty, yad, auto, mcp, or none)\n"
       unless ref $ask eq "CODE" || !ref $ask && $ask =~ /\A(?:helper|tty|yad|auto|mcp|none)\z/;
 
-   my $self = $class->SUPER::new (sandbox_grants => {}, actions => {}, rules => [], ask => $ask, timeout => 300, %kv);
+   my $self = $class->SUPER::new (sandbox_grants => {}, actions => {}, rules => [], preferences => {},
+      ask => $ask, timeout => 300, %kv);
 
    if (!exists $kv{file} && defined $kv{name}) {
       my $name = AnyEvent::MCP::utf8enc $kv{name};
@@ -419,16 +488,21 @@ sub auto_rules {
          && defined $entry->[1] && !ref $entry->[1]
          or die "Invalid automatic permission rule\n";
       my @parts = split /,/, $entry->[1], -1;
-      @parts && @parts <= 3 && !grep { !length || ($_ ne "*" && /[\s*]/) } @parts
+      @parts && @parts <= 3
          or die "Invalid automatic permission rule '$entry->[1]'\n";
       my ($tool, $action, $capability) = (@parts, ("*") x (3 - @parts));
+      my @grants = $capability eq "*" || !length $capability ? () : split /\+/, $capability, -1;
+      !grep { !length || ($_ ne "*" && /[\s*]/) } ($tool, $action)
+         or die "Invalid automatic permission rule '$entry->[1]'\n";
+      $capability eq "*" || ($capability !~ /[\s*]/ && !grep { !length } @grants)
+         or die "Invalid automatic permission rule '$entry->[1]'\n";
       $tool =~ y/_/-/;
       push @compiled, {
          decision   => $entry->[0],
          tool       => $tool,
          action     => $action,
          capability => $capability,
-         closure    => $capability eq "*" ? undef : $self->closure ([$capability]),
+         closure    => $capability eq "*" ? undef : $self->closure (\@grants),
       };
    }
    push @compiled, @{$self->{auto_rules}} if $prepend;
@@ -519,26 +593,35 @@ sub _rule {
 sub rules {
    my ($self) = @_;
 
+   my ($rules) = $self->_read;
+   $rules
+}
+
+sub _read {
+   my ($self) = @_;
+
+   my ($rules, $preferences) = $self->_read_rules;
    my $now = time;
 
-   [grep {
+   ([grep {
       die "Invalid permission rule expiry\n" if exists $_->{expires}
          && (!defined $_->{expires} || ref $_->{expires} || $_->{expires} !~ /\A[0-9]+\z/);
       !exists $_->{expires} || $_->{expires} > $now
-   } @{$self->_read_rules}]
+   } @$rules], $preferences)
 }
 
 sub _read_rules {
    my ($self) = @_;
 
-   return $self->{rules} unless defined $self->{file};
+   return ($self->{rules}, $self->{preferences}) unless defined $self->{file};
 
    open my $fh, "<:raw", $self->{file} or do {
-      return [] if $! == ENOENT;
+      return ([], {}) if $! == ENOENT;
       die "$self->{file}: $!\n";
    };
 
    my @rules;
+   my %preferences;
    my $valid = eval {
       for (@{AnyEvent::MCP::Config::parse_ini (AnyEvent::MCP::file_load ($self->{file}, $fh), $self->{file})}) {
          my ($name, $kv) = @$_;
@@ -546,28 +629,36 @@ sub _read_rules {
             %$kv and die "$self->{file}: permission rule outside [rule]\n";
          } elsif ($name eq "rule") {
             push @rules, $kv;
+         } elsif ($name eq "preferences") {
+            %preferences = (%preferences, %$kv);
          } else {
             die "$self->{file}: invalid permission rule section '$name'\n";
          }
       }
-      $self->_rule ($_) for @rules;
       1
    };
    close $fh or die "$self->{file}: $!\n";
 
-   $valid ? \@rules : []
+   $valid or return ([], {});
+   eval { $self->_rule ($_) for @rules; 1 } or @rules = ();
+   (\@rules, \%preferences)
 }
 
 sub _write {
-   my ($self, $rules) = @_;
+   my ($self, $rules, $preferences) = @_;
 
+   $preferences //= ($self->_read_rules)[1];
    unless (defined $self->{file}) {
       $self->{rules} = $rules;
+      $self->{preferences} = $preferences;
       return
    }
 
    AnyEvent::MCP::file_save $self->{file},
-      AnyEvent::MCP::Config::serialize_ini [map ["rule", $_], @$rules];
+      AnyEvent::MCP::Config::serialize_ini [
+         (keys %$preferences ? (["preferences", $preferences]) : ()),
+         map ["rule", $_], @$rules,
+      ];
 }
 
 sub _lock {
@@ -582,6 +673,8 @@ sub save {
    my $lock = $self->_lock;
    $self->_write ($rules);
 }
+
+sub lifetimes;
 
 sub check {
    my ($self, $request, $tool) = @_;
@@ -611,11 +704,17 @@ sub check {
          && defined $dim->{label} && !ref $dim->{label} && length $dim->{label}
          && ref $dim->{choices} eq "ARRAY"
          or die "Invalid permission dimension '$name'\n";
+      my %ids;
       for my $choice (@{$dim->{choices}}) {
          ref $choice eq "HASH" && defined $choice->{label} && !ref $choice->{label}
             && length $choice->{label} && defined $choice->{match}
             && $dim->{value} =~ _regex ($choice->{match})
             or die "Permission dimension scope does not match request\n";
+         if (exists $choice->{id}) {
+            defined $choice->{id} && !ref $choice->{id} && $choice->{id} =~ /\A[a-z][a-z0-9_-]*\z/
+               && !$ids{$choice->{id}}++
+               or die "Invalid or duplicate permission choice ID\n";
+         }
       }
       if (exists $dim->{default}) {
          defined $dim->{default} && !ref $dim->{default}
@@ -638,12 +737,10 @@ sub check {
    for my $rule (@{$self->{auto_rules}}) {
       next if $rule->{tool} ne "*" && $rule->{tool} ne $tool_name;
       next if $rule->{action} ne "*" && $rule->{action} ne $request->{action};
-      if ($rule->{capability} ne "*") {
-         if ($rule->{decision} eq "allow") {
-            next if grep !$rule->{closure}{$_}, keys %$need;
-         } else {
-            next unless $need->{$rule->{capability}};
-         }
+      if (my $cap = $rule->{closure}) {
+         next if $rule->{decision} eq "allow"
+            ? (grep !$cap->{$_}, keys %$need)
+            : (grep !$need->{$_}, keys %$cap);
       }
       return {
          decision       => $rule->{decision},
@@ -651,7 +748,7 @@ sub check {
       };
    }
 
-   my $rules = $self->rules;
+   my ($rules, $preferences) = $self->_read;
    my @rules = map { $self->_rule ($_) } @$rules;
    for my $rule (@rules) {
       next unless $request->{action} =~ $rule->{action};
@@ -687,26 +784,37 @@ sub check {
    die "Invalid sandbox grant descriptions\n"
       if defined $descriptions && ref $descriptions ne "HASH";
 
-   # Reuse the last saved choice for each dimension if it is still offered.
-   # This changes only the form default, not the authorization check.
-   my %prepared_dimensions = %$dimensions;
+   # preferences select presentation defaults, never authorization matchers.
+   my %prepared_dimensions;
    for my $name (keys %$dimensions) {
       my $dim = $dimensions->{$name};
-      next if exists $dim->{default};
-      my ($selected) = map $_->{"match.$name"},
-         grep exists $_->{"match.$name"}, reverse @$rules;
-      $prepared_dimensions{$name} = { %$dim, default => $selected }
-         if defined $selected && grep $_->{match} eq $selected, @{$dim->{choices}};
+      my $id = $preferences->{"choice.$name"};
+      my @choices = @{$dim->{choices}};
+      my ($index) = grep defined $id && defined $choices[$_]{id} && $choices[$_]{id} eq $id, 0 .. $#choices;
+      ($index) = grep $choices[$_]{match} eq $dim->{default}, 0 .. $#choices
+         if !defined $index && defined $dim->{default};
+      $index //= 0 if @choices;
+      $prepared_dimensions{$name} = {
+         %$dim,
+         (defined $index ? (default_choice => $index) : ()),
+         (defined $index && defined $id && defined $choices[$index]{id} && $choices[$index]{id} eq $id
+            ? (default => $choices[$index]{match}) : ()),
+      };
    }
+   my ($lifetime) = grep $_->[0] eq $preferences->{lifetime}, lifetimes;
 
    {
       decision => "ask",
       request  => {
          %$request,
          dimensions                => \%prepared_dimensions,
+         lifetime_default          => $lifetime ? $lifetime->[0] : "indefinite",
          sandbox_grants             => $request->{sandbox_grants} || [],
          version                    => 1,
          name                       => $self->{name},
+         program                    => $self->{program},
+         tool                       => $tool // $request->{tool},
+         sandbox_grant_closure      => [sort keys %$need],
          (length ($ENV{PERL_ANYEVENT_MCP_MULTIBROKER_ALIAS} // "")
             ? (multibroker_alias => $ENV{PERL_ANYEVENT_MCP_MULTIBROKER_ALIAS}) : ()),
          action_matcher             => $action_class,
@@ -718,8 +826,62 @@ sub check {
    }
 }
 
+sub _approval_identity {
+   my ($request) = @_;
+
+   my %identity = %$request;
+   delete $identity{lifetime_default};
+   $identity{dimensions} = { map {
+      my %dim = %{$request->{dimensions}{$_}};
+      delete @dim{qw(default default_choice)};
+      $_ => \%dim
+   } keys %{$request->{dimensions}} };
+   \%identity
+}
+
+sub lifetimes {
+   (["indefinite", "Indefinite"], ["900", "15 minutes"], ["3600", "1 hour"], ["57600", "16 hours"])
+}
+
+sub _choice_id {
+   $_[0][$_[1]]{id} // "#$_[1]"
+}
+
+sub _decisions {
+   my ($prepared) = @_;
+
+   (qw(allow-once deny-once),
+      (grep !@{$_->{choices}}, values %{$prepared->{dimensions}}) ? () : qw(allow-always deny-always))
+}
+
+sub offer {
+   my ($self, $prepared, $native) = @_;
+
+   +{
+      (map { $_ => $prepared->{$_} } grep exists $prepared->{$_},
+         qw(version name program multibroker_alias tool action action_description reason context
+            selected_workdir paths details dimension_order sandbox_grants sandbox_grant_closure
+            sandbox_grant_choices sandbox_grant_descriptions sandbox_implementation lifetime_default)),
+      decisions => [_decisions $prepared],
+      lifetimes => [map { +{ value => $_->[0], label => $_->[1] } } lifetimes],
+      dimensions => {
+         map {
+            my $dim = $prepared->{dimensions}{$_};
+            my $choices = $dim->{choices};
+            $_ => {
+               label   => $dim->{label},
+               value   => $dim->{value},
+               choices => [map { +{ id => _choice_id ($choices, $_), label => $choices->[$_]{label} } } 0 .. $#$choices],
+               (@$choices ? (default => _choice_id ($choices, $dim->{default_choice} // 0)) : ()),
+               (!$native && (grep $_->{match} eq "^", @$choices) ? (custom_regex => JSON::XS::true) : ()),
+            }
+         } keys %{$prepared->{dimensions}}
+      },
+   }
+}
+
 sub resolve {
-   my ($self, $request, $approval, $tool) = @_;
+   my ($self, $request, $approval, $tool, $native) = @_;
 
    my $lock = $self->_lock;
    my $grant = $self->check ($request, $tool);
@@ -728,74 +890,108 @@ sub resolve {
 
    my $json = JSON::XS->new->canonical;
 
+   # concurrent rule editors can update defaults without changing the request.
    die "Permission approval does not match request\n" unless ref $approval eq "HASH"
-      && $json->encode ($approval->{request}) eq $json->encode ($grant->{request});
+      && ref $approval->{request} eq "HASH"
+      && $json->encode (_approval_identity ($approval->{request}))
+         eq $json->encode (_approval_identity ($grant->{request}));
 
-   my $prepared = $grant->{request};
+   my $prepared = $approval->{request};
    my $decision = $approval->{decision};
 
-   die "Invalid permission decision\n" unless ref $decision eq "HASH"
-      && $decision->{decision} =~ /\A(?:allow|deny)-(?:once|always)\z/;
+   ref $decision eq "HASH" && defined $decision->{decision} && !ref $decision->{decision}
+      && (grep $_ eq $decision->{decision}, _decisions $prepared)
+      or die "Invalid permission decision\n";
+   !grep !/\A(?:decision|message|sandbox_grants|scopes|path|lifetime)\z/, keys %$decision
+      or die "Unknown permission answer field\n";
 
    my $allow = $decision->{decision} =~ /\Aallow-/;
+   my $persistent = $decision->{decision} =~ /-always\z/;
+   my $message = $allow ? undef : $decision->{message};
+   if (defined $message) {
+      die "Invalid permission message\n" if ref $message || length $message > 2048 || $message =~ /[\r\n]/;
+      undef $message unless $message =~ /\S/;
+   }
+
+   my $selected = $prepared->{sandbox_grants};
    my $granted = [];
-
    if ($allow) {
-      my $have = $self->closure ($prepared->{sandbox_grants});
-      my $give = $self->closure ($decision->{sandbox_grants});
-      my %choices = map { $_ => 1 } @{$prepared->{sandbox_grant_choices}};
+      $selected = $decision->{sandbox_grants} if exists $decision->{sandbox_grants};
+      die "Permission answer needs sandbox grants\n"
+         if $persistent && @{$prepared->{sandbox_grant_choices}} && !exists $decision->{sandbox_grants};
 
-      die "Unknown selected sandbox grant\n" if grep !$choices{$_}, @{$decision->{sandbox_grants}};
+      my %choices = map { $_ => 1 } @{$prepared->{sandbox_grant_choices}};
+      ref $selected eq "ARRAY" && !grep { !defined || ref || !$choices{$_} } @$selected
+         or die "Unknown selected sandbox grant\n";
+
+      my $have = $self->closure ($prepared->{sandbox_grants});
+      my $give = $self->closure ($selected);
       $granted = [(grep !$give->{$_}, keys %$have)
          ? (grep $give->{$_}, sort keys %$have)
          : @{$prepared->{sandbox_grants}}];
    }
 
-   if ($decision->{decision} =~ /-always\z/) {
-      my $rule = $decision->{rule};
-      $rule = { decision => "allow", %$rule } if $allow && ref $rule eq "HASH";
-      my $action = $allow ? "allow" : "deny";
+   if ($persistent) {
+      my $rule = {
+         decision         => $allow ? "allow" : "deny",
+         action           => $prepared->{action_matcher},
+         "sandbox-grants" => join (",", @$selected),
+      };
+      my $lifetime = exists $decision->{lifetime} ? $decision->{lifetime} : $prepared->{lifetime_default};
+      defined $lifetime && !ref $lifetime && (grep $_->[0] eq $lifetime, lifetimes)
+         or die "Invalid permission rule lifetime\n";
+      $rule->{expires} = time + $lifetime unless $lifetime eq "indefinite";
 
-      # the rule contains only the selected dimensions, never extra authority.
-      my %fields = map { $_ => 1 } qw(decision action sandbox-grants path message expires);
-      $fields{"match.$_"} = 1 for keys %{$prepared->{dimensions} || {}};
-
-      ref $rule eq "HASH"
-         && $rule->{action} eq $prepared->{action_matcher}
-         && ($rule->{decision} || "allow") eq $action
-         && !grep !$fields{$_}, keys %$rule
-         or die "Invalid persistent permission rule\n";
-
-      die "Persistent permission sandbox-grants mismatch\n"
-         unless defined $rule->{"sandbox-grants"} && $rule->{"sandbox-grants"} eq
-            (join ",", @{$allow ? $decision->{sandbox_grants} : $prepared->{sandbox_grants}});
-
-      for my $name (keys %{$prepared->{dimensions} || {}}) {
-         my $key = "match.$name";
-         die "Persistent dimension scope was not offered\n"
-            unless defined $rule->{$key}
-               && grep $_->{match} eq $rule->{$key},
-                  @{$prepared->{dimensions}{$name}{choices}};
+      my ($rules, $preferences) = $self->_read;
+      $preferences = { %$preferences };
+      my $scopes = exists $decision->{scopes} ? $decision->{scopes} : {};
+      ref $scopes eq "HASH" && !grep !exists $prepared->{dimensions}{$_}, keys %$scopes
+         or die "Invalid permission scopes\n";
+      for my $name (keys %{$prepared->{dimensions}}) {
+         my $dim = $prepared->{dimensions}{$name};
+         my $choices = $dim->{choices};
+         my $selected = exists $scopes->{$name} ? $scopes->{$name}
+            : @$choices == 1 ? _choice_id ($choices, 0) : undef;
+         my $id;
+         if (ref $selected eq "HASH") {
+            !$native && (grep $_->{match} eq "^", @$choices)
+               && keys %$selected == 1 && defined $selected->{regex} && !ref $selected->{regex}
+               && $selected->{regex} =~ /\A\^/ && $dim->{value} =~ _regex ($selected->{regex})
+               or die "Invalid custom permission regex\n";
+            $rule->{"match.$name"} = $selected->{regex};
+         } else {
+            my ($index) = grep defined $selected && !ref $selected && _choice_id ($choices, $_) eq $selected, 0 .. $#$choices;
+            defined $index or die "Persistent dimension scope was not offered\n";
+            $rule->{"match.$name"} = $choices->[$index]{match};
+            $id = $choices->[$index]{id};
+         }
+         if (!$preferences->{readonly} && @$choices > 1) {
+            if (defined $id) {
+               $preferences->{"choice.$name"} = $id;
+            } else {
+               delete $preferences->{"choice.$name"};
+            }
+         }
       }
-      if (exists $rule->{path}) {
-         die "Invalid persistent denial path\n" unless !$allow
-            && ref $prepared->{paths} eq "ARRAY"
-            && grep defined && !ref && $_ eq $rule->{path}, @{$prepared->{paths}};
+      if (!$allow) {
+         my @paths = @{$prepared->{paths} || []};
+         die "Permission answer needs denial path scope\n" if @paths && !exists $decision->{path};
+         if (defined $decision->{path}) {
+            !ref $decision->{path} && length $decision->{path} && (grep defined && !ref && $_ eq $decision->{path}, @paths)
+               or die "Unrequested denial path\n";
+            $rule->{path} = $decision->{path};
+         }
+         $rule->{message} = $message if defined $message;
       }
-      die "Persistent denial message mismatch\n"
-         unless (!$allow || !defined $decision->{message})
-            && (defined $rule->{message} ? $rule->{message} : "")
-               eq (defined $decision->{message} ? $decision->{message} : "");
 
-      my $rules = $self->rules;
-      push @$rules, { %$rule };
-      $self->_write ($rules);
+      $preferences->{lifetime} = $lifetime unless $preferences->{readonly};
+      $self->_write ([@$rules, $rule], $preferences);
    }
 
    {
       decision       => $allow ? "allow" : "deny",
       sandbox_grants => $granted,
-      (!$allow && defined $decision->{message} ? (message => $decision->{message}) : ()),
+      (defined $message ? (message => $message) : ()),
    }
 }
 
@@ -823,8 +1019,8 @@ sub _user_request {
          label   => "User",
          value   => $user,
          choices => [
-            { label => "This user: $user", match => $user },
-            { label => "All users", match => "^" },
+            { id => "exact", label => "This user: $user", match => $user },
+            { id => "any", label => "All users", match => "^" },
          ],
          default => $user,
       };
@@ -850,6 +1046,8 @@ sub denial_message {
 sub _challenge {
    my ($self, $req, $request, $prepared, $grants, $stage, $rounds, $selection) = @_;
 
+   my $offer = $self->offer ($prepared, 1);
+
    return $req->error ("Too many permission rounds") if $rounds > 32;
 
    AE::log debug => "permission elicitation: challenge created (stage $stage)";
@@ -858,6 +1056,7 @@ sub _challenge {
       call      => $req->{_permission_call} || _call ($req),
       request   => $request,
       prepared  => $prepared,
+      offer     => $offer,
       grants    => { %{$grants || {}} },
       stage     => $stage,
       rounds    => $rounds,
@@ -874,26 +1073,13 @@ sub _challenge {
    $req->reply ({
       resultType    => "input_required",
       requestState  => $state,
+      ($stage eq "complete" ? (_meta => {
+         $AnyEvent::MCP::Permissions::Ask::extension => { permission => $offer },
+      }) : ()),
       inputRequests => {
          permission => {
             method => "elicitation/create",
-            params => {
-               mode  => "form",
-               _meta => {
-                  "anyevent-mcp/permission" => {
-                     version   => 1,
-                     request   => $prepared,
-                     stage     => $stage,
-                     selection => $selection || {},
-                  },
-               },
-               message => $stage eq "rule" ? "Configure the persistent permission rule.\n"
-                     . (($selection->{decision} || "") eq "deny-always"
-                        ? "Denial reason: " . ($selection->{message} // "(none)") . "\n" : "")
-                     . AnyEvent::MCP::Permissions::Ask::message ($prepared, $stage)
-                  : AnyEvent::MCP::Permissions::Ask::message ($prepared),
-               requestedSchema => AnyEvent::MCP::Permissions::Ask::schema ($prepared, $stage, $selection),
-            },
+            params => AnyEvent::MCP::Permissions::Ask::form ($offer, $stage, $selection),
          },
       },
    });
@@ -931,7 +1117,7 @@ sub _resume {
       ? $response->{action} : "invalid";
    AE::log debug => "permission elicitation: continuation received (stage $pending->{stage}, action $action)";
    my $decision = AnyEvent::MCP::Permissions::Ask::decision
-      $pending->{prepared}, $response, $pending->{stage}, $pending->{selection};
+      $pending->{offer}, $response, $pending->{stage}, $pending->{selection};
    if (my $next = _next_stage ($decision, $pending->{stage})) {
       $self->_challenge ($req, $pending->{request}, $pending->{prepared}, $pending->{grants},
          $next, ($pending->{rounds} || 1) + 1, { %{$pending->{selection} || {}}, %$decision });
@@ -939,7 +1125,7 @@ sub _resume {
    }
    my $grant = $self->resolve ($pending->{request}, {
       request => $pending->{prepared}, decision => $decision,
-   }, $req->{tool});
+   }, $req->{tool}, 1);
 
    die denial_message ($grant) . "\n" unless $grant->{decision} eq "allow";
 
@@ -992,7 +1178,7 @@ sub require {
       my $response = $req->{params}{inputResponses}{permission};
       my $decision = eval {
          AnyEvent::MCP::Permissions::Ask::decision
-            $pending->{prepared}, $response, $pending->{stage}, $pending->{selection}
+            $pending->{offer}, $response, $pending->{stage}, $pending->{selection}
       };
       return $done->(0, "$@") if $@;
       if (my $next = _next_stage ($decision, $pending->{stage})) {
@@ -1000,7 +1186,7 @@ sub require {
             $next, ($pending->{rounds} || 1) + 1, { %{$pending->{selection} || {}}, %$decision });
          return
       }
-      $grant = eval { $self->resolve ($request, { request => $pending->{prepared}, decision => $decision }, $req->{tool}) };
+      $grant = eval { $self->resolve ($request, { request => $pending->{prepared}, decision => $decision }, $req->{tool}, 1) };
       return $done->(0, "$@") if $@;
    }
 
@@ -1022,8 +1208,10 @@ sub require {
    if (!ref $ask && ($ask eq "mcp" || $ask eq "auto" && $mcp)) {
       return $done->(0, "MCP form elicitation is unavailable") unless $mcp;
 
+      my $extension = $client_caps->{extensions}{$AnyEvent::MCP::Permissions::Ask::extension}
+         if ref $client_caps->{extensions} eq "HASH";
       $self->_challenge ($req, $request, $prepared, $req->{_permission_grants},
-         "choice", 1);
+         ref $extension eq "HASH" && $extension->{version} eq "1" ? "complete" : "choice", 1);
       return
    }
 
@@ -1046,7 +1234,7 @@ sub require {
    };
 
    if (ref $ask eq "CODE") {
-      $ask->($prepared, $finish);
+      $ask->($self->offer ($prepared), $finish);
    } else {
       die "Unknown permission asking method\n" unless $ask =~ /\A(?:auto|helper|tty|yad)\z/;
 
@@ -1058,7 +1246,7 @@ sub require {
 
       my $old_cancel = $req->{on_cancel};
       $req->{on_cancel} = sub { $job->cancel; $old_cancel->(@_) if $old_cancel };
-      $job->ask ($prepared, $finish);
+      $job->ask ($self->offer ($prepared), $finish);
    }
 }
 

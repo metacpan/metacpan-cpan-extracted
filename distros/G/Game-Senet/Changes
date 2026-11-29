@@ -1,5 +1,19 @@
 Revision history for Game-Senet
 
+0.03    2026-11-28
+        - Save, carry on and watch again, with Game::Terminal::Kit 0.06:
+          S, or save [FILE], writes the game with its undo and redo and its
+          settings; --resume FILE carries it on; --replay FILE watches it a
+          turn at a time, and enter carries it on from the turn shown
+        - --save FILE says where S writes; nothing is written unless asked
+        - --replay no longer carries a game on: that is --resume
+        - --record is the old name for --save, and no longer writes the game
+          on leaving; the typed record is the old name for save
+        - A record written by --record before 0.03 is read by --resume and
+          --replay as the game it records
+        - save writes a Game::Terminal::Kit::Save; add save_file,
+          save_default, settings, read_save and replay_lines
+
 0.02    2026-10-18
         - Add protected and in_blockade, asked of a house, so a page draws both without a rule
         - Add rules_revision, which changes only when a game played from a seed would

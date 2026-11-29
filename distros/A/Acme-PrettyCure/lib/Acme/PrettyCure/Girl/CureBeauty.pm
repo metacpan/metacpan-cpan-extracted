@@ -1,14 +1,5 @@
-package Acme::PrettyCure::Girl::CureBeauty;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::Smile/;
-
-sub human_name   {'青木れいか'}
-sub precure_name {'キュアビューティ'}
-sub age          {14}
-sub challenge { 'しんしんと降りつもる清き心! キュアビューティ!' }
-sub color { 27 }
-sub image_url { 'http://www.toei-anim.co.jp/tv/precure/images/character/c5_1.jpg' }
-
-1;
+class Acme::PrettyCure::Girl::CureBeauty :isa(Acme::PrettyCure::Girl);

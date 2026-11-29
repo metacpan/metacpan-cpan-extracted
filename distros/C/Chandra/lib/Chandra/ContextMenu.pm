@@ -5,7 +5,7 @@ use warnings;
 
 use Chandra ();
 
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 1;
 
@@ -74,7 +74,10 @@ Create a new context menu. C<items> is an arrayref of item hashrefs.
     $menu->attach('.class', sub { my ($target) = @_; return \@items });
 
 Attach the menu to elements matching the CSS selector. An optional
-coderef generates items dynamically on each right-click.
+coderef generates items dynamically on each right-click. It is called with
+a hash describing the element the selector matched (the element itself, even
+when the click was on something inside it): C<id>, C<class>, C<tag> and
+C<sel>, the selector. Give elements an C<id> to tell them apart.
 
 =head2 detach
 
@@ -99,13 +102,17 @@ Remove the global attachment.
 
     $menu->show_at($x, $y);
 
-Programmatically show the menu at the given coordinates.
+Show the menu's items at the given page coordinates.
 
 =head2 set_item
 
     $menu->set_item('Delete', disabled => 0);
+    $menu->set_item('View/Grid', checked => 1);
 
-Update properties of an item by label.
+Change an item. It is found by its label, its C<name>, its id, or a path of
+labels into submenus (C<'View/Grid'>); the first match is changed. The
+changes are item keys (L</ITEM FORMAT>). The page is given the items afresh
+each time it shows the menu, so a change shows on the next right-click.
 
 =head2 add_item
 
@@ -117,13 +124,14 @@ Append an item to the menu.
 
     $menu->remove_item('New');
 
-Remove an item by label.
+Remove an item, found as C<set_item> finds it, with its submenu.
 
 =head2 items
 
     my $items = $menu->items;
 
-Return the items arrayref.
+Return the items arrayref. The items are in the form Chandra's menus share
+(L</ITEM FORMAT>).
 
 =head2 attachments
 
@@ -144,15 +152,42 @@ Toggle or query the enabled state.
 Each item is a hashref with these keys:
 
     { label     => 'Cut',           # Display text
-      action    => sub { ... },     # Click handler
-      shortcut  => 'Ctrl+X',       # Shortcut hint (display only)
-      icon      => "\x{1f4cb}",    # Emoji or text icon
-      disabled  => 1,              # Greyed out
-      checkable => 1,              # Toggle item
-      checked   => 1,              # Initial check state
-      separator => 1,              # Separator line (no other keys needed)
-      submenu   => [ ... ],        # Nested items
+      action    => sub { ... },     # Click handler (handler is another name)
+      shortcut  => 'Ctrl+X',        # Shortcut hint (display only)
+      accel     => 'mod+x',         # An accelerator, shown as this platform writes it
+      icon      => "\x{1f4cb}",     # Emoji or text icon
+      disabled  => 1,               # Greyed out (or enabled => 0)
+      checkable => 1,               # Toggle item (or type => 'checkbox')
+      type      => 'radio',         # normal, checkbox, radio, separator or submenu
+      group     => 'theme',         # radio items of a group exclude each other
+      checked   => 1,               # A checkbox's or radio item's state
+      name      => 'cut',           # A name to find it by
+      separator => 1,               # Separator line (no other keys needed)
+      submenu   => [ ... ],         # Nested items
     }
+
+These are the items of Chandra's menus, shared with L<Chandra::Tray>. Every
+item but a separator gets an id. C<items> returns them in their shared form:
+the handler under C<handler>, a checkable item as C<< type => 'checkbox' >>
+and its id under C<id>.
+
+An action is called with the item's new state when the item is a checkbox or
+a radio item (a checkbox is toggled, a radio item is checked and the rest of
+its group unchecked), and with nothing otherwise. An action that dies is
+reported as a warning and to the L<Chandra::Error> handlers.
+
+=head1 CHANGES IN 0.32
+
+The page used to get the items as JavaScript written by hand: a label with a
+single quote broke the menu's script, and one could inject script. It now
+gets them as JSON, with anything beyond ASCII escaped. Each right-click
+registered a dynamic menu's actions afresh and kept them all; a dynamic
+menu's items now live until the next right-click. C<< $app->context_menu >>
+registered every action twice. A checkable item in a submenu never recorded
+its state. C<show_at> stored the coordinates and showed nothing. C<items>
+returns the items in the shared form: C<handler> (was C<action>),
+C<< type => 'checkbox' >> (was C<< checkable => 1 >>) and C<id> (was C<_id>);
+the old names are still taken when items are given.
 
 =head1 SEE ALSO
 

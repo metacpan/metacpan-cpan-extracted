@@ -80,7 +80,7 @@
  * Running out of memory croaks, as perl's own allocator does; the store is
  * left as it was. */
 
-#define STATE_STORE_ABI_VERSION 1
+#define STATE_STORE_ABI_VERSION 2
 
 #define STATE_STORE_OK          0
 #define STATE_STORE_NOMEM     (-1)  /* reserved; this version croaks instead */
@@ -218,6 +218,30 @@ typedef struct state_store_abi {
     /* Calls `fn` for every checkpoint, in no particular order.
      * STATE_STORE_OK, or STATE_STORE_STOPPED when `fn` stopped it. */
     int    (*checkpoint_walk)(pTHX_ SV *st, state_store_name_fn fn, void *ud);
+
+    /* ================================================================ *
+     *  version 2: the history as values
+     *
+     *  What undo and redo would reach, read without moving, and a store
+     *  made with a history: so that a program can keep a store's history
+     *  somewhere of its own and build the store again from it. The store
+     *  does not say how the values are to be kept; that is the program's.
+     * ================================================================ */
+
+    /* The value `index` steps into what undo can reach, 0 the oldest and
+     * undo_count - 1 the one a single undo makes current; borrowed. NULL
+     * when `index` is not below undo_count, or `st` is not a store. */
+    SV  *(*past_value)(pTHX_ SV *st, size_t index);
+    /* The value `index` redos ahead, 0 the one a single redo makes
+     * current; borrowed. NULL when `index` is not below redo_count. */
+    SV  *(*future_value)(pTHX_ SV *st, size_t index);
+    /* A new store as store_new makes one, holding a copy of `initial`, with
+     * a copy of each of the `npast` values of `past`, oldest first, to undo
+     * to, and of the `nfuture` values of `future`, the next first, to redo
+     * to. A NULL value is undef; a list may be NULL when its count is 0.
+     * Every step is kept, and nobody is told or asked. */
+    SV  *(*store_new_with_history)(pTHX_ SV *initial, SV *const *past, size_t npast,
+                                   SV *const *future, size_t nfuture);
 } state_store_abi;
 
 #endif

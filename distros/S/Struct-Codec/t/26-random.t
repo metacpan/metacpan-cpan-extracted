@@ -9,20 +9,9 @@ use Struct::Codec qw(struct_encode struct_decode);
 
 # STRUCTURES NOBODY WROTE BY HAND.
 #
-# A seeded generator builds a few hundred random structures - every scalar
-# kind, containers to depth five, blessed referents, and a pool of referents
-# that are reused so sharing appears in random places - and each one must:
-#
-#   * come back equal, by is_deeply;
-#   * come back with the SAME sharing, measured as the set of (path, referent)
-#     identities, not merely equal contents;
-#   * agree with Storable's view of it;
-#   * survive a SECOND round trip with the same contents and sharing. (Not
-#     byte-identical: perl perturbs hash iteration order per hash, so two
-#     equal hashes encode their keys in different orders, by design.)
-#   * die at every truncation.
-#
-# SC_SEED in the environment picks the seed, and a failure prints it.
+# Seeded random structures, with blessed referents and shared ones, must come
+# back equal, with the same sharing, agreeing with Storable, through a second
+# round trip, and die at every truncation. SC_SEED picks the seed.
 
 my $seed = defined $ENV{SC_SEED} ? $ENV{SC_SEED} : 20260911;
 srand($seed);

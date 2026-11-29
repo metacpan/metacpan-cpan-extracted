@@ -2,6 +2,18 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 3.21.0 - 2026-11-29
+
+### Features
+
+- Read an answer without is_vpn, as a free key past the day's full answers gets ([`9bab53d`](https://github.com/vpndetection-io/sdk-perl/commit/9bab53d642db77f59fb557814fe89253755e21bb))
+
+### Fixes
+
+- Name the free plan and its day's full answers as the API does ([`b122f3a`](https://github.com/vpndetection-io/sdk-perl/commit/b122f3a16a8db28d4b72c93a5aafd4006a94cbbd))
+- Say what can end a spent trial's cached answer ([`88140fe`](https://github.com/vpndetection-io/sdk-perl/commit/88140fedb60a3337dca95c396b52d5b6731a59b3))
+- Re-pin the spec to 2026.11.27, and drop the renewed trial from a comment ([`27dff80`](https://github.com/vpndetection-io/sdk-perl/commit/27dff80a11813d47dcc33d3bf20f7a675351bc9f))
+
 ## 3.20.0 - 2026-11-27
 
 ### Features

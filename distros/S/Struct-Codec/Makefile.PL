@@ -5,52 +5,30 @@ use ExtUtils::MakeMaker;
 use ExtUtils::Depends;
 use File::Find ();
 
-# Codec.xs sits at the top of the dist and the build is the plain
-# single-extension one MakeMaker defaults to. An XSMULTI build from
-# lib/Struct/Codec.xs writes its linker export list to lib/Struct/Codec.def,
-# while the import-library rule Strawberry adds for MinGW reads $(EXPORT_LIST),
-# which is always $(BASEEXT).def in the top directory - the two names never meet
-# and dlltool fails the build.
+# Codec.xs is at the top, not an XSMULTI build under lib/: Strawberry's MinGW
+# rule looks for the .def file in the top directory.
 
-# ---- Struct::Codec as an ABI PROVIDER ------------------------------------- *
-# sc_abi.h publishes the codec so a consumer's XS can encode a value straight
-# into memory it owns and decode one straight out of it, with no Perl frame in
-# between - which is the whole point, since on a small value the frame and the
-# intermediate string are most of the cost. ExtUtils::Depends installs the
-# header and records the include path; Struct::Codec::_abi_ptr hands over the
-# table's address at runtime.
-#
-# Provider only: this dist consumes nobody's ABI and has no runtime
-# prerequisites.
-#
-# NO set_inc. What EU::Depends records there is handed to every consumer, and
-# a provider's own build-tree paths are meaningless once installed: '-I.' in a
-# consumer's compile line means the CONSUMER's directory, and '-Iinclude'
-# means a directory that is very likely not there. A consumer needs exactly
-# one path - the installed header's - and EU::Depends derives that from CORE
-# by itself.
+# ABI provider: ExtUtils::Depends installs sc_abi.h for consumers. No set_inc:
+# our build-tree paths mean nothing in a consumer's build, and EU::Depends
+# already points them at the installed header.
 my $pkg = ExtUtils::Depends->new('Struct::Codec');
 $pkg->install('include/sc_abi.h');
 mkdir 'Install' unless -d 'Install';
 $pkg->save_config('Install/Files.pm');
 
 my %dep = $pkg->get_makefile_vars;
-# EU::Depends hands back an empty LIBS/LDFROM that would clobber MakeMaker's
-# defaults, and an INC of its own. INC is set below and nothing extra is linked.
+# its empty LIBS/LDFROM would clobber MakeMaker's; INC is set below
 delete @dep{qw(LIBS LDFROM INC)};
 
-# Its PM map REPLACES MakeMaker's auto-detected one, so everything under lib/
-# has to be re-added by hand or it silently stops being installed.
+# its PM map replaces MakeMaker's, so lib/ is re-added by hand
 File::Find::find(sub {
     return unless -f && /\.pm\z/;
     (my $rel = $File::Find::name) =~ s{^lib/}{};
     $dep{PM}{$File::Find::name} = "\$(INST_LIB)/$rel";
 }, 'lib');
 
-# MakeMaker maps Codec.xs -> Codec.c and rescans neither the INCLUDEd xs/
-# fragments nor the C headers, so name both: regenerate Codec.c when a fragment
-# changes, and rebuild the object when a header does. The globs run at
-# CONFIGURE time - re-run Makefile.PL after adding a file.
+# MakeMaker does not see the INCLUDEd xs/ files or the headers as
+# dependencies. Globbed now: re-run Makefile.PL after adding one.
 my $xs_deps = join ' ', glob('xs/*.xs');
 my $h_deps  = join ' ', 'include/sc_abi.h', glob('include/sc/*.h');
 
@@ -75,6 +53,11 @@ my %WriteMakefileArgs = (
     depend => {
         'Codec.c'         => $xs_deps,
         'Codec$(OBJ_EXT)' => $h_deps,
+    },
+    # optional: each dist's tests use the other's when it is there
+    META_MERGE => {
+        'meta-spec' => { version => 2 },
+        prereqs => { test => { suggests => { 'HAMT' => '0.05' } } },
     },
     macro => { TARFLAGS => "--format=ustar -c -v -f" },
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },

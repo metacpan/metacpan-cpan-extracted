@@ -1,4 +1,12 @@
 Revision history for State-Store
 
+0.02    2026-11-28
+        - past and future: the values undo and redo would reach, read
+          without moving, for a program that keeps a store's history itself
+        - new takes past and future, to build a store with that history;
+          a validator given with them is asked about every value
+        - C ABI version 2: past_value, future_value, store_new_with_history
+        - a store still writes nothing itself: see "Keeping a history"
+
 0.01    2026-10-14
         - first version

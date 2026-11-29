@@ -40,7 +40,8 @@ static int store_st_count_names(pTHX_ void *ud, const char *name, STRLEN len, in
  * to read back. */
 static int store_abi_selftest(pTHX_ SV **out) {
     const state_store_abi *T = &STORE_ABI;
-    SV *st = NULL, *v;
+    SV *st = NULL, *v, *made = NULL, *bare = NULL;
+    SV *behind[3], *ahead[2];
     state_store_txn *outer = NULL, *inner = NULL;
     store_st_log log = { 0, 0, 0 };
     size_t taken = 9, limit = 9;
@@ -120,7 +121,34 @@ static int store_abi_selftest(pTHX_ SV **out) {
     STORE_ST(41, (T->set_validator)(aTHX_ st, NULL, NULL) == STATE_STORE_OK
                  && (T->set)(aTHX_ st, sv_2mortal(newSViv(1000))) == 1);
 
+    /* version 2: a store made with a history, and read back */
+    behind[0] = sv_2mortal(newSViv(1));
+    behind[1] = NULL;
+    behind[2] = sv_2mortal(newSViv(3));
+    ahead[0]  = sv_2mortal(newSViv(5));
+    ahead[1]  = sv_2mortal(newSViv(6));
+    made = (T->store_new_with_history)(aTHX_ sv_2mortal(newSViv(4)), behind, 3, ahead, 2);
+    STORE_ST(42, made && (T->is_store)(aTHX_ made) && SvIV((T->current)(aTHX_ made)) == 4
+                 && (T->undo_count)(aTHX_ made) == 3 && (T->redo_count)(aTHX_ made) == 2);
+    STORE_ST(43, SvIV((T->past_value)(aTHX_ made, 0)) == 1
+                 && !SvOK((T->past_value)(aTHX_ made, 1))
+                 && SvIV((T->past_value)(aTHX_ made, 2)) == 3
+                 && (T->past_value)(aTHX_ made, 3) == NULL);
+    STORE_ST(44, SvIV((T->future_value)(aTHX_ made, 0)) == 5
+                 && SvIV((T->future_value)(aTHX_ made, 1)) == 6
+                 && (T->future_value)(aTHX_ made, 2) == NULL);
+    STORE_ST(45, (T->undo)(aTHX_ made, 1, &taken) == STATE_STORE_OK && taken == 1
+                 && SvIV((T->current)(aTHX_ made)) == 3
+                 && SvIV((T->future_value)(aTHX_ made, 0)) == 4
+                 && (T->undo_count)(aTHX_ made) == 2);
+    STORE_ST(46, (T->past_value)(aTHX_ v, 0) == NULL && (T->future_value)(aTHX_ v, 0) == NULL);
+    bare = (T->store_new_with_history)(aTHX_ NULL, NULL, 0, NULL, 0);
+    STORE_ST(47, bare && !SvOK((T->current)(aTHX_ bare))
+                 && (T->undo_count)(aTHX_ bare) == 0 && (T->redo_count)(aTHX_ bare) == 0);
+
   done:
+    if (made) SvREFCNT_dec(made);
+    if (bare) SvREFCNT_dec(bare);
     if (inner) (T->txn_abort)(aTHX_ inner);
     if (outer) (T->txn_abort)(aTHX_ outer);
     if (st) {

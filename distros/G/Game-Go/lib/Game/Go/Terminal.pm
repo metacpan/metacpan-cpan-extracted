@@ -13,12 +13,14 @@ use Game::Go::Notation;
 use Game::Go::Scoring;
 use Getopt::Long ();
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::History;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 our %STONE = (
 	wide => {
@@ -63,6 +65,7 @@ has _ansi => (is => 'rw', init_arg => 'ansi', private => 1);
 has game => (is => 'rw');
 has bot  => (is => 'rw');
 has history => (is => 'rw');
+has save_file => (is => 'rw');
 
 has keysource => (is => 'rw');
 
@@ -111,10 +114,10 @@ sub BUILD {
 		seed     => $self->seed,
 	));
 	$self->bot(Game::Go::Bot->new(level => $level, seed => $self->seed));
-	$self->history(Game::Terminal::Kit::History->new(
-		save => sub { $_[0]->to_text },
-		load => sub { Game::Go->from_text($_[0]) },
-	)) unless $self->history;
+	$self->history(_new_history()) unless $self->history;
+	$self->history->name('go') unless defined $self->history->name;
+	$self->history->version($VERSION);
+	$self->history->file($self->save_file) if defined $self->save_file;
 	$self->history->start($self->game);
 
 	my $out = $self->out;
@@ -254,6 +257,15 @@ sub _line_at {
 	return 'cross';
 }
 
+sub _new_history {
+	return Game::Terminal::Kit::History->new(
+		name    => 'go',
+		version => $VERSION,
+		save    => sub { $_[0]->to_text },
+		load    => sub { Game::Go->from_text($_[0]) },
+	);
+}
+
 sub _show {
 	my ($self, %o) = @_;
 	my $game = $self->game;
@@ -331,6 +343,10 @@ sub _history_word {
 	if ($line =~ /\Aredo\z/i) {
 		return 1 if $self->play_again;
 		$self->_say('  There is nothing to play again.');
+		return 0;
+	}
+	if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+		$self->_say('  ' . $self->save($file));
 		return 0;
 	}
 	return undef;
@@ -475,7 +491,7 @@ sub pick_point {
 		$self->_say('  ' . $self->_ink('2',
 			join(', ', 'arrows to move', 'enter to play', 'p pass',
 			(length $self->history->legend ? $self->history->legend : ()),
-			'? for the keys')));
+			'S save', '? for the keys')));
 
 		my $key = $self->read_key;
 		return 0 if !defined $key || $key eq 'eof' || $key eq 'interrupt';
@@ -519,6 +535,14 @@ sub pick_point {
 		}
 		if ($key eq 'q') { return 0 }
 
+		if ($key eq 'S') {
+			my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->screen,
+				default => $self->save_default,
+				head => [ '', $self->board_text($self->_since, to_play => $who), '' ]);
+			@notice = ($self->save($file)) if defined $file;
+			next;
+		}
+
 		if ($key eq 't') {
 			$self->picking(0);
 			$self->leave_raw;
@@ -536,6 +560,7 @@ sub pick_help {
 		'arrows move the cursor, enter plays the point it is on.',
 		'the line under the board says what that move would do.',
 		'p passes, u takes your last turn back, r plays it again,',
+		'S saves the game, to carry on with --resume or watch with --replay,',
 		't goes back to typing, where resign gives up, q stops.',
 	);
 }
@@ -692,6 +717,8 @@ sub _help {
 		'  libs D4   how many liberties that group has.',
 		"  undo      take your last turn back, and the bot's reply with it.",
 		'  redo      play a turn taken back again.',
+		'  save      save the game to carry on with --resume; save FILE',
+		'            saves it to that file.',
 		'  resign    give up.',
 		'',
 	);
@@ -832,6 +859,10 @@ go - play Go against the bot
   --seed S       the seed the bot plays from
   --ascii        X and O rather than stones
   --no-pick      type the points out instead of pointing at them
+  --save FILE    where S, or "save", writes the game: FILE, else the file
+                 it was resumed from, else go.save
+  --resume FILE  carry on a saved game, with its undo and redo
+  --replay FILE  watch a saved game a turn at a time; enter plays on
   --help
 
 Columns are A to T with I left out, and rows are numbered from the bottom, so
@@ -842,15 +873,63 @@ On a terminal the arrow keys walk a cursor over the board and the point under
 it is bracketed, showing the stone you would play there. The line under the
 board says what that move would do: what it takes, how many liberties it
 would have, or why it cannot be played. Enter plays it, p passes, u takes your
-last turn back with the bot's reply, r plays it again, t goes back to typing
-(where resign gives up) and ? lists the keys. Needs Term::ReadKey; without it,
-or off a terminal, the points are typed, and undo and redo are typed too.
+last turn back with the bot's reply, r plays it again, S saves the game, t
+goes back to typing (where resign gives up) and ? lists the keys. Needs
+Term::ReadKey; without it, or off a terminal, the points are typed, and undo,
+redo and save are typed too.
 
 The last move is a ringed stone and a point a capture has just emptied is an
 x, so both are visible with --ascii and with colour off.
 
 Exit status is 0 for a win, 1 for a loss, 2 for a bad option.
 USAGE
+}
+
+sub settings {
+	my ($self) = @_;
+	return {
+		size => $self->size, level => $self->level, colour => $self->colour,
+		handicap => $self->handicap, seed => $self->seed,
+		(defined $self->komi ? (komi => $self->komi) : ()),
+	};
+}
+
+sub save_default {
+	my ($self) = @_;
+	my $file = $self->history->file;
+	return defined $file ? $file : Game::Terminal::Kit::Save::default_file('go');
+}
+
+sub save {
+	my ($self, $file) = @_;
+	$file = $self->save_default unless defined $file && length $file;
+	my $history = $self->history;
+	$history->settings($self->settings);
+	$history->version($VERSION);
+	my $path = eval { $history->saved($self->game)->write_file($file) };
+	return 'the game was not saved: ' . Game::Terminal::Kit::Save::why($@) . '.' unless $path;
+	$history->file($path);
+	return "the game is saved to $path.";
+}
+
+sub read_save {
+	my ($class, $file) = @_;
+	return Game::Terminal::Kit::Save->read_game($file, 'go');
+}
+
+sub replay_lines {
+	my ($self, $game) = @_;
+	my $was = $self->game;
+	$self->game($game);
+	my @lines = eval {
+		my $p = $game->prisoners;
+		($self->board_text($self->_since),
+			sprintf('  captures: black %d, white %d    komi %s', $p->{$B}, $p->{$W}, $game->komi));
+	};
+	my $died = $@;
+	$self->game($was);
+	die $died unless @lines;
+	return @lines;
 }
 
 sub options {
@@ -866,24 +945,38 @@ sub options {
 
 sub run {
 	my ($class, @argv) = @_;
-	my %opt = (
+	my %default = (
 		size     => 9,
 		level    => 2,
 		colour   => 'black',
 		handicap => 0,
 		seed     => 'terminal',
 	);
+	my %opt;
 
 	my $ok = eval {
 		local $SIG{__WARN__} = sub { print STDERR "go: $_[0]" };
 		Getopt::Long::GetOptionsFromArray(\@argv, \%opt,
 			'size=i', 'level=i', 'colour|color=s', 'komi=s',
 			'handicap=i', 'seed=s', 'ascii', 'pick!', 'help|h',
+			Game::Terminal::Kit::Save::flags(),
 		);
 	};
 	if (!$ok) { print STDERR _usage(); return 2 }
 	if ($opt{help}) { print _usage(); return 0 }
 	if (@argv) { print STDERR "go: not an option: $argv[0]\n", _usage(); return 2 }
+	if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { print STDERR "go: $why.\n"; return 2 }
+
+	my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+	my $save;
+	if (defined $from) {
+		($save, my $why) = $class->read_save($from);
+		unless ($save) { print STDERR "go: $why.\n"; return 2 }
+		my $settings = $save->settings;
+		defined $opt{$_} or $opt{$_} = $settings->{$_}
+			for grep { defined $settings->{$_} } qw(size level colour komi handicap seed);
+	}
+	defined $opt{$_} or $opt{$_} = $default{$_} for keys %default;
 
 	my $terminal = eval {
 		$class->new(
@@ -896,6 +989,7 @@ sub run {
 			handicap => $opt{handicap},
 			seed     => $opt{seed},
 			ascii    => ($opt{ascii} ? 1 : 0),
+			(defined $opt{save} ? (save_file => $opt{save}) : ()),
 			(defined $opt{pick} ? (picking => $opt{pick} ? 1 : 0) : ()),
 		);
 	};
@@ -904,6 +998,32 @@ sub run {
 		$why =~ s/\AGame::Go::Terminal: //;
 		print STDERR "go: $why";
 		return 2;
+	}
+
+	if (defined $opt{replay}) {
+		my $replay = Game::Terminal::Kit::Replay->new(
+			save   => $save,
+			load   => sub { Game::Go->from_text($_[0]) },
+			draw   => sub { $terminal->replay_lines($_[0]) },
+			head   => [ 'Go, a replay of ' . $save->file
+				. (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+			screen => $terminal->screen,
+		);
+		my ($event, $step) = Game::Terminal::Kit::Run::guard(
+			sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+		return 0 unless $event eq 'chosen';
+		$save = $save->from_step($step);
+	}
+	if ($save) {
+		my $history = _new_history();
+		my $game = eval { $history->resume($save) };
+		unless ($game) {
+			print STDERR "go: '" . $save->file . "' cannot be carried on: " . Game::Terminal::Kit::Save::why($@) . ".\n";
+			return 2;
+		}
+		$history->file($opt{save}) if defined $opt{save};
+		$terminal->history($history);
+		$terminal->swap($game);
 	}
 
 	Game::Terminal::Kit::Run::guard(
@@ -930,7 +1050,7 @@ Game::Go::Terminal - a playable game on two filehandles
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -982,7 +1102,7 @@ stones sitting on the intersections. A go board has a line between every two
 points and drawing it costs nothing, because the space between two cells was
 already there.
 
-That space is also what the cursor spends. See L</pick_point>.
+That space is also what the cursor spends. See L</pick_point, pick_help>.
 
 =head2 A mark has to be a shape
 
@@ -1091,6 +1211,25 @@ constructor from C<in>, C<out>, C<keysource>, C<pending>, C<ansi> and
 C<ascii>. Either may be given to the constructor in place of the one it
 would build.
 
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and the board size, the level, your colour, the handicap, the komi and the seed it is played
+with. On the keys it asks where, with the file already typed. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<go.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<go --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<go --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
+
 =head1 METHODS
 
 =head2 start
@@ -1186,7 +1325,7 @@ be unusable.
 
 Whether a point is pointed at rather than typed. Settable, because a failed
 C<enter_raw> and the C<t> key turn it off for the rest of the game. Unset, it
-follows L</keys_available>.
+follows L</keys_available, enter_raw, leave_raw>.
 
 =head2 keys_available, enter_raw, leave_raw
 
@@ -1233,6 +1372,43 @@ One point's character.
 =head1 SEE ALSO
 
 L<Game::Go>, L<Game::Go::Bot>, F<bin/go>.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<go.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of the board size, the level, your colour, the handicap, the komi and the seed.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Go::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of go from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =head1 AUTHOR
 

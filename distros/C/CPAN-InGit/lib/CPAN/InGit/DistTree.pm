@@ -1,5 +1,5 @@
 package CPAN::InGit::DistTree;
-our $VERSION = '0.007'; # VERSION
+our $VERSION = '0.008'; # VERSION
 # ABSTRACT: A MutableTree holding the files of one CPAN distribution
 
 
@@ -745,7 +745,7 @@ Set to false to omit the patches
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 AUTHOR
 

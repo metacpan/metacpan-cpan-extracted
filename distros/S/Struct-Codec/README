@@ -3,8 +3,10 @@ Struct-Codec
 A Perl structure to bytes and back, with nothing lost: strings stay strings
 and numbers stay numbers, the UTF-8 flag survives, a blessed referent comes
 back blessed into the same class, and references that were shared or cyclic
-are shared or cyclic again. Anything it cannot carry - code, globs, handles,
-regexps, tied things - is refused with an error rather than stringified.
+are shared or cyclic again. An object whose class has FREEZE and THAW is
+carried through them - the protocol CBOR::XS, Sereal and JSON::XS share - which
+is how a handle to C memory crosses. Anything it cannot carry is refused with
+an error rather than stringified.
 
 It also publishes a C ABI, so another XS module can encode a value straight
 into memory it owns and decode one straight out, with no Perl frame between.

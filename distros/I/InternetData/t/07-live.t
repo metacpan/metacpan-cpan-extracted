@@ -22,7 +22,9 @@ subtest 'a known address' => sub {
     is($result->ip, '146.70.116.130', 'the address comes back normalized');
     is($result->is_bogon, 0, 'served, and no bogon');
     is($result->asn->{asn}, 9009, 'announced by its AS');
-    ok(length $result->company->{name}, 'and held by a company');
+    # A free key's full answers and a paid plan's carry company and abuse together; the basics carry neither.
+    is($result->has('abuse'), $result->has('company'), 'company and abuse are served together');
+    ok(length $result->company->{name}, 'and held by a company') if $result->has('company');
 };
 
 subtest 'an ordinary public address, an AS and a domain without a key' => sub {
@@ -34,6 +36,9 @@ subtest 'an ordinary public address, an AS and a domain without a key' => sub {
     is($result->has('is_bot'), 0, 'is_bot is a paid plan\'s');
     is($result->is_bot, undef, 'so it reads as undef, not as false');
     is($result->has('bot'), 0, 'and so is the bot detail');
+    is($result->has('company'), 0, 'company is a paid plan\'s or a free key\'s full answers\'');
+    is($result->company, undef, 'so it reads as undef, not as an empty object');
+    is($result->has('abuse'), 0, 'and so is the abuse contact');
     is($result->has('is_hosting'), 0, 'the hosting flag is ABSENT without a key');
     is($result->is_hosting, undef, 'so it reads as undef, not as false');
     is($result->is_hosting // 0, 0, 'and as false only when you ask for that');

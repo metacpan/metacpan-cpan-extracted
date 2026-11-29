@@ -9,12 +9,12 @@ use Carp qw( carp croak );
 use Crypt::PK::Ed25519;
 use Crypt::PK::RSA;
 use Hash::Ordered;
-use HTTP::Message;
+use HTTP::Message 6.41;
 use HTTP::Request;
 use HTTP::StructuredField v0.0.5;
 use LWP::UserAgent;
 use JSON          qw( decode_json ); # used by CryptX
-use List::Util    1.29 qw( first pairmap );
+use List::Util    1.29 qw( first max pairmap );
 use MIME::Base64  qw( decode_base64 );
 use PerlX::Maybe  qw( maybe );
 use Ref::Util     qw( is_blessed_ref is_plain_hashref );
@@ -31,7 +31,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.1.0';
+our $VERSION = 'v0.1.2';
 
 
 
@@ -64,7 +64,7 @@ has is_response => (
 
 has request => (
     is        => 'ro',
-    isa       => InstanceOf [qw/ HTTP::Request /],
+    isa       => InstanceOf [qw/ HTTP::Request Plack::Request /],
     predicate => 1,
 );
 
@@ -73,7 +73,7 @@ has user_agent => (
     is      => 'lazy',
     isa     => InstanceOf ['LWP::UserAgent'],
     builder => sub($self) {
-        return LWP::UserAgent->new;
+        return LWP::UserAgent->new( max_size => 8192, timeout => 10 );
     },
 );
 
@@ -180,11 +180,20 @@ has public_keys_json => (
 
             }
 
+            $res->max_body_size( $self->max_public_keys_json_size );
+
             return $res->decoded_content;
         }
 
         croak "error retrieving ${uri}";
     }
+);
+
+
+has max_public_keys_json_size => (
+    is      => 'ro',
+    isa     => PositiveInt,
+    default => 16384,
 );
 
 
@@ -225,8 +234,9 @@ has require_tag => (
 );
 
 
-sub is_expired($self) {
-    my $expires = $self->signature_input->get("expires") or return undef;
+sub is_expired( $self, $label = undef ) {
+    my $input = $self->_get_input_from_label( $label // $self->_get_default_label );
+    my $expires = $input->params->get("expires") or return undef;
     return time > $expires->value;
 }
 
@@ -236,22 +246,16 @@ sub verify( $self, $options = undef ) {
     $options //= {};
     $options = { label => $options } unless is_plain_hashref($options);
 
-    my $label = $options->{label};
-
-    unless (defined $label) {
-        ($label) = $self->signature_labels;
-        $options->{label} //= $label;
-    }
-
-    my $input = $self->signature_input->get($label) or croak "signature-input label ${label} was not found";
+    my $label = $options->{label} //= $self->_get_default_label;
+    my $input = $self->_get_input_from_label($label);
 
     if ( $options->{check_expires} //= 1 ) {
         croak "signature is expired" if $self->is_expired;
     }
 
     if ( $options->{check_created} //= 1 ) {
-        my $created = $self->signature_input->get("created");
-        croak "signature is postdated" if $created && $created > time;
+        my $created = $input->params->get("created");
+        croak "signature is postdated" if $created && $created->value > time;
     }
 
     if ( $self->has_require_tag ) {
@@ -293,6 +297,17 @@ sub verify( $self, $options = undef ) {
     return $pk->verify_message( $sig, $base, @params );
 }
 
+sub _get_default_label($self) {
+    my ($label) = $self->signature_labels;
+    croak "no labels found" unless defined $label;
+    return $label;
+ }
+
+sub _get_input_from_label( $self, $label ) {
+    my $input = $self->signature_input->get($label) or croak "signature-input label ${label} was not found";
+    return $input;
+}
+
 sub _generate_signature_base( $self, $options ) {
 
     my $label = $options->{label};
@@ -311,7 +326,7 @@ sub _generate_signature_base( $self, $options ) {
         push @buffer, $line;
     }
 
-    my $input = $self->signature_input->get($label) or croak "signature-input label ${label} was not found";
+    my $input = $self->_get_input_from_label($label);
     croak "label ${label} is not a list" unless $input->is_inner_list;
 
     for my $field ( $input->value->@* ) {
@@ -362,7 +377,7 @@ sub _get_derived_field( $self, $field, $options ) {
         '@scheme'     => sub( $message, $, $ ) { $message->uri->scheme },
         '@path'       => sub( $message, $, $ ) { $message->uri->path },
         '@query'      => sub( $message, $, $ ) {
-            my $query = $message->uri_canonical->query;
+            my $query = $message->uri->query;
             if ( defined $query ) {
                 return '?' . $query;
             }
@@ -434,7 +449,7 @@ HTTP::Message::Signature - Verify HTTP Message Signatures (RFC 9421)
 
 =head1 VERSION
 
-version v0.1.0
+version v0.1.2
 
 =head1 SYNOPSIS
 
@@ -524,6 +539,10 @@ The user agent used for requesting keys.
 
 This is a L<LWP::UserAgent> object.
 
+By default, the C<max_size> (8192) and C<timeout> (10 seconds) are hardcoded.
+
+If you want to override these values, use your own object.
+
 =head2 signature_agent
 
 This is the signature agent from the C<Signature-Agent> header.
@@ -555,11 +574,20 @@ The keys will be fetched from L</signature_agent_uri>.
 
 Cached keys should be saved here instead of L</public_keys>.
 
+=head2 max_public_keys_json_size
+
+This is the maximum size that a decoded L</public_keys_json> is.
+
+In general it should be larger than the L</user_agent> C<max_size>.
+
 =head2 verify_public_keys
 
 When true, the L</public_keys_json> will be verified when retrieved.
 
 This is false by default.
+
+The usefulness of this feature is debatable, since it is signed by the same keys that are served,
+and because the signature does not cover the HTTP body or a digest of it.
 
 =head2 public_keys
 
@@ -569,7 +597,7 @@ This is the parsed L</public_keys_json>.
 
 This is the maximum number of public keys that will be processed.
 
-This is only enforced when setting keys through L</public_keys_json>.
+This is only enforced when setting keys through L</public_keys_json> or L</public_keys>.
 
 =head2 require_tag
 
@@ -585,9 +613,11 @@ A predicate for L</require_tag>.
 
 =head2 is_expired
 
-Returns true if the signature is expired.
+  $sig->is_expired($label);
 
-This can be checked before verification to avoid the work of checking a signature.
+Returns true if the signature associated with that label is expired.
+
+By default this is checked by L</verify> since v0.1.0 unless the C<check_expires> option is false.
 
 =head2 verify
 
@@ -642,6 +672,29 @@ If the signature includes a C<Content-Digest> header, then the digest of the mes
 =head2 Trusted Agents
 
 Your application should use an allowed list of trusted agents, rather than attempt to verify arbitrary requests.
+
+Even when only using keys provided by trusted agents, there are security settings to limit the processing of bad keys:
+
+=over
+
+=item *
+
+The L</user_agent> has a hardcoded C<max_size> and C<timeout> when downloading public keys.
+If you want to change these, you should pass a configured L<LWP::UserAgent> object.
+
+=item *
+
+L</max_public_keys_json_size> is used to limit the decompressed size of downloaded public keys.
+
+=item *
+
+L</max_keys> is used to limit the number of keys in the decoded L</public_keys>.
+
+=item *
+
+L</verify_public_keys> can be used to enable signature checks when downloading public keys.
+
+=back
 
 =head1 SEE ALSO
 

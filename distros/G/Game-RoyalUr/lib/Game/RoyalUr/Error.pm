@@ -7,7 +7,7 @@ use warnings;
 use Carp ();
 use Object::Proto::Sugar;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my (@CODES, %MESSAGE);
 BEGIN {
@@ -67,7 +67,7 @@ Game::RoyalUr::Error - why a move of the Royal Game of Ur was refused
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

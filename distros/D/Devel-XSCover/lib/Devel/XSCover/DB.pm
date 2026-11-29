@@ -10,7 +10,7 @@ use File::Spec ();
 
 use Devel::XSCover::Flow ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our (@CRITERIA);
 

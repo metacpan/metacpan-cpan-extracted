@@ -265,24 +265,24 @@ my $scope_reply = rpc "tools/call", {
    name => "execute", arguments => { target => "tab", code => "arbitrary_code()" },
    _meta => {
       "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
-      "io.modelcontextprotocol/clientCapabilities" => { elicitation => { form => {} } },
+      "io.modelcontextprotocol/clientCapabilities" => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    },
 };
 is $scope_reply->{result}{resultType}, "input_required", "browser execution requests permission";
 my ($scope_question) = values %{$scope_reply->{result}{inputRequests}};
-my $scope = $scope_question->{params}{_meta}{"anyevent-mcp/permission"}{request}{dimensions};
+my $scope = $scope_reply->{result}{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}{dimensions};
 is_deeply [sort keys %$scope], [qw(code origin tab)],
    "execution permissions have independent code, tab and origin dimensions";
-is $scope->{tab}{default}, $scope->{tab}{choices}[0]{match},
+is $scope->{tab}{default}, $scope->{tab}{choices}[0]{id},
    "tab scope defaults to this observable tab";
-is $scope->{code}{default}, $scope->{code}{choices}[1]{match},
+is $scope->{code}{default}, $scope->{code}{choices}[1]{id},
    "JavaScript scope defaults to any code";
-is $scope->{code}{choices}[0]{match}, 'execute:"arbitrary_code()"',
+is $scope->{code}{value}, 'execute:"arbitrary_code()"',
    "exact-code approval uses a distinct, reproducible command identity";
 is $scope->{code}{choices}[0]{label}, "This exact code: arbitrary_code()",
    "exact-code scope displays the selected JavaScript";
 is $scope->{origin}{default},
-   "https://page.example", "site scope defaults to current origin";
+   $scope->{origin}{choices}[0]{id}, "site scope defaults to current origin";
 is $scope->{tab}{label}, "Tab", "tab scope is clearly labelled";
 is $scope->{code}{label}, "JavaScript", "code scope is clearly labelled";
 is $scope->{origin}{label}, "Site", "origin scope is clearly labelled";

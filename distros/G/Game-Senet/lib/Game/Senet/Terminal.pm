@@ -12,7 +12,9 @@ use Object::Proto::Sugar;
 use Game::Terminal::Kit::Frame;
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 
@@ -21,7 +23,7 @@ use Game::Senet::Bot;
 use Game::Senet::Variant;
 use Game::Senet::Notation ();
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 my (%STYLE, %GLYPH, %SIGN, %OTHER, %ROW_OF, %COL_OF);
 BEGIN {
@@ -92,6 +94,8 @@ has seed => (is => 'rw');
 
 has pace => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 has record => (is => 'rw');
 
 has keysource => (is => 'rw');
@@ -159,11 +163,12 @@ sub BUILD {
     else {
         $self->game($self->_fresh_game);
     }
-    $self->history(Game::Terminal::Kit::History->new(
-        save => sub { $_[0]->to_text },
-        load => sub { Game::Senet->from_text($_[0]) },
-    )) unless $self->history;
+    $self->history($self->_new_history) unless $self->history;
+    $self->history->name('senet') unless defined $self->history->name;
+    $self->history->version($VERSION);
     $self->history->start($self->game);
+    $self->save_file($self->record) if defined $self->record && !defined $self->save_file;
+    $self->history->file($self->save_file) if defined $self->save_file;
 
     $self->_screen->utf8->flush_on;
     return;
@@ -183,6 +188,15 @@ sub _variant {
     my $rules = $self->rules;
     return $rules if ref $rules;
     return Game::Senet::Variant->named($rules, pieces => $self->pieces);
+}
+
+sub _new_history {
+    return Game::Terminal::Kit::History->new(
+        name => 'senet',
+        version => $VERSION,
+        save => sub { $_[0]->to_text },
+        load => sub { Game::Senet->from_text($_[0]) },
+    );
 }
 
 sub _fresh_game {
@@ -268,20 +282,7 @@ sub _tell {
     my $told = $self->_told;
     while ($told < @$log) {
         my $entry = $log->[ $told++ ];
-        my $who = $self->_who($entry->{side});
-        my $text;
-        if (!defined $entry->{move}) {
-            $text = "$who threw " . (defined $entry->{sticks} ? $self->_plain_sticks($entry->{sticks}) . " (a $entry->{roll})" : "a $entry->{roll}")
-                . ' and could not move' . ($entry->{again} ? ': throws again.' : '.');
-        }
-        else {
-            my @does = $self->_briefly($entry);
-            $text = "$who played " . Game::Senet::Notation::format_display({ %$entry, from => (split /-/, $entry->{move})[0],
-                to => (split /-/, $entry->{move})[1] }, 0)
-                . (@does ? ', ' . join(', ', @does) : '')
-                . ($entry->{again} ? '; throws again.' : '.');
-        }
-        $self->_event($entry->{side}, $text);
+        $self->_event($entry->{side}, $self->_describe($entry));
         $self->_told($told);
         my $slow = !defined $entry->{move} || !$self->_person($entry->{side});
         if ($pause && $slow && $self->_raw) {
@@ -297,6 +298,20 @@ sub _tell {
     }
     $self->_told($told);
     return;
+}
+
+sub _describe {
+    my ($self, $entry) = @_;
+    my $who = $self->_who($entry->{side});
+    if (!defined $entry->{move}) {
+        return "$who threw " . (defined $entry->{sticks} ? $self->_plain_sticks($entry->{sticks}) . " (a $entry->{roll})" : "a $entry->{roll}")
+            . ' and could not move' . ($entry->{again} ? ': throws again.' : '.');
+    }
+    my @does = $self->_briefly($entry);
+    return "$who played " . Game::Senet::Notation::format_display({ %$entry, from => (split /-/, $entry->{move})[0],
+        to => (split /-/, $entry->{move})[1] }, 0)
+        . (@does ? ', ' . join(', ', @does) : '')
+        . ($entry->{again} ? '; throws again.' : '.');
 }
 
 sub _plain_sticks {
@@ -524,10 +539,10 @@ sub _legend {
     my ($self, $mode) = @_;
     my $k = sub { $self->_paint($_[0], 'key') };
     return '     ' . join('  ', $k->('enter') . ' leave', $k->('n') . ' new game', $k->('u') . ' take back',
-        ($self->history->can_redo ? $k->('r') . ' play again' : ())) if $mode eq 'ended';
+        ($self->history->can_redo ? $k->('r') . ' play again' : ()), $k->('S') . ' save') if $mode eq 'ended';
     return '     ' . $self->_paint('...', 'quiet') if $mode eq 'wait';
     return '     ' . join('  ', $k->('arrows') . ' choose', $k->('enter') . ' move',
-        $k->('u') . ' back', $k->('r') . ' again', $k->('?') . ' help', $k->('q') . ' leave');
+        $k->('u') . ' back', $k->('r') . ' again', $k->('S') . ' save', $k->('?') . ' help', $k->('q') . ' leave');
 }
 
 sub screen {
@@ -578,6 +593,7 @@ sub help_lines {
         '  u               take back your last turn and every reply to it',
         '  r               play a turn taken back again',
         '  n               a new game',
+        '  S               save the game, to carry on with --resume or watch with --replay',
         '  q               leave (asked twice)',
         '  enter, q        leave, once the game is over',
         '',
@@ -586,7 +602,7 @@ sub help_lines {
         'last move each side made.',
         '',
         'Typing instead: a number from the list, or a move such as 12-15 or 26-off;',
-        'and undo, redo, new, moves, record FILE, level N, help, quit.',
+        'and undo, redo, new, moves, save [FILE], level N, help, quit.',
     ];
 }
 
@@ -622,6 +638,7 @@ sub pick {
         return 'undo' if $key eq 'u';
         return 'redo' if $key eq 'r';
         return 'new'  if $key eq 'n';
+        return 'save' if $key eq 'S';
         if ($key eq '?') {
             $self->show('help');
             $self->_keyboard->read_key;
@@ -640,6 +657,7 @@ sub _ended_key {
         return 'new'  if $key eq 'n';
         return 'undo' if $key eq 'u';
         return 'redo' if $key eq 'r';
+        return 'save' if $key eq 'S';
         return 'quit' if $key eq 'q' || $key eq 'escape' || $key eq 'enter' || $key eq ' ';
     }
 }
@@ -703,10 +721,14 @@ sub command {
         } @{ $game->log });
         return 0;
     }
-    if ($word eq 'record') {
-        if (!defined $rest || !length $rest) { $self->_note('record wants the name of a file.') }
-        elsif ($self->save($rest))             { $self->_event(undef, "The game is written to $rest.") }
-        else                                   { $self->_note("I could not write '$rest'.") }
+    if ($word eq 'save' || $word eq 'record') {
+        my $file = defined $rest && length $rest ? $rest : undef;
+        if (!defined $file && $self->_raw) {
+            $file = Game::Terminal::Kit::Save::ask_file($self->_keyboard, $self->_screen,
+                default => $self->save_default, head => $self->screen('plain'));
+            return 0 unless defined $file;
+        }
+        $self->save($file);
         return 0;
     }
     if ($word eq 'level') {
@@ -792,11 +814,99 @@ sub person_turn {
     return $self;
 }
 
+sub settings {
+    my ($self) = @_;
+    my $variant = $self->game->variant;
+    return {
+        mode   => $self->mode,
+        side   => $self->side,
+        level  => $self->level,
+        first  => $self->first,
+        pieces => $variant->pieces,
+        ((grep { $_ eq $variant->exits } Game::Senet::Variant->names) ? (rules => $variant->exits) : ()),
+    };
+}
+
+sub save_default {
+    my ($self) = @_;
+    my $file = $self->history->file;
+    return defined $file ? $file : Game::Terminal::Kit::Save::default_file('senet');
+}
+
 sub save {
     my ($self, $file) = @_;
-    open my $fh, '>', $file or return 0;
-    print {$fh} $self->game->to_record;
-    return close $fh ? 1 : 0;
+    $file = $self->save_default unless defined $file && length $file;
+    my $history = $self->history;
+    $history->settings($self->settings);
+    $history->version($VERSION);
+    my $path = eval { $history->saved($self->game)->write_file($file) };
+    unless ($path) {
+        $self->_note('The game was not saved: ' . _plain($@) . '.');
+        return 0;
+    }
+    $history->file($path);
+    $self->_event(undef, "The game is saved to $path.");
+    return 1;
+}
+
+sub _plain {
+    my ($why) = @_;
+    $why = 'it failed without a reason' unless defined $why && length $why;
+    $why =~ s/ at \S+ line \d+\.?\s*\z//;
+    $why =~ s/\A(?:Game::Terminal::Kit::\w+|Game::Senet(?:::\w+)*): //;
+    $why =~ s/\.?\s*\z//;
+    return $why;
+}
+
+sub replay_lines {
+    my ($self, $game) = @_;
+    my $was = $self->game;
+    $self->game($game);
+    my @lines = eval {
+        my @log = @{ $game->log };
+        @log = @log[ -4 .. -1 ] if @log > 4;
+        (@{ $self->board_lines }, $self->_shield_lines, '', $self->_sticks_line, $self->_result_line,
+            (@log ? '' : ()), map { '     ' . $self->_paint($self->_describe($_), $_->{side}) } @log);
+    };
+    my $died = $@;
+    $self->game($was);
+    die $died unless @lines;
+    return @lines;
+}
+
+sub read_save {
+    my ($class, $file, %option) = @_;
+    my $save = eval { Game::Terminal::Kit::Save->read_file($file, game => 'senet') };
+    return $save if $save;
+    my $why = _plain($@);
+    return (undef, $why) unless $why =~ /is not a saved game\z/;
+
+    # Not a save: a record, as --record wrote before saves were kept.
+    open my $fh, '<', $file or return (undef, "I could not read '$file'");
+    my $text = do { local $/; <$fh> };
+    close $fh;
+    my ($game, $error) = Game::Senet->replay($text);
+    unless ($game) {
+        my $detail = $error->detail;
+        return (undef, "'$file' is not a game I can replay: " . $error->message
+            . (defined $detail->{line} ? " (line $detail->{line})" : defined $detail->{ply} ? ' (ply ' . ($detail->{ply} + 1) . ')' : ''));
+    }
+    my $current = $game->to_text;
+    my @steps;
+    if (($option{steps} || '') eq 'ply') {
+        my ($record) = Game::Senet::Notation::parse_record($text);
+        my @plies = @{ $record->{plies} || [] };
+        for my $n (0 .. $#plies) {
+            my ($before) = Game::Senet->replay({ %{$record}, plies => [ @plies[0 .. $n - 1] ], result => undef });
+            next unless $before;
+            my $step = $before->to_text;
+            push @steps, $step unless @steps && $steps[-1] eq $step;
+        }
+        pop @steps while @steps && $steps[-1] eq $current;
+    }
+    $save = Game::Terminal::Kit::Save->new(name => 'senet', past => \@steps, current => $current);
+    $save->file($file);
+    return $save;
 }
 
 sub _bot_move {
@@ -851,7 +961,6 @@ sub start {
     Game::Terminal::Kit::Run::guard(sub { $self->_turns }, $self->_keyboard, $self->_screen);
 
     $self->_say(@{ $self->screen('plain') }) if $self->mode eq 'watch' || $self->game->is_over;
-    $self->save($self->record) if defined $self->record;
     my $result = $self->game->result;
     return 1 if $self->mode eq 'bot' && $result && defined $result->winner && $result->winner ne $self->side;
     return 0;
@@ -874,8 +983,11 @@ senet - Senet, the race game of ancient Egypt, in a terminal
   --first WHO      light (the default) or dark: who throws first
   --seed HEX       hexadecimal; the same seed throws the same sticks
   --pace SECONDS   how long a lost turn and the program's move stay up
-  --record FILE    write the game to FILE when you leave
-  --replay FILE    carry on from a game written by --record
+  --save FILE      where S, or save, writes the game: FILE, else the file it
+                   was resumed from, else senet.save
+  --resume FILE    carry on a saved game, with its undo and redo
+  --replay FILE    watch a saved game a step at a time; enter plays on from there
+  --record FILE    the old name for --save
   --ascii          plain letters and lines, for a terminal with no Unicode
   --unicode        line and shape characters, where they are not the default
   --no-colour      no colour; nothing is lost without it
@@ -886,6 +998,9 @@ senet - Senet, the race game of ancient Egypt, in a terminal
 In a terminal, the pieces that can move are walked with the arrow keys and the
 board shows what each move would leave; press ? for the keys. Anywhere else,
 type a number from the list, a move such as 12-15 or 26-off, or help.
+
+A record written by --record before 0.03 can be given to --resume and
+--replay as it is.
 USAGE
 }
 
@@ -915,7 +1030,8 @@ sub run {
     my $parsed = Getopt::Long::GetOptionsFromArray(
         \@argv, \%given,
         'mode=s', 'rules=s', 'pieces=i', 'level=i', 'side=s', 'first=s', 'seed=s', 'pace=s',
-        'record=s', 'replay=s', 'ascii', 'unicode!', 'colour|color!', 'pick!', 'version', 'help',
+        Game::Terminal::Kit::Save::flags(), 'record=s',
+        'ascii', 'unicode!', 'colour|color!', 'pick!', 'version', 'help',
     );
     Getopt::Long::Configure($saved);
 
@@ -932,13 +1048,22 @@ sub run {
         print "senet $Game::Senet::VERSION\n";
         return 0;
     }
+    if (defined $given{record}) {
+        print STDERR "senet: --record is now --save, and the game is written when you save it: S, or save.\n";
+        $given{save} = $given{record} unless defined $given{save};
+    }
+    if (my $why = Game::Terminal::Kit::Save::check_flags(\%given)) {
+        print STDERR "senet: $why.\n";
+        return 2;
+    }
 
     my %with;
-    $with{$_} = $given{$_} for grep { defined $given{$_} } qw(mode rules pieces level side first pace record);
-    $with{colour}  = $given{colour}  if defined $given{colour};
-    $with{picking} = $given{pick}    if defined $given{pick};
-    $with{unicode} = $given{unicode} if defined $given{unicode};
-    $with{unicode} = 0               if $given{ascii};
+    $with{$_} = $given{$_} for grep { defined $given{$_} } qw(mode rules pieces level side first pace);
+    $with{save_file} = $given{save}    if defined $given{save};
+    $with{colour}    = $given{colour}  if defined $given{colour};
+    $with{picking}   = $given{pick}    if defined $given{pick};
+    $with{unicode}   = $given{unicode} if defined $given{unicode};
+    $with{unicode}   = 0               if $given{ascii};
 
     if (defined $given{seed}) {
         if ($given{seed} !~ /\A(?:[0-9a-fA-F]{2})+\z/) {
@@ -948,34 +1073,68 @@ sub run {
         $with{seed} = pack 'H*', $given{seed};
     }
 
-    if (defined $given{replay}) {
-        open my $fh, '<', $given{replay} or do {
-            print STDERR "senet: I could not read '$given{replay}'.\n";
-            return 2;
-        };
-        my $text = do { local $/; <$fh> };
-        close $fh;
-        my ($game, $error) = Game::Senet->replay($text);
-        if (!$game) {
-            my $detail = $error->detail;
-            print STDERR "senet: '$given{replay}' is not a game I can replay: ", $error->message,
-                (defined $detail->{line} ? " (line $detail->{line})" : defined $detail->{ply} ? ' (ply ' . ($detail->{ply} + 1) . ')' : ''), ".\n";
-            return 2;
-        }
-        $with{game} = $game;
-        $with{rules} = $game->variant;
-        $with{seed} = $game->seed if defined $game->seed;
-    }
+    my $from = defined $given{resume} ? $given{resume} : $given{replay};
+    return $class->_play(undef, %with) unless defined $from;
 
-    my $terminal = eval { $class->new(%with) };
-    if (!$terminal) {
-        (my $why = $@) =~ s/ at \S+ line \d+\.?\s*\z//;
-        $why =~ s/\AGame::Senet(?:::\w+)*: //;
+    my ($save, $why) = $class->read_save($from, steps => defined $given{replay} ? 'ply' : 'one');
+    unless ($save) {
         print STDERR "senet: $why.\n";
         return 2;
     }
+    # What the game was played with, unless the command line says otherwise.
+    my $settings = $save->settings;
+    for my $key (qw(mode side level first)) {
+        $with{$key} = $settings->{$key} if !exists $with{$key} && defined $settings->{$key};
+    }
+    return defined $given{replay} ? $class->_replay($save, %with) : $class->_play($save, %with);
+}
 
+sub _play {
+    my ($class, $save, %with) = @_;
+    if ($save) {
+        my $history = $class->_new_history;
+        my $game = eval { $history->resume($save) };
+        unless ($game) {
+            print STDERR "senet: '" . $save->file . "' cannot be carried on: " . _plain($@) . ".\n";
+            return 2;
+        }
+        $with{game}    = $game;
+        $with{history} = $history;
+        $with{rules}   = $game->variant;
+        $with{seed}    = $game->seed if defined $game->seed;
+    }
+    my $terminal = eval { $class->new(%with) };
+    if (!$terminal) {
+        print STDERR "senet: " . _plain($@) . ".\n";
+        return 2;
+    }
     return $terminal->start;
+}
+
+sub _replay {
+    my ($class, $save, %with) = @_;
+    my $first = eval { Game::Senet->from_text(($save->steps)[0]) };
+    my $terminal = $first && eval {
+        $class->new(%with, game => $first, rules => $first->variant,
+            (defined $first->seed ? (seed => $first->seed) : ()));
+    };
+    unless ($terminal) {
+        print STDERR "senet: '" . $save->file . "' cannot be watched: " . _plain($@) . ".\n";
+        return 2;
+    }
+    my $replay = Game::Terminal::Kit::Replay->new(
+        save   => $save,
+        load   => sub { Game::Senet->from_text($_[0]) },
+        draw   => sub { $terminal->replay_lines($_[0]) },
+        head   => [ $terminal->screen('plain')->[0],
+                    '  ' . $terminal->_paint('A replay of ' . $save->file
+                        . (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), 'quiet'), '' ],
+        screen => $terminal->_screen,
+        ($terminal->pace > 0 ? (pace => $terminal->pace) : ()),
+    );
+    my ($event, $step) = $replay->play($terminal->_keyboard, $terminal->_screen);
+    return 0 unless $event eq 'chosen';
+    return $class->_play($save->from_step($step), %with);
 }
 
 1;
@@ -988,7 +1147,7 @@ Game::Senet::Terminal - Senet, played in a terminal
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 
@@ -1024,11 +1183,32 @@ move each side made. A line under the board says the same in words. Enter
 makes the move. A move that is the only one the throw allows still waits for
 enter.
 
-Once the game is over, enter, space or q leaves, n starts a new game and u
-takes the last turn back. A line left empty does the same as enter.
+Once the game is over, enter, space or q leaves, n starts a new game, u
+takes the last turn back and S saves. A line left empty does the same as
+enter.
 
 Anywhere else, and with C<picking> off, the moves are listed with numbers and
 a line is read: a number, or a move such as C<12-15> or C<26-off>.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: every ply with its
+sticks, every turn that could be taken back or played again, and the mode,
+side, level, first, pieces and rules it was played with. The keys ask where,
+with the file already typed: the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<senet.save>. C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<senet --resume FILE> carries a saved game on, as it was left: a turn
+played before it was saved can still be taken back. Its settings are the
+ones it was saved with, unless the command line gives others.
+C<senet --replay FILE> shows it a turn at a time, from the first: the arrow
+keys step, space plays the turns on their own, and enter carries the game on
+from the turn shown, with the turns after it there to play again. Off a
+terminal every turn is written out in turn.
+
+The file is L<Game::Terminal::Kit::Save>'s. A record written by C<--record>
+before version 0.03 is read by both, as the game it records.
 
 =head2 What is never left out
 
@@ -1050,7 +1230,11 @@ brackets. With colour off nothing is lost.
 
 Reads the options, plays, and returns 0 when the game was won, drawn or left,
 1 when the person playing the program lost, and 2 for an option it does not
-know or a value it cannot use. It never calls C<exit>.
+know or a value it cannot use, or a file for C<--resume> or C<--replay> that
+could not be read, is not a game of senet, or could not be carried on. A
+replay watched to its end returns 0; one carried on from a turn returns what
+the game does. C<--record> is taken as C<--save>, with a line on C<STDERR>
+saying so. It never calls C<exit>.
 
 =head2 options
 
@@ -1062,7 +1246,9 @@ reads.
     my $terminal = Game::Senet::Terminal->new(%options);
 
 C<mode>, C<rules>, C<pieces>, C<level>, C<side>, C<first>, C<seed>, C<pace>,
-C<record>, and C<game> to carry one on; C<in>, C<out>, C<keysource> and
+C<save_file>, and C<game> and C<history> to carry one on; C<record> is the old
+name for C<save_file>, and no longer writes the game when the sitting ends;
+C<in>, C<out>, C<keysource> and
 C<sleeper> for driving it from a test; C<interactive>, C<colour>, C<unicode>
 and C<picking> to override what is found out. Every option is also a method
 that reads it.
@@ -1100,6 +1286,8 @@ Plays until the game is left, and returns as C<run> does.
 =head2 seed
 
 =head2 pace
+
+=head2 save_file
 
 =head2 record
 
@@ -1149,13 +1337,15 @@ Where a house is drawn.
 =head2 pick
 
 Reads keys until a move is chosen or something else asked, and returns it as
-the text C<command> takes.
+the text C<command> takes: C<S> is C<save>.
 
 =head2 command
 
     my $leave = $terminal->command($text);
 
 Does what a typed line asks, a move or a word, and returns true to leave.
+C<save> and C<save FILE> save the game, asking where on the keys when no
+file is given; C<record> is the old name for C<save>.
 
 =head2 readout
 
@@ -1189,9 +1379,40 @@ Everything said under the board so far, oldest first.
 
 =head2 save
 
-    $terminal->save($file);
+    $terminal->save($file) or warn "could not write $file";
+    $terminal->save;
 
-Writes the game's record to a file.
+Writes the game, with its history and settings, to a file as a
+L<Game::Terminal::Kit::Save>: the one given, or L</save_default>. True when
+it was written, and a line says where; otherwise a note says why. Before 0.03
+this wrote the game's record alone.
+
+=head2 save_default
+
+The file a save with no file goes to: the one the game was last saved to or
+carried on from, or L</save_file>, or F<senet.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash: C<mode>, C<side>,
+C<level>, C<first>, C<pieces>, and C<rules> when the rules have a name.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Senet::Terminal->read_save($file);
+    my ($save, $why) = Game::Senet::Terminal->read_save($file, steps => 'ply');
+
+A L<Game::Terminal::Kit::Save> of senet from a file, or undef and a sentence
+saying why not. A record from before 0.03 is read as a save of the game it
+records: one step, or with C<steps> of C<ply> a step for each ply, to watch.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board for a game other than the terminal's own, with its sticks, its
+result and its last four plies: what C<--replay> draws. The terminal's game
+is left as it was.
 
 =head1 AUTHOR
 

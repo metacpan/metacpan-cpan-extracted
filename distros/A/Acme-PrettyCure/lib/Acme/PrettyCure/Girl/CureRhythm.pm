@@ -1,22 +1,5 @@
-package Acme::PrettyCure::Girl::CureRhythm;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::Suite/;
-
-use List::MoreUtils qw/any/;
-
-sub human_name   {'南野奏'}
-sub precure_name {'キュアリズム'}
-sub age          {14}
-sub challenge { '爪弾くはたおやかな調べ! キュアリズム!' }
-sub color { 225 }
-sub image_url { 'http://www.toei-anim.co.jp/tv/suite_precure/character/00_02/01.jpg' }
-
-before 'transform' => sub {
-    my ($self, @buddies) = @_;
-
-    die "響がいないと変身できないニャ!" unless any { ref($_) =~ /CureMelody/ } @buddies;
-};
-
-1;
+class Acme::PrettyCure::Girl::CureRhythm :isa(Acme::PrettyCure::Girl);

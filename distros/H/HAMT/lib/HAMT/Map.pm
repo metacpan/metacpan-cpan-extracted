@@ -6,7 +6,7 @@ use warnings;
 
 use HAMT ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 1;
 
@@ -18,7 +18,7 @@ HAMT::Map - a persistent map from strings to values
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -309,6 +309,23 @@ maps share, which one has that the other lacks.
 A L<HAMT::Map::Transient> that starts out holding what this map holds. It is
 for a batch of updates: it is changed in place, call after call, and closed
 into an ordinary map at the end. The map it was opened from never changes.
+
+=head1 SERIALISING
+
+=head2 FREEZE
+
+    my $pairs = $m->FREEZE($serialiser);
+
+The map as a serialiser carries it: one reference to a hash of its pairs, as
+L</to_hash> gives. A serialiser that supports the protocol calls this itself;
+see L<HAMT/Serialising>.
+
+=head2 THAW
+
+    my $m = HAMT::Map->THAW($serialiser, $pairs);
+
+A map of the class it is called on, holding the pairs of the hash. Anything
+but a hash reference is an error.
 
 =head1 FUNCTIONS
 

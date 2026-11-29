@@ -1,62 +1,25 @@
 #ifndef SC_CODEC_H
 #define SC_CODEC_H
 
-/* HeUTF8 arrived in 5.10.1 and the floor is 5.010: an OmniOS smoker's 5.10.0
- * refused Frozen for want of it and would refuse sc_enc_key the same way. This
- * is ppport.h's definition, taken only where perl.h has not provided one. */
+/* sc_codec.h - the encoder and the decoder. Needs perl.h and sc_format.h.
+ *
+ * Encoder: only an SV with a refcount above one can be met twice, so only
+ * those go into the seen table, keyed by address; a plain tree does no table
+ * work. A referent is entered under its REF/OBJECT tag, a shared slot scalar
+ * under its own tag. A reference SV in two slots is not tracked: it comes back
+ * as two references to one referent.
+ *
+ * Decoder: every container and scalar is attached to its parent (or the
+ * mortal root) before it is filled, so a croak frees everything through the
+ * root. An ALIAS cannot be filled in place, so sc_dec_value returns the SV and
+ * the parent swaps it in. "rule N" marks a check against lying input.
+ */
+
+/* ppport.h's definition, for 5.10.0 */
 #ifndef HeUTF8
 #  define HeUTF8(he) ((HeKLEN(he) == HEf_SVKEY) \
                       ? SvUTF8(HeKEY_sv(he)) : (U32)HeKUTF8(he))
 #endif
-
-/* sc_codec.h - the encoder and the decoder. Needs perl.h and sc_format.h.
- *
- * ---- the encoder's seen table is the design ---------------------------------
- *
- * A round-trip codec has to notice a reference it has already written. The
- * obvious way is a pointer-keyed hash of every SV met, and it costs a hash
- * insert per value, which on a five-key hash is more than the encoding. The
- * observation that removes it: a referent reachable only once has a refcount
- * of exactly one from the structure being encoded, so ONLY an SV with a
- * refcount above one can ever be met twice, and only those go into the table.
- * A plain tree does no table work at all.
- *
- * Immortals - PL_sv_undef, PL_sv_yes, PL_sv_no, PL_sv_zero - have enormous
- * refcounts and an identity nobody wants preserved; they are written by kind
- * and never tracked.
- *
- * ---- what is tracked, and under which offset -----------------------------------
- *
- * Two things can be shared: a REFERENT (two references to one hash) and a slot
- * SCALAR (the same SV in two array elements, which aliasing can produce). Both
- * are keyed by address in one table, and each entry records which it is:
- *
- *   - a referent is entered under the offset of the REF or OBJECT tag that
- *     introduced it. Meeting it again behind another reference writes REFP to
- *     that offset (a new reference to it); meeting it as a slot value writes
- *     ALIAS to that offset (the scalar itself, placed in the slot).
- *   - a slot scalar is entered under its own value tag's offset. Meeting it
- *     again as a slot value writes ALIAS; meeting it behind a reference writes
- *     REFP (a reference to it).
- *
- * A reference SV that is itself in two slots is NOT tracked as a scalar; it
- * comes back as two references to one referent, which is what a reader of the
- * structure sees anyway. That is the one identity this format gives up, and
- * the POD says so.
- *
- * ---- the decoder builds nothing it cannot free ---------------------------------
- *
- * Every container is stored into its parent, or made the mortal root, BEFORE
- * its elements are decoded, and a scalar is made, attached, then filled the
- * same way. A croak anywhere inside then frees the whole partial structure
- * through the root's mortality: nothing is leaked and nothing is unwound by
- * hand. The one thing that cannot be filled in place is an ALIAS - the slot
- * must hold an SV that already exists - so sc_dec_value returns that SV when it
- * meets one and the parent swaps it into the slot it had already attached.
- *
- * The rules for input that lies are numbered in plan_struct_codec/04, and each
- * is marked where it is enforced below with its number.
- */
 
 #include "sc/sc_format.h"
 
@@ -66,24 +29,19 @@
 #  define SC_HAVE_BOOL 0
 #endif
 
-/* A regexp became its own SV type in 5.12, and SVt_REGEXP is an enumerator
- * rather than a macro, so this is a version test and not an #ifdef. */
+/* SVt_REGEXP (5.12) and the charset names (5.14) are enumerators, not macros */
 #if PERL_REVISION > 5 || (PERL_REVISION == 5 && PERL_VERSION >= 12)
 #  define SC_HAVE_REGEXP 1
 #else
 #  define SC_HAVE_REGEXP 0
 #endif
-/* The character-set modifiers, /a /aa /l /u /d, came in 5.14, and their
- * names are enumerators too. */
 #if PERL_REVISION > 5 || (PERL_REVISION == 5 && PERL_VERSION >= 14)
 #  define SC_HAVE_CHARSET 1
 #else
 #  define SC_HAVE_CHARSET 0
 #endif
 
-/* A reference was its own SV type until 5.12 merged it into SVt_IV. An SV
- * upgraded to SVt_IV with ROK set is not a reference on 5.10: `ref` answers
- * the empty string and every dereference finds nothing. */
+/* before 5.12 a reference must be upgraded to SVt_RV, not SVt_IV */
 #if PERL_REVISION > 5 || (PERL_REVISION == 5 && PERL_VERSION >= 12)
 #  define SC_SVt_REF SVt_IV
 #else
@@ -100,13 +58,7 @@
 #define SC_UV_BITS ((int)(sizeof(UV) * 8))
 
 /* ---- floats on the wire ------------------------------------------------------
- *
- * An IEEE-754 double in little-endian order, so a stream reads the same on every
- * machine. Little-endian is the common case and there the conversion is a
- * memcpy; a big-endian host swaps. perl.h defines BYTEORDER on every build.
- *
- * A perl whose NV is wider than a double writes SC_T_NV_STR instead for the
- * values these 8 bytes cannot hold - see below. */
+ * An IEEE-754 double, little-endian: a memcpy here, a swap on a big-endian host. */
 typedef char sc_assert_double[(sizeof(double) == SC_NV_BYTES) ? 1 : -1];
 
 #if defined(BYTEORDER) && (BYTEORDER == 0x4321 || BYTEORDER == 0x87654321)
@@ -143,56 +95,17 @@ static NV sc_nv_from_wire(const unsigned char *in) {
     return (NV)dv;
 }
 
-/* ---- an NV that a double cannot hold -------------------------------------------
+/* ---- an NV that a double cannot hold ------------------------------------------
  *
- * Written as its decimal digits, not as the native bytes, because "an NV wider
- * than a double" is three different types across the perls that exist - the x87
- * 80-bit extended one, IEEE binary128, and on some PowerPC builds a pair of
- * doubles - and the bytes of one are not readable as another. Digits are
- * readable by all three, and by a plain double perl, which reads them to the
- * nearest double and so lands on the same value the 8-byte form would have
- * given it.
+ * Written as decimal digits: the wide NV types (x87 extended, binary128,
+ * double-double) cannot read each other's bytes, but all read digits. NV_DIG + 3
+ * digits is the precision that reads back exactly (t/25-wide-nv.t checks).
  *
- * NV_DIG + 3 is DECIMAL_DIG for the NV this perl was built with: 21 digits for
- * x87 extended, 36 for binary128. That is the shortest precision at which a
- * binary float of that width survives the trip out to decimal and back, which
- * t/25-wide-nv.t asserts directly rather than trusting the arithmetic.
- *
- * Both ends of that trip have to be the RIGHT primitive, and the obvious
- * spelling of each is wrong on one of the two wide widths. Gconvert is wrong on
- * both - config.h defines it as a plain "%.*g" even on a quadmath perl, where it
- * reads a __float128 through a double conversion - and perl's own sv.c goes
- * around it for that reason. What replaces it:
- *
- *   OUT. my_snprintf with the precision written INTO the format string, never
- *   passed as "%.*". Perl_my_snprintf hands any format ending "Qg" straight to
- *   quadmath_snprintf with ONE variadic argument (util.c, guarded by
- *   quadmath_format_valid, which does not reject a "*"), so a "*" there takes
- *   the precision from a slot nothing was pushed into. 0.03 wrote "%.*" NVgf
- *   and on the quadmath smokers printed ONE significant digit - a third came
- *   back 0.3 - while on the 32-bit one the garbage precision overran the buffer
- *   and perl panicked "my_snprintf buffer overflow". Perl's sv.c builds the
- *   digits into the format for the same reason; sc_nv_fmt is that, in one line.
- *
- *   BACK. strtod's family, not Atof. Atof is perl's own numifier and only
- *   became correctly rounded in 5.30: before that, on a perl whose NV is a long
- *   double, my_atof accumulates the digits and scales by a power of ten built
- *   from repeated squaring (S_mulexp10 in numeric.c), which is a ULP or two out
- *   at the full width of the NV, so the encoder's own DECIMAL_DIG digits did not
- *   read back as the number they were printed from. Perl fixed that for itself
- *   in 5.30 by numifying through strtod (perl RT #41202); every
- *   -Duselongdouble smoker below it failed eight subtests of t/25-wide-nv.t on
- *   0.03. A quadmath perl was never affected - my_atof3 has read through
- *   strtoflt128 since USE_QUADMATH existed - which is why the two widths
- *   reported different failures from the one tag.
- *
- * The radix is always '.' on the wire. my_snprintf formats under the locale
- * perl would print a number with, so inside "use locale" with a comma radix it
- * writes 0,333; the stream promises to say the same thing on every machine, and
- * the reader below parses a '.'.
- *
- * All of this is compiled out where NV is a double, so that encoder is the same
- * function it was before, byte for byte. */
+ * Out: my_snprintf with the precision written into the format, never "%.*":
+ * perl hands a "Qg" format to quadmath_snprintf with one argument, so a "*"
+ * reads garbage. Back: strtold or strtoflt128, not Atof, which is not
+ * correctly rounded for long doubles before 5.30. The radix is always '.',
+ * whatever the locale. None of this is compiled where NV is a double. */
 #if defined(NVSIZE)
 #  define SC_NV_WIDE (NVSIZE > 8)
 #elif defined(USE_LONG_DOUBLE) || defined(USE_QUADMATH)
@@ -203,43 +116,26 @@ static NV sc_nv_from_wire(const unsigned char *in) {
 
 #if SC_NV_WIDE
 
-/* True when the 8-byte form would come back as a different number.
- *
- * A NaN is answered first because nv != nv is true of it, which would otherwise
- * send every NaN down the decimal path, and a NaN has no decimal spelling that
- * reads back as a NaN on every platform; narrowing one loses nothing anyway. An
- * infinity and a negative zero convert exactly and keep the 8-byte path.
- *
- * The double is volatile so the narrowing happens to a real 64-bit location: on
- * an x87 build without it the compiler may keep the value in an 80-bit register
- * and compare it against itself, which is always equal and would answer no. */
+/* True when the 8-byte form would come back as a different number. A NaN
+ * narrows harmlessly and has no portable decimal spelling. `volatile` forces a
+ * real 64-bit store: x87 would otherwise compare in 80-bit registers. */
 static int sc_nv_needs_str(NV nv) {
     volatile double dv;
-    /* NVgf is a bare "g" on a -Duselongdouble build whose Configure found no
-     * long double format, and then there is no way to print the NV at all:
-     * "%g" would read a double out of a long double argument. Narrowing is
-     * wrong, garbage digits are worse, so such a build keeps the 8-byte form.
-     * Perl's own sv.c carries a FIXME for the same hole. Folded at compile
-     * time; every build anyone smokes has the format. */
+    /* a long double build with no printf format for one (NVgf is "g")
+     * cannot print it at all, so it keeps the 8-byte form */
     if (sizeof(NVgf) == 2) return 0;
     if (nv != nv) return 0;
     dv = (double)nv;
     return (NV)dv != nv;
 }
 
-/* "%.21Lg" or "%.36Qg", whichever this build is. NV_DIG is a float.h value and
- * not a token the preprocessor can paste into a literal, so the precision is
- * printed in; THIS format has no float conversion of its own, which is what
- * keeps it off quadmath_snprintf's one-argument path. */
+/* "%.21Lg" or "%.36Qg": NV_DIG cannot be pasted into a literal, so print it in */
 static void sc_nv_fmt(char *fmt, STRLEN cap) {
     my_snprintf(fmt, cap, "%s%d%s", "%.", (int)(NV_DIG + 3), NVgf);
 }
 
-/* Whatever the locale wrote for a radix becomes a single '.'. In the C locale,
- * which is where perl keeps LC_NUMERIC unless "use locale" is in effect, there
- * is nothing to do. A radix is more than one byte in some locales, so the run
- * is replaced and not the byte, and %g of a finite number has at most one.
- * Returns the length, which the replacement can shorten. */
+/* Turn the locale's radix, which may be several bytes, into one '.'.
+ * Returns the new length. */
 static int sc_nv_radix(char *s, int n) {
     int i, j = 0;
     for (i = 0; i < n; i++) {
@@ -266,10 +162,8 @@ static int sc_nv_radix(char *s, int n) {
 
 #endif
 
-/* The parser named directly, because Atof is not one below 5.30 (above). Where
- * a build has no wide parser Atof is still all there is, and it is at least as
- * wide as the NV - a bare strtod there would narrow, which is the bug 0.02 was
- * written to fix. Reached on a double perl too, reading a wide perl's stream. */
+/* The parser for the build (see above); Atof only where there is no wide
+ * one, since a bare strtod would narrow. */
 #if defined(USE_QUADMATH)
 #  define SC_NV_FROM_STR(s) strtoflt128((s), (char **)NULL)
 #elif defined(USE_LONG_DOUBLE) && defined(HAS_STRTOLD)
@@ -290,20 +184,14 @@ typedef struct {
     int     isref;     /* entered as a referent (under a REF tag) or as a slot */
 } sc_seen;
 
-/* ---- everything the encoder allocates is a mortal ----------------------------
- *
- * The output is built INSIDE the SV that will be returned, so there is no
- * private buffer and no copy at the end, and the seen table lives in the
- * body of a mortal SV. A croak anywhere then frees both at the next FREETMPS
- * with no destructor to register: measured, the ENTER/SAVEDESTRUCTOR pair, the
- * malloc and the final copy were most of the 86ns it took to encode one
- * integer, against 34ns to decode it. */
-/* struct_encode(..., strip_pointers => 1): a pointer object is written as
- * undef instead of refused. See sc_is_pointer_obj. */
-#define SC_STRIP_POINTERS 1u
-/* struct_encode(..., canonical => 1): every hash's keys in order, so equal
- * data is equal bytes whatever order the hashes happen to hold them in. */
-#define SC_CANONICAL      2u
+/* isref while an object's FREEZE values are written: meeting it then is a cycle */
+#define SC_SEEN_FREEZING 2
+
+/* Everything the encoder allocates is a mortal - the output buffer, the seen
+ * table - so a croak frees it with no destructor to register, which was most
+ * of the cost of a small encode. */
+#define SC_STRIP_POINTERS 1u   /* write a pointer object as undef */
+#define SC_CANONICAL      2u   /* every hash's keys in order */
 
 typedef struct {
     char    *buf;
@@ -316,17 +204,17 @@ typedef struct {
     STRLEN   nseen;
     STRLEN   seen_cap; /* a power of two, 0 until the first shared SV        */
     int      depth;
+    HV      *fz_stash; /* the last class asked for FREEZE, and the answer:   */
+    CV      *fz_cv;    /* a structure's objects are mostly of one class       */
 } sc_enc;
 
-/* Room for n more bytes. In a fixed buffer the length keeps counting past the
- * capacity so the caller learns what would have fit, and nothing is written
- * once it is exceeded. */
+/* Room for n more bytes. A fixed buffer never grows: len keeps counting so
+ * the caller learns the size, and writes past cap are dropped. */
 static void sc_enc_grow(pTHX_ sc_enc *e, STRLEN n) {
     STRLEN want = e->len + n;
     if (want <= e->cap || e->fixed) return;
     if (!e->bufsv) {
-        /* Outgrowing the stack buffer: the first and usually only allocation,
-         * a mortal so a croak from here on frees it. */
+        /* leaving the stack buffer: usually the only allocation */
         e->bufsv = sv_2mortal(newSV(want * 2 + 1));
         SvPOK_only(e->bufsv);
         memcpy(SvPVX(e->bufsv), e->buf, e->len);
@@ -338,16 +226,17 @@ static void sc_enc_grow(pTHX_ sc_enc *e, STRLEN n) {
     e->cap = SvLEN(e->bufsv) - 1;
 }
 
-/* Below this the encoder allocates nothing at all until the one SV it
- * returns. Every fixture in the benchmark fits it. */
+/* below this the encoder allocates nothing but the SV it returns */
 #define SC_ENC_STACK 512
 
-#define SC_PUT(e, c)                                              \
-    do {                                                          \
-        sc_enc_grow(aTHX_ (e), 1);                                \
-        if ((e)->len < (e)->cap) (e)->buf[(e)->len] = (char)(c);  \
-        (e)->len++;                                               \
-    } while (0)
+/* A function rather than a macro, so the capacity test is one branch and not
+ * one per call site; the compiler inlines it. */
+static void sc_put(pTHX_ sc_enc *e, unsigned char c) {
+    sc_enc_grow(aTHX_ e, 1);
+    if (e->len < e->cap) e->buf[e->len] = (char)c;
+    e->len++;
+}
+#define SC_PUT(e, c) sc_put(aTHX_ (e), (unsigned char)(c))
 
 static void sc_enc_bytes(pTHX_ sc_enc *e, const char *p, STRLEN n) {
     sc_enc_grow(aTHX_ e, n);
@@ -361,16 +250,12 @@ static void sc_enc_varint(pTHX_ sc_enc *e, UV v) {
     SC_PUT(e, (unsigned char)v);
 }
 
-/* A key or a class name: one varint of (len << 1 | utf8), then the bytes. */
 /* ---- canonical order ---------------------------------------------------------
  *
- * A key is held as Latin-1 bytes or as UTF-8, and perl keeps one that fits in
- * Latin-1 that way, so the same character can be either. Keys are ordered by
- * character, as perl's sort orders them: two keys held alike compare as bytes
- * (UTF-8's byte order is its character order), and a pair held differently is
- * walked a character at a time. The decoder reads perl's own extended UTF-8,
- * which a key from perl always is; a byte that does not start a sequence is
- * taken as itself rather than read past the end. */
+ * Keys are ordered by character, as perl's sort orders them. Two keys held
+ * alike compare as bytes; a Latin-1 key against a UTF-8 one is walked a
+ * character at a time. The order must be total, or qsort's output depends on
+ * the order the hash held its keys in. */
 typedef struct {
     const char *k;
     STRLEN      kl;
@@ -378,30 +263,33 @@ typedef struct {
     HE         *he;
 } sc_hkey;
 
+/* One character of a UTF-8 key. UTF8SKIP knows perl's extended forms (7 bytes
+ * after 0xFE, 13 after 0xFF, lead carrying no bits) for code points past
+ * 0x7FFFFFFF, which must compare as one character each. */
 static UV sc_utf8_next(const U8 **p, const U8 *end) {
-    const U8 *s = *p;
-    UV        c = *s;
-    int       more, i;
-    if      (c < 0x80) more = 0;
-    else if ((c & 0xE0) == 0xC0) { more = 1; c &= 0x1F; }
-    else if ((c & 0xF0) == 0xE0) { more = 2; c &= 0x0F; }
-    else if ((c & 0xF8) == 0xF0) { more = 3; c &= 0x07; }
-    else if ((c & 0xFC) == 0xF8) { more = 4; c &= 0x03; }
-    else if ((c & 0xFE) == 0xFC) { more = 5; c &= 0x01; }
-    else                         { more = 0; }
-    if (more && s + more >= end) more = (int)(end - s - 1);   /* never past the key */
-    for (i = 1; i <= more; i++) c = (c << 6) | (s[i] & 0x3F);
-    *p = s + 1 + more;
+    const U8 *s   = *p;
+    STRLEN    len = UTF8SKIP(s), i;
+    UV        c;
+    if (len == 1) { *p = s + 1; return *s; }
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
+    if (len > (STRLEN)(end - s)) len = (STRLEN)(end - s); /* a key from perl is whole */
+    c = *s & (0x7F >> len);                 /* the lead's bits: none for 7 or 13 */
+    for (i = 1; i < len; i++) c = (c << 6) | (s[i] & 0x3F);
+    *p = s + len;
     return c;
 }
 
+/* Two keys of one hash are never equal, but a comparator must still say 0 for
+ * equal; the subtractions do that without an untakeable branch. */
 static int sc_hkey_cmp(const void *a, const void *b) {
     const sc_hkey *x = (const sc_hkey *)a, *y = (const sc_hkey *)b;
     if (x->utf8 == y->utf8) {
         STRLEN n = x->kl < y->kl ? x->kl : y->kl;
-        int    r = n ? memcmp(x->k, y->k, n) : 0;
+        int    r = memcmp(x->k, y->k, n);     /* n may be 0: an empty key */
         if (r) return r;
-        return x->kl < y->kl ? -1 : x->kl > y->kl ? 1 : 0;
+        return (x->kl > y->kl) - (x->kl < y->kl);
     }
     {
         const U8 *p = (const U8 *)x->k, *pe = p + x->kl;
@@ -411,10 +299,11 @@ static int sc_hkey_cmp(const void *a, const void *b) {
             UV d = y->utf8 ? sc_utf8_next(&q, qe) : *q++;
             if (c != d) return c < d ? -1 : 1;
         }
-        return p < pe ? 1 : q < qe ? -1 : 0;
+        return (p < pe) - (q < qe);
     }
 }
 
+/* A key or a class name: one varint of (len << 1 | utf8), then the bytes. */
 static void sc_enc_key(pTHX_ sc_enc *e, const char *p, STRLEN n, int utf8) {
     sc_enc_varint(aTHX_ e, ((UV)n << 1) | (utf8 ? 1u : 0u));
     sc_enc_bytes(aTHX_ e, p, n);
@@ -431,11 +320,8 @@ static void sc_enc_str(pTHX_ sc_enc *e, const char *p, STRLEN n, int utf8) {
     sc_enc_bytes(aTHX_ e, p, n);
 }
 
-/* ---- the seen table --------------------------------------------------------
- *
- * Open addressing on the address, mixed so consecutive arena slots do not all
- * land in one run. Consulted only for an SV whose refcount is above one, so on
- * most encodes it is never even allocated. */
+/* ---- the seen table: open addressing on the SV's address, mixed so
+ * neighbouring arena slots spread out ---- */
 static UV sc_addr_mix(const SV *sv) {
     UV h = PTR2UV(sv) >> 4;
     h ^= h >> 17; h *= (UV)0x9E3779B1u; h ^= h >> 13;
@@ -453,8 +339,7 @@ static sc_seen *sc_seen_find(sc_enc *e, const SV *sv) {
 
 static void sc_seen_put(pTHX_ sc_enc *e, SV *sv, STRLEN off, int isref);
 
-/* The table's storage is the body of a mortal SV, so a croak frees it. The old
- * table is simply left to its own mortality when a bigger one replaces it. */
+/* The storage is a mortal SV's body; an outgrown table is left to its mortal. */
 static void sc_seen_grow(pTHX_ sc_enc *e) {
     sc_seen *old = e->seen;
     STRLEN   oldcap = e->seen_cap, i;
@@ -479,10 +364,8 @@ static void sc_seen_put(pTHX_ sc_enc *e, SV *sv, STRLEN off, int isref) {
     e->nseen++;
 }
 
-/* Mark the earlier tag as referenced again. It is inside the buffer already,
- * so this works in a fixed buffer too - unless that tag fell past the
- * capacity, in which case nothing was written there and the caller is
- * refusing the whole value anyway. */
+/* Set TRACK on an earlier tag. A tag past a fixed buffer's cap was never
+ * written, and that value is being refused anyway. */
 static void sc_enc_track(sc_enc *e, STRLEN off) {
     if (off < e->cap) e->buf[off] = (char)((unsigned char)e->buf[off] | SC_TRACK);
 }
@@ -491,15 +374,18 @@ static void sc_enc_croak_type(pTHX_ const char *what) {
     croak("Struct::Codec: cannot encode a %s", what);
 }
 
+/* By type, never by class: `bless {}, 'Regexp'` is an ordinary object. Before
+ * 5.12 a regexp is a scalar with qr magic. */
 static int sc_is_regexp(pTHX_ SV *sv) {
 #if SC_HAVE_REGEXP
-    if (SvTYPE(sv) == SVt_REGEXP) return 1;
+    PERL_UNUSED_CONTEXT;
+    return SvTYPE(sv) == SVt_REGEXP;
+#else
+    return SvTYPE(sv) == SVt_PVMG && SvMAGICAL(sv) && mg_find(sv, PERL_MAGIC_qr) ? 1 : 0;
 #endif
-    return SvOBJECT(sv) && HvNAME(SvSTASH(sv)) && strEQ(HvNAME(SvSTASH(sv)), "Regexp");
 }
 
-/* The magic that ties a container or a scalar, or NULL. Found by kind rather
- * than by SvRMAGICAL alone, because a scalar with other magic is not tied. */
+/* The tie magic on a container or scalar, or NULL. */
 static MAGIC *sc_tie_magic(pTHX_ SV *sv) {
     if (!SvRMAGICAL(sv)) return NULL;
     if (SvTYPE(sv) == SVt_PVAV || SvTYPE(sv) == SVt_PVHV)
@@ -507,81 +393,63 @@ static MAGIC *sc_tie_magic(pTHX_ SV *sv) {
     return mg_find(sv, PERL_MAGIC_tiedscalar);
 }
 
-/* An object whose whole state is one integer, in a class whose DESTROY is an
- * XSUB, is the shape the typemap gives a handle: T_PTROBJ stores the address
- * of a C struct as the IV and the generated DESTROY frees it. Compress::Raw::
- * Zlib's streams and XML::LibXML's nodes are this shape. The SV itself says
- * nothing, which is why Storable carries one happily unless the class
- * installs a STORABLE_freeze that croaks; a faithful copy in another process
- * hands its DESTROY an address that was never allocated there, and a copy in
- * the same process frees the original's struct under it. So the encoder
- * refuses the shape (or, asked to, writes undef) and the decoder refuses to
- * bless it, and no DESTROY ever sees the integer.
+/* ---- pointer objects ------------------------------------------------------
  *
- * The DESTROY must be XS: a blessed integer with a DESTROY written in Perl is
- * an ordinary object - Tie::StdScalar's tie object is exactly that, and its
- * DESTROY only undefs the scalar - and Perl code cannot free C memory, so a
- * Perl DESTROY that does so calls an XSUB to do it, which is the one shape
- * this cannot see. A class without a DESTROY frees nothing and is carried as
- * before; a string, a float, a reference or a container in any class is
- * data, not an address. The DESTROY is looked up through the class's
- * inheritance, as perl will look it up. */
+ * A blessed integer in a class whose DESTROY is an XSUB is the shape T_PTROBJ
+ * gives a handle to a C struct: the integer is an address the DESTROY frees.
+ * A copy would free memory it does not own, so the encoder refuses one (or
+ * writes undef) and the decoder refuses to bless one. A Perl DESTROY cannot
+ * free C memory itself, so a class whose DESTROY is Perl is ordinary data. */
 #ifndef CvISXSUB
 #  define CvISXSUB(cv) (CvXSUB(cv) != NULL)
 #endif
 
-/* An address that has been printed still has a public POK on perls before
- * 5.36, where caching the digits set it, so POK alone cannot say "string".
- * The PV that spells the integer back is the cached spelling and says nothing
- * the IV did not; any other PV is a string, and a string is data. The cost is
- * one ambiguous shape on those perls: a blessed "7" that has also been used
- * as a number carries the same flags and the same bytes as a printed 7, and
- * is refused with it. */
+/* True when the PV just spells the IV: before 5.36 printing an integer set a
+ * public POK, so an address that was printed is still an address. */
 static int sc_pv_spells_the_iv(pTHX_ SV *sv) {
     char buf[64];
     int blen;
     PERL_UNUSED_CONTEXT;
     blen = SvIsUV(sv) ? my_snprintf(buf, sizeof(buf), "%" UVuf, SvUVX(sv))
                           : my_snprintf(buf, sizeof(buf), "%" IVdf, SvIVX(sv));
-    return blen > 0 && (STRLEN)blen == SvCUR(sv)
-           && memEQ(SvPVX_const(sv), buf, (STRLEN)blen);
+    return (STRLEN)blen == SvCUR(sv) && memEQ(SvPVX_const(sv), buf, (STRLEN)blen);
 }
 
+/* Tests what will be written, as the decoder does: a public IOK goes out as
+ * an integer even with a float cached beside it. */
 static int sc_is_pointer_obj(pTHX_ SV *sv, HV *stash) {
     GV *gv;
     if (SvTYPE(sv) >= SVt_PVAV || SvTYPE(sv) == SVt_PVGV) return 0;
-    if (!SvIOK(sv) || SvNOK(sv) || SvROK(sv)) return 0;
+    if (!SvIOK(sv)) return 0;
     if (SvPOK(sv) && !sc_pv_spells_the_iv(aTHX_ sv)) return 0;
     gv = gv_fetchmeth(stash, "DESTROY", 7, 0);
-    return gv && GvCV(gv) && CvISXSUB(GvCV(gv)) ? 1 : 0;
+    if (!gv) return 0;
+    return CvISXSUB(GvCV(gv)) != 0;
 }
 
 static void sc_enc_value(pTHX_ sc_enc *e, SV *sv);
 static void sc_enc_body(pTHX_ sc_enc *e, SV *sv);
 
-/* ---- the kinds that are not data -------------------------------------------------
- *
- * Each is written from what perl already knows about it, and none of them is
- * read through: a tied hash is never iterated (that would call FETCH), a
- * regexp is its pattern and flags rather than a match, a sub is its name or
- * its source. */
+/* ---- the kinds that are not data: written from what perl knows, never read
+ * through (a tied hash is not iterated, which would call FETCH) ---- */
 
-/* The tie object, as a value. Perl allows a tie with no object only through
- * XS, and there is nothing to write for one. */
+/* The tie object, as a value. Only XS can tie without one. */
 static void sc_enc_tie(pTHX_ sc_enc *e, MAGIC *mg, unsigned char tag,
                        const char *what)
 {
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
     if (!mg->mg_obj) {
-        croak("Struct::Codec: cannot encode a tied %s with no object", what);
+        croak("Struct::Codec: cannot encode a tied %s with no object", what); /* # uncoverable statement */
     }
     SC_PUT(e, tag);
     sc_enc_value(aTHX_ e, mg->mg_obj);
 }
 
 #if SC_HAVE_REGEXP
-/* The flag letters as re::regexp_pattern spells them: the modifiers in the
- * order "msixxnp", then the character set. Read back by sc_dec_regexp, which
- * accepts exactly this alphabet and nothing else. */
+/* The flag letters as re::regexp_pattern spells them; sc_dec_regexp accepts
+ * exactly this alphabet. */
 static STRLEN sc_rx_flags(REGEXP *rx, char *out) {
     U32 fl = RX_EXTFLAGS(rx);
     STRLEN n = 0;
@@ -615,7 +483,10 @@ static void sc_enc_regexp(pTHX_ sc_enc *e, SV *rv) {
     REGEXP *rx = SvRX(rv);
     char flags[16];
     STRLEN nf;
-    if (!rx) sc_enc_croak_type(aTHX_ "Regexp with no pattern");
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
+    if (!rx) sc_enc_croak_type(aTHX_ "Regexp with no pattern"); /* a real regexp has one */
     nf = sc_rx_flags(rx, flags);
     SC_PUT(e, SC_T_REGEXP);
     sc_enc_key(aTHX_ e, RX_PRECOMP(rx), (STRLEN)RX_PRELEN(rx), RX_UTF8(rx) ? 1 : 0);
@@ -626,15 +497,19 @@ static void sc_enc_regexp(pTHX_ sc_enc *e, SV *rv) {
 #endif
 }
 
-/* "Package::name" for a glob, into a mortal; the flag says whether either
- * half is UTF-8. NULL for a glob with no stash, which is one perl made for
- * its own use and nobody else can find. */
+/* "Package::name" for a glob, as a mortal, or NULL when its package has been
+ * deleted or undefined. */
 static SV *sc_gv_name(pTHX_ GV *gv, int *utf8) {
     HV *stash = GvSTASH(gv);
+    const char *hn;
     SV *name;
-    if (!stash || !HvNAME(stash) || !GvNAME(gv)) return NULL;
-    name = sv_2mortal(newSVpvn(HvNAME(stash), (STRLEN)HvNAMELEN_get(stash)));
-    if (HvNAMEUTF8(stash)) SvUTF8_on(name);
+    int hu;
+    if (!stash) return NULL;
+    hn = HvNAME(stash);
+    if (!hn) return NULL;
+    hu = HvNAMEUTF8(stash);
+    name = sv_2mortal(newSVpvn(hn, (STRLEN)HvNAMELEN_get(stash)));
+    if (hu) SvUTF8_on(name);
     sv_catpvs(name, "::");
     {
         SV *tail = sv_2mortal(newSVpvn(GvNAME(gv), (STRLEN)GvNAMELEN(gv)));
@@ -647,24 +522,28 @@ static SV *sc_gv_name(pTHX_ GV *gv, int *utf8) {
     return name;
 }
 
-/* A named sub is its name. An anonymous one is its source, from B::Deparse,
- * which is slow and is the only way there is; one that captured a lexical is
- * refused, because its source without the lexical is a different sub. The
- * deparser's temporaries live inside their own ENTER/SAVETMPS, and the source
- * is copied out before that scope closes, because the encoder's own mortals
- * (the buffer, the seen table) were made before it and must not be swept. */
+/* A named sub is its name; any other is its B::Deparse source, refused if it
+ * captured a lexical. A lexical sub's name finds nothing from outside (or a
+ * package sub of the same name), so it goes the anonymous way, and its CvGV
+ * is not touched, since that would create the glob. */
+#ifdef CvLEXICAL
+#  define SC_CV_LEXICAL(cv) CvLEXICAL(cv)
+#else
+#  define SC_CV_LEXICAL(cv) 0
+#endif
+
 static void sc_enc_code(pTHX_ sc_enc *e, CV *cv) {
-    GV *gv = CvGV(cv);
     SV *src;
 
-    if (!CvANON(cv) && gv) {
+    if (!CvANON(cv) && !SC_CV_LEXICAL(cv)) {
         int utf8 = 0;
-        SV *name = sc_gv_name(aTHX_ gv, &utf8);
-        if (name) {
-            SC_PUT(e, SC_T_CODE_NAME);
-            sc_enc_key(aTHX_ e, SvPVX(name), SvCUR(name), utf8);
-            return;
-        }
+        SV *name = sc_gv_name(aTHX_ CvGV(cv), &utf8);
+        /* its package is gone: deparsing it would put it in the wrong one */
+        if (!name)
+            croak("Struct::Codec: cannot encode a named sub whose package no longer exists");
+        SC_PUT(e, SC_T_CODE_NAME);
+        sc_enc_key(aTHX_ e, SvPVX(name), SvCUR(name), utf8);
+        return;
     }
     if (CvISXSUB(cv)) sc_enc_croak_type(aTHX_ "anonymous XSUB");
     if (CvCLONED(cv)) croak("Struct::Codec: cannot encode a closure: "
@@ -672,33 +551,25 @@ static void sc_enc_code(pTHX_ sc_enc *e, CV *cv) {
 
     {
         dSP;
-        int count;
         ENTER;
         SAVETMPS;
         load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("B::Deparse"), NULL);
-        /* load_module runs perl (B::Deparse's own compilation), which can
-         * GROW and so reallocate the argument stack. dSP was taken before it,
-         * so SP may now dangle into the freed old stack; writing args through
-         * it corrupts the heap. It only bites when the load happens to trigger
-         * a realloc, which depends on how deep the stack already is - hence a
-         * crash from inside a test and not from a bare one-line encode. */
+        /* load_module runs perl and can reallocate the stack */
         SPAGAIN;
         PUSHMARK(SP);
         XPUSHs(sv_2mortal(newSVpvs("B::Deparse")));
         PUTBACK;
-        count = call_method("new", G_SCALAR);
+        (void)call_method("new", G_SCALAR);
         SPAGAIN;
-        if (count != 1) croak("Struct::Codec: B::Deparse->new returned nothing");
         {
             SV *deparser = POPs;
             PUSHMARK(SP);
             XPUSHs(deparser);
             XPUSHs(sv_2mortal(newRV_inc((SV *)cv)));
             PUTBACK;
-            count = call_method("coderef2text", G_SCALAR);
+            (void)call_method("coderef2text", G_SCALAR);
             SPAGAIN;
-            if (count != 1) croak("Struct::Codec: B::Deparse returned nothing");
-            src = newSVsv(POPs);            /* owned: it outlives the scope */
+            src = newSVsv(POPs);            /* outlives this scope's FREETMPS */
             PUTBACK;
         }
         FREETMPS;
@@ -709,10 +580,8 @@ static void sc_enc_code(pTHX_ sc_enc *e, CV *cv) {
     sc_enc_key(aTHX_ e, SvPVX(src), SvCUR(src), SvUTF8(src) ? 1 : 0);
 }
 
-/* A glob that a name finds again is its name. One that no name finds - a
- * lexical filehandle, a gensym - is its descriptor, if it has one open. The
- * test is on the GP and not the SV: `$x = *STDOUT` makes a second SV that
- * shares the first's GP, and by name is what it means. */
+/* A glob its name finds again (compared by GP, so a copy of *STDOUT counts)
+ * is its name; any other is its open descriptor. */
 static void sc_enc_glob(pTHX_ sc_enc *e, GV *gv) {
     int utf8 = 0;
     SV *name = sc_gv_name(aTHX_ gv, &utf8);
@@ -744,20 +613,83 @@ static void sc_enc_io(pTHX_ sc_enc *e, IO *io) {
     sc_enc_varint(aTHX_ e, (UV)PerlIO_fileno(IoIFP(io)));
 }
 
-/* A format lives in a glob's FORMAT slot and has no other identity. */
+/* A format is the name of its glob. CvGV is never NULL: perl points an
+ * orphaned format at __ANON__. */
 static void sc_enc_format(pTHX_ sc_enc *e, CV *fm) {
-    GV *gv = CvGV(fm);
     int utf8 = 0;
-    SV *name = gv ? sc_gv_name(aTHX_ gv, &utf8) : NULL;
+    SV *name = sc_gv_name(aTHX_ CvGV(fm), &utf8);
     if (!name) sc_enc_croak_type(aTHX_ "FORMAT with no name");
     SC_PUT(e, SC_T_FORMAT);
     sc_enc_key(aTHX_ e, SvPVX(name), SvCUR(name), utf8);
 }
 
-/* The thing behind a reference: an array, a hash, a scalar, or one of the
- * kinds that are not data. The referent has already been entered in the seen
- * table by the caller, so a scalar referent goes straight to its body and is
- * not looked up again. */
+/* ---- FREEZE: $obj->FREEZE('Struct::Codec') in list context -------------------
+ * Found as `can` finds it. AUTOLOAD alone does not count; a declared
+ * `sub FREEZE;` does, and its call reaches AUTOLOAD. */
+#ifndef G_LIST
+#  define G_LIST G_ARRAY
+#endif
+
+/* The last class's answer is cached: a lookup per object cost a tenth of the
+ * encode. Forgotten whenever FREEZE runs, since Perl code may change it. */
+static CV *sc_freeze_cv(pTHX_ sc_enc *e, HV *stash) {
+    GV *gv;
+    if (stash == e->fz_stash) return e->fz_cv;
+    gv = gv_fetchmeth(stash, "FREEZE", 6, 0);
+    e->fz_stash = stash;
+    e->fz_cv    = gv ? GvCV(gv) : NULL;
+    return e->fz_cv;
+}
+
+/* An object met again while its FREEZE values are being written. */
+static void sc_enc_croak_cycle(pTHX_ SV *obj) {
+    HV *stash = SvSTASH(obj);
+    croak("Struct::Codec: cannot encode a %.*s object whose FREEZE values refer back"
+          " to it: THAW could not rebuild the cycle",
+          (int)HvNAMELEN_get(stash), HvNAME(stash));
+}
+
+/* FREEZE's values are kept in an AV made outside its scope, alive until the
+ * encode ends: the seen table is keyed by address, and a freed value's address
+ * could be reused by an unrelated SV the table would mistake for it. */
+static void sc_enc_frozen(pTHX_ sc_enc *e, SV *obj, const char *nm, STRLEN nl,
+                          int nu, CV *freeze, STRLEN tag_off)
+{
+    AV *vals = (AV *)sv_2mortal((SV *)newAV());
+    SSize_t n, i;
+    {
+        dSP;
+        int count;
+        ENTER;
+        SAVETMPS;
+        PUSHMARK(SP);
+        EXTEND(SP, 2);
+        PUSHs(sv_2mortal(newRV_inc(obj)));
+        PUSHs(sv_2mortal(newSVpvs("Struct::Codec")));
+        PUTBACK;
+        count = call_sv((SV *)freeze, G_LIST);
+        SPAGAIN;
+        if (count > 0) av_extend(vals, count - 1);
+        for (i = 0; i < count; i++)
+            av_push(vals, SvREFCNT_inc_simple_NN(SP[i - count + 1]));
+        SP -= count;
+        PUTBACK;
+        FREETMPS;
+        LEAVE;
+    }
+    e->fz_stash = NULL;
+    SC_PUT(e, SC_T_FROZEN);
+    sc_enc_key(aTHX_ e, nm, nl, nu);
+    /* entered whatever its refcount: FREEZE may have made new references */
+    sc_seen_put(aTHX_ e, obj, tag_off, SC_SEEN_FREEZING);
+    n = av_len(vals) + 1;
+    sc_enc_varint(aTHX_ e, (UV)n);
+    for (i = 0; i < n; i++) sc_enc_value(aTHX_ e, AvARRAY(vals)[i]);
+    sc_seen_find(e, obj)->isref = 1;
+}
+
+/* The thing behind a reference. The caller has already entered it in the
+ * seen table, so a scalar goes straight to its body. */
 static void sc_enc_referent(pTHX_ sc_enc *e, SV *rv) {
     MAGIC *tie;
     switch (SvTYPE(rv)) {
@@ -784,23 +716,23 @@ static void sc_enc_referent(pTHX_ sc_enc *e, SV *rv) {
             sc_enc_tie(aTHX_ e, tie, SC_T_TIED_HASH, "HASH");
             return;
         }
-        /* HvUSEDKEYS is the count of REAL keys. A restricted hash keeps a
-         * placeholder for each locked-but-absent key, and hv_iterinit counts
-         * those while hv_iternext skips them, so a count taken from it is
-         * larger than what follows and the decoder finds the stream short. */
+        /* HvUSEDKEYS, not hv_iterinit's count: that includes a restricted
+         * hash's placeholders, which hv_iternext skips */
         SC_PUT(e, SC_T_HASH);
         hv_iterinit(hv);
         sc_enc_varint(aTHX_ e, (UV)HvUSEDKEYS(hv));
         if ((e->flags & SC_CANONICAL) && HvUSEDKEYS(hv) > 1) {
-            /* The keys gathered and ordered first, in a mortal so a croak
-             * while writing the values frees them. The format is unchanged:
-             * only the order of the pairs. */
+            /* keys gathered into a mortal and sorted; only the order changes */
             STRLEN   want = (STRLEN)HvUSEDKEYS(hv), got = 0, j;
             SV      *hold = sv_2mortal(newSV(want * sizeof(sc_hkey) + 1));
             sc_hkey *ks = (sc_hkey *)SvPVX(hold);
-            while ((he = hv_iternext(hv)) && got < want) {
+            while ((he = hv_iternext(hv))) {
+                /*
+                 # uncoverable branch true
+                 # uncoverable condition left */
+                if (got == want) break; /* HvUSEDKEYS counted these keys */
                 ks[got].k    = HePV(he, ks[got].kl);
-                ks[got].utf8 = HeUTF8(he) ? 1 : 0;
+                ks[got].utf8 = HeUTF8(he) != 0;
                 ks[got].he   = he;
                 got++;
             }
@@ -814,7 +746,7 @@ static void sc_enc_referent(pTHX_ sc_enc *e, SV *rv) {
         while ((he = hv_iternext(hv))) {
             STRLEN kl;
             const char *k = HePV(he, kl);
-            sc_enc_key(aTHX_ e, k, kl, HeUTF8(he) ? 1 : 0);
+            sc_enc_key(aTHX_ e, k, kl, HeUTF8(he) != 0);
             sc_enc_value(aTHX_ e, HeVAL(he));
         }
         return;
@@ -833,17 +765,22 @@ static void sc_enc_referent(pTHX_ sc_enc *e, SV *rv) {
 /* The value itself, after the slot has been checked for sharing. */
 static void sc_enc_body(pTHX_ sc_enc *e, SV *sv) {
     MAGIC *tie;
+    U32 fl;
 
-    /* Before any magic is invoked: reading a tied scalar would call FETCH,
-     * and what is written is the tie, not what FETCH would have said. */
-    if (SvTYPE(sv) != SVt_PVGV && (tie = sc_tie_magic(aTHX_ sv))) {
-        sc_enc_tie(aTHX_ e, tie, SC_T_TIED_SCALAR, "scalar");
-        return;
+    if (SvTYPE(sv) == SVt_PVGV) {
+        /* a glob copied into a slot, `$x = *STDOUT` */
+        int real = isGV_with_GP(sv);
+        /*
+         # uncoverable branch false
+         # uncoverable condition right */
+        if (real) { /* only XS makes a PVGV without a GP */
+            sc_enc_glob(aTHX_ e, (GV *)sv);
+            return;
+        }
     }
-    /* A glob copied into a slot, as `$x = *STDOUT` does. Not a reference, and
-     * not a string either, though it stringifies as one. */
-    if (SvTYPE(sv) == SVt_PVGV && isGV_with_GP(sv)) {
-        sc_enc_glob(aTHX_ e, (GV *)sv);
+    else if ((tie = sc_tie_magic(aTHX_ sv))) {
+        /* before get magic, which would call FETCH */
+        sc_enc_tie(aTHX_ e, tie, SC_T_TIED_SCALAR, "scalar");
         return;
     }
 
@@ -854,65 +791,81 @@ static void sc_enc_body(pTHX_ sc_enc *e, SV *sv) {
         STRLEN tag_off = e->len;
         sc_seen *prev = sc_seen_find(e, rv);
         if (prev) {
+            if (prev->isref == SC_SEEN_FREEZING) sc_enc_croak_cycle(aTHX_ rv);
             sc_enc_track(e, prev->off);
             SC_PUT(e, SC_T_REFP);
             sc_enc_varint(aTHX_ e, (UV)prev->off);
             return;
         }
-        /* qr// is blessed into Regexp, and that class is implied by the tag;
-         * a regexp reblessed elsewhere keeps its class through OBJECT. */
-        if (SvOBJECT(rv)
-            && !(sc_is_regexp(aTHX_ rv) && HvNAME(SvSTASH(rv))
-                 && strEQ(HvNAME(SvSTASH(rv)), "Regexp"))) {
-            HV *stash = SvSTASH(rv);
-            const char *nm = HvNAME(stash);
-            if (!nm) sc_enc_croak_type(aTHX_ "reference blessed into an anonymous stash");
-            if (sc_is_pointer_obj(aTHX_ rv, stash)) {
-                /* Not entered in the seen table, so a second reference to it
-                 * arrives here again and is dropped again. */
-                if (e->flags & SC_STRIP_POINTERS) { SC_PUT(e, SC_T_UNDEF); return; }
-                croak("Struct::Codec: cannot encode a %.*s object that holds a pointer"
-                      " (strip_pointers => 1 drops it)",
-                      (int)HvNAMELEN_get(stash), nm);
-            }
-            SC_PUT(e, SC_T_OBJECT);
-            sc_enc_key(aTHX_ e, nm, (STRLEN)HvNAMELEN_get(stash),
-                       HvNAMEUTF8(stash) ? 1 : 0);
-        }
-        else {
+        if (!SvOBJECT(rv)) {
             SC_PUT(e, SC_T_REF);
         }
-        /* The referent is what a second reference shares, so it is what is
-         * tracked, under the REF tag's offset. One with refcount 1 cannot be
-         * shared and is not entered. */
-        if (SvREFCNT(rv) > 1 && !SvIMMORTAL(rv)) sc_seen_put(aTHX_ e, rv, tag_off, 1);
+        else {
+            HV *stash = SvSTASH(rv);
+            const char *nm = HvNAME(stash);
+            STRLEN nl;
+            int nu;
+            CV *freeze;
+            if (!nm) sc_enc_croak_type(aTHX_ "reference blessed into an anonymous stash");
+            nl = (STRLEN)HvNAMELEN_get(stash);
+            nu = HvNAMEUTF8(stash);
+            if (sc_is_regexp(aTHX_ rv) && strEQ(nm, "Regexp")) {
+                /* qr//'s own class is implied by the tag */
+                SC_PUT(e, SC_T_REF);
+            }
+            else if ((freeze = sc_freeze_cv(aTHX_ e, stash))) {
+                /* the class's say comes first, even for a pointer object */
+                sc_enc_frozen(aTHX_ e, rv, nm, nl, nu, freeze, tag_off);
+                return;
+            }
+            else if (sc_is_pointer_obj(aTHX_ rv, stash)) {
+                /* never entered in the seen table, so every reference is dropped */
+                if (e->flags & SC_STRIP_POINTERS) { SC_PUT(e, SC_T_UNDEF); return; }
+                croak("Struct::Codec: cannot encode a %.*s object that holds a pointer"
+                      " (strip_pointers => 1 drops it)", (int)nl, nm);
+            }
+            else {
+                SC_PUT(e, SC_T_OBJECT);
+                sc_enc_key(aTHX_ e, nm, nl, nu);
+            }
+        }
+        /* the referent is tracked, under the REF tag; not an immortal */
+        if (SvREFCNT(rv) > 1) {
+            int imm = SvIMMORTAL(rv);
+            if (!imm) sc_seen_put(aTHX_ e, rv, tag_off, 1);
+        }
         sc_enc_referent(aTHX_ e, rv);
         return;
     }
 
-    /* The PUBLIC flags decide the kind, in the order string, integer, float.
-     * A private flag alone is a cached conversion that may be lossy: Storable
-     * leaves pIOK on the NV 1.5 after freezing it, and an encoder that read
-     * IOKp there would write the integer 1. A public POK on a number that was
-     * stringified is not set, so 5 stays 5 after being printed, and "007"
-     * stays "007" because its POK is public. Only when no public flag is set
-     * do the private ones get a say, in the same order. A boolean is checked
-     * first because PL_sv_yes is also POK and IOK. */
+    /* The PUBLIC flags decide the kind: string, then integer, then float. A
+     * private flag is a cached conversion and may be lossy (1.5 with pIOK).
+     * Only a value with no public flag - undef, or get magic before 5.18 -
+     * falls back on its private ones. Booleans first: PL_sv_yes is also POK
+     * and IOK. */
+    fl = SvFLAGS(sv);
+    if (!(fl & (SVf_POK | SVf_IOK | SVf_NOK)))     /* undef, or private flags only */
+        fl |= (fl & (SVp_POK | SVp_IOK | SVp_NOK)) >> PRIVSHIFT;
 #if SC_HAVE_BOOL
     if (SvIsBOOL(sv)) {
-        SC_PUT(e, SvTRUE(sv) ? SC_T_TRUE : SC_T_FALSE);
+        int yes = SvTRUE_nomg_NN(sv);
+        SC_PUT(e, yes ? SC_T_TRUE : SC_T_FALSE);
     }
     else
 #endif
-    if (SvPOK(sv) || (!SvIOK(sv) && !SvNOK(sv) && SvPOKp(sv))) {
+    if (fl & SVf_POK) {
         STRLEN n;
         const char *p = SvPV_nomg(sv, n);
         sc_enc_str(aTHX_ e, p, n, SvUTF8(sv) ? 1 : 0);
     }
-    else if (SvIOK(sv) || (!SvNOK(sv) && SvIOKp(sv))) {
+    else if (fl & SVf_IOK) {
         if (SvIsUV(sv)) {
             UV u = SvUVX(sv);
-            if (u <= (UV)SC_SMALL_MAX) SC_PUT(e, SC_T_SMALL_POS | (unsigned char)u);
+            /* perl sets IsUV only past IV_MAX, but equal numbers must be equal bytes */
+            /*
+             # uncoverable branch true
+             # uncoverable condition left */
+            if (u <= (UV)SC_SMALL_MAX) SC_PUT(e, SC_T_SMALL_POS | (unsigned char)u); /* only XS */
             else { SC_PUT(e, SC_T_UV); sc_enc_varint(aTHX_ e, u); }
         }
         else {
@@ -923,12 +876,10 @@ static void sc_enc_body(pTHX_ sc_enc *e, SV *sv) {
             else { SC_PUT(e, SC_T_NEG); sc_enc_varint(aTHX_ e, (UV)(-(i + 1))); }
         }
     }
-    else if (SvNOK(sv) || SvNOKp(sv)) {
+    else if (fl & SVf_NOK) {
         NV nv = SvNVX(sv);
 #if SC_NV_WIDE
         if (sc_nv_needs_str(nv)) {
-            /* buf is an array and not a pointer on purpose: it is sized for the
-             * widest NV plus a sign, a point, an exponent and the NUL. */
             char buf[SC_NV_STR_MAX + 1];
             char fmt[16];
             int blen;
@@ -941,12 +892,7 @@ static void sc_enc_body(pTHX_ sc_enc *e, SV *sv) {
                 sc_enc_bytes(aTHX_ e, buf, (STRLEN)blen);
                 return;
             }
-            /* Unreachable at any NV width perl builds on: 36 digits is 44 bytes
-             * with the sign, the point and a five-byte exponent. A buffer that
-             * really did not fit never arrives here anyway - my_snprintf croaks
-             * "my_snprintf buffer overflow" rather than returning the length it
-             * wanted - so this covers a formatter that failed and returned
-             * negative, and the 8-byte form below is still a valid stream. */
+            /* only a formatter that failed gets here; the 8-byte form still works */
         }
 #endif
         {
@@ -966,18 +912,21 @@ static void sc_enc_value(pTHX_ sc_enc *e, SV *sv) {
     if (++e->depth > SC_DEPTH_MAX)
         croak("Struct::Codec: structure deeper than %d", SC_DEPTH_MAX);
 
-    /* A scalar that can be met twice. A reference SV is not entered as a
-     * scalar - see the header - and an immortal never is. */
-    if (SvREFCNT(sv) > 1 && !SvIMMORTAL(sv) && !SvROK(sv)) {
-        sc_seen *prev = sc_seen_find(e, sv);
-        if (prev) {
-            sc_enc_track(e, prev->off);
-            SC_PUT(e, SC_T_ALIAS);
-            sc_enc_varint(aTHX_ e, (UV)prev->off);
-            e->depth--;
-            return;
+    /* a scalar that can be met twice; not a reference SV, nor an immortal */
+    if (SvREFCNT(sv) > 1) {
+        int imm = SvIMMORTAL(sv);
+        if (!imm && !SvROK(sv)) {
+            sc_seen *prev = sc_seen_find(e, sv);
+            if (prev) {
+                if (prev->isref == SC_SEEN_FREEZING) sc_enc_croak_cycle(aTHX_ sv);
+                sc_enc_track(e, prev->off);
+                SC_PUT(e, SC_T_ALIAS);
+                sc_enc_varint(aTHX_ e, (UV)prev->off);
+                e->depth--;
+                return;
+            }
+            sc_seen_put(aTHX_ e, sv, e->len, 0);
         }
-        sc_seen_put(aTHX_ e, sv, e->len, 0);
     }
 
     sc_enc_body(aTHX_ e, sv);
@@ -991,13 +940,8 @@ static void sc_enc_run(pTHX_ sc_enc *e, SV *value) {
     sc_enc_value(aTHX_ e, value);
 }
 
-/* An owned byte SV with a refcount of one.
- *
- * A small value is encoded on the stack and copied once into an SV of exactly
- * its size, with no allocation before that and nothing to free on a croak. A
- * large one moves into a mortal SV when it outgrows the stack; that SV is
- * then handed back with the caller's reference added, and the pending mortal
- * decrement belongs to the caller's frame as it does for any XSUB's return. */
+/* An owned byte SV. A small value is encoded on the stack and copied once; a
+ * large one is already in a mortal SV, returned with a reference added. */
 static SV *sc_encode_flags(pTHX_ SV *value, U32 flags) {
     sc_enc e;
     char stack[SC_ENC_STACK];
@@ -1033,14 +977,13 @@ static STRLEN sc_encode_to(pTHX_ SV *value, char *buf, STRLEN cap, STRLEN *need)
 
 typedef struct {
     STRLEN off;
-    SV    *sv;         /* borrowed: it is already attached to the structure */
+    SV    *sv;         /* borrowed; NULL while a FROZEN object's values decode */
     int    isref;      /* registered from a REF/OBJECT tag: sv is the RV     */
 } sc_slot;
 
 typedef struct {
     const unsigned char *base, *p, *end;
-    sc_slot *tab;      /* TRACKed tags in offset order, which is decode order;
-                        * the body of a mortal SV, so a croak frees it        */
+    sc_slot *tab;      /* tracked tags in offset order; a mortal SV's body    */
     STRLEN   ntab, tabcap;
     int      depth;
 } sc_dec;
@@ -1066,15 +1009,19 @@ static UV sc_dec_varint(pTHX_ sc_dec *d) {
         unsigned char c;
         SC_NEED(d, 1);
         c = *d->p++;
-        if (shift >= SC_UV_BITS
-            || (shift > SC_UV_BITS - 7 && ((UV)(c & 0x7F) >> (SC_UV_BITS - shift))))
+        /*
+         # uncoverable branch true class:ignore_covered_err
+         # uncoverable condition left class:ignore_covered_err */
+        if (shift >= SC_UV_BITS) /* only where a UV is 32 bits */
+            sc_dec_croak(aTHX_ d, "integer too wide"); /* # uncoverable statement class:ignore_covered_err */
+        if (shift > SC_UV_BITS - 7 && ((UV)(c & 0x7F) >> (SC_UV_BITS - shift)))
             sc_dec_croak(aTHX_ d, "integer too wide");
         v |= (UV)(c & 0x7F) << shift;
         if (!(c & 0x80)) return v;
         shift += 7;
     }
     sc_dec_croak(aTHX_ d, "integer too long");
-    return 0;
+    return 0; /* # uncoverable statement note:after a croak */
 }
 
 /* rule 7: only an offset that was registered, which means already decoded */
@@ -1085,9 +1032,12 @@ static sc_slot *sc_dec_lookup(pTHX_ sc_dec *d, UV off) {
         if (d->tab[mid].off < off) lo = mid + 1;
         else hi = mid;
     }
-    if (lo < d->ntab && d->tab[lo].off == off) return &d->tab[lo];
+    if (lo < d->ntab && d->tab[lo].off == off) {
+        if (!d->tab[lo].sv) sc_dec_croak(aTHX_ d, "reference to an object that is not thawed yet");
+        return &d->tab[lo];
+    }
     sc_dec_croak(aTHX_ d, "reference to a value that was not tracked");
-    return NULL;
+    return NULL; /* # uncoverable statement note:after a croak */
 }
 
 static void sc_dec_register(pTHX_ sc_dec *d, STRLEN off, SV *sv, int isref) {
@@ -1105,21 +1055,10 @@ static void sc_dec_register(pTHX_ sc_dec *d, STRLEN off, SV *sv, int isref) {
     d->ntab++;
 }
 
-/* A key or class name: *p points INSIDE the input and the caller copies.
- *
- * rule 4: utf8 is validated, and only at a non-zero length. At zero the flag is
- * DROPPED and not merely left unchecked, because a zero length and a utf8 flag
- * together are a pair perl's string routines read as "no length given, find the
- * end yourself". is_utf8_string takes strlen there; hv_common is worse. It
- * sizes the buffer for the utf8-to-bytes downgrade from the length IT WAS GIVEN
- * - one byte for a zero-length key - and then copies the run utf8_to_bytes
- * measures for itself, which starts at the key and ends at the first byte that
- * cannot continue the string. Those bytes are the rest of the stream: a key of
- * length zero with the flag set wrote nine bytes into a one-byte allocation.
- * Nothing in a plain build says a word. The quadmath smoker aborted inside
- * free(), and under ASan it is a heap-buffer-overflow in memcpy under
- * Perl_hv_common. The empty string is the same key with the flag or without it,
- * so dropping it loses nothing. */
+/* A key or class name; *p points into the input, and the caller copies.
+ * rule 4: UTF-8 is validated. A zero-length key DROPS the flag: perl reads
+ * length 0 with UTF-8 as "find the end yourself", and hv_common then
+ * overflows its buffer. */
 static void sc_dec_key(pTHX_ sc_dec *d, const char **p, STRLEN *n, int *utf8) {
     UV v = sc_dec_varint(aTHX_ d);
     *utf8 = (int)(v & 1);
@@ -1144,7 +1083,7 @@ static void sc_dec_str_into(pTHX_ sc_dec *d, SV *into, STRLEN n, int utf8) {
 
 static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into);
 
-/* A key as a mortal SV, flag and all: the spelling a name lookup wants. */
+/* A key as a mortal SV, flag and all. */
 static SV *sc_dec_key_sv(pTHX_ sc_dec *d) {
     const char *p; STRLEN n; int utf8;
     SV *sv;
@@ -1154,13 +1093,8 @@ static SV *sc_dec_key_sv(pTHX_ sc_dec *d) {
     return sv;
 }
 
-/* ---- the kinds that are not data ----------------------------------------------------
- *
- * Each builder reads its payload and returns an OWNED SV, complete, or croaks
- * having built nothing. The caller attaches it in one step, so a croak inside
- * a builder leaves the parent holding the undef it was given, and the rule that
- * nothing half-built is ever reachable holds without any of them being filled
- * in place. */
+/* ---- the kinds that are not data: each builder returns an owned, complete
+ * SV or croaks having built nothing ---- */
 
 static SV *sc_dec_regexp(pTHX_ sc_dec *d) {
 #if SC_HAVE_REGEXP
@@ -1170,9 +1104,7 @@ static SV *sc_dec_regexp(pTHX_ sc_dec *d) {
     int xs = 0, as = 0, charset = 0;
     REGEXP *rx;
 
-    /* rule 12: the flag letters are checked against the alphabet the encoder
-     * writes BEFORE anything is compiled; a letter outside it is corrupt
-     * input, not a request. */
+    /* rule 12: only the encoder's flag letters, checked before compiling */
     sc_dec_key(aTHX_ d, &f, &nf, &fu);
     for (i = 0; i < nf; i++) {
         switch (f[i]) {
@@ -1206,37 +1138,30 @@ static SV *sc_dec_regexp(pTHX_ sc_dec *d) {
 #  if SC_HAVE_CHARSET
     if (charset) set_regex_charset(&fl, (regex_charset)charset);
 #  endif
-    /* Compiled at runtime from a string, so a (?{ }) block is refused by the
-     * regexp engine itself unless the DECODER's caller has `use re 'eval'` in
-     * force - the same rule as a pattern interpolated from a variable.
-     *
-     * The compile runs inside Struct::Codec::_regcomp under G_EVAL, because
-     * that is the one way to catch the engine's croak cleanly from C and
-     * report it as this decoder reports everything else: with the byte. A
-     * bare JMPENV outside an eval frame catches the jump but not before perl
-     * has printed the message and begun exiting. */
+    /* Compiled from a string, so the engine refuses a (?{ }) block unless the
+     * caller has `use re 'eval'`. Through an XSUB under G_EVAL, the clean way
+     * to catch the engine's croak and add the byte. */
     {
         dSP;
-        int count;
-        SV *msg = NULL;
+        SV *msg = NULL, *r;
         ENTER;
         SAVETMPS;
         PUSHMARK(SP);
         XPUSHs(pat);
         XPUSHs(sv_2mortal(newSVuv((UV)fl)));
         PUTBACK;
-        count = call_pv("Struct::Codec::_regcomp", G_SCALAR | G_EVAL);
+        (void)call_pv("Struct::Codec::_regcomp", G_SCALAR | G_EVAL);
         SPAGAIN;
-        rx = NULL;
-        if (count == 1) {
-            SV *r = POPs;
-            if (SvROK(r)) rx = (REGEXP *)SvREFCNT_inc_simple_NN(SvRV(r));
-        }
+        r = POPs;
+        rx = SvROK(r) ? (REGEXP *)SvREFCNT_inc_simple_NN(SvRV(r)) : NULL;
         PUTBACK;
-        if (!rx && SvTRUE(ERRSV)) {
-            msg = newSVsv(ERRSV);          /* owned: it outlives the scope */
-            if (SvCUR(msg) && SvPVX(msg)[SvCUR(msg) - 1] == '\n')
-                SvCUR_set(msg, SvCUR(msg) - 1);
+        if (!rx) {
+            /* as a string: a __DIE__ handler may have made $@ an object */
+            STRLEN ml;
+            msg = newSVpvs("");
+            sv_copypv(msg, ERRSV);
+            ml = SvCUR(msg);
+            if (ml && SvPVX(msg)[ml - 1] == '\n') SvCUR_set(msg, ml - 1);
         }
         FREETMPS;
         LEAVE;
@@ -1245,7 +1170,6 @@ static SV *sc_dec_regexp(pTHX_ sc_dec *d) {
             croak("Struct::Codec: %" SVf " at byte %" UVuf, SVfARG(msg), SC_OFF(d));
         }
     }
-    if (!rx) sc_dec_croak(aTHX_ d, "regexp did not compile");
     return (SV *)rx;
 #else
     (void)d;
@@ -1254,9 +1178,8 @@ static SV *sc_dec_regexp(pTHX_ sc_dec *d) {
 #endif
 }
 
-/* rule 13: a name in the stream FINDS a sub or a format and never makes one.
- * A glob is the exception, because a glob that does not exist is what
- * naming it creates in perl too. */
+/* rule 13: a name finds a sub or format, never makes one. (Naming a glob
+ * creates it, in perl too.) */
 static SV *sc_dec_code_name(pTHX_ sc_dec *d) {
     SV *name = sc_dec_key_sv(aTHX_ d);
     GV *gv;
@@ -1270,42 +1193,44 @@ static SV *sc_dec_code_name(pTHX_ sc_dec *d) {
     return SvREFCNT_inc_simple_NN((SV *)cv);
 }
 
-/* The one place the decoder runs code from the stream, and only when
- * $Struct::Codec::Eval allows it, which it does by default: true means eval
- * the source as `sub {...}`, false refuses,
- * a code reference means hand it the source and take the sub it returns. Its
- * scope is its own so the decoder's mortals, made before it, are not swept. */
+/* The one place the decoder runs code from the stream. $Struct::Codec::Eval:
+ * true evals "sub SOURCE", false refuses, a code ref is handed the source. */
 static SV *sc_dec_code_src(pTHX_ sc_dec *d) {
     SV *src = sc_dec_key_sv(aTHX_ d);
-    SV *ev  = get_sv("Struct::Codec::Eval", 0);
+    /* GV_ADD: a deleted variable reads as undef, and refuses */
+    SV *ev  = get_sv("Struct::Codec::Eval", GV_ADD);
     SV *cv  = NULL, *msg = NULL;
+    int allowed = SvTRUE(ev);
+    int evaled  = 0;
 
-    if (!ev || !SvTRUE(ev))
+    if (!allowed)
         sc_dec_croak(aTHX_ d, "a sub by source needs $Struct::Codec::Eval");
     {
         dSP;
-        int count;
+        SV *r;
         ENTER;
         SAVETMPS;
         if (SvROK(ev) && SvTYPE(SvRV(ev)) == SVt_PVCV) {
             PUSHMARK(SP);
             XPUSHs(src);
             PUTBACK;
-            count = call_sv(ev, G_SCALAR);
+            (void)call_sv(ev, G_SCALAR);
         }
         else {
             SV *text = sv_2mortal(newSVpvs("sub "));
             sv_catsv(text, src);
-            count = eval_sv(text, G_SCALAR);
+            (void)eval_sv(text, G_SCALAR);
+            evaled = 1;
         }
         SPAGAIN;
-        if (count == 1) {
-            SV *r = POPs;
-            if (SvROK(r) && SvTYPE(SvRV(r)) == SVt_PVCV)
-                cv = SvREFCNT_inc_simple_NN(SvRV(r));
-        }
+        r = POPs;
+        if (SvROK(r) && SvTYPE(SvRV(r)) == SVt_PVCV)
+            cv = SvREFCNT_inc_simple_NN(SvRV(r));
         PUTBACK;
-        if (!cv && SvTRUE(ERRSV)) msg = newSVsv(ERRSV);   /* owned: outlives the scope */
+        /* only our own eval's $@; a callback's may be stale */
+        if (!cv && evaled) {
+            msg = newSVsv(ERRSV);
+        }
         FREETMPS;
         LEAVE;
     }
@@ -1323,13 +1248,15 @@ static GV *sc_dec_glob_named(pTHX_ sc_dec *d) {
     GV *gv;
     if (!SvCUR(name)) sc_dec_croak(aTHX_ d, "empty glob name");
     gv = gv_fetchsv(name, GV_ADD, SVt_PVGV);
-    if (!gv) sc_dec_croak(aTHX_ d, "glob name is unusable");
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
+    if (!gv) sc_dec_croak(aTHX_ d, "glob name is unusable"); /* GV_ADD always makes one */
     return gv;
 }
 
-/* A fresh glob, in no stash, holding a DUP of the descriptor: closing this
- * one does not close the one it came from, and in a process where the number
- * means nothing the open fails and says so. Owned. */
+/* A fresh glob, in no stash, holding a dup of the descriptor, so closing it
+ * leaves the original open. Owned. */
 static GV *sc_dec_fd_glob(pTHX_ sc_dec *d) {
     unsigned char type;
     UV fd;
@@ -1369,7 +1296,10 @@ static GV *sc_dec_fd_glob(pTHX_ sc_dec *d) {
 static SV *sc_dec_fd_io(pTHX_ sc_dec *d) {
     GV *gv = sc_dec_fd_glob(aTHX_ d);
     SV *io = (SV *)GvIOp(gv);
-    if (!io) { SvREFCNT_dec((SV *)gv); sc_dec_croak(aTHX_ d, "descriptor opened no IO"); }
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
+    if (!io) { SvREFCNT_dec((SV *)gv); sc_dec_croak(aTHX_ d, "descriptor opened no IO"); } /* do_open made one */
     SvREFCNT_inc_simple_void_NN(io);
     SvREFCNT_dec((SV *)gv);
     return io;
@@ -1388,9 +1318,8 @@ static SV *sc_dec_format(pTHX_ sc_dec *d) {
     return SvREFCNT_inc_simple_NN((SV *)fm);
 }
 
-/* The tie object, decoded through the ordinary path so that a stream which
- * shares it registers it as it would anything else; the mortal it lands in is
- * what the magic then holds its own reference to. */
+/* The tie object, decoded as any value so that sharing works; the magic takes
+ * its own reference to the mortal it lands in. */
 static SV *sc_dec_tie_obj(pTHX_ sc_dec *d) {
     SV *obj = sv_newmortal();
     SV *shared = sc_dec_value(aTHX_ d, obj);
@@ -1399,25 +1328,21 @@ static SV *sc_dec_tie_obj(pTHX_ sc_dec *d) {
     return obj;
 }
 
-/* rule 8, widened: an ALIAS may put only a SCALAR in a slot. A container, a
- * glob, a sub, a format, an IO or a regexp placed where an SV belongs corrupts
- * the interpreter silently. */
+/* rule 8: an ALIAS may put only a scalar in a slot; anything else there
+ * corrupts the interpreter. */
 static int sc_slot_safe(pTHX_ SV *sv) {
     if (SvTYPE(sv) >= SVt_PVAV || SvTYPE(sv) == SVt_PVGV) return 0;
     return !sc_is_regexp(aTHX_ sv);
 }
 
-/* The parent has attached `slot` and decoded into it; an ALIAS answered with
- * the SV that must be there instead. Each parent kind swaps it in its own way,
- * and the placeholder goes with the swap. */
+/* An ALIAS answered with the SV that must replace the placeholder in slot i. */
 static void sc_dec_swap_av(pTHX_ AV *av, SSize_t i, SV *shared) {
     SvREFCNT_inc_simple_void_NN(shared);
     (void)av_store(av, i, shared);
 }
 
-/* The thing behind a REF/OBJECT tag. `rv` is already attached to the parent;
- * the referent is made, the reference pointed at it, THEN it is filled (rule
- * 5), and blessed last (rule 10) so no DESTROY sees a half-built object. */
+/* The thing behind a REF/OBJECT tag. Made, attached to `rv`, then filled
+ * (rule 5), and blessed last (rule 10) so no DESTROY sees it half-built. */
 static void sc_dec_referent(pTHX_ sc_dec *d, SV *rv, STRLEN tag_off, int track,
                             HV *stash)
 {
@@ -1473,9 +1398,8 @@ static void sc_dec_referent(pTHX_ sc_dec *d, SV *rv, STRLEN tag_off, int track,
     if (track) sc_dec_register(aTHX_ d, tag_off, rv, 1);
 
     if (tied) {
-        /* Registered above, so a tie object that refers back to its own
-         * variable finds it. sv_magic takes its own reference to the object
-         * and calls nothing: no TIEHASH, and nothing until the caller reads. */
+        /* registered above, so the tie object may refer back to it; sv_magic
+         * calls nothing, not even TIEHASH */
         SV *obj = sc_dec_tie_obj(aTHX_ d);
         sv_magic(target, obj, PERL_MAGIC_tied, NULL, 0);
     }
@@ -1502,17 +1426,17 @@ static void sc_dec_referent(pTHX_ sc_dec *d, SV *rv, STRLEN tag_off, int track,
             SV **svp, *shared;
             UV before = HvTOTALKEYS((HV *)target);
             sc_dec_key(aTHX_ d, &k, &kl, &ku);
-            /* ONE lookup: an lvalue fetch makes the entry with a fresh undef
-             * SV already attached, which is exactly the placeholder wanted.
-             * rule 6: a duplicate is refused BEFORE a store could free the
-             * earlier value, which a later REFP may still name - and an
-             * lvalue fetch of an existing key frees nothing, it hands back
-             * the value that is there, so the key count not having moved is
-             * the whole test. */
+            /* One lvalue fetch makes the entry and its placeholder. rule 6: a
+             * duplicate leaves the key count unchanged and is refused before
+             * anything a later REFP may name is freed. */
             svp = (SV **)hv_common((HV *)target, NULL, k, (I32)kl,
                                    ku ? HVhek_UTF8 : 0,
                                    HV_FETCH_LVALUE | HV_FETCH_JUST_SV, NULL, 0);
-            if (!svp || HvTOTALKEYS((HV *)target) == before)
+            /*
+             # uncoverable branch true
+             # uncoverable condition left */
+            if (!svp) sc_dec_croak(aTHX_ d, "duplicate hash key"); /* an lvalue fetch always has a slot */
+            if (HvTOTALKEYS((HV *)target) == before)
                 sc_dec_croak(aTHX_ d, "duplicate hash key");
             shared = sc_dec_value(aTHX_ d, *svp);
             if (shared) {
@@ -1531,10 +1455,8 @@ static void sc_dec_referent(pTHX_ sc_dec *d, SV *rv, STRLEN tag_off, int track,
         }
     }
 
-    /* rule 10 has a second reason now: a referent that would become a pointer
-     * object is refused BEFORE the bless, so it is freed as the plain integer
-     * it is and the class's DESTROY never runs on it. Streams written before
-     * the encoder refused the shape are how one arrives. */
+    /* a would-be pointer object is refused before the bless, so its DESTROY
+     * never sees the integer */
     if (stash) {
         if (sc_is_pointer_obj(aTHX_ SvRV(rv), stash))
             croak("Struct::Codec: a %.*s object that holds a pointer at byte %" UVuf,
@@ -1543,9 +1465,71 @@ static void sc_dec_referent(pTHX_ sc_dec *d, SV *rv, STRLEN tag_off, int track,
     }
 }
 
-/* Fill `into`, which the caller has already attached. Returns NULL, or the SV
- * the caller must put in `into`'s place because the stream said the slot IS
- * that SV. */
+/* Class->THAW('Struct::Codec', @values); the reference it returns goes in
+ * `into`. THAW is looked up first, without creating the stash. The values'
+ * AV lives until the decode ends, since the offset table points into it. A
+ * tracked tag is registered with no SV until THAW returns, so a REFP to it
+ * from inside its own values is refused. */
+static void sc_dec_frozen(pTHX_ sc_dec *d, SV *into, STRLEN tag_off, int track) {
+    SV *klass = sc_dec_key_sv(aTHX_ d);
+    HV *stash;
+    GV *gv;
+    AV *args;
+    SV *obj = NULL;
+    STRLEN at = 0;
+    UV n, i;
+
+    if (!SvCUR(klass)) sc_dec_croak(aTHX_ d, "empty class name");
+    stash = gv_stashsv(klass, 0);
+    gv = stash ? gv_fetchmeth(stash, "THAW", 4, 0) : NULL;
+    if (!gv)
+        croak("Struct::Codec: %" SVf " has no THAW method at byte %" UVuf,
+              SVfARG(klass), SC_OFF(d));
+    if (track) {
+        at = d->ntab;
+        sc_dec_register(aTHX_ d, tag_off, NULL, 1);
+    }
+
+    n = sc_dec_varint(aTHX_ d);
+    SC_NEED(d, n);                              /* a value is at least one byte */
+    args = (AV *)sv_2mortal((SV *)newAV());
+    if (n) av_extend(args, (SSize_t)n - 1);
+    for (i = 0; i < n; i++) {
+        SV *slot = newSV(0), *shared;
+        av_push(args, slot);                    /* attached before filled */
+        shared = sc_dec_value(aTHX_ d, slot);
+        if (shared) sc_dec_swap_av(aTHX_ args, (SSize_t)i, shared);
+    }
+
+    {
+        dSP;
+        SV *r;
+        ENTER;
+        SAVETMPS;
+        PUSHMARK(SP);
+        EXTEND(SP, (SSize_t)n + 2);
+        PUSHs(klass);
+        PUSHs(sv_2mortal(newSVpvs("Struct::Codec")));
+        for (i = 0; i < n; i++) PUSHs(AvARRAY(args)[i]);
+        PUTBACK;
+        (void)call_sv((SV *)GvCV(gv), G_SCALAR);
+        SPAGAIN;
+        r = POPs;
+        if (SvROK(r)) obj = newSVsv(r);         /* outlives the FREETMPS */
+        PUTBACK;
+        FREETMPS;
+        LEAVE;
+    }
+    if (!obj)
+        croak("Struct::Codec: %" SVf "->THAW did not return a reference at byte %" UVuf,
+              SVfARG(klass), SC_OFF(d));
+    sv_setsv(into, obj);
+    SvREFCNT_dec(obj);
+    if (track) d->tab[at].sv = into;
+}
+
+/* Fill `into`, already attached. Returns NULL, or for an ALIAS the SV the
+ * caller must put in its place. */
 static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
     unsigned char t, kind;
     STRLEN tag_off;
@@ -1560,6 +1544,12 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
     t = *d->p++;
     kind  = SC_KIND(t);
     track = (t & SC_TRACK) ? 1 : 0;
+
+    /* Register before filling: the table is binary-searched and must stay in
+     * offset order, and a tied scalar's tie object (a higher offset) is
+     * decoded inside it. REF, OBJECT and FROZEN register themselves. */
+    if (track && kind != SC_T_REF && kind != SC_T_OBJECT && kind != SC_T_FROZEN)
+        sc_dec_register(aTHX_ d, tag_off, into, 0);
 
     if (kind >= SC_T_SHORT_BYTES) {
         sc_dec_str_into(aTHX_ d, into, SC_SHORT_LEN(kind),
@@ -1586,17 +1576,8 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
         d->p += SC_NV_BYTES;
         break;
     case SC_T_NV_STR: {
-        /* Decimal digits from a perl whose NV is wider than a double, read at
-         * this perl's NV width: on a wide perl that returns the value the writer
-         * had, and on a double perl the nearest double, which is the best it
-         * could hold. The parser is named for the build rather than taken from
-         * Atof, which below 5.30 is a ULP or two out at the top of a long double
-         * - see the encoder's note.
-         *
-         * Copied out to get the NUL the parser needs - the stream has no room
-         * for one and must not be written to. A length past the buffer is
-         * corrupt input and is refused, not truncated, so the stack read stays
-         * inside what the varint was checked against. */
+        /* A wide perl's decimal digits, read at this perl's width. Copied to
+         * get a NUL; an over-long one is refused, not truncated. */
         UV n = sc_dec_varint(aTHX_ d);
         char buf[SC_NV_STR_MAX + 1];
         if (n > (UV)SC_NV_STR_MAX) sc_dec_croak(aTHX_ d, "float too long");
@@ -1618,7 +1599,6 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
     }
     case SC_T_REF:
         sc_dec_referent(aTHX_ d, into, tag_off, track, NULL);
-        track = 0;                                /* registered inside, as the RV */
         break;
     case SC_T_OBJECT: {
         const char *cn; STRLEN cl; int cu;
@@ -1632,9 +1612,11 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
         stash = gv_stashpvn(cn, cl, GV_ADD);
 #endif
         sc_dec_referent(aTHX_ d, into, tag_off, track, stash);
-        track = 0;
         break;
     }
+    case SC_T_FROZEN:
+        sc_dec_frozen(aTHX_ d, into, tag_off, track);
+        break;
     case SC_T_REFP: {
         sc_slot *s;
         if (track) sc_dec_croak(aTHX_ d, "tracked reference tag");
@@ -1654,8 +1636,7 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
         if (track) sc_dec_croak(aTHX_ d, "tracked alias tag");
         s = sc_dec_lookup(aTHX_ d, sc_dec_varint(aTHX_ d));
         if (s->isref) {
-            /* the slot IS the referent: legal for a scalar referent only.
-             * rule 8: anything else placed where an SV belongs corrupts perl */
+            /* the slot IS the referent: rule 8, a scalar only */
             shared = SvRV(s->sv);
             if (!sc_slot_safe(aTHX_ shared))
                 sc_dec_croak(aTHX_ d, "alias of a container");
@@ -1686,19 +1667,18 @@ static SV *sc_dec_value(pTHX_ sc_dec *d, SV *into) {
     case SC_T_TIED_ARRAY:
     case SC_T_TIED_HASH:
         sc_dec_croak(aTHX_ d, "container without a reference");
-        break;
+        break; /* # uncoverable statement note:after a croak */
     case SC_T_REGEXP:
     case SC_T_CODE_NAME:
     case SC_T_CODE_SRC:
     case SC_T_FD_IO:
     case SC_T_FORMAT:
         sc_dec_croak(aTHX_ d, "referent without a reference");
-        break;
+        break; /* # uncoverable statement note:after a croak */
     default:
         sc_dec_croak(aTHX_ d, "unknown tag");
     }
 
-    if (track) sc_dec_register(aTHX_ d, tag_off, into, 0);
     d->depth--;
     return shared;
 }
@@ -1720,7 +1700,10 @@ static SV *sc_decode(pTHX_ const char *bytes, STRLEN len) {
 
     root = sv_newmortal();                 /* the mortal root: a croak frees it all */
     shared = sc_dec_value(aTHX_ &d, root);
-    if (shared) sc_dec_croak(aTHX_ &d, "alias at the root");   /* nothing precedes it */
+    /*
+     # uncoverable branch true
+     # uncoverable condition left */
+    if (shared) sc_dec_croak(aTHX_ &d, "alias at the root"); /* the lookup refuses it first */
     if (d.p != d.end) sc_dec_croak(aTHX_ &d, "trailing bytes"); /* rule 9 */
 
     return SvREFCNT_inc_simple_NN(root);

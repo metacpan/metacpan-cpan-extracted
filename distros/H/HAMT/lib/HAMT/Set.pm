@@ -6,7 +6,7 @@ use warnings;
 
 use HAMT ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 1;
 
@@ -18,7 +18,7 @@ HAMT::Set - a persistent set of strings
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -184,6 +184,20 @@ not a set is not equal, without complaint; a L<HAMT::Map> is not a set.
 
 A L<HAMT::Set::Transient> that starts out holding what this set holds, for a
 batch of updates made in place. The set it was opened from never changes.
+
+=head1 SERIALISING
+
+=head2 FREEZE
+
+    my @members = $s->FREEZE($serialiser);
+
+The set as a serialiser carries it: its members. See L<HAMT/Serialising>.
+
+=head2 THAW
+
+    my $s = HAMT::Set->THAW($serialiser, @members);
+
+A set of the class it is called on, holding the members.
 
 =head1 FUNCTIONS
 

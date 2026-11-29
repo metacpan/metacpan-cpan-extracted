@@ -20,19 +20,51 @@ connections to the same listener used for authenticated MCP HTTP.
 The listener defaults to C<127.0.0.1:8643>, matching ScriptCat's default URL.
 Keep this server running with C<--eager> when started by mcp-multibroker.
 
-Pair a browser once using the C<pair> MCP tool, then enter the displayed
+ScriptCat's External Access and sctl Browser currently require Chromium.
+For Firefox, ScriptCat's VSCode development protocol can install or update
+userscripts immediately, without VSCode or a separate listener. It cannot
+list, read, delete or otherwise manage scripts, nor acknowledge installation.
+
+=head1 TOOLS
+
+=over
+
+=item C<pair>
+
+Pair a browser once using this tool, then enter the displayed
 eight-character code in that extension's External Access settings. The code
 expires after two minutes. Long-term keys are stored in a private JSON file
 under C<$XDG_CONFIG_HOME/anyevent-mcp/> (or C<~/.config/anyevent-mcp/>).
 A pairing code grants the extension access to the bridge; the MCP permissions
 independently control what an AI client may call.
 
-C<list> discovers connected instances and their advertised methods;
-C<search> looks up methods and, when available, parameter/result schemas;
-C<call> invokes a method with uninterpreted JSON input. Method permission
+=item C<list>
+
+Discover connected instances, their protocol (sctl or vscode) and, for
+native sctl connections, their advertised methods.
+
+=item C<search>
+
+Look up native sctl methods and, when available, parameter/result schemas.
+
+=item C<call>
+
+Invoke a method with uninterpreted JSON input. Method permission
 is independent of instance permission. CDP uses the same C<call> tool with
 C<debugger.send>; there is no Playwright/CDP endpoint or high-level page
 automation here.
+
+=item C<push>
+
+Install or update complete userscript source on a connected VSCode
+instance. Pass C<uri> (a stable script identifier) and C<script> (the full
+source), and C<instance> when more than one VSCode instance is connected.
+ScriptCat also matches existing scripts by name and namespace. It retains
+the existing identity and settings when updating; new normal scripts are
+enabled by default. Success means the update was queued on the WebSocket,
+not that installation succeeded.
+
+=back
 
 Protocol metadata is advisory, not an authorization source. It is cached
 under C<$XDG_CACHE_HOME/anyevent-mcp/> and refreshed over HTTPS as needed.
@@ -46,7 +78,7 @@ With C<mcp-multibroker>, add an eager child:
    sctl --- mcp-sctl --- --eager
 
 Stop any running C<sctl serve> first; it normally owns that same port.
-Print both connection URLs:
+Print the connection URLs:
 
    mcp-sctl --print-urls
 
@@ -64,6 +96,34 @@ Pair C<sctl Browser> separately, using its popup, only when browser-wide
 debugging/control is desired. ScriptCat userscript management does not
 require C<sctl Browser>.
 
+=head2 Firefox and the VSCode protocol
+
+Firefox does not offer native sctl External Access. Instead, run
+C<mcp-sctl --print-url> locally, with the same options as the running
+broker. With managed users, use the URL marked C<(connect)>; with explicit
+tokens, use the printed MCP URL. Change its scheme to C<ws://> and append
+an alias, for example C<firefox>:
+
+   http://127.0.0.1:8643/TOKEN/
+   ws://127.0.0.1:8643/TOKEN/firefox
+
+Paste the resulting WebSocket URL into ScriptCat's Tools / Developer Tools /
+VSCode URL, enable automatic connection, and connect. Aliases consist of
+ASCII letters, digits, underscores and hyphens. Use a different alias for
+each browser profile; reconnecting with the same alias replaces the old
+connection. The token is shared, so the alias is a routing name, not an
+authenticated browser identity. If the selected connect user is revoked,
+no managed user URL can be used for VSCode.
+
+Keep the URL private and use a trusted network. Neither native pairing
+nor a separate VSCode credential is needed; do not give the URL to an
+MCP client.
+
+Use C<sctl.list> to discover connected VSCode instances and C<sctl.push>
+to install/update scripts. To mirror a Chromium userscript, read its
+source via native sctl, then push the complete source to Firefox. The
+VSCode protocol is push-only, so it cannot verify what is installed.
+
 =head1 LOGGING
 
 The normal MCP operator log reports listener startup, pairing windows,
@@ -76,10 +136,24 @@ diagnostics use the configured AnyEvent::Log verbosity.
 
 =head1 OPTIONS
 
-Use the shared C<--bind> option for both the extension WebSocket and MCP HTTP
-listener. C<--print-url> prints both the authenticated MCP endpoint and the
-token-free extension WebSocket endpoint.
-The shared switches are documented in
+These shared switches have bridge-specific behavior:
+
+=over
+
+=item --bind ADDRESS[:PORT]
+
+Selects the listener for both extension WebSocket and MCP HTTP connections.
+
+=item --print-url[=USER], --print-urls
+
+Prints both the authenticated MCP endpoint and the token-free extension
+WebSocket endpoint for native sctl. For VSCode, use the existing connect
+URL with the scheme changed to C<ws://> and an alias appended, as described
+above. No additional credential is generated.
+
+=back
+
+Other shared switches are documented in
 L<AnyEvent::MCP::Server::Simple/COMMON COMMAND-LINE OPTIONS>.
 
 =cut
@@ -109,20 +183,23 @@ use AnyEvent::MCP::Server::Permissions ();
 use AnyEvent::MCP::Server::Toolset ();
 use AnyEvent::MCP::Server::Simple qw(mcp_getoptions mcp_tool_help mcp_log mcp_log_request);
 
+sub extension_url {
+   my ($http) = @_;
+
+   AnyEvent::MCP::Server::HTTP->new (%$http, path => "/", url_scheme => "ws")->url (0)
+}
+
 my $options = mcp_getoptions
    {
       usage       => "Usage: mcp-sctl [OPTION]...\n",
       default_port => 8643,
       path        => "/",
-      description => "Bridge ScriptCat/sctl Browser WebSockets directly to MCP.",
-      examples    => "  mcp-sctl --stdio\n  mcp-sctl --print-urls",
+      description => "Bridge ScriptCat/sctl Browser and VSCode WebSockets directly to MCP.",
+      examples    => "  mcp-sctl --stdio\n  mcp-sctl --print-urls\n  # VSCode: change connect URL to ws:// and append an alias",
       print_url_extra => sub {
          my $http = shift;
-         my $url = AnyEvent::MCP::Server::HTTP->new (
-            %$http, path => "/", url_scheme => "http",
-         )->url (0);
-         $url =~ s/\Ahttp:/ws:/;
-         print "$url  # ScriptCat / sctl Browser\n";
+         print extension_url ($http), "  # ScriptCat / sctl Browser\n";
+         print "# ScriptCat VSCode: change the connect URL to ws:// and append an alias\n";
       },
    };
 @ARGV and die "Unexpected arguments\n";
@@ -134,7 +211,13 @@ my $stdio = $options->{stdio} || !defined $connect && $ENV{PERL_ANYEVENT_MCP_MUL
 
 my $config = AnyEvent::MCP::Config::global_config ();
 my %http = $config->http_settings ($name, $options->{bind}, $options->{default_port});
-$http{tokens} = $options->{tokens} if $options->{tokens};
+if ($options->{tokens}) {
+   $http{tokens} = $options->{tokens};
+   $http{connect_tokens} = $options->{tokens};
+   delete $http{token_users};
+}
+
+my %connect_token = map { $_ => 1 } @{$http{connect_tokens}};
 
 my $json = JSON::XS->new->utf8->max_depth (64);
 my $log_json = JSON::XS->new->allow_nonref;
@@ -178,7 +261,7 @@ sub hkdf {
 
 sub key_id {
    my ($peer) = @_;
-   $peer->{kind} . ":" . ($peer->{instance_id} || "legacy")
+   $peer->{kind} . ":" . (length $peer->{instance_id} ? $peer->{instance_id} : "legacy")
 }
 
 sub log_preview {
@@ -194,7 +277,7 @@ sub log_preview {
 sub peer_label {
    my ($peer) = @_;
    log_preview ($peer->{name} // $peer->{kind} // "unknown", 40)
-      . ($peer->{instance_id} ? "#" . substr ($peer->{instance_id}, 0, 8) : "")
+      . ($peer->{instance_id} && $peer->{kind} ne "vscode" ? "#" . substr ($peer->{instance_id}, 0, 8) : "")
 }
 
 sub args_preview {
@@ -421,6 +504,22 @@ sub finish_call {
 
 sub receive_message {
    my ($peer, $packet) = @_;
+
+   if ($peer->{kind} eq "vscode") {
+      ref $packet eq "HASH" && $packet->{action} eq "hello" && $peer->{phase} eq "hello"
+         or die "Invalid VSCode hello\n";
+
+      my $id = key_id ($peer);
+      close_peer $online{$id}, 1000, "Replaced by reconnect" if $online{$id};
+      $peer->{ready} = 1;
+      $peer->{phase} = "ready";
+      $online{$id} = $peer;
+      delete $peer->{auth_timer};
+      send_message $peer, { action => "hello" };
+      mcp_log peer_label ($peer) . ": VSCode connected";
+      return;
+   }
+
    ref $packet eq "HASH" && $packet->{jsonrpc} eq "2.0"
       or die "Invalid JSON-RPC frame\n";
    if ($peer->{phase} eq "auth") {
@@ -451,11 +550,18 @@ sub receive_message {
 
 sub accept_extension {
    my ($fh) = @_;
+
+   my $vscode;
    my $ws = AnyEvent::WebSocket::Server->new (
       max_payload_size => 4194304,
       handshake => sub {
          my ($req, $res) = @_;
-         $req->{resource_name} eq "/" or die "Unexpected sctl path\n";
+         my $path = $req->{resource_name};
+         return $res if $path eq "/";
+         my ($token, $alias) = $path =~ m{\A/([A-Za-z0-9_.~-]+)/([A-Za-z0-9_-]+)\z};
+         defined $token && $connect_token{$token}
+            or die "Invalid VSCode connection URL\n";
+         $vscode = $alias;
          $res
       },
    );
@@ -465,7 +571,9 @@ sub accept_extension {
          AE::log warn => "sctl WebSocket rejected: $@";
          return;
       }
-      my $peer = { conn => $conn, phase => "auth", pending => {}, nonce => random_hex (32) };
+      my $peer = defined $vscode
+         ? { conn => $conn, phase => "hello", kind => "vscode", name => $vscode, instance_id => $vscode, methods => {}, pending => {} }
+         : { conn => $conn, phase => "auth", pending => {}, nonce => random_hex (32) };
       $connections{$peer+0} = $peer;
       weaken (my $weak = $peer);
       $conn->on (finish => sub { close_peer $weak, 1000, "Disconnected" if $weak });
@@ -480,8 +588,9 @@ sub accept_extension {
             close_peer $weak, 1008, "Protocol error";
          };
       });
-      $peer->{auth_id} = request ($peer, '$session.authenticate', { nonceD => $peer->{nonce} });
-      $peer->{auth_timer} = AE::timer 5, 0, sub { close_peer $weak, 1008, "Authentication timeout" if $weak };
+      $peer->{auth_id} = request ($peer, '$session.authenticate', { nonceD => $peer->{nonce} })
+         unless defined $vscode;
+      $peer->{auth_timer} = AE::timer 5, 0, sub { close_peer $weak, 1008, "Handshake timeout" if $weak };
    });
 }
 
@@ -501,7 +610,7 @@ sub permission {
    my ($req, $peer, $method, $input) = @_;
    my $id = key_id ($peer);
    my $payload = JSON::XS->new->canonical->encode ($input);
-   my $digest = sha256_hex ($payload);
+   my $digest = sha256_hex (AnyEvent::MCP::utf8enc ($payload));
    $req->require_permission ({
       tool => $req->{tool}, action => "call",
       dimension_order => [qw(instance method input)],
@@ -509,24 +618,24 @@ sub permission {
          method => {
             label => "RPC method", value => $method,
             choices => [
-               { label => "This method: $method", match => $method },
-               { label => "All $peer->{kind} methods", match => $peer->{kind} eq "scriptcat" ? "^scripts\\." : "^(?!scripts\\.)" },
+               { id => "exact", label => "This method: $method", match => $method },
+               { id => "kind", label => "All $peer->{kind} methods", match => $peer->{kind} eq "scriptcat" ? "^scripts\\." : "^(?!scripts\\.)" },
             ],
             default => $method,
          },
          instance => {
             label => "Extension", value => $id,
             choices => [
-               { label => "This instance: $peer->{name}", match => $id },
-               { label => "Any instance of this kind", match => "^$peer->{kind}:" },
+               { id => "exact", label => "This instance: $peer->{name}", match => $id },
+               { id => "kind", label => "Any instance of this kind", match => "^$peer->{kind}:" },
             ],
             default => $id,
          },
          input => {
             label => "RPC arguments", value => $digest,
             choices => [
-               { label => "These exact arguments", match => $digest },
-               { label => "Any arguments (potentially any tab or CDP command)", match => "^" },
+               { id => "exact", label => "These exact arguments", match => $digest },
+               { id => "any", label => "Any arguments (potentially any tab or CDP command)", match => "^" },
             ],
             default => $digest,
          },
@@ -605,8 +714,9 @@ my $permissions = AnyEvent::MCP::Server::Permissions->new (
 );
 my $tools = AnyEvent::MCP::Server::Toolset->new;
 
-$tools->tool (list => "List connected ScriptCat/sctl Browser instances. Set methods=true to list advertised method names.",
+$tools->tool (list => "List connected ScriptCat/sctl Browser instances (sctl or VSCode protocol). Set methods=true for native sctl methods.",
    { type => "object", properties => { methods => { type => "boolean" } }, additionalProperties => JSON::XS::false },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
       $req->require_permission ({
@@ -614,7 +724,8 @@ $tools->tool (list => "List connected ScriptCat/sctl Browser instances. Set meth
       });
       mcp_log "list: " . scalar (keys %online) . " connected instances";
       $req->result ({ instances => [map {
-         +{ name => $_->{name}, kind => $_->{kind}, id => $_->{instance_id},
+         +{ name => $_->{name}, kind => $_->{kind} eq "vscode" ? "scriptcat" : $_->{kind}, id => $_->{instance_id},
+            protocol => $_->{kind} eq "vscode" ? "vscode" : "sctl",
             schema_version => $_->{schema_version}, extension_version => $_->{extension_version},
             product => $_->{product}, product_version => $_->{product_version},
             methods_count => scalar keys %{$_->{methods}},
@@ -624,11 +735,12 @@ $tools->tool (list => "List connected ScriptCat/sctl Browser instances. Set meth
    },
 );
 
-$tools->tool (search => "Search live extension methods by substring; show schemas with details=true. Metadata updates from upstream when stale.",
+$tools->tool (search => "Search live native sctl methods by substring; show schemas with details=true. VSCode connections support only push.",
    { type => "object", properties => {
       query => { type => "string", default => "" },
       details => { type => "boolean", default => JSON::XS::false },
    }, additionalProperties => JSON::XS::false },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
       $req->require_permission ({
@@ -685,10 +797,63 @@ $tools->tool (call => "Call one advertised sctl method on a connected extension.
    },
 );
 
-$tools->tool (pair => "Open a two-minute pairing window; enter returned code in ScriptCat or sctl Browser External Access.",
+$tools->tool (push => "Install or update full userscript source on a VSCode-connected ScriptCat (including Firefox). No install acknowledgement.",
+   { type => "object", properties => {
+      instance => { type => "string", description => "VSCode instance name; optional when only one is connected" },
+      uri      => { type => "string", minLength => 1, description => "Stable script URI (need not exist)" },
+      script   => { type => "string", minLength => 1, description => "Complete userscript source" },
+   }, required => [qw(uri script)], additionalProperties => JSON::XS::false },
+   sub {
+      my ($req, $args) = @_;
+      my @peers = grep $_->{kind} eq "vscode" && (!defined $args->{instance} || $_->{name} eq $args->{instance}), values %online;
+      @peers == 1 or die @peers ? "Ambiguous VSCode target, specify instance\n" : "No matching VSCode connection\n";
+      my $peer = $peers[0];
+      my $id = key_id ($peer);
+      my ($uri, $script) = @$args{qw(uri script)};
+      my $uri_match = "^" . (quotemeta $uri) . "\\z";
+      my $digest = sha256_hex (AnyEvent::MCP::utf8enc ($script));
+
+      $req->require_permission ({
+         tool => "push", action => "push", sandbox_grants => [],
+         dimension_order => [qw(instance uri source)],
+         dimensions => {
+            instance => {
+               label => "VSCode instance", value => $id, default => $id,
+               choices => [
+                  { id => "exact", label => "This instance: $peer->{name}", match => $id },
+                  { id => "any", label => "Any VSCode instance", match => "^vscode:" },
+               ],
+            },
+            uri => {
+               label => "Script URI", value => $uri, default => $uri_match,
+               choices => [
+                  { id => "exact", label => "This URI", match => $uri_match },
+                  { id => "any", label => "Any URI", match => "^" },
+               ],
+            },
+            source => {
+               label => "Script source", value => $digest, default => $digest,
+               choices => [
+                  { id => "exact", label => "This exact source", match => $digest },
+                  { id => "any", label => "Any source (can overwrite scripts by name/namespace)", match => "^" },
+               ],
+            },
+         },
+         reason => "Push userscript to $peer->{name}: $uri\n" . length ($script) . " characters\n\n" . substr ($script, 0, 500),
+      });
+      $online{$id} && $online{$id} == $peer
+         or die "VSCode instance disconnected while permission was pending\n";
+
+      send_message $peer, { action => "onchange", data => { uri => $uri, script => $script } };
+      mcp_log peer_label ($peer) . ": pushed " . log_preview ($uri) . " (" . length ($script) . " chars)";
+      $req->result ({ sent => JSON::XS::true });
+   },
+);
+
+$tools->tool (pair => "Pair native sctl (two-minute code). VSCode uses the existing connect URL instead.",
    { type => "object", properties => {}, additionalProperties => JSON::XS::false },
    sub {
-      my ($req) = @_;
+      my ($req, $args) = @_;
       $req->require_permission ({
          tool => "pair", action => "pair", sandbox_grants => [], reason => "Pair a new sctl browser extension",
       });
@@ -713,6 +878,12 @@ sub log_request {
          instance => log_preview ($args->{instance} // "auto"),
          args => args_preview ($args->{input}),
       );
+   } elsif ($req->{tool} eq "push") {
+      %details = (
+         instance => log_preview ($args->{instance} // "auto"),
+         uri      => log_preview ($args->{uri}),
+         chars    => length ($args->{script}),
+      );
    } elsif ($req->{tool} eq "search") {
       %details = (query => log_preview ($args->{query} // ""),
          details => $args->{details} ? "yes" : "no");
@@ -725,10 +896,13 @@ sub log_request {
 my %server = (
    server_info => { name => "mcp-sctl", version => "0" },
    toolsets => [$tools], permissions => $permissions,
-   short_instructions => "ScriptCat/sctl Browser bridge. list instances; search live methods; call method with JSON input.",
-   instructions => "Use list to find connected extension instances. search finds method names and optional input/result schemas. "
-      . "call forwards opaque JSON to a live peer, with permission checks. No automatic retries. "
-      . "Pairing requires the pair tool; browser and ScriptCat have separate connection credentials.",
+   short_instructions => "ScriptCat/sctl Browser: list/search/call/pair. Firefox: no native sctl; VSCode push installs/updates only (no read/list). Run mcp-sctl --print-url locally; see full setup instructions.",
+   instructions => "Use list to find connected extension instances and their protocols. For Chromium native sctl, pair for a code, "
+      . "search for methods and schemas, call with opaque JSON. For Firefox, native External Access and sctl Browser are unsupported. "
+      . "Run mcp-sctl --print-url locally with the running broker's options. Use the URL marked (connect), or the printed static-token URL. Change to ws:// and append an alias, e.g. firefox. "
+      . "Paste into ScriptCat Tools / Developer Tools / VSCode URL, enable auto-connect and connect. Keep the credential out of chat. "
+      . "push installs or updates complete userscript source on a connected VSCode instance; no script listing, reading, deleting, or installation acknowledgement. "
+      . "No automatic retries.",
    on_request => \&log_request,
 );
 my $http = AnyEvent::MCP::Server::HTTP->new (%server, %http, path => "/");
@@ -760,7 +934,7 @@ my $listener = AnyEvent::Socket::tcp_server $http{host}, $http{port}, sub {
       }
    };
 };
-mcp_log "listening on $http{host}:$http{port} (MCP HTTP + sctl WebSocket)";
+mcp_log "listening on $http{host}:$http{port} (MCP HTTP + sctl/VSCode WebSocket)";
 my @signals = map { AE::signal $_, sub { $done->send } } qw(INT TERM);
 $done->recv;
 undef $listener;

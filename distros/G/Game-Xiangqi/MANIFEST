@@ -39,6 +39,7 @@ t/24-options.t
 t/25-drawn-order.t
 t/26-round-trip.t
 t/27-history.t
+t/28-save.t
 t/lib/Game/Xiangqi/Test/Handle.pm
 t/manifest.t
 t/perft.txt

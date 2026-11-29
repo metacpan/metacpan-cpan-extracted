@@ -10,7 +10,7 @@ use Object::Proto::Sugar;
 
 use Game::Senet::Engine qw(SIDE_LIGHT SIDE_DARK LIGHT DARK WON DRAWN BY_HOME BY_PLY_CAP);
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 my $E = 'Game::Senet::Engine';
 
@@ -155,7 +155,7 @@ Game::Senet::Rules - a game of Senet as a position and how it changes, given rol
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

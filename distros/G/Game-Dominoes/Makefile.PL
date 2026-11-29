@@ -21,7 +21,7 @@ my %WriteMakefileArgs = (
     # Digest::SHA is core and does not go here.
     PREREQ_PM => {
         'Object::Proto::Sugar' => '0.05',
-        'Game::Terminal::Kit' => '0.05',
+        'Game::Terminal::Kit' => '0.06',
     },
     META_MERGE => {
         'meta-spec' => { version => 2 },

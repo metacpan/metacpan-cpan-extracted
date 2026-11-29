@@ -4,8 +4,10 @@ PROTOTYPES: DISABLE
 
 # OTLP over gRPC: the parts that are protocol rather than transport.
 #
-# Everything here is pure and testable with no network. The transport half
-# needs trailers out of HTTP/2, which Fetch does not yet expose - see the POD.
+# Everything here is pure and testable with no network. The transport is the
+# exporter's, under protocol => 'grpc': otel_grpc_post sends, and
+# otel_grpc_export_verdict reads the status back out of the trailers that
+# Fetch delivers on its response.
 
 # The fixed service path for a signal. Part of the protocol, not
 # configuration: a gRPC endpoint is a host and port, and the path is derived
@@ -153,30 +155,29 @@ headers(compressed = 0)
 # TRAILERS-ONLY response, which is what a server sends when it fails before
 # producing a body, puts it in the one and only HEADERS frame. A client that
 # looked only at trailers would find no status on exactly the responses that
-# failed fastest.
+# failed fastest. Names are matched without regard to case, because an
+# HTTP/1.1 trailer section arrives in whatever case the server used.
+#
+# When there is no grpc-status at all and the HTTP status is not 200, the
+# status is mapped to a gRPC code as the spec's table says (401 is
+# UNAUTHENTICATED, 503 is UNAVAILABLE, and so on). That is a proxy answering,
+# not the collector. No status of either kind is a retryable failure and
+# never a success. otel_grpc_outcome holds the logic, and the exporter reads
+# through the same function.
 void
 classify(res)
         SV *res
     PPCODE:
     {
-        SV *st = otel_grpc_field(aTHX_ res, "grpc-status", 11);
-        SV *msg = otel_grpc_field(aTHX_ res, "grpc-message", 12);
-        SV *det = otel_grpc_field(aTHX_ res, "grpc-status-details-bin", 23);
-        int have = st && SvOK(st) ? 1 : 0;
-        int code = have ? (int)SvIV(st) : 0;
-        double after = -1;
-        int has_ri = 0;
-        if (det && SvOK(det)) {
-            STRLEN dl;
-            const char *ds = SvPV_const(det, dl);
-            after = otel_grpc_retry_after(ds, dl);
-            has_ri = after >= 0;
-        }
+        int code, mapped, v;
+        SV *msg;
+        double after;
+        v = otel_grpc_outcome(aTHX_ res, &code, &msg, &after, &mapped);
         EXTEND(SP, 4);
-        mPUSHi(otel_grpc_verdict(have, code, has_ri));
-        mPUSHi(have ? code : -1);
-        if (msg && SvOK(msg)) mPUSHs(newSVsv(msg));
-        else                  PUSHs(&PL_sv_undef);
+        mPUSHi(v);
+        mPUSHi(code);
+        if (msg) mPUSHs(newSVsv(msg));
+        else     PUSHs(&PL_sv_undef);
         if (after >= 0) mPUSHn(after);
         else            PUSHs(&PL_sv_undef);
     }

@@ -39,202 +39,21 @@ SV *
 _normalize_combo(...)
 CODE:
 {
+    /* The grammar is in chandra_accel.h, shared with menu accelerators */
     # uncoverable condition right count:1
     SV *combo_sv = (items > 1) ? ST(1) : ST(0);
     const char *combo;
     STRLEN combo_len;
-    char lower[512];
-    STRLEN li;
-
-    int has_ctrl = 0, has_shift = 0, has_alt = 0, has_meta = 0;
-    char key_buf[128];
-    STRLEN key_len = 0;
-
-    /* Parts of a chord (space-separated combos) */
     char result[1024];
-    STRLEN result_len = 0;
-    int chord_count = 0;
+    size_t result_len;
 
     if (!SvOK(combo_sv)) {
         croak("_normalize_combo() requires a combo string");
     }
 
     combo = SvPV(combo_sv, combo_len);
-
-    /* Lowercase the entire string into buffer */
-    # uncoverable branch true
-    # uncoverable condition left count:1
-    if (combo_len >= sizeof(lower)) combo_len = sizeof(lower) - 1;
-    for (li = 0; li < combo_len; li++) {
-        lower[li] = (combo[li] >= 'A' && combo[li] <= 'Z')
-            ? combo[li] + 32 : combo[li];
-    }
-    lower[combo_len] = '\0';
-
-    /* Process each chord part (split by space) */
-    {
-        const char *p = lower;
-        const char *end = lower + combo_len;
-
-        while (p <= end) {
-            const char *chord_start = p;
-            const char *chord_end;
-
-            /* Find end of this chord part */
-            chord_end = p;
-            while (chord_end < end && *chord_end != ' ') chord_end++;
-
-            /* Parse this part: split by '+' */
-            has_ctrl = 0; has_shift = 0; has_alt = 0; has_meta = 0;
-            key_len = 0;
-
-            {
-                const char *pp = chord_start;
-                while (pp < chord_end) {
-                    const char *tok_start = pp;
-                    const char *tok_end = pp;
-                    STRLEN tok_len;
-
-                    while (tok_end < chord_end && *tok_end != '+') tok_end++;
-                    tok_len = tok_end - tok_start;
-
-                    if (tok_len == 4 && memEQ(tok_start, "ctrl", 4)) {
-                        has_ctrl = 1;
-                    } else if (tok_len == 7 && memEQ(tok_start, "control", 7)) {
-                        has_ctrl = 1;
-                    } else if (tok_len == 5 && memEQ(tok_start, "shift", 5)) {
-                        has_shift = 1;
-                    } else if (tok_len == 3 && memEQ(tok_start, "alt", 3)) {
-                        has_alt = 1;
-                    } else if (tok_len == 6 && memEQ(tok_start, "option", 6)) {
-                        has_alt = 1;
-                    } else if (tok_len == 4 && memEQ(tok_start, "meta", 4)) {
-                        has_meta = 1;
-                    } else if (tok_len == 3 && memEQ(tok_start, "cmd", 3)) {
-                        has_meta = 1;
-                    } else if (tok_len == 7 && memEQ(tok_start, "command", 7)) {
-                        has_meta = 1;
-                    } else if (tok_len == 5 && memEQ(tok_start, "super", 5)) {
-                        has_meta = 1;
-                    } else if (tok_len == 3 && memEQ(tok_start, "mod", 3)) {
-                        /* Platform-aware: Cmd on macOS, Ctrl elsewhere */
-#if defined(__APPLE__)
-                        has_meta = 1;
-#else
-                        has_ctrl = 1;
-#endif
-                    } else {
-                        /* It's the key part */
-                        if (tok_len < sizeof(key_buf)) {
-                            Copy(tok_start, key_buf, tok_len, char);
-                            key_len = tok_len;
-                            key_buf[key_len] = '\0';
-                        }
-                    }
-
-                    pp = (tok_end < chord_end) ? tok_end + 1 : chord_end;
-                }
-            }
-
-            /* Normalize key aliases */
-            if (key_len > 0) {
-                if (key_len == 5 && memEQ(key_buf, "space", 5)) {
-                    Copy(" ", key_buf, 1, char); key_len = 1; key_buf[1] = '\0';
-                } else if (key_len == 5 && memEQ(key_buf, "enter", 5)) {
-                    Copy("enter", key_buf, 5, char); key_len = 5;
-                } else if (key_len == 6 && memEQ(key_buf, "return", 6)) {
-                    Copy("enter", key_buf, 5, char); key_len = 5; key_buf[5] = '\0';
-                } else if (key_len == 6 && memEQ(key_buf, "escape", 6)) {
-                    Copy("escape", key_buf, 6, char); key_len = 6;
-                } else if (key_len == 3 && memEQ(key_buf, "esc", 3)) {
-                    Copy("escape", key_buf, 6, char); key_len = 6; key_buf[6] = '\0';
-                } else if (key_len == 3 && memEQ(key_buf, "tab", 3)) {
-                    Copy("tab", key_buf, 3, char); key_len = 3;
-                } else if (key_len == 9 && memEQ(key_buf, "backspace", 9)) {
-                    Copy("backspace", key_buf, 9, char); key_len = 9;
-                # uncoverable condition right count:2
-                } else if (key_len == 6 && memEQ(key_buf, "delete", 6)) {
-                    Copy("delete", key_buf, 6, char); key_len = 6;
-                } else if (key_len == 3 && memEQ(key_buf, "del", 3)) {
-                    Copy("delete", key_buf, 6, char); key_len = 6; key_buf[6] = '\0';
-                } else if (key_len == 2 && memEQ(key_buf, "up", 2)) {
-                    Copy("arrowup", key_buf, 7, char); key_len = 7; key_buf[7] = '\0';
-                # uncoverable condition right count:2
-                } else if (key_len == 7 && memEQ(key_buf, "arrowup", 7)) {
-                    /* already canonical */
-                } else if (key_len == 4 && memEQ(key_buf, "down", 4)) {
-                    Copy("arrowdown", key_buf, 9, char); key_len = 9; key_buf[9] = '\0';
-                } else if (key_len == 9 && memEQ(key_buf, "arrowdown", 9)) {
-                    /* already canonical */
-                } else if (key_len == 4 && memEQ(key_buf, "left", 4)) {
-                    Copy("arrowleft", key_buf, 9, char); key_len = 9; key_buf[9] = '\0';
-                # uncoverable condition right count:2
-                } else if (key_len == 9 && memEQ(key_buf, "arrowleft", 9)) {
-                    /* already canonical */
-                } else if (key_len == 5 && memEQ(key_buf, "right", 5)) {
-                    Copy("arrowright", key_buf, 10, char); key_len = 10; key_buf[10] = '\0';
-                # uncoverable condition right count:2
-                } else if (key_len == 10 && memEQ(key_buf, "arrowright", 10)) {
-                    /* already canonical */
-                # uncoverable condition right count:2
-                } else if (key_len == 4 && memEQ(key_buf, "plus", 4)) {
-                    Copy("+", key_buf, 1, char); key_len = 1; key_buf[1] = '\0';
-                } else if (key_len == 5 && memEQ(key_buf, "minus", 5)) {
-                    Copy("-", key_buf, 1, char); key_len = 1; key_buf[1] = '\0';
-                } else if (key_len == 5 && memEQ(key_buf, "equal", 5)) {
-                    Copy("=", key_buf, 1, char); key_len = 1; key_buf[1] = '\0';
-                }
-            }
-
-            /* Build canonical combo: ctrl+shift+alt+meta+key */
-            if (chord_count > 0) {
-                result[result_len++] = ' ';
-            }
-
-            if (has_ctrl) {
-                # uncoverable branch false
-                # uncoverable condition right count:1
-                if (result_len + 5 < sizeof(result)) {
-                    Copy("ctrl+", result + result_len, 5, char);
-                    result_len += 5;
-                }
-            }
-            if (has_shift) {
-                # uncoverable branch false
-                # uncoverable condition right count:1
-                if (result_len + 6 < sizeof(result)) {
-                    Copy("shift+", result + result_len, 6, char);
-                    result_len += 6;
-                }
-            }
-            if (has_alt) {
-                # uncoverable branch false
-                # uncoverable condition right count:1
-                if (result_len + 4 < sizeof(result)) {
-                    Copy("alt+", result + result_len, 4, char);
-                    result_len += 4;
-                }
-            }
-            if (has_meta) {
-                # uncoverable branch false
-                # uncoverable condition right count:1
-                if (result_len + 5 < sizeof(result)) {
-                    Copy("meta+", result + result_len, 5, char);
-                    result_len += 5;
-                }
-            }
-            # uncoverable condition right count:2
-            if (key_len > 0 && result_len + key_len < sizeof(result)) {
-                Copy(key_buf, result + result_len, key_len, char);
-                result_len += key_len;
-            }
-
-            chord_count++;
-            p = (chord_end < end) ? chord_end + 1 : end + 1;
-        }
-    }
-
-    result[result_len] = '\0';
+    result_len = chandra_combo_normalize(combo, combo_len, CHANDRA_MOD_PRIMARY,
+                                         result, sizeof(result));
     RETVAL = newSVpvn(result, result_len);
 }
 OUTPUT:

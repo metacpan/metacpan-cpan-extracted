@@ -11,7 +11,7 @@ This specification describes
 
 
 	< Literate Version >=
-	our $VERSION='0.0.5';
+	our $VERSION='0.0.6';
 
 
 =head1 DESCRIPTION
@@ -194,6 +194,172 @@ Leading and trailing spaces are ignored, but otherwise only the sequence C<E<gt>
 	my $reSection=qr/$tagL\h*(.+?)\h*$tagR/;
 
 
+=head1 ADDITIONAL FEATURES
+
+This chapter describes additional functionality not directly related to section construction.
+
+=head2 Indexing
+
+TODO:  There is currently no mechanism to enable/disable indexing.
+
+
+	< Enable the index >=
+	buildidx =>!($opt{noindex}//0), # set by tangle
+	idxidx   =>[],    # tracks the current heading count in the pod
+	idxloc   =>[],    # tracks the current section in the pod
+	index    =>{},    # holds all locations that define or use named sections
+
+
+There are two key steps to building the index, tracking the headings and storing the entries.
+
+The current nested heading must be tracked.  Each C<=headN> starts with a head element, which includes the numeric suffix, and the following 'data' contains the sub/title.
+
+
+	< Start head tracking >=
+	if($element=~/^head/) {
+		if($$self{$cache}{buildidx}) {
+			$self->trackLocation($element,$$attribute{start_line});
+			$$self{$cache}{mode}='head';
+			$self->clearCollection();
+			$self->initCollection();
+		}
+		return;
+	}
+
+
+The text collection is handled normally.  When the text collection completes, an ending C<=head> permits updating the location name.
+
+
+	< Handle header title >=
+	elsif(($element=~/^head/)&&$$self{$cache}{mode} eq 'head') {
+		$self->trackLocation(undef,undef,$self->collected());
+		$$self{$cache}{mode}='';
+		$self->clearCollection();
+	}
+
+
+The C<idxloc> array tracks the current full path in the document, and C<idxidx> tracks the current sub/heading count within each group.  Names can thus be expanded as full subheading locations, such as (A, AB, ABC), or as indexed locations, such as 1.2.3.
+
+
+	< A method to update the tracked location >=
+	sub trackLocation {
+		my ($self,$element,$line,$header)=@_;
+		if($element&&($element=~/^head(\d)/)) {
+			my $n=-1+$1;
+			splice(@{$$self{$cache}{idxidx}},1+$n);
+			splice(@{$$self{$cache}{idxloc}},1+$n);
+			$$self{$cache}{idxidx}[$n]++;
+			$$self{$cache}{idxloc}[$n]=$line//0;
+		}
+		elsif($header) {
+			$header=~s/\n$//;
+			$$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]);
+		}
+	}
+
+
+When the target section name is set, the currently tracked location is used to create the index entry.
+
+
+	< A method to store index information >=
+	sub storeIndex {
+		my ($self,$section)=@_;
+		if(!$$self{$cache}{buildidx}) { return }
+		push @{$$self{$cache}{index}{declaration}{$section}},{ idx=>[@{$$self{$cache}{idxidx}}],loc=>[@{$$self{$cache}{idxloc}}] };
+	}
+
+
+
+	< Store index information for target >=
+	$self->storeIndex($name);
+
+
+When a named section is declared, its references determine usage information for other named sections.
+
+
+	< Store reference index information >=
+	foreach my $name (codeSectionNames($text)) { $$self{$cache}{index}{reference}{$name}{$section}=1 }
+
+
+Literate commands can be used to specify where index results are included during a weave operation.  During tangling they are ignored.
+
+
+	< Handle index commands >=
+	elsif(($mode eq 'command')&&($collected=~/^section (names|usage)/)) { 1 }
+
+
+Finally, the index information can be saved for use during weaving.
+
+
+	< Write the index file >=
+	if($$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
+	if(open(my $fh,'>',"$ifn.idx")) {
+		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
+		close($fh);
+	} }
+
+
+During a weave operation, if the index is requested via C<literate:command section names> or C<literate:command section usage>, the stored index file must be reloaded to be used.  This is currently a two-part process, which permits C<weave> to remain a lightweight command and avoid full reprocessing of the POD document using the full parser of the C<tangle> operation.  The index is cached so it is only loaded once.
+
+
+	< Weave index helpers >=
+	my (%index);
+
+
+The index may be needed in multiple helpers, so any may be called upon to load the index for the first time.
+
+
+	< Weave loads the index >=
+	if(!%index) {
+	if((-r $ifn)&&open(my $fh,'<',"$ifn.idx")) {
+		local($/);
+		my $idx=<$fh>;
+		close($fh);
+		eval $idx;
+		if($@) { die($@) }
+	} }
+
+
+There are currently two supported output formats for index results.  The first is the list of names.
+
+
+	< Weave index helpers >=
+	sub indexNames {
+		my ($ifn)=@_;
+		my @res;
+		#< Weave loads the index >#
+		foreach my $name (sort {$a cmp $b} keys(%{$index{declaration}//{}})) {
+			my (@decls,%seen);
+			foreach my $decl (@{$index{declaration}{$name}}) {
+				my $tgt=$$decl{loc}[-1]; $tgt=~s/ \(\d+\)$//;
+				my $short=sprintf('%s %s',join('.',@{$$decl{idx}}),join(' ',@{$$decl{loc}})); $short=~s/\//E<sol>/g;
+				my $reference=sprintf('L<%s|/"%s">',$short,$tgt);
+				if(!$seen{$reference}) { push @decls,$reference; $seen{$reference}=1 }
+			}
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@decls));
+		}
+		if(!@res) { return '' }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+
+The second supported output is the cross reference of section name callers.
+
+
+	< Weave index helpers >=
+	sub indexUsage {
+		my ($ifn)=@_;
+		my @res;
+		#< Weave loads the index >#
+		foreach my $name (sort {$a cmp $b} keys(%{$index{reference}//{}})) {
+			my @callers=sort {$a cmp $b} keys(%{$index{reference}{$name}});
+			push @res,sprintf('=item "%s":  %s',$name,join('; ',@callers));
+		}
+		if(!@res) { return '' }
+		return sprintf("\n=over\n\n%s\n\n=back\n\n",join("\n\n",@res));
+	}
+
+
 =head1 TANGLE
 
 The I<tangle> operation first validates the sections, then builds them in topological order, the saves the sections to the output file.
@@ -207,6 +373,7 @@ The I<tangle> operation first validates the sections, then builds them in topolo
 		#< Topologic sort for sections >#
 		foreach my $name (@todo) { $self->tangleSection($name) }
 		#< Write the output file >#
+		#< Write the index file >#
 		return $self;
 	}
 
@@ -348,6 +515,7 @@ The C<perlpod> format is provided in a basic module, C<Pod::Literate>:
 	#< Literate Version >#
 	use strict;
 	use warnings;
+	use Data::Dumper; # index dump
 
 	#< Name the cache          >#
 	#< The section name regexp >#
@@ -372,6 +540,7 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		my $target=$$attribute{target}//'';
 		#< Fail for non-data paragraphs >#
 		#< Start inline declaration >#
+		#< Start head tracking >#
 		if($target!~/^literate(?::command)?$/) { return }
 		#< Handle a start element >#
 	}
@@ -381,10 +550,12 @@ A subclass of L<Pod::Simple> must implement handlers for the start and end of co
 		if($element eq 'for') {
 			my ($mode,$collected)=@{$$self{$cache}}{qw/mode collector/};
 			#< Handle tangle target  >#
+			#< Handle index commands >#
 			#< Handle an end element >#
 			$$self{$cache}{mode}='';
 		}
 		#< Handle declaration elements >#
+		#< Handle header title >#
 		elsif($element eq 'Document') {
 			#< Tangle the document >#
 		}
@@ -474,7 +645,7 @@ Each instance of a C<Pod::Literate> is a L<Pod::Simple> object with the addition
 
 	< Constructor >=
 	sub new {
-		my ($class)=@_;
+		my ($class,%opt)=@_;
 		my $self=$class->SUPER::new();
 		#< Initialize the cache >#
 		return $self;
@@ -502,6 +673,8 @@ It is checked during initialization just in case:
 		target   =>undef, # defined and destroyed while scanning
 		collector=>undef, # defined and destroyed while scanning
 		#
+		#< Enable the index >#
+		#
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 
@@ -520,6 +693,8 @@ Each instance of the module will have the following functionality as described b
 	#< A method to clear collection                >#
 	#< A method to remove leading indents          >#
 	#< A method to indent code                     >#
+	#< A method to update the tracked location     >#
+	#< A method to store index information         >#
 
 
 =head3 Targets
@@ -531,6 +706,7 @@ The target section name may appear with a starting command, or may be part of th
 	sub targetSet {
 		my ($self,$name)=@_;
 		$$self{$cache}{target}=$name;
+		#< Store index information for target >#
 		return $self;
 	}
 
@@ -554,6 +730,7 @@ For each named section, scanned text can be appended (concatenated).
 	sub sectionAppend {
 		my ($self,$section,$text)=@_;
 		$$self{$cache}{section}{$section}.=$text;
+		#< Store reference index information >#
 	}
 
 
@@ -670,7 +847,8 @@ A straightforward script provides for parsing files containing C<literate> forma
 	< podtangle.pl >=
 	#< Perl script header >#
 	use Pod::Literate;
-	## No options at this time
+	my $indexing=1;
+	if($ARGV[0]&&($ARGV[0] eq '--noindex')) { $indexing=0; shift(@ARGV) }
 	#< Tangle from file >#
 
 
@@ -678,7 +856,7 @@ As L<Pod::Literate> extends L<Pod::Simple>, it is straightforward to declare acc
 
 
 	< Tangle from file >=
-	my $parser=Pod::Literate->new();
+	my $parser=Pod::Literate->new(noindex=>!$indexing);
 	$parser->accept_targets('literate','literate:command');
 	#< Accept inline declarations >#
 	$parser->expand_verbatim_tabs(0);
@@ -694,10 +872,12 @@ A more complex C<weave> command may be provided in the future.  At this time, ho
 	< podweave.pl >=
 	#< Perl script header >#
 	my ($title);
+	#< Weave index helpers >#
 	while(<>) {
 		#< Weave handles inline declarations >#
 		if(0) { 1 }
-		#< Weave ignores target commands >#
+		#< Weave expands index commands >#
+		#< Weave ignores other target commands >#
 		#< Weave ignores ending commands >#
 		#< Weave captures section names >#
 		#< Weave appends section names >#
@@ -733,7 +913,7 @@ In similar fashion, if a name is declared within a code block, the name is appen
 Any target commands can be removed.
 
 
-	< Weave ignores target commands >=
+	< Weave ignores other target commands >=
 	elsif(/^=for +literate:command +target=/)  { 1 }
 	elsif(/^=for +literate +target:/)          { 1 } # deprecated
 
@@ -744,6 +924,17 @@ The ending indicates can both be removed, since the end of the associated code s
 	< Weave ignores ending commands >=
 	elsif(/^=end\h+literate/)                   { undef($title) }
 	elsif(/^=for\h+literate\h+\.\h*$/)          { undef($title) }
+
+
+To load indexes, dispatch to the appropriate helper.
+
+
+	< Weave expands index commands >=
+	elsif(/^=for +literate:command section (\w+)/) {
+		my $cmd=$1;
+		if   ($cmd eq 'names') { print indexNames($ARGV) }
+		elsif($cmd eq 'usage') { print indexUsage($ARGV) }
+	}
 
 
 =head2 Common functionality
@@ -817,5 +1008,263 @@ Generally tests will appear in different sections, but it's possible to write a 
 Support C<#E<lt> Name.* E<gt>#> to select all matching names, alphabetical order
 
 =back
+
+=head1 INDEX
+
+=head2 Named code
+
+
+=over
+
+=item "A method to append to sections":  L<7.2.2 MODULE (542) Accessors and Setters (700) Sections (774)|/"Sections">
+
+=item "A method to clear collection":  L<7.2.3 MODULE (542) Accessors and Setters (700) Text collection (823)|/"Text collection">
+
+=item "A method to format collected text":  L<7.2.3 MODULE (542) Accessors and Setters (700) Text collection (823)|/"Text collection">
+
+=item "A method to get the target":  L<7.2.1 MODULE (542) Accessors and Setters (700) Targets (748)|/"Targets">
+
+=item "A method to indent code":  L<7.2.4 MODULE (542) Accessors and Setters (700) Formatters (860)|/"Formatters">
+
+=item "A method to initialize collection":  L<7.2.3 MODULE (542) Accessors and Setters (700) Text collection (823)|/"Text collection">
+
+=item "A method to remove leading indents":  L<7.2.4 MODULE (542) Accessors and Setters (700) Formatters (860)|/"Formatters">
+
+=item "A method to retrieve sections":  L<7.2.2 MODULE (542) Accessors and Setters (700) Sections (774)|/"Sections">
+
+=item "A method to set the target":  L<7.2.1 MODULE (542) Accessors and Setters (700) Targets (748)|/"Targets">
+
+=item "A method to store index information":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "A method to update the tracked location":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "A method to validate the sections":  L<6.1 TANGLE (388) Preparing the sections (447)|/"Preparing the sections">
+
+=item "A regular expression for a specific section":  L<7.2.2 MODULE (542) Accessors and Setters (700) Sections (774)|/"Sections">
+
+=item "Accept inline declarations":  L<4.3 FORMAT FEATURES (55) Inline definitions (129)|/"Inline definitions">
+
+=item "Accessors and Setters":  L<7.2 MODULE (542) Accessors and Setters (700)|/"Accessors and Setters">
+
+=item "Compute the dependency closure":  L<6.1 TANGLE (388) Preparing the sections (447)|/"Preparing the sections">
+
+=item "Conclude for section":  L<4.2 FORMAT FEATURES (55) for (101)|/"for">
+
+=item "Constructor":  L<7.1.5 MODULE (542) POD Methods (568) Instance construction (685)|/"Instance construction">
+
+=item "Enable the index":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Fail for non-data paragraphs":  L<7.1.4 MODULE (542) POD Methods (568) Data paragraphs (675)|/"Data paragraphs">
+
+=item "Finding all section references":  L<7.2.2 MODULE (542) Accessors and Setters (700) Sections (774)|/"Sections">
+
+=item "Handle a start element":  L<7.1.1 MODULE (542) POD Methods (568) For elements (607)|/"For elements">; L<7.1.2 MODULE (542) POD Methods (568) BeginE<sol>End elements (641)|/"Begin/End elements">
+
+=item "Handle a text element":  L<7.1.3 MODULE (542) POD Methods (568) Text collection (665)|/"Text collection">
+
+=item "Handle an end element":  L<7.1.1 MODULE (542) POD Methods (568) For elements (607)|/"For elements">; L<7.1.2 MODULE (542) POD Methods (568) BeginE<sol>End elements (641)|/"Begin/End elements">
+
+=item "Handle declaration elements":  L<4.3 FORMAT FEATURES (55) Inline definitions (129)|/"Inline definitions">
+
+=item "Handle header title":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Handle index commands":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Handle tangle target":  L<6.2 TANGLE (388) Building the output file (511)|/"Building the output file">
+
+=item "Initialize the cache":  L<7.2 MODULE (542) Accessors and Setters (700)|/"Accessors and Setters">
+
+=item "Literate Version":  L<2 VERSION (9)|/"VERSION">
+
+=item "Literate.pm":  L<7 MODULE (542)|/"MODULE">
+
+=item "Name the cache":  L<7.2 MODULE (542) Accessors and Setters (700)|/"Accessors and Setters">
+
+=item "POD Handlers":  L<7.1 MODULE (542) POD Methods (568)|/"POD Methods">
+
+=item "Perl script header":  L<8.3 SCRIPTS (898) Common functionality (1010)|/"Common functionality">
+
+=item "Populate the dependency tree":  L<6.1 TANGLE (388) Preparing the sections (447)|/"Preparing the sections">
+
+=item "Populate the target":  L<4.1 FORMAT FEATURES (55) begin and end (66)|/"begin and end">
+
+=item "Set target from begin":  L<4.1 FORMAT FEATURES (55) begin and end (66)|/"begin and end">
+
+=item "Set target from for":  L<4.2 FORMAT FEATURES (55) for (101)|/"for">
+
+=item "Set the mode":  L<4 FORMAT FEATURES (55)|/"FORMAT FEATURES">
+
+=item "Start head tracking":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Start inline declaration":  L<4.3 FORMAT FEATURES (55) Inline definitions (129)|/"Inline definitions">
+
+=item "Store index information for target":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Store reference index information":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Tangle Methods":  L<6 TANGLE (388)|/"TANGLE">
+
+=item "Tangle Operation":  L<6 TANGLE (388)|/"TANGLE">
+
+=item "Tangle a single section":  L<6 TANGLE (388)|/"TANGLE">
+
+=item "Tangle from file":  L<8.1 SCRIPTS (898) Tangle (900)|/"Tangle">
+
+=item "Tangle the document":  L<6 TANGLE (388)|/"TANGLE">
+
+=item "The section name regexp":  L<4.4 FORMAT FEATURES (55) Section names (193)|/"Section names">
+
+=item "Topologic sort for sections":  L<6.1 TANGLE (388) Preparing the sections (447)|/"Preparing the sections">
+
+=item "Weave appends section names":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave captures section names":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave expands index commands":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave handles inline declarations":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave ignores ending commands":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave ignores other target commands":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=item "Weave index helpers":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Weave loads the index":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Write the index file":  L<5.1 ADDITIONAL FEATURES (209) Indexing (213)|/"Indexing">
+
+=item "Write the output file":  L<6.2 TANGLE (388) Building the output file (511)|/"Building the output file">
+
+=item "podtangle.pl":  L<8.1 SCRIPTS (898) Tangle (900)|/"Tangle">
+
+=item "podweave.pl":  L<8.2 SCRIPTS (898) Weave (928)|/"Weave">
+
+=back
+
+
+=head2 Cross reference
+
+
+=over
+
+=item "A method to append to sections":  Accessors and Setters
+
+=item "A method to clear collection":  Accessors and Setters
+
+=item "A method to format collected text":  Accessors and Setters
+
+=item "A method to get the target":  Accessors and Setters
+
+=item "A method to indent code":  Accessors and Setters
+
+=item "A method to initialize collection":  Accessors and Setters
+
+=item "A method to remove leading indents":  Accessors and Setters
+
+=item "A method to retrieve sections":  Accessors and Setters
+
+=item "A method to set the target":  Accessors and Setters
+
+=item "A method to store index information":  Accessors and Setters
+
+=item "A method to update the tracked location":  Accessors and Setters
+
+=item "A method to validate the sections":  Tangle Methods
+
+=item "A regular expression for a specific section":  Accessors and Setters
+
+=item "Accept inline declarations":  Tangle from file
+
+=item "Accessors and Setters":  Literate.pm
+
+=item "Compute the dependency closure":  A method to validate the sections
+
+=item "Constructor":  Literate.pm
+
+=item "Enable the index":  Initialize the cache
+
+=item "Fail for non-data paragraphs":  POD Handlers
+
+=item "Finding all section references":  Tangle Methods
+
+=item "Handle a start element":  POD Handlers
+
+=item "Handle a text element":  POD Handlers
+
+=item "Handle an end element":  POD Handlers
+
+=item "Handle declaration elements":  POD Handlers
+
+=item "Handle header title":  POD Handlers
+
+=item "Handle index commands":  POD Handlers
+
+=item "Handle tangle target":  POD Handlers
+
+=item "Initialize the cache":  Constructor
+
+=item "Literate Version":  Literate.pm
+
+=item "Name the cache":  Literate.pm
+
+=item "POD Handlers":  Literate.pm
+
+=item "Perl script header":  podtangle.pl; podweave.pl
+
+=item "Populate the dependency tree":  A method to validate the sections
+
+=item "Populate the target":  Handle a start element
+
+=item "Set target from begin":  Handle a start element
+
+=item "Set target from for":  Handle an end element
+
+=item "Set the mode":  Handle a start element
+
+=item "Start head tracking":  POD Handlers
+
+=item "Start inline declaration":  POD Handlers
+
+=item "Store index information for target":  A method to set the target
+
+=item "Store reference index information":  A method to append to sections
+
+=item "Tangle Methods":  Literate.pm
+
+=item "Tangle Operation":  Tangle Methods
+
+=item "Tangle a single section":  Tangle Methods
+
+=item "Tangle from file":  podtangle.pl
+
+=item "Tangle the document":  POD Handlers
+
+=item "The section name regexp":  Literate.pm
+
+=item "Topologic sort for sections":  Tangle Operation
+
+=item "Weave appends section names":  podweave.pl
+
+=item "Weave captures section names":  podweave.pl
+
+=item "Weave expands index commands":  podweave.pl
+
+=item "Weave handles inline declarations":  podweave.pl
+
+=item "Weave ignores ending commands":  podweave.pl
+
+=item "Weave ignores other target commands":  podweave.pl
+
+=item "Weave index helpers":  podweave.pl
+
+=item "Weave loads the index":  Weave index helpers
+
+=item "Write the index file":  Tangle Operation
+
+=item "Write the output file":  Tangle Operation
+
+=back
+
 
 =cut

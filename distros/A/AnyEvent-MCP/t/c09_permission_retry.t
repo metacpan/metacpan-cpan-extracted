@@ -92,7 +92,7 @@ sub answer {
    my ($state) = @_;
    return { %$params, requestState => $state, inputResponses => {
       permission => { action => "accept", content => {
-         decision => "allow-once", sandbox_grants => "read",
+         decision => "allow-once", sandbox_grants => ["read"],
       } },
    } }
 }
@@ -275,7 +275,7 @@ ok $result->{resultType} eq "input_required"
    && $result->{inputRequests}{permission}{params}{requestedSchema}{properties}{sandbox_grants},
    "Allow always opens rule editor with editable grants";
 ($result, $req) = $reply_with->($result->{requestState}, {
-   decision => "allow-always", sandbox_grants => "read",
+   decision => "allow-always", sandbox_grants => ["read"],
 });
 ok $result->{structuredContent}{allowed}
    && @{$result->{content}} == 1
@@ -339,7 +339,7 @@ my $changed_meta_state = $result->{requestState};
 my $metadata_retry = {
    %$rp, requestState => $changed_meta_state, inputResponses => {
       permission => { action => "accept", content => {
-         decision => "allow-once", sandbox_grants => "read",
+         decision => "allow-once", sandbox_grants => ["read"],
       } },
    },
 };
@@ -353,7 +353,7 @@ ok $result->{resultType} eq "input_required",
 ($result, $req) = call ({
    %$rp, requestState => $result->{requestState}, inputResponses => {
       permission => { action => "accept", content => {
-         decision => "allow-once", sandbox_grants => "read",
+         decision => "allow-once", sandbox_grants => ["read"],
       } },
    },
 }, 1);

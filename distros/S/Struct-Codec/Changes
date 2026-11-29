@@ -1,5 +1,37 @@
 Revision history for Struct::Codec
 
+0.11	2026-11-28
+        - FREEZE and THAW. An object whose class has a FREEZE method is
+          written as what FREEZE('Struct::Codec') returns, under the new tag
+          0x39, and decoded by THAW('Struct::Codec', @values) on its class:
+          the protocol of Types::Serialiser, CBOR::XS, Sereal and JSON::XS.
+          It is how a pointer object is carried rather than refused or
+          stripped, and how an object that keeps its state in C magic, as
+          HAMT's containers do, is carried at all: before this one came back
+          an empty shell with no error. Shared objects are thawed once; a
+          cycle back into an object through its own FREEZE values is refused
+          by name. Streams without such an object are unchanged.
+        - For XS consumers: the ABI's encode, encode_to and decode call FREEZE
+          and THAW as the Perl surface does, so an entry can run Perl code;
+          sc_abi.h says so. The table is unchanged, at version 1.
+        - FIXES a stream the encoder wrote that its decoder refused with
+          "reference to a value that was not tracked": a tied scalar in two
+          slots whose tie object was shared too. The scalar was registered
+          after its tie object, out of the offset order the lookup searches.
+        - FIXES canonical => 1 giving one hash's data different bytes when
+          a key held a code point past 0x7FFFFFFF beside Latin-1 keys. Perl
+          writes those in seven or thirteen bytes, the comparison read at
+          most six, and the order it gave was not transitive.
+        - FIXES a stream the encoder wrote that its decoder refused as a
+          pointer object: an integer in a class with an XS DESTROY that
+          perl had also cached as a float, as it does for an address once
+          divided. It went out as the integer, so it is refused as one on
+          encode, and strip_pointers drops it.
+        - FIXES an object of class Regexp that is no regexp - bless {},
+          'Regexp' - coming back unblessed, and a blessed scalar there
+          being refused as "a Regexp with no pattern". A regexp is known by
+          its type now, not by its class.
+
 0.10	2026-10-21
         - canonical => 1 on struct_encode: every hash's keys in order, so
           equal data is equal bytes in any process.

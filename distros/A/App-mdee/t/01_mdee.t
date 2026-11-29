@@ -773,11 +773,43 @@ subtest q(image option) => sub {
     # the rows would stay without the image
     local $ENV{TERM_PROGRAM} = 'ghostty';
     $out = `$mdee -n --no-pager $test_md 2>&1`;
-    like($out, qr/image_types=png:jpeg:gif/, q(images are shown to a pipe));
+    like($out, qr/image_types=png:jpeg:gif:mermaid/, q(images are shown to a pipe));
     my $file = "$empty_config/out";
     system "$mdee -n --no-pager $test_md > $file 2>&1";
     $out = do { open my $fh, '<', $file or die; local $/; <$fh> };
     unlike($out, qr/image_types=/, q(images are not shown to a file));
+
+    # In Ghostty and kitty, which keep the images for each screen, the
+    # images are sent again by less after it switches to the alternate
+    # screen, in LESS_TERMCAP_ti; not in iTerm2, nor without images.
+    # A stub of less tells LESS and the string.  Text::ANSI::Image 0.03
+    # writes the sequences (resend).
+    my $less = "$empty_config/less";
+    open my $fh, '>', $less or die;
+    print $fh qq(#!/bin/sh\n[ "\$1" = --version ] && { echo "less 700"; exit; }\n),
+	qq(cat >/dev/null; echo "LESS=[\$LESS]"; printf 'ti=[%s]\\n' "\$LESS_TERMCAP_ti" | tr '\\033' '~'\n);
+    close $fh;
+    chmod 0755, $less;
+    my $md = "$empty_config/img.md";
+    symlink File::Spec->rel2abs('images'), "$empty_config/images" or die;
+    open $fh, '>', $md or die;
+    print $fh "![logo](images/3-column.png)\n";
+    close $fh;
+    my $pager = sub {
+	my $env = shift;
+	`env COLUMNS=80 $env LESS=-R PAGER=$less $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null @_ $md 2>&1`;
+    };
+    for my $t ('TERM_PROGRAM=ghostty', 'TERM=xterm-kitty') {
+	my $out = $pager->($t);
+	like($out, qr/^LESS=\[-R\]$/m, qq(no -X: $t));
+      SKIP: {
+	    require Text::ANSI::Image;
+	    Text::ANSI::Image->VERSION >= 0.03 or skip 'Text::ANSI::Image 0.03', 1;
+	    like($out, qr/^ti=\[~\[\?1049h~_Ga=T,U=1,i=\d+,f=100,t=f,/m, qq(sent again by less: $t));
+	}
+    }
+    like($pager->('TERM_PROGRAM=iTerm.app TERM_PROGRAM_VERSION=3.7.3'), qr/^ti=\[\]$/m, q(not sent again in iTerm2));
+    like($pager->('TERM_PROGRAM=ghostty', '--no-image'), qr/^ti=\[\]$/m, q(not sent again without images));
 };
 
 # Test: output width option (-w) and --fold-width
@@ -1012,7 +1044,7 @@ subtest 'device and output' => sub {
     # images on paper: ansi2pdf draws them, told of their files by the
     # rows; nothing goes to the terminal, which is not asked either
     my($lines) = `ansi2pdf -C1 --no-border -L -p a4 --geometry` =~ /^\d+ (\d+)/;
-    like($a4, qr/image_types=png:jpeg:gif,image_osc=1,image_tty=\/dev\/null,image_term=${w}x${lines}:10x24\b/,
+    like($a4, qr/image_types=png:jpeg:gif:mermaid,image_osc=1,image_tty=\/dev\/null,image_term=${w}x${lines}:10x24\b/,
          '-T a4: images for ansi2pdf');
     unlike($run->('-T a4 --no-image'), qr/image_/, '-T a4 --no-image: no images');
 

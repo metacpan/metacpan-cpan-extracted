@@ -10,6 +10,7 @@ BEGIN {
         'y0:Num',
         'x1:Num',
         'y1:Num',
+        'baseline:Num',
         'font_size:Num',
         'mcid',
         'tag',
@@ -39,7 +40,14 @@ The word's text content (UTF-8).
 
 =head2 x0, y0, x1, y1
 
-Bounding box coordinates in PDF user space.
+Bounding box coordinates in PDF user space. C<y0> is the descender line
+and C<y1> the ascender line of the font at this size.
+
+=head2 baseline()
+
+The Y coordinate of the text baseline, the origin the glyphs were drawn
+from. It lies between C<y0> and C<y1> and is the value to place the word
+by when drawing text over the page.
 
 =head2 bbox()
 

@@ -4,7 +4,7 @@ use integer;
 use strict 'vars';
 package Text::Bidi::Constants;
 # ABSTRACT: Constants for Text::Bidi
-$Text::Bidi::Constants::VERSION = '3.03';
+$Text::Bidi::Constants::VERSION = '3.04';
 
 use Text::Bidi::private;
 SYM: for my $sym ( keys %Text::Bidi::private:: ) {
@@ -47,7 +47,7 @@ Text::Bidi::Constants - Constants for Text::Bidi
 
 =head1 VERSION
 
-version 3.03
+version 3.04
 
 =head1 DESCRIPTION
 
@@ -105,7 +105,7 @@ L<Text::Bidi>
 
 =head1 AUTHOR
 
-Moshe Kamensky <kamensky@cpan.org>
+Moshe Kamensky <moshe.kamensky@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

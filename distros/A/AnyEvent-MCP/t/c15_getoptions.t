@@ -453,19 +453,19 @@ my $log_probe = q{
       on_reply => sub {},
    });
    mcp_log_request (undef, {
-      method => "tools/call", tool => "vcs-status",
-      args => {workdir => 1, cwd => "src", backend => "cvs",
+      method => "tools/call", tool => "vcs-read",
+      args => {operation => "status", workdir => 1, cwd => "src", backend => "cvs",
          files => ["Changes", "space name", "two\nlines", "x" x 140, "omitted"]},
       on_reply => sub {},
    });
    mcp_log_request (undef, {
-      method => "tools/call", tool => "vcs-diff",
-      args => {workdir => 1, backend => "git", files => []},
+      method => "tools/call", tool => "vcs-read",
+      args => {operation => "diff", workdir => 1, backend => "git", files => []},
       on_reply => sub {},
    });
    mcp_log_request (undef, {
-      method => "tools/call", tool => "vcs-log",
-      args => {workdir => 2, backend => "hg", files => ['quote"name']},
+      method => "tools/call", tool => "vcs-read",
+      args => {operation => "log", workdir => 2, backend => "hg", files => ['quote"name']},
       on_reply => sub {},
    });
    mcp_log_request (undef, {
@@ -494,11 +494,11 @@ like $err, qr/ex target=editor command="echo 1\\nx{193}"\.\.\.\n/,
    "Ex log preview preserves escaped newlines and limits command text to 200 characters";
 like $err, qr/exec workdir=1 argv="perl" "-e" "print qq\(hello\\nworld\)" "x{80}"\.\.\. \.\.\.\n/,
    "exec logs several JSON-quoted arguments, caps long ones and marks omitted arguments";
-like $err, qr/vcs-status workdir=1 cwd=src backend=cvs files="Changes" "space name" "two\\nlines" "x{80}"\.\.\. \.\.\.\n/,
+like $err, qr/vcs-read workdir=1 cwd=src backend=cvs operation=status files="Changes" "space name" "two\\nlines" "x{80}"\.\.\. \.\.\.\n/,
    "VCS status logs JSON-quoted filenames, caps long names and marks omitted files";
-like $err, qr/vcs-diff workdir=1 backend=git\n/,
+like $err, qr/vcs-read workdir=1 backend=git operation=diff\n/,
    "VCS diff logs backend and omits an empty filename list";
-like $err, qr/vcs-log workdir=2 backend=hg files="quote\\\"name"\n/,
+like $err, qr/vcs-read workdir=2 backend=hg operation=log files="quote\\\"name"\n/,
    "VCS log quotes special characters in filenames";
 like $err, qr/grep workdir=1 path=t pattern="foo\\ny{156}"\.\.\.\n/,
    "grep logs the bounded search pattern with escaped newlines";

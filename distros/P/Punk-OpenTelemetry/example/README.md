@@ -7,6 +7,8 @@ vendor's word for it.
 
 - `app.psgi` - the instrumented application
 - `collector.psgi` - OTLP/HTTP in, readable spans out
+- `grpc-collector.psgi` - OTLP/gRPC in, one line per call out (see
+  [Over gRPC](#over-grpc))
 
 ## Run it
 
@@ -75,6 +77,63 @@ writes routes. That is the point of the plugin, and the part most easily got
 wrong by hand - a drain on the tail of a response ships every server span one
 request late, because the server span is ended by the response observer that
 runs after `after_dispatch`.
+
+## Over gRPC
+
+Two environment variables switch the same application to OTLP/gRPC. gRPC is
+HTTP/2, which the exporter negotiates only over TLS, so the collector needs a
+certificate and the application has to trust it:
+
+```
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem \
+  -days 30 -subj /CN=localhost -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+
+plackup -s Hyperman --http2 1 --tls_cert cert.pem --tls_key key.pem \
+  -p 4317 example/grpc-collector.psgi
+```
+
+```
+OTEL_EXPORTER_OTLP_ENDPOINT=https://127.0.0.1:4317 \
+OTEL_EXPORTER_OTLP_PROTOCOL=grpc \
+OTEL_BSP_SCHEDULE_DELAY=1000 \
+SSL_CERT_FILE=cert.pem \
+  plackup -s Hyperman -p 5000 example/app.psgi
+```
+
+`SSL_CERT_FILE` is OpenSSL's own variable. It makes the self-signed
+certificate a trusted one, so verification stays on. A real collector behind
+a real certificate needs nothing of the kind.
+
+The payload is protobuf, which this distribution does not decode, so this
+collector shows the gRPC side instead: each call, the service it reached,
+and the status it got back.
+
+```
+Thu Nov 12 17:56:24 2026 TraceService    HTTP/2   1350 bytes  -> grpc-status 0 OK
+Thu Nov 12 17:56:24 2026 MetricsService  HTTP/2   1169 bytes  -> grpc-status 0 OK
+```
+
+The answer is shaped the way every gRPC server shapes it: HTTP 200, with the
+outcome in a `grpc-status` **trailer**, which `grpc-collector.psgi` sends
+through Hyperman's `$writer->close(['grpc-status' => 0])`. Start it with
+`GRPC_STATUS=14` (UNAVAILABLE) and the same batch arrives again and again,
+with longer gaps each time, because the exporter read the trailer and not
+the 200:
+
+```
+Thu Nov 12 17:57:25 2026 TraceService    HTTP/2    993 bytes  -> grpc-status 14 UNAVAILABLE
+Thu Nov 12 17:57:25 2026 TraceService    HTTP/2    993 bytes  -> grpc-status 14 UNAVAILABLE
+Thu Nov 12 17:57:26 2026 TraceService    HTTP/2    993 bytes  -> grpc-status 14 UNAVAILABLE
+Thu Nov 12 17:57:28 2026 TraceService    HTTP/2    993 bytes  -> grpc-status 14 UNAVAILABLE
+```
+
+`GRPC_STATUS=3` (INVALID_ARGUMENT) is permanent. Each batch is sent once,
+dropped and counted.
+
+An `http://` endpoint with `OTEL_EXPORTER_OTLP_PROTOCOL=grpc` is refused at
+boot with the reason: over plain http the connection would be HTTP/1.1,
+which a gRPC server turns away. Port 4317 is gRPC and 4318 is OTLP/HTTP,
+and the boot line warns when the two are swapped.
 
 ## Turning it off
 

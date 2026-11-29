@@ -78,6 +78,10 @@ typedef struct ft_conn {
     void         *h2;          /* nghttp2_session* */
     int           is_h2;
     int           h2_done;     /* stream closed */
+    int           h2_ended;    /* END_STREAM arrived on a HEADERS or DATA
+                                * frame, so the server finished its response.
+                                * A closed stream without this was reset   */
+    uint32_t      h2_close_code; /* the error code the stream closed with  */
     /* HTTP/3 (ngtcp2 + nghttp3). One ft_qconn (ft_h3.h) holds the whole QUIC
      * connection AND its list of in-flight request streams - unlike h2, where
      * the connection and the one request it carries are the same object. */
@@ -108,14 +112,22 @@ typedef struct ft_conn {
     size_t        hdr_end;     /* offset just past the \r\n\r\n   */
     int           status;
     AV           *headers;     /* [k,v,k,v,...] */
-    AV           *trailers;    /* [k,v,...] from a SECOND HEADERS frame (h2) */
+    AV           *trailers;    /* [k,v,...] from the second HEADERS frame of
+                                * an h2 response, or from the trailer section
+                                * of a chunked HTTP/1.1 body               */
     long          content_len; /* -1 = until close */
     int           want_close;  /* Connection: close */
     /* chunked transfer decoding */
     int           chunked;
     size_t        cpos;        /* decode cursor into rbuf         */
-    long          chunk_left;  /* bytes left in chunk; -1 = need size line */
-    int           chunk_done;  /* terminating 0-chunk seen        */
+    long          chunk_left;  /* bytes left in chunk; -1 = need size line,
+                                * FT_CHUNK_TRAILERS = reading the section
+                                * after the last chunk                     */
+    int           chunk_done;  /* the body is over, trailer section and its
+                                * closing CRLF included                    */
+    size_t        trailer_bytes; /* trailer section consumed so far        */
+    int           trailer_overrun; /* the section passed FT_TRAILER_CAP, so
+                                * the connection has to be failed          */
     char         *dbody;       /* decoded body                    */
     size_t        dblen, dbcap;
     /* keep-alive pooling: when this h1 connection may be reused, it is parked
@@ -393,6 +405,7 @@ static void ft_conn_park(pTHX_ ft_conn *c) {
     c->rlen = 0; c->have_headers = 0; c->hdr_end = 0; c->status = 0;
     c->content_len = -1; c->want_close = 0; c->chunked = 0;
     c->cpos = 0; c->chunk_left = 0; c->chunk_done = 0;
+    c->trailer_bytes = 0; c->trailer_overrun = 0;
     c->dblen = 0; c->body_recv = 0; c->req_off = 0; c->reused = 0;
     c->state = FT_PARKED;
     ft_pool_put(aTHX_ c->pool, c);
@@ -548,11 +561,63 @@ static int ft_parse_headers(pTHX_ ft_conn *c) {
 
 static void ft_emit_body(pTHX_ ft_conn *c, const char *buf, size_t len);
 
-/* incrementally decode chunked body from rbuf[cpos..rlen] into dbody; sets
- * chunk_done when the terminating zero-size chunk arrives. */
+/* chunk_left takes this value once the zero-size chunk has been read and
+ * the trailer section is being consumed */
+#define FT_CHUNK_TRAILERS (-2)
+
+/* How much trailer section a response may send: the 64KB a server allows a
+ * request's header block. A section that grows past it fails the response
+ * instead of being buffered for ever, since the body behind it is complete
+ * but can never be handed over while the section has no end. */
+#define FT_TRAILER_CAP 65536
+
+/* One line of the trailer section, without its CRLF. A field line is split
+ * at the first colon, its value trimmed, and appended to c->trailers with
+ * the name as the server wrote it. That is the shape h2 trailers already
+ * have, and they stay out of c->headers because they came after the body.
+ * A line with no colon, or with nothing before it, is skipped, as a header
+ * line of that shape is. */
+static void ft_trailer_line(pTHX_ ft_conn *c, const char *line, size_t len) {
+    const char *colon = memchr(line, ':', len);
+    const char *vs, *ve;
+    if (!colon || colon == line) return;
+    vs = colon + 1;
+    ve = line + len;
+    while (vs < ve && (*vs == ' ' || *vs == '\t')) vs++;
+    while (ve > vs && (ve[-1] == ' ' || ve[-1] == '\t')) ve--;
+    if (!c->trailers) c->trailers = newAV();
+    av_push(c->trailers, newSVpvn(line, (size_t)(colon - line)));
+    av_push(c->trailers, newSVpvn(vs, (size_t)(ve - vs)));
+}
+
+/* Incremental chunked decoding of rbuf[cpos..rlen] into dbody. chunk_done
+ * is set when the body is over, which is not at the zero-size chunk but at
+ * the blank line after the trailer section (RFC 9112 7.1).
+ *
+ * This used to stop at the zero-size chunk and leave the section and the
+ * final CRLF in the buffer. Normally they had arrived in the same read and
+ * were discarded with the buffer when the connection was parked, but when
+ * the final CRLF came in a later segment it was taken as the start of the
+ * next response on that connection. The section also holds data a caller
+ * may need: gRPC puts its call status there and nowhere else. */
 static void ft_chunk_feed(pTHX_ ft_conn *c) {
     while (c->cpos < c->rlen && !c->chunk_done) {
-        if (c->chunk_left < 0) {                /* need a chunk-size line */
+        if (c->chunk_left == FT_CHUNK_TRAILERS) {
+            char  *base = c->rbuf + c->cpos;
+            size_t rem  = c->rlen - c->cpos;
+            char  *crlf = (char *)ft_memmem(base, rem, "\r\n", 2);
+            size_t len;
+            if (!crlf) {                        /* line incomplete */
+                if (c->trailer_bytes + rem > FT_TRAILER_CAP) c->trailer_overrun = 1;
+                return;
+            }
+            len = (size_t)(crlf - base);
+            c->cpos += len + 2;
+            if (len == 0) { c->chunk_done = 1; return; }    /* the blank line */
+            c->trailer_bytes += len + 2;
+            if (c->trailer_bytes > FT_TRAILER_CAP) { c->trailer_overrun = 1; return; }
+            ft_trailer_line(aTHX_ c, base, len);
+        } else if (c->chunk_left < 0) {         /* need a chunk-size line */
             char  *base = c->rbuf + c->cpos;
             size_t rem  = c->rlen - c->cpos;
             char  *crlf = (char *)ft_memmem(base, rem, "\r\n", 2);
@@ -560,7 +625,7 @@ static void ft_chunk_feed(pTHX_ ft_conn *c) {
             if (!crlf) return;                  /* size line incomplete */
             sz = strtol(base, NULL, 16);        /* hex; ignores ;extensions */
             c->cpos = (size_t)(crlf - c->rbuf) + 2;
-            if (sz <= 0) { c->chunk_done = 1; return; }
+            if (sz <= 0) { c->chunk_left = FT_CHUNK_TRAILERS; continue; }
             c->chunk_left = sz;
         } else if (c->chunk_left > 0) {         /* copy chunk data */
             size_t avail = c->rlen - c->cpos;
@@ -981,6 +1046,10 @@ static void ft_conn_step(pTHX_ ft_conn *c) {
                     }
                     if (c->chunked) {
                         ft_chunk_feed(aTHX_ c);
+                        if (c->trailer_overrun) {
+                            ft_conn_fail(aTHX_ c, "trailer section too large");
+                            return;
+                        }
                         if (c->on_body && c->cpos > c->hdr_end) {   /* compact */
                             size_t keep = c->rlen - c->cpos;
                             memmove(c->rbuf + c->hdr_end, c->rbuf + c->cpos, keep);
@@ -1008,6 +1077,16 @@ static void ft_conn_step(pTHX_ ft_conn *c) {
             if (n == 0) {
                 if (c->have_headers && !c->chunked && c->content_len < 0)
                     ft_conn_finish(aTHX_ c);
+                /* The server closed inside the trailer section, after the
+                 * zero-size chunk but before the blank line. The body is
+                 * complete and the fields read so far are kept, so this is a
+                 * response, not a failure. The connection is closed, so it
+                 * is not parked for reuse. */
+                else if (c->have_headers && c->chunked
+                         && c->chunk_left == FT_CHUNK_TRAILERS) {
+                    c->want_close = 1;
+                    ft_conn_finish(aTHX_ c);
+                }
                 else if (ft_conn_retry(aTHX_ c))  /* server hung up on reuse */
                     ;
                 else

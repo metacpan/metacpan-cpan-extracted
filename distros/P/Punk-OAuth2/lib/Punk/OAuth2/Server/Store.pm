@@ -6,7 +6,7 @@ use warnings;
 
 use Punk::OAuth2;
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 
 1;
@@ -89,10 +89,25 @@ except C<client_put> (and the other client operations) for provisioning.
 		auth_method   => 'basic',       # or 'body'
 		public        => 0,
 		resources     => ['https://api.example/mcp'],
+		subject_type      => 'pairwise',       # or 'public', the default
+		sector_identifier => 'app.example',    # optional, pairwise only
+		post_logout_redirect_uris => ['https://my-app/logged-out'],
 	});
 
 Inserts or replaces a client. C<secret> is digested on the way in; a
 client with no secret is public (PKCE still applies).
+
+C<subject_type> is OpenID Connect's: a C<pairwise> client is told a
+per-sector identifier for each user rather than the user id.
+C<sector_identifier> - a host, or a URL whose host is taken - puts it in
+a sector explicitly, which a client whose C<redirect_uris> span hosts
+needs; without one, the sector is the host its redirect URIs share. See
+L<Punk::OAuth2::Server/"Pairwise subject identifiers">.
+
+C<post_logout_redirect_uris> are where an RP-initiated logout may send the
+user afterwards, matched exactly like C<redirect_uris> and stored the same
+way (a JSON array). A client that registers none is never redirected after
+logout. See L<Punk::OAuth2::Server/"RP-INITIATED LOGOUT">.
 
 C<resources> lists the RFC 8707 resource indicators this client may request a
 token for. It is B<deny by default> like C<redirect_uris>: a client that
@@ -126,6 +141,8 @@ or undef.
 		redirect_uri   => 'https://my-app/callback',
 		scope          => 'read',
 		nonce          => $nonce,        # OIDC, optional
+		auth_time      => $epoch,        # OIDC, when the user logged in
+		acr            => $acr,          # OIDC, how
 		code_challenge => $s256_challenge,
 		expires        => time + 600,
 	});
@@ -162,12 +179,39 @@ already-rotated token is treated as theft and revokes the family.
 	my $c = $store->consent_get('alice', 'my-app');
 	# { user_id, client_id, scopes, ... }  or undef
 
-Records that a user approved a client for a set of scopes, so returning
-users skip the consent screen.
+Records the space-separated set of scopes a user has approved for a
+client. The server compares each request with it and asks again for
+anything outside it, then records the union; so C<consent_put> replaces
+the row, and C<consent_get> must return C<scopes> as it was put.
+
+=head2 device_put / device_get / device_get_by_user_code / device_update / device_delete
+
+	my $ok  = $store->device_put($device_code, $user_code, {
+		client_id => 'tv', scope => 'read', resource => undef,
+		status => 'pending', poll_interval => 5, expires => time + 600,
+	});                                   # 0 if the user code is taken
+	my $rec = $store->device_get($device_code);
+	my $rec = $store->device_get_by_user_code($user_code);
+	# { device_id, client_id, scope, status, user_id, poll_interval,
+	#   last_poll, expires, ... }  or undef
+	my $n = $store->device_update($rec->{device_id},
+	            { status => 'approved', user_id => 'alice' }, 'pending');
+	my $n = $store->device_delete($rec->{device_id});
+
+The device authorization grant's records (RFC 8628; see
+L<Punk::OAuth2::Server/"DEVICE AUTHORIZATION">). Both codes are stored as
+digests, and C<device_id> - the device code's digest - names a record
+afterwards. C<device_put> returns 0 when the user code is already live,
+and the server draws another. C<device_update> sets any of C<status>,
+C<user_id>, C<auth_time>, C<acr>, C<claims>, C<poll_interval> and
+C<last_poll>; with a third argument it changes the record only while its
+status is still that, and returns the number of records changed.
+C<device_delete> returns the number deleted.
 
 =head2 purge_expired
 
-	$store->purge_expired;   # delete expired codes and refresh tokens
+	$store->purge_expired;   # delete expired codes, refresh tokens
+	                         # and device authorizations
 
 =head2 migrate
 
@@ -195,7 +239,10 @@ value.
 	    auth_method    TEXT,            -- 'basic' or 'body'
 	    is_public      INTEGER DEFAULT 0,
 	    created        INTEGER,
-	    resources      TEXT              -- RFC 8707, space-separated or JSON
+	    resources      TEXT,             -- RFC 8707, space-separated or JSON
+	    subject_type   TEXT,             -- OIDC: 'public' (NULL) or 'pairwise'
+	    sector_identifier TEXT,          -- OIDC: pairwise sector, optional
+	    post_logout_redirect_uris TEXT   -- OIDC logout: JSON array
 	);
 
 	CREATE TABLE oauth2_codes (
@@ -207,6 +254,9 @@ value.
 	    nonce          TEXT,              -- OIDC, may be NULL
 	    code_challenge TEXT,             -- PKCE S256 challenge
 	    resource       TEXT,             -- RFC 8707, what the code is for
+	    claims         TEXT,             -- the claims hook's, as JSON
+	    auth_time      INTEGER,          -- OIDC: when the user logged in
+	    acr            TEXT,             -- OIDC: how
 	    expires        INTEGER
 	);
 
@@ -218,9 +268,26 @@ value.
 	    scope          TEXT,
 	    resource       TEXT,              -- carried so a rotation cannot
 	                                      -- widen the audience
+	    claims         TEXT,              -- carried for the same reason
 	    expires        INTEGER,
 	    rotated_to     TEXT,              -- set once the token is rotated
 	    revoked        INTEGER DEFAULT 0
+	);
+
+	CREATE TABLE oauth2_devices (
+	    device_digest    TEXT PRIMARY KEY,  -- sha256(device_code)
+	    user_code_digest TEXT UNIQUE,       -- sha256(user_code)
+	    client_id        TEXT,
+	    scope            TEXT,
+	    resource         TEXT,
+	    status           TEXT,              -- pending, approved, denied
+	    user_id          TEXT,              -- who approved it
+	    auth_time        INTEGER,
+	    acr              TEXT,
+	    claims           TEXT,              -- the claims hook's, as JSON
+	    poll_interval    INTEGER,           -- grows on slow_down
+	    last_poll        INTEGER,
+	    expires          INTEGER
 	);
 
 	CREATE TABLE oauth2_consents (
@@ -230,6 +297,10 @@ value.
 	    created        INTEGER,
 	    PRIMARY KEY (user_id, client_id)
 	);
+
+A database created by an earlier version gains the newer columns through
+C<ALTER TABLE> when C<migrate> runs, which C<new> does unless
+C<< auto_migrate => 0 >>.
 
 A row's life cycle mirrors the L</METHODS>: C<oauth2_codes> rows are
 inserted by C<code_put> and deleted by C<code_take> (single use);
@@ -272,12 +343,23 @@ fields on the way out will register clients that cannot do anything.
 C<is_public> is read too, and keeps a public client out of the
 C<client_credentials> grant even if it is registered for it.
 
+So are C<resources>, C<subject_type>, C<sector_identifier> and
+C<post_logout_redirect_uris> (an arrayref or a JSON array string), and the
+same warning applies with more force: a store that drops
+C<subject_type> turns every pairwise client into a public one, and its
+users' real ids are handed to every relying party. Nothing in the server
+can notice that, because a row without the field looks exactly like a
+public client's.
+
 =item code_put($code, \%rec) / code_take($code)
 
 Store the record under a digest of the raw C<$code>. C<code_take> must
 return it B<once> and then make it unavailable (single use). The record
 carries C<client_id>, C<user_id>, C<redirect_uri>, C<scope>, C<nonce>,
-C<code_challenge>, C<expires>.
+C<code_challenge>, C<expires>, and when set C<resource>, C<claims>,
+C<auth_time> and C<acr>. Return every field: one that is dropped is
+missing from the tokens minted from the code - an id_token without the
+C<auth_time> the client asked for with C<max_age>, say.
 
 =item refresh_put($token, \%rec) / refresh_take($token)
 
@@ -297,11 +379,25 @@ Set C<revoked> on every refresh record sharing C<family_id>.
 
 =item consent_get($user_id, $client_id) / consent_put($user_id, $client_id, $scopes)
 
-Fetch/record a user's consent for a client.
+Fetch/record a user's consent for a client: a hashref with C<scopes>,
+the space-separated set approved, or undef. C<consent_put> replaces what
+is recorded; the server passes it the union of old and new.
+
+=item device_put, device_get, device_get_by_user_code, device_update, device_delete
+
+Only with the server's C<device> option, which croaks at construction on a
+store without them. Two rules carry the security of the grant, and a store
+that breaks either reopens a race the server closes:
+C<device_update> with an expected status must change the record B<only>
+while it has that status, and say how many it changed - that is what stops
+two users approving one code; and C<device_delete> must say how many it
+deleted, 1 for exactly one caller - that is what stops two polls both
+redeeming one approval. C<device_get_by_user_code> looks up by the user
+code the server passes, already normalized.
 
 =item purge_expired()
 
-Delete expired codes and refresh tokens.
+Delete expired codes, refresh tokens and device authorizations.
 
 =back
 
@@ -330,7 +426,15 @@ server). Swap the hashes for your backend of choice:
 			secret_digest => (length($c->{secret} // ''))
 			    ? _digest($c->{secret}) : undef,
 			redirect_uris => $c->{redirect_uris} // [],
+			grant_types   => $c->{grant_types}
+			    // 'authorization_code refresh_token',
 			scopes        => $c->{scopes},
+			is_public     => $c->{public} ? 1 : 0,
+			resources     => $c->{resources},
+			subject_type      => $c->{subject_type},
+			sector_identifier => $c->{sector_identifier},
+			post_logout_redirect_uris =>
+			    $c->{post_logout_redirect_uris},
 		};
 	}
 	sub client_get {
@@ -367,6 +471,7 @@ server). Swap the hashes for your backend of choice:
 		$_[0]{consents}{"$_[1]\0$_[2]"} =
 			{ user_id => $_[1], client_id => $_[2], scopes => $_[3] };
 	}
+	# t/lib/MemStore.pm in the distribution adds the device_* methods
 	sub purge_expired { }   # no-op for the demo
 
 Then: C<< oauth2_server '/oauth' => { ..., store => My::MemStore->new } >>.

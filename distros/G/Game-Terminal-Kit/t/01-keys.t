@@ -155,8 +155,105 @@ subtest 'the names' => sub {
 	plan tests => 1;
 	is_deeply [Game::Terminal::Kit::Keys->names], [qw/
 		back_tab backspace delete down end enter eof escape home insert
-		interrupt left page_down page_up right tab unknown up
-	/], 'eighteen names, sorted';
+		interrupt left mouse page_down page_up right tab unknown up
+	/], 'nineteen names, sorted';
+};
+
+subtest 'the mouse arrives as a key and says what it did' => sub {
+	my @cases = (
+		["\e[<0;45;12M", press => 'left', 45, 12],
+		["\e[<1;1;1M", press => 'middle', 1, 1],
+		["\e[<2;300;120M", press => 'right', 300, 120],
+		["\e[<0;45;12m", release => 'left', 45, 12],
+		["\e[<2;7;9m", release => 'right', 7, 9],
+		["\e[<32;46;12M", drag => 'left', 46, 12],
+		["\e[<34;46;13M", drag => 'right', 46, 13],
+		["\e[<35;50;20M", move => undef, 50, 20],
+		["\e[<64;10;5M", scroll => 'up', 10, 5],
+		["\e[<65;10;5M", scroll => 'down', 10, 5],
+		["\e[<66;10;5M", scroll => 'left', 10, 5],
+		["\e[<67;10;5M", scroll => 'right', 10, 5],
+	);
+	plan tests => 3 * @cases + 2;
+	is typing('')->mouse, undef, 'no event before the first';
+	for my $case (@cases) {
+		my ($bytes, $type, $button, $column, $row) = @{$case};
+		my $keys = typing($bytes . 'q');
+		(my $shown = $bytes) =~ s/\e/ESC/;
+		is $keys->read_key, 'mouse', "$shown is the key mouse";
+		is_deeply $keys->mouse, {
+			type => $type, button => $button, column => $column, row => $row,
+			shift => 0, alt => 0, control => 0,
+		}, "$shown is a $type";
+		is $keys->read_key, 'q', "$shown was read to its end";
+	}
+	my $keys = typing("\e[<28;3;4M");
+	$keys->read_key;
+	is_deeply [@{$keys->mouse}{qw/type button shift alt control/}],
+		['press', 'left', 1, 1, 1], 'shift, alt and control are told apart from the button';
+};
+
+subtest 'a button stays held until it is let go' => sub {
+	plan tests => 9;
+	my $keys = typing("\e[<0;5;6M" . "\e[<32;7;8M" . "\e[<35;9;9M" . "\e[<64;9;9M" . 'x' . "\e[<0;7;8m" . "\e[<35;2;2M");
+	is $keys->held, undef, 'nothing held to begin with';
+	$keys->read_key;
+	is_deeply $keys->held, { button => 'left', column => 5, row => 6 }, 'a press is held where it was made';
+	$keys->read_key;
+	is_deeply $keys->held, { button => 'left', column => 7, row => 8 }, 'a drag moves it';
+	$keys->read_key;
+	is_deeply $keys->held, { button => 'left', column => 7, row => 8 }, 'a move with no button leaves it';
+	$keys->read_key;
+	is_deeply $keys->held, { button => 'left', column => 7, row => 8 }, 'so does the wheel';
+	is $keys->read_key, 'x', 'a key between two events is a key';
+	is_deeply $keys->held, { button => 'left', column => 7, row => 8 }, 'and holds nothing up';
+	$keys->read_key;
+	is $keys->held, undef, 'a release lets go';
+	$keys->read_key;
+	is $keys->held, undef, 'and a move after it holds nothing';
+};
+
+subtest 'the three characters of an old terminal' => sub {
+	plan tests => 11;
+	my $keys = typing("\e[M" . ' ' . chr(32 + 45) . chr(32 + 12) . 'q');
+	is $keys->read_key, 'mouse', 'a press is the key mouse';
+	is_deeply $keys->mouse, {
+		type => 'press', button => 'left', column => 45, row => 12,
+		shift => 0, alt => 0, control => 0,
+	}, 'with its button and place';
+	is $keys->read_key, 'q', 'and all three were read';
+
+	$keys = typing("\e[M" . '"' . '!!' . "\e[M" . '#' . '!!');
+	$keys->read_key;
+	is $keys->held->{button}, 'right', 'a right press is held';
+	is $keys->read_key, 'mouse', 'the release is the key mouse';
+	is_deeply [@{$keys->mouse}{qw/type button/}], ['release', undef], 'which does not say what was let go';
+	is $keys->held, undef, 'and lets go';
+
+	$keys = typing("\e[M" . '@' . '!!' . "\e[M" . 'a' . '!!');
+	$keys->read_key;
+	is_deeply [@{$keys->mouse}{qw/type button/}], ['drag', 'left'], 'a drag';
+	$keys->read_key;
+	is_deeply [@{$keys->mouse}{qw/type button/}], ['scroll', 'down'], 'the wheel';
+
+	$keys = typing("\e[M" . 'ab');
+	is $keys->read_key, 'unknown', 'two characters and no third is unknown';
+	is $keys->read_key . $keys->read_key, 'ab', 'and the two are the next keys';
+};
+
+subtest 'a report that is not one' => sub {
+	plan tests => 9;
+	for my $bytes ("\e[<0;45M", "\e[<;1;1M", "\e[<0;1;1~", "\e[<128;1;1M", "\e[<0;1;1") {
+		my $keys = typing($bytes);
+		(my $shown = $bytes) =~ s/\e/ESC/;
+		is $keys->read_key, 'unknown', "$shown is unknown";
+	}
+	my $keys = typing("\e[<0;1;1M" . "\e[<9;9M" . 'q');
+	$keys->read_key;
+	is $keys->read_key, 'unknown', 'a broken report after a good one is unknown';
+	is $keys->mouse->{column}, 1, 'and the last event is still the good one';
+	is_deeply $keys->held, { button => 'left', column => 1, row => 1 }, 'with its button still held';
+	is $keys->read_key, 'q', 'and the reader is back in step';
 };
 
 done_testing;

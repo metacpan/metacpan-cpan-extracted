@@ -1,23 +1,14 @@
-package Acme::PrettyCure::Girl::CureFlower;
-use utf8;
-use Moo;
-use Time::Piece;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with 'Acme::PrettyCure::Girl::Role';
+class Acme::PrettyCure::Girl::CureFlower :isa(Acme::PrettyCure::Girl);
 
-sub human_name   {'花咲薫子'}
-sub precure_name {'キュアフラワー'}
-sub age          { 67 }
-sub challenge { qw(聖なる光に輝く一輪の花、キュアフラワー！) }
-sub image_url { '' }
+use Time::Piece ();
 
-before 'transform' => sub {
-    my ($self,) = @_;
-
-    my $now = localtime;
-    unless ( $now->mon == 12 && $now->mday == 24 ) {
-        die "CureFlower can transform only holy night";
-    }
-};
-
-1;
+# She transforms only on the holy night.
+method transform (@buddies) {
+    my $now = Time::Piece::localtime();
+    die "CureFlower can transform only holy night\n" unless $now->mon == 12 && $now->mday == 24;
+    return $self->SUPER::transform(@buddies);
+}

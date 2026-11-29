@@ -44,8 +44,8 @@ can be used naturally.
 
 C<mcp_start>, C<mcp_stdio> and C<mcp_http> are alternative blocking entry
 points for a self-contained server. They run AnyEvent until shutdown; you
-do not start another event loop. If your application already owns the server
-lifetime or needs several transports, use the object interfaces instead.
+do not start another event loop. C<mcp_start> can combine transports. If your
+application already owns the server lifetime, use the object interfaces instead.
 
 Simple uses L<AnyEvent::MCP::Server> and a default Toolset internally; it is
 not a second server implementation. Applications needing custom dispatch,
@@ -596,11 +596,16 @@ supplied with the object. Those rules are applied when starting the server,
 not when C<mcp_permissions> is called. No permission object is created when
 it is explicitly disabled.
 
-=item mcp_tool $name, $description, $input_schema, $callback->($req, $args)
+=item mcp_tool $name, $description, $input_schema, %options, $callback->($req, $args)
 
 Registers a tool named C<$name> with C<$description> and the JSON Schema
 hash reference C<$input_schema>. C<$description> is normalized like
 C<instructions>.
+
+Optional C<readonly>, C<nondestructive>, C<idempotent> and C<closedworld>
+boolean options describe tool behavior. All default to false; setting one
+to true emits its corresponding non-default MCP annotation. See
+L<AnyEvent::MCP::Server::Toolset/METHODS>.
 
 C<$callback> receives an L<AnyEvent::MCP::Server::Request> object C<$req>
 and its C<< $req->{args} >> hash reference as C<$args>, for convenience.
@@ -716,8 +721,10 @@ Sanitize sensitive arguments before passing them.
 
 =item mcp_start %config
 
-Starts and runs the usual server. When C<stdio> is true or
-C<PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL> is C<stdio>, uses C<mcp_stdio>.
+Starts and runs the usual server. Explicit C<stdio> selects stdio and
+determines the server lifetime even when C<connect> is also given.
+Otherwise C<connect> selects reverse connection, then
+C<PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL=stdio> selects implicit stdio.
 Otherwise starts HTTP without printing its URL. HTTP-capable executables
 provide C<--print-url> to retrieve the URL explicitly.
 
@@ -853,8 +860,8 @@ L<mcp-fs>). Example: C<-s executable.perl=/opt/perl/bin/perl>.
 =item --stdio
 
 Serve MCP JSONL on stdin/stdout rather than the default HTTP listener.
-Applications with auxiliary listeners can keep those active. Cannot
-combine explicitly with C<--connect>.
+Applications with auxiliary listeners can keep those active. Can be combined
+with C<--connect>; closing stdio then shuts down both transports.
 
 =item --connect URL
 
@@ -862,8 +869,8 @@ Reverse-connect to an upstream multibroker. For example:
 C<http://host:port/TOKEN/alias> or C<https://host:port/TOKEN/alias>.
 HTTPS requires successful certificate and hostname verification; it
 never falls back to plaintext. Replaces the default MCP listener and
-overrides implicit stdio selection. Cannot combine with explicit
-C<--stdio>.
+overrides implicit stdio selection. With explicit C<--stdio>, runs as an
+additional transport; reverse connection failure does not stop stdio.
 
 =item --custom-instructions TEXT
 
@@ -875,7 +882,10 @@ Example: C<--custom-instructions 'Use for build logs'>.
 
 Add a process-local permission allow rule, repeatable. TOOL identifies
 the permission-checked tool; ACTION and CAPABILITY narrow the match.
-Missing fields and C<*> match anything.
+Missing fields and C<*> match anything. Combine capabilities with C<+>
+to allow any subset of their combined authority, for example
+C<--auto-allow '*,*,workdir-write+shared-tmp'>. An explicitly empty third
+field (C<*,*,>) allows only requests needing no sandbox grants.
 Example: C<--auto-allow '*,read,workdir-read'>.
 Rules run in command-line order before saved rules; they cannot grant
 permissions to tools that do not check permissions.
@@ -884,7 +894,9 @@ See L<AnyEvent::MCP::Server::Permissions/auto_rules>.
 =item --auto-deny TOOL[,ACTION[,CAPABILITY]]
 
 Add a repeatable process-local deny rule with the same matching syntax
-and evaluation order as C<--auto-allow>.
+and evaluation order as C<--auto-allow>. With C<+>, denial requires all
+named capabilities; an empty third field denies every request (the empty
+set is implied by every request).
 Example: C<--auto-deny '*,exec'>.
 
 =item --ask MODE
@@ -982,9 +994,9 @@ sub mcp_log_request {
    return if $req->{mcp_logged}++;
 
    my $args = $req->{args};
-   my $vcs = $req->{tool} =~ /\Avcs-(?:diff|status|log)\z/;
+   my $vcs = $req->{tool} =~ /\Avcs-(?:read|write)\z/;
    my @details;
-   for (qw(target workdir path cwd), $vcs ? "backend" : ()) {
+   for (qw(target workdir path cwd), $vcs ? qw(backend operation) : ()) {
       push @details, "$_=" . (substr $args->{$_}, 0, 160)
          if defined $args->{$_} && !ref $args->{$_};
    }
@@ -1344,6 +1356,7 @@ sub _permission_options {
       );
    }
    if (my $permissions = $kv{permissions}) {
+      $permissions->{program} //= AnyEvent::MCP::Config::program_name ();
       $permissions->{ask} = $ask if defined $ask;
       $permissions->auto_rules ($rules, 1) if $rules && @$rules;
    }
@@ -1389,46 +1402,49 @@ sub mcp_start {
    my $stdio = delete $kv{stdio};
    my $listen = delete $kv{listen};
    my $connect = delete $kv{connect};
-   !($stdio && defined $connect) or die "Cannot combine --stdio and --connect\n";
    $stdio ||= !defined $connect && $ENV{PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL} eq "stdio";
 
    $kv{name} = $name;
 
-   if (!$listen) {
-      return mcp_connect (%kv, connect => $connect) if defined $connect;
-      return mcp_stdio (%kv) if $stdio;
-   }
+   my $listener;
+   if ($listen || !$stdio && !defined $connect) {
+      my %http = ($global ||= AnyEvent::MCP::Config::global_config)->http_settings ($name, delete $kv{bind});
+      delete @http{qw(tokens connect_tokens token_users)} if ($kv{auth} || "") eq "none";
+      my %options = (path => "/", %http, %kv);
+      if (exists $kv{tokens}) {
+         $options{connect_tokens} = $kv{tokens};
+         delete $options{token_users};
+      }
 
-   my %http = ($global ||= AnyEvent::MCP::Config::global_config)->http_settings ($name, delete $kv{bind});
-   delete @http{qw(tokens connect_tokens token_users)} if ($kv{auth} || "") eq "none";
-   my %options = (path => "/", %http, %kv);
-   if (exists $kv{tokens}) {
-      $options{connect_tokens} = $kv{tokens};
-      delete $options{token_users};
-   }
+      return mcp_http (%options) unless $stdio || defined $connect;
 
-   if ($stdio || defined $connect) {
       require AnyEvent::MCP::Server::HTTP;
-      my $listener = AnyEvent::MCP::Server::HTTP->new (toolsets => [$toolset], _server_options (%options));
+      $listener = AnyEvent::MCP::Server::HTTP->new (toolsets => [$toolset], _server_options (%options));
       $listener->listen;
-      my $result = defined $connect
-         ? mcp_connect (%kv, connect => $connect)
-         : mcp_stdio (%kv);
-      $listener->close;
-      return $result
    }
 
-   mcp_http (%options)
+   my $reverse = $stdio && defined $connect ? _connect_server (%kv, connect => $connect) : undef;
+   my $result = $stdio
+      ? mcp_stdio (%kv)
+      : mcp_connect (%kv, connect => $connect);
+
+   $reverse->close if $reverse;
+   $listener->close if $listener;
+   $result
 }
 
-sub mcp_connect {
+sub _connect_server {
    require AnyEvent::MCP::Server::Connect;
 
    my %kv = _server_options (%config, @_);
    mcp_tool_help (delete $kv{tool_help}, @{$kv{toolsets} || [$toolset]});
    my $server = AnyEvent::MCP::Server::Connect->new (toolsets => [$toolset], _permission_options (%kv));
    $server->start;
-   _run ($server, 1)
+   $server
+}
+
+sub mcp_connect {
+   _run ((_connect_server @_), 1)
 }
 
 sub mcp_stdio {

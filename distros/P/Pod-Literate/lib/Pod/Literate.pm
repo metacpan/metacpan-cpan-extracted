@@ -1,8 +1,9 @@
 package Pod::Literate;
 use parent 'Pod::Simple';
-our $VERSION='0.0.5';
+our $VERSION='0.0.6';
 use strict;
 use warnings;
+use Data::Dumper; # index dump
 
 my $cache='--PODLITERATECACHE--';
 my $tagL='#<';
@@ -10,7 +11,7 @@ my $tagR='>#';
 my $reSection=qr/$tagL\h*(.+?)\h*$tagR/;
 
 sub new {
-	my ($class)=@_;
+	my ($class,%opt)=@_;
 	my $self=$class->SUPER::new();
 	if(exists($$self{$cache})) { die 'Basic Pod::Simple object unexpectedly contains the Pod::Literate cache key' }
 	$$self{$cache}={
@@ -20,6 +21,11 @@ sub new {
 		target   =>undef, # defined and destroyed while scanning
 		collector=>undef, # defined and destroyed while scanning
 		#
+		buildidx =>!($opt{noindex}//0), # set by tangle
+		idxidx   =>[],    # tracks the current heading count in the pod
+		idxloc   =>[],    # tracks the current section in the pod
+		index    =>{},    # holds all locations that define or use named sections
+		#
 		dep      =>{},    # used during tangling to compute dependencies
 	};
 	return $self;
@@ -28,6 +34,7 @@ sub new {
 sub targetSet {
 	my ($self,$name)=@_;
 	$$self{$cache}{target}=$name;
+	$self->storeIndex($name);
 	return $self;
 }
 
@@ -39,6 +46,7 @@ sub target {
 sub sectionAppend {
 	my ($self,$section,$text)=@_;
 	$$self{$cache}{section}{$section}.=$text;
+	foreach my $name (codeSectionNames($text)) { $$self{$cache}{index}{reference}{$name}{$section}=1 }
 }
 
 sub section {
@@ -84,6 +92,27 @@ sub indent {
 	return $code;
 }
 
+sub trackLocation {
+	my ($self,$element,$line,$header)=@_;
+	if($element&&($element=~/^head(\d)/)) {
+		my $n=-1+$1;
+		splice(@{$$self{$cache}{idxidx}},1+$n);
+		splice(@{$$self{$cache}{idxloc}},1+$n);
+		$$self{$cache}{idxidx}[$n]++;
+		$$self{$cache}{idxloc}[$n]=$line//0;
+	}
+	elsif($header) {
+		$header=~s/\n$//;
+		$$self{$cache}{idxloc}[-1]=sprintf('%s (%d)',$header,$$self{$cache}{idxloc}[-1]);
+	}
+}
+
+sub storeIndex {
+	my ($self,$section)=@_;
+	if(!$$self{$cache}{buildidx}) { return }
+	push @{$$self{$cache}{index}{declaration}{$section}},{ idx=>[@{$$self{$cache}{idxidx}}],loc=>[@{$$self{$cache}{idxloc}}] };
+}
+
 sub _handle_element_start {
 	my ($self,$element,$attribute)=@_;
 	my $target=$$attribute{target}//'';
@@ -91,6 +120,15 @@ sub _handle_element_start {
 	if($element eq 'D') {
 		$$self{$cache}{mode}='declare';
 		$self->clearCollection()->initCollection();
+		return;
+	}
+	if($element=~/^head/) {
+		if($$self{$cache}{buildidx}) {
+			$self->trackLocation($element,$$attribute{start_line});
+			$$self{$cache}{mode}='head';
+			$self->clearCollection();
+			$self->initCollection();
+		}
 		return;
 	}
 	if($target!~/^literate(?::command)?$/) { return }
@@ -120,6 +158,7 @@ sub _handle_element_end {
 			push @{$$self{$cache}{ofn}},$1;
 			$self->clearCollection();
 		}
+		elsif(($mode eq 'command')&&($collected=~/^section (names|usage)/)) { 1 }
 		elsif(($mode eq '=for')&&($collected eq ".\n")) {
 			$self->clearCollection();
 		}
@@ -146,6 +185,11 @@ sub _handle_element_end {
 		$self->clearCollection();
 		$$self{$cache}{mode}='';
 	}
+	elsif(($element=~/^head/)&&$$self{$cache}{mode} eq 'head') {
+		$self->trackLocation(undef,undef,$self->collected());
+		$$self{$cache}{mode}='';
+		$self->clearCollection();
+	}
 	elsif($element eq 'Document') {
 		$self->tangle();
 	}
@@ -171,6 +215,11 @@ sub tangle {
 	if(my $oft=$self->section($ofn)) {
 		open(my $fh,'>',$ofn) or die "open: $!";
 		print $fh $oft;
+		close($fh);
+	} }
+	if($$self{$cache}{buildidx}&&(my $ifn=$self->source_filename())) {
+	if(open(my $fh,'>',"$ifn.idx")) {
+		print $fh Data::Dumper->new([$$self{$cache}{index}],['*index'])->Indent(0)->Purity(0)->Dump();
 		close($fh);
 	} }
 	return $self;
@@ -237,13 +286,44 @@ Pod::Literate - Literate programming through POD, for general applications or sp
 
 =head1 VERSION
 
-Version 0.0.5
+Version 0.0.6
 
 =head1 SYNOPSIS
 
   podweave.pl  Module.pod | pod2text
   podtangle.pl Module.pod
   perl -e 'use Module; ...'
+
+  # Within POD
+  ---------------------------------------
+  =for literate:command target=filename
+  ---------------------------------------
+  =begin literate filename
+
+    code
+
+  =end literate
+  ---------------------------------------
+  =begin literate Name
+
+    code
+
+  =end literate
+  ---------------------------------------
+  =for literate Name
+
+    code
+
+  =for literate .
+  ---------------------------------------
+  Inline C<D<name>=some code> declaration
+  ---------------------------------------
+  #< Reference a name >#
+  ---------------------------------------
+  =for literate:command section names
+  ---------------------------------------
+  =for literate:command section usage
+  ---------------------------------------
 
 =head1 DESCRIPTION
 
@@ -259,21 +339,17 @@ I<IMPORTANT>:  This is an early version.  Monitor the version change logs for ad
 
 =over
 
-=item Spacing behaviors
-
-Spacing behaviors of C<=begin> and C<=for> were finalized in 0.0.4.
-
 =item Section declaration versus addition
 
-The warning/error behavior of C<literate Name> versus C<literate +Name> may change, be dependent on commandline flags, etc.
+Expect the behavior of C<literate Name> and C<literate +Name> to change in the future.  Specifically, it is likely that the additive form will be required for all concatenated sections in the future, as a mechanism to clearly state "This section may be extended".
 
 =item Unused sections
 
 Unused sections may become failures, warnings, etc.
 
-=item Weave
+=item Weave behavior
 
-Weave options and overall behaviors are subject to change.
+Weave is currently a lightweight mechanism to fix up the source POD with a small number of tricks.  There may be circumstances where a full POD rescan becomes necessary.  Currently indexing, for example, is handled through the Unix trick of creating index files, but for obvious reasons this may not be ideal in the long term.
 
 =back
 
@@ -341,7 +417,6 @@ Leading and trailing spaces are ignored, but otherwise only the sequence C<E<gt>
 =head2 Vertical Spacing
 
 The behavior of single and concatenated begin and for blocks differs with regards to blank lines.  Blank lines appear
-
 
   when               after each reference    between concatenations
   using begin/end    yes                     yes
@@ -431,9 +506,11 @@ This permits declarations such as
 
 to be used in cases such as C<#E<lt>headerE<gt>#1  Title>.
 
-=head1 OUTPUT
+=head1 COMMANDS
 
-An output filename may be specified via
+=head2 Output
+
+An output filename should be specified via
 
   =for literate:command target=Module.pm
 
@@ -443,20 +520,25 @@ Note that the weave command still produces single-file output and does not split
 
 The old syntax will be deprecated:  C<=for literate target:Module.pm>
 
+=head2 Indexes
+
+By default, C<podtangle> generates an index file matching the source filename suffixed with the extension ".idx".  The index contains all declared code section names, the sub/sections in the document where the declarations were made, and the calling section.
+
+The index of section name declarations may be obtained by including the following in the POD:
+
+  =for literate:command section names
+
+A cross reference of section names and callers may be obtained with
+
+  =for literate:command section usage
+
+The linking limitations of POD apply.  It's recommended that headings/items be unique to avoid linking ambiguity.
+
 =head1 TODO
 
 The following are being considered.  No particular priority order here.
 
 =over
-
-=item todo Weave command is required if the begin/for names are supposed to show up in the POD
-
-The names are clear within the specification, but the generated POD doesn't contain the names.  Presumably the generated pod would show something like
-
-  < Descriptive name > +=
-  Content
-
-Basic functionality is provided in C<weave>, but functionality is still being decided.
 
 =item todo Support C<=for literate:command import=filename>
 
@@ -466,23 +548,7 @@ Documents may appear in sections, and one large POD can become difficult to mana
 
 Multiple C<target=filename> calls can be made.
 
-=item done First line indentation is removed, to match indentation at the point of reference
-
-=item done First line indentation applies to every line in the reference
-
-=item done Inline references
-
-References within lines are expanded normally, with no terminal newline changes.
-
-=item todo Inline declaration
-
-Support for C<XE<lt>nameE<gt>code> to declare single lines of code within a paragraph.
-
 =item todo Detect/reject invalid sequences like begin/for, begin/begin, for title/for title
-
-=item done Investigate colon-prefixed C<=for :literate command> for the command strings.
-
-These are now explicitly rejected.  These are meant to denote plain/POD paragraphs according to L<perlpodspec>, which will require additional parsers.  This syntax may be used to emit POD into the tangled result in the future.
 
 =item todo Blank code lines
 
@@ -492,13 +558,9 @@ This may be entirely the responsibility of a later style tool, but it should be 
 
 Another approach would be, since this is Perl POD, to permit enabling spaces around balanced blocks that are denoted, such as C<sub>.
 
-=item todo Cross reference
+=item done Cross reference
 
-Lexicographic index of all section names etc.  (Page numbers seem irrelevant, is it just 1.2.3.4 style subsection numbering?).  Possibly leverage `makeindex`, if available.
-
-=item todo Module pod
-
-(This is possible/solved but not yet documented).  How to denote pod that belongs with the output module?
+Lexicographic index of all section name declarations.  Cross reference of callers.  Not well tested.
 
 =item todo Tests
 

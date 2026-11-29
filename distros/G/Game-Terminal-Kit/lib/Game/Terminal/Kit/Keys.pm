@@ -6,7 +6,7 @@ use warnings;
 
 use Object::Proto::Sugar -types;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 my %SEQUENCE = (
 	'A' => 'up',
@@ -62,6 +62,10 @@ has sequence_wait => (
 	isa => Num
 );
 
+has [qw/mouse held/] => (
+	is => 'rw'
+);
+
 sub BUILD {
 	my ($self) = @_;
 	$self->in(\*STDIN) unless $self->in;
@@ -74,7 +78,7 @@ sub BUILD {
 sub names {
 	my %seen;
 	return sort grep { !$seen{$_}++ }
-		values %SEQUENCE, values %CONTROL, 'escape', 'unknown';
+		values %SEQUENCE, values %CONTROL, 'escape', 'mouse', 'unknown';
 }
 
 sub _on_a_terminal {
@@ -147,13 +151,70 @@ sub read_sequence {
 		return 'escape';
 	}
 	my $tail = '';
-	while (length $tail < 8) {
+	my $limit = 8;
+	while (length $tail < $limit) {
 		my $char = $self->read_char($self->sequence_wait);
 		last unless defined $char;
 		$tail .= $char;
+		$limit = 32 if $opener eq '[' && $tail eq '<';
 		last if $char =~ m/[A-Za-z~]/;
 	}
+	if ($opener eq '[') {
+		return $self->_sgr_mouse($tail) if $tail =~ m/\A</;
+		return $self->_legacy_mouse if $tail eq 'M';
+	}
 	return $SEQUENCE{$tail} || 'unknown';
+}
+
+sub _sgr_mouse {
+	my ($self, $tail) = @_;
+	return 'unknown' unless $tail =~ m/\A<(\d+);(\d+);(\d+)([Mm])\z/;
+	return $self->_mouse_event($1, $2, $3, $4 eq 'm');
+}
+
+sub _legacy_mouse {
+	my ($self) = @_;
+	my @chars;
+	for (1 .. 3) {
+		my $char = $self->read_char($self->sequence_wait);
+		last unless defined $char;
+		push @chars, $char;
+	}
+	if (@chars < 3 || grep { ord $_ < 32 } @chars) {
+		$self->unread(@chars);
+		return 'unknown';
+	}
+	my ($code, $column, $row) = map { ord($_) - 32 } @chars;
+	return $self->_mouse_event($code, $column, $row, ($code & 99) == 3);
+}
+
+sub _mouse_event {
+	my ($self, $code, $column, $row, $released) = @_;
+	return 'unknown' if $code & 128;
+	my $button = $code & 3;
+	my ($type, $name);
+	if ($code & 64) {
+		($type, $name) = ('scroll', (qw/up down left right/)[$button]);
+	} elsif ($code & 32) {
+		($type, $name) = $button == 3 ? ('move', undef) : ('drag', (qw/left middle right/)[$button]);
+	} else {
+		($type, $name) = ($released ? 'release' : 'press', (qw/left middle right/)[$button]);
+	}
+	$self->mouse({
+		type => $type,
+		button => $name,
+		column => $column + 0,
+		row => $row + 0,
+		shift => $code & 4 ? 1 : 0,
+		alt => $code & 8 ? 1 : 0,
+		control => $code & 16 ? 1 : 0,
+	});
+	if ($type eq 'press' || $type eq 'drag') {
+		$self->held({ button => $name, column => $column + 0, row => $row + 0 });
+	} elsif ($type eq 'release') {
+		$self->held(undef);
+	}
+	return 'mouse';
 }
 
 sub read_line {
@@ -185,7 +246,7 @@ Game::Terminal::Kit::Keys - one key at a time, by name
 
 =head1 VERSION
 
-Version 0.05
+Version 0.06
 
 =head1 SYNOPSIS
 
@@ -218,8 +279,9 @@ whole lines with L</read_line>.
 C<enter>, C<tab>, C<back_tab>, C<backspace>, C<delete>, C<insert>, C<up>,
 C<down>, C<left>, C<right>, C<home>, C<end>, C<page_up>, C<page_down>,
 C<interrupt> for control-C, C<eof> for control-D, C<escape> for the escape key
-alone, and C<unknown> for an escape sequence that is none of the above, such
-as an arrow with a modifier held. Space is a space.
+alone, C<mouse> for something the mouse did, and C<unknown> for an escape
+sequence that is none of the above, such as an arrow with a modifier held.
+Space is a space.
 
 The mode is one in which control-C still raises C<SIGINT>, so C<interrupt> is
 seen only from a L</keysource>.
@@ -230,6 +292,60 @@ L</read_key> with no argument waits for a key. With a number of seconds it
 waits that long and returns undef if none came, which is how a game that
 moves on its own reads the keyboard between frames. With zero it does not
 wait at all.
+
+=head2 The mouse
+
+    $screen->mouse_on;
+
+    while (1) {
+        my $key = $keys->read_key(0.03) // '';
+        last if $key eq 'q';
+        if ($key eq 'mouse') {
+            my $event = $keys->mouse;
+            pick($event->{column}, $event->{row}) if $event->{type} eq 'press';
+        }
+        if (my $held = $keys->held) {
+            pour($held->{column}, $held->{row});
+        }
+    }
+
+A terminal reports the mouse only when it is asked to, which is
+L<Game::Terminal::Kit::Screen/mouse_on>. After that a press, a release, a
+drag or a turn of the wheel arrives through L</read_key> as the key C<mouse>,
+and L</mouse> is what happened: a hash reference with
+
+=over 4
+
+=item C<type>
+
+C<press>, C<release>, C<drag> for a move with a button down, C<move> for a
+move with none, or C<scroll>.
+
+=item C<button>
+
+C<left>, C<middle> or C<right>. For a C<scroll> it is the way the wheel
+turned: C<up>, C<down>, C<left> or C<right>. Undef for a C<move>, and for a
+C<release> from a terminal that does not say which button it was.
+
+=item C<column> and C<row>
+
+The character under the pointer, both counted from 1 as
+L<Game::Terminal::Kit::Screen/at> counts them.
+
+=item C<shift>, C<alt> and C<control>
+
+True for each that was down. Most terminals keep a click with shift held for
+selecting text and report none.
+
+=back
+
+A terminal says nothing while a button is held and the pointer is still, so
+L</held> remembers: it is the button and where the pointer last was, from the
+press until the release, and undef when no button is down. A game that pours
+or paints reads L</held> on every frame and does not wait for an event.
+
+Both the numbered reports of a modern terminal and the three characters of an
+old one are read. The old kind cannot say a column or row past 223.
 
 =head2 Testing
 
@@ -265,6 +381,16 @@ and there is no keyboard to wait on. It sleeps by default.
 
 How long, in seconds, to wait for the rest of an escape sequence before
 deciding the escape key was pressed on its own. 0.05 by default.
+
+=head2 mouse
+
+The last thing the mouse did, a hash reference; see L</The mouse>. Undef
+until the first.
+
+=head2 held
+
+The button that is down and where the pointer last was, a hash reference of
+C<button>, C<column> and C<row>, or undef when none is.
 
 =head1 METHODS
 

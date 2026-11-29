@@ -284,6 +284,66 @@ struct ICoreWebView2ExecuteScriptCompletedHandler {
     const ICoreWebView2ExecuteScriptCompletedHandlerVtbl *lpVtbl;
 };
 
+/* ---- AcceleratorKeyPressed: the menu bar's accelerators ---- */
+
+typedef enum {
+    COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN = 0,
+    COREWEBVIEW2_KEY_EVENT_KIND_KEY_UP = 1,
+    COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN = 2,
+    COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_UP = 3
+} COREWEBVIEW2_KEY_EVENT_KIND;
+
+typedef struct {
+    UINT32 RepeatCount;
+    UINT32 ScanCode;
+    BOOL IsExtendedKey;
+    BOOL IsMenuKeyDown;
+    BOOL WasKeyDown;
+    BOOL IsKeyReleased;
+} COREWEBVIEW2_PHYSICAL_KEY_STATUS;
+
+typedef struct ICoreWebView2AcceleratorKeyPressedEventArgs ICoreWebView2AcceleratorKeyPressedEventArgs;
+typedef struct ICoreWebView2AcceleratorKeyPressedEventHandler ICoreWebView2AcceleratorKeyPressedEventHandler;
+typedef struct ICoreWebView2CallDevToolsProtocolMethodCompletedHandler ICoreWebView2CallDevToolsProtocolMethodCompletedHandler;
+
+typedef struct ICoreWebView2AcceleratorKeyPressedEventArgsVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(ICoreWebView2AcceleratorKeyPressedEventArgs*, REFIID, void**);
+    ULONG (STDMETHODCALLTYPE *AddRef)(ICoreWebView2AcceleratorKeyPressedEventArgs*);
+    ULONG (STDMETHODCALLTYPE *Release)(ICoreWebView2AcceleratorKeyPressedEventArgs*);
+    HRESULT (STDMETHODCALLTYPE *get_KeyEventKind)(ICoreWebView2AcceleratorKeyPressedEventArgs*, COREWEBVIEW2_KEY_EVENT_KIND*);
+    HRESULT (STDMETHODCALLTYPE *get_VirtualKey)(ICoreWebView2AcceleratorKeyPressedEventArgs*, UINT*);
+    HRESULT (STDMETHODCALLTYPE *get_KeyEventLParam)(ICoreWebView2AcceleratorKeyPressedEventArgs*, INT*);
+    HRESULT (STDMETHODCALLTYPE *get_PhysicalKeyStatus)(ICoreWebView2AcceleratorKeyPressedEventArgs*, COREWEBVIEW2_PHYSICAL_KEY_STATUS*);
+    HRESULT (STDMETHODCALLTYPE *get_Handled)(ICoreWebView2AcceleratorKeyPressedEventArgs*, BOOL*);
+    HRESULT (STDMETHODCALLTYPE *put_Handled)(ICoreWebView2AcceleratorKeyPressedEventArgs*, BOOL);
+} ICoreWebView2AcceleratorKeyPressedEventArgsVtbl;
+
+struct ICoreWebView2AcceleratorKeyPressedEventArgs {
+    const ICoreWebView2AcceleratorKeyPressedEventArgsVtbl *lpVtbl;
+};
+
+typedef struct ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(ICoreWebView2AcceleratorKeyPressedEventHandler*, REFIID, void**);
+    ULONG (STDMETHODCALLTYPE *AddRef)(ICoreWebView2AcceleratorKeyPressedEventHandler*);
+    ULONG (STDMETHODCALLTYPE *Release)(ICoreWebView2AcceleratorKeyPressedEventHandler*);
+    HRESULT (STDMETHODCALLTYPE *Invoke)(ICoreWebView2AcceleratorKeyPressedEventHandler*, ICoreWebView2Controller*, ICoreWebView2AcceleratorKeyPressedEventArgs*);
+} ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl;
+
+struct ICoreWebView2AcceleratorKeyPressedEventHandler {
+    const ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl *lpVtbl;
+};
+
+typedef struct ICoreWebView2CallDevToolsProtocolMethodCompletedHandlerVtbl {
+    HRESULT (STDMETHODCALLTYPE *QueryInterface)(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler*, REFIID, void**);
+    ULONG (STDMETHODCALLTYPE *AddRef)(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler*);
+    ULONG (STDMETHODCALLTYPE *Release)(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler*);
+    HRESULT (STDMETHODCALLTYPE *Invoke)(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler*, HRESULT, LPCWSTR);
+} ICoreWebView2CallDevToolsProtocolMethodCompletedHandlerVtbl;
+
+struct ICoreWebView2CallDevToolsProtocolMethodCompletedHandler {
+    const ICoreWebView2CallDevToolsProtocolMethodCompletedHandlerVtbl *lpVtbl;
+};
+
 /* ---- WebView2 loader function type ---- */
 typedef HRESULT (STDMETHODCALLTYPE *CreateCoreWebView2EnvironmentWithOptionsFunc)(
     LPCWSTR browserExecutableFolder,
@@ -307,6 +367,8 @@ struct webview2_struct {
     struct webview *parent;
     int ready;
     EventRegistrationToken message_token;
+    EventRegistrationToken accel_token;   /* AcceleratorKeyPressed */
+    int accel_registered;
     char *pending_url;
     char *pending_html;
 };
@@ -330,6 +392,16 @@ typedef struct {
     LONG ref;
     struct webview *w;
 } ControllerHandler;
+
+typedef struct {
+    ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl *lpVtbl;
+    LONG ref;
+    struct webview *w;
+} AcceleratorKeyHandler;
+
+/* The menu bar's accelerator for a key (webview-win32-menu.c): its item id, 0
+ * for none */
+static int webview_menubar_win32_match(struct webview *w, UINT vk);
 
 /* Forward declarations */
 static int webview2_available(void);
@@ -426,7 +498,8 @@ static HRESULT STDMETHODCALLTYPE wmh_Invoke(
     LPWSTR message = NULL;
     HRESULT hr = args->lpVtbl->TryGetWebMessageAsString(args, &message);
     
-    if (SUCCEEDED(hr) && message && h->w && h->w->external_invoke_cb) {
+    /* the webview may have gone (webview_forget) while the message came */
+    if (SUCCEEDED(hr) && message && webview_is_live(h->w) && h->w->external_invoke_cb) {
         /* Convert wide string to UTF-8 */
         int len = WideCharToMultiByte(CP_UTF8, 0, message, -1, NULL, 0, NULL, NULL);
         char *utf8 = (char *)GlobalAlloc(GPTR, len);
@@ -467,6 +540,86 @@ static ULONG STDMETHODCALLTYPE eh_Release(ICoreWebView2CreateCoreWebView2Environ
     return ref;
 }
 
+/* AcceleratorKeyHandler: a key pressed in the web view, before the page gets
+ * it. One that is a menu bar accelerator is taken from the page and posted to
+ * the window as the WM_COMMAND TranslateAccelerator would have sent. */
+static HRESULT STDMETHODCALLTYPE akh_QueryInterface(ICoreWebView2AcceleratorKeyPressedEventHandler *This, REFIID riid, void **ppv) {
+    (void)riid;
+    *ppv = This;
+    This->lpVtbl->AddRef(This);
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE akh_AddRef(ICoreWebView2AcceleratorKeyPressedEventHandler *This) {
+    AcceleratorKeyHandler *h = (AcceleratorKeyHandler *)This;
+    return InterlockedIncrement(&h->ref);
+}
+
+static ULONG STDMETHODCALLTYPE akh_Release(ICoreWebView2AcceleratorKeyPressedEventHandler *This) {
+    AcceleratorKeyHandler *h = (AcceleratorKeyHandler *)This;
+    LONG ref = InterlockedDecrement(&h->ref);
+    if (ref == 0) {
+        GlobalFree(h);
+    }
+    return ref;
+}
+
+static HRESULT STDMETHODCALLTYPE akh_Invoke(
+    ICoreWebView2AcceleratorKeyPressedEventHandler *This,
+    ICoreWebView2Controller *sender,
+    ICoreWebView2AcceleratorKeyPressedEventArgs *args) {
+
+    AcceleratorKeyHandler *h = (AcceleratorKeyHandler *)This;
+    COREWEBVIEW2_KEY_EVENT_KIND kind;
+    UINT vk = 0;
+    int id;
+    (void)sender;
+
+    if (!webview_is_live(h->w) || FAILED(args->lpVtbl->get_KeyEventKind(args, &kind))) return S_OK;
+    if (kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN &&
+        kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN) return S_OK;
+    if (FAILED(args->lpVtbl->get_VirtualKey(args, &vk))) return S_OK;
+    id = webview_menubar_win32_match(h->w, vk);
+    if (id > 0) {
+        args->lpVtbl->put_Handled(args, TRUE);
+        PostMessage(h->w->priv.hwnd, WM_COMMAND, MAKEWPARAM(id, 1), 0);
+    }
+    return S_OK;
+}
+
+static ICoreWebView2AcceleratorKeyPressedEventHandlerVtbl akh_vtbl = {
+    akh_QueryInterface, akh_AddRef, akh_Release, akh_Invoke
+};
+
+/* A DevTools protocol call whose answer nobody waits for */
+static HRESULT STDMETHODCALLTYPE cdp_QueryInterface(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *This, REFIID riid, void **ppv) {
+    (void)riid;
+    *ppv = This;
+    return S_OK;
+}
+
+static ULONG STDMETHODCALLTYPE cdp_AddRef(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *This) {
+    (void)This;
+    return 1;   /* a static object */
+}
+
+static ULONG STDMETHODCALLTYPE cdp_Release(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *This) {
+    (void)This;
+    return 1;
+}
+
+static HRESULT STDMETHODCALLTYPE cdp_Invoke(ICoreWebView2CallDevToolsProtocolMethodCompletedHandler *This,
+                                            HRESULT result, LPCWSTR json) {
+    (void)This; (void)result; (void)json;
+    return S_OK;
+}
+
+static ICoreWebView2CallDevToolsProtocolMethodCompletedHandlerVtbl cdp_vtbl = {
+    cdp_QueryInterface, cdp_AddRef, cdp_Release, cdp_Invoke
+};
+
+static ICoreWebView2CallDevToolsProtocolMethodCompletedHandler cdp_ignored = { &cdp_vtbl };
+
 /* Forward declaration for controller creation */
 static void webview2_create_controller(struct webview *w);
 
@@ -481,7 +634,8 @@ static HRESULT STDMETHODCALLTYPE eh_Invoke(
         return S_OK;
     }
     
-    if (h->w && h->w->priv.webview2) {
+    /* the webview may have gone while the environment was made */
+    if (webview_is_live(h->w) && h->w->priv.webview2) {
         h->w->priv.webview2->environment = environment;
         environment->lpVtbl->AddRef(environment);
         webview2_create_controller(h->w);
@@ -527,7 +681,8 @@ static HRESULT STDMETHODCALLTYPE ch_Invoke(
         return S_OK;
     }
     
-    if (!h->w || !h->w->priv.webview2) {
+    /* the webview may have gone while the controller was made */
+    if (!webview_is_live(h->w) || !h->w->priv.webview2) {
         return S_OK;
     }
     
@@ -555,6 +710,19 @@ static HRESULT STDMETHODCALLTYPE ch_Invoke(
         settings->lpVtbl->Release(settings);
     }
     
+    /* The menu bar's accelerators: the keys reach the web view's process
+     * first, so they are asked for here */
+    AcceleratorKeyHandler *akh = (AcceleratorKeyHandler *)GlobalAlloc(GPTR, sizeof(AcceleratorKeyHandler));
+    if (akh) {
+        akh->lpVtbl = &akh_vtbl;
+        akh->ref = 1;
+        akh->w = h->w;
+        if (SUCCEEDED(controller->lpVtbl->add_AcceleratorKeyPressed(controller, akh, &wv2->accel_token))) {
+            wv2->accel_registered = 1;
+        }
+        akh->lpVtbl->Release((ICoreWebView2AcceleratorKeyPressedEventHandler *)akh);
+    }
+
     /* Add web message handler */
     WebMessageHandler *wmh = (WebMessageHandler *)GlobalAlloc(GPTR, sizeof(WebMessageHandler));
     if (wmh) {
@@ -758,6 +926,40 @@ static void webview2_resize(struct webview *w) {
     wv2->controller->lpVtbl->put_Bounds(wv2->controller, rc);
 }
 
+/* ---- what the menu bar's roles do (webview-win32-menu.c) ---- */
+
+/* Calls a DevTools protocol method; the answer is not waited for */
+static int webview2_cdp(struct webview *w, const wchar_t *method, const wchar_t *params) {
+    webview2 *wv2 = w->priv.webview2;
+    if (!wv2 || !wv2->ready || !wv2->webview) return -1;
+    return SUCCEEDED(wv2->webview->lpVtbl->CallDevToolsProtocolMethod(
+        wv2->webview, method, params, &cdp_ignored)) ? 0 : -1;
+}
+
+static void webview2_reload(struct webview *w, int bypass_cache) {
+    webview2 *wv2 = w->priv.webview2;
+    if (!wv2 || !wv2->ready || !wv2->webview) return;
+    if (bypass_cache) {
+        webview2_cdp(w, L"Page.reload", L"{\"ignoreCache\":true}");
+    } else {
+        wv2->webview->lpVtbl->Reload(wv2->webview);
+    }
+}
+
+/* Multiplies the zoom by factor, or resets it with 0 */
+static void webview2_zoom(struct webview *w, double factor) {
+    webview2 *wv2 = w->priv.webview2;
+    double zoom = 1.0;
+    if (!wv2 || !wv2->ready || !wv2->controller) return;
+    if (factor > 0) {
+        wv2->controller->lpVtbl->get_ZoomFactor(wv2->controller, &zoom);
+        zoom *= factor;
+        if (zoom < 0.25) zoom = 0.25;
+        if (zoom > 5.0) zoom = 5.0;
+    }
+    wv2->controller->lpVtbl->put_ZoomFactor(wv2->controller, zoom);
+}
+
 static void webview2_cleanup(struct webview *w) {
     if (!w || !w->priv.webview2) return;
     webview2 *wv2 = w->priv.webview2;
@@ -768,6 +970,9 @@ static void webview2_cleanup(struct webview *w) {
     }
     
     if (wv2->controller) {
+        if (wv2->accel_registered) {
+            wv2->controller->lpVtbl->remove_AcceleratorKeyPressed(wv2->controller, wv2->accel_token);
+        }
         wv2->controller->lpVtbl->Close(wv2->controller);
         wv2->controller->lpVtbl->Release(wv2->controller);
     }

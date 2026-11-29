@@ -7,7 +7,7 @@ use warnings;
 use File::Find ();
 use File::Spec ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our ($KEYWORDS);
 

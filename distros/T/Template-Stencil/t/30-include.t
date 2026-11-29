@@ -114,4 +114,45 @@ put('bad-outer.tmpl', '{% include bad-inner.tmpl %}');
     Template::Stencil::_engine_free($e);
 }
 
+# switch and include. An include inside an arm runs only when that arm
+# does; an included template can switch on the includer's loop variables and
+# set bindings (they share the scope); and each unit's cases and compiled
+# regexes are its own - the include's case 0 is not the includer's case 0.
+put('sw-inner.tmpl',
+    '{% switch i %}{% case /^x/ %}X{% case [1 .. 2] %}low{% default %}?{% end %}');
+put('sw-outer.tmpl',
+    '{% for i in items %}{% switch i %}{% case /^a/ %}A{% case /^b/ %}B'
+  . '{% default %}<{% include sw-inner.tmpl %}>{% end %}{% end %}');
+{
+    my $e = engine();
+    is(render_e($e, 'sw-outer.tmpl', { items => [ 'a', 'x1', 2, 'b', 9 ] }),
+       'A<X><low>B<?>',
+       'an include in an arm switches on the loop variable, with its own cases');
+    Template::Stencil::_engine_free($e);
+}
+put('sw-arm.tmpl',
+    '{% set tag = "T" %}{% switch go %}{% case 1 %}[{% include inner.tmpl %}]'
+  . '{% default %}-{% end %}');
+put('sw-tag.tmpl', '{% switch tag %}{% case "T" %}tagged{% default %}none{% end %}');
+{
+    my $e = engine();
+    is(render_e($e, 'sw-arm.tmpl', { go => 1, v => 'x' }), '[I:x]',
+       'an include in the chosen arm runs');
+    is(render_e($e, 'sw-arm.tmpl', { go => 0, v => 'x' }), '-',
+       'an include in an arm not chosen does not');
+    is(render_e($e, '{% set tag = "T" %}{% include sw-tag.tmpl %}', {}), 'tagged',
+       'an included switch sees the includer\'s set bindings');
+    Template::Stencil::_engine_free($e);
+}
+
+# A render error inside an included switch names the include and its line.
+put('sw-bad.tmpl', "ok\n{% switch v %}{% case =~ p %}y{% end %}");
+{
+    my $e = engine();
+    eval { render_e($e, '{% include sw-bad.tmpl %}', { v => 'a', p => '(a' }) };
+    like($@, qr/\Qsw-bad.tmpl\E:2: case =~ p: regex: unmatched '\('/,
+         'a bad data pattern in an included switch names the include');
+    Template::Stencil::_engine_free($e);
+}
+
 done_testing;

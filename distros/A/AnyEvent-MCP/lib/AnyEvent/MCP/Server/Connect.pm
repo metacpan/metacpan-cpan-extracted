@@ -42,6 +42,8 @@ Attempt a connection immediately. Retry refused TCP connections every second,
 up to sixty attempts. Other failures during connection setup, including failed
 TLS verification, close the server immediately. Unexpected disconnects after
 establishment start a new retry period. Requests are cancelled, not replayed.
+Connected TCP sockets use SO_KEEPALIVE with the operating system's default
+probe timings.
 
 =item $server->close
 
@@ -113,6 +115,7 @@ sub start {
          }
 
          my $handle = $self->accept ($fh);
+         $handle->keepalive (1);
          my $hello = JSON::XS::encode_json (["mcp-connect", $token, $alias]) . "\n";
          if ($scheme eq "https") {
             $self->{tls_connecting} = 1;

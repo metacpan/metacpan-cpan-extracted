@@ -24,12 +24,17 @@
 #include "include/chandra/chandra_log.h"
 #include "include/chandra/chandra_assets.h"
 #include "include/chandra/chandra_clipboard.h"
-#include "include/chandra/chandra_contextmenu.h"
 #include "include/chandra/chandra_window.h"
 #include "include/chandra/chandra_splash.h"
 #include "include/chandra/chandra_form.h"
 #include "include/chandra/chandra_bridge_ext.h"
 #include "include/chandra/chandra_canvas.h"
+#include "include/chandra/chandra_default_menu.h"
+#include "include/chandra/chandra_menu.h"
+#include "include/chandra/chandra_tray.h"
+#include "include/chandra/chandra_menubar.h"
+#include "include/chandra/chandra_app_menu.h"
+#include "include/chandra/chandra_contextmenu.h"
 
 /* Window registry - maps native wid to Perl SV* objects */
 static HV *_window_registry = NULL;
@@ -202,6 +207,8 @@ MODULE = Chandra    PACKAGE = Chandra
 
 INCLUDE: xs/core.xs
 INCLUDE: xs/tray.xs
+INCLUDE: xs/menubar.xs
+INCLUDE: xs/menu.xs
 INCLUDE: xs/error.xs
 INCLUDE: xs/event.xs
 INCLUDE: xs/bridge.xs

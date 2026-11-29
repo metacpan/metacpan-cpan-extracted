@@ -236,7 +236,7 @@ my %WriteMakefileArgs = (
     },
     PREREQ_PM => {
         'File::Raw::JSON' => '0.06',   # OTLP/JSON encoding
-        'Fetch'           => '0.15',   # the OTLP/HTTP client; h2 trailers for gRPC
+        'Fetch'           => '0.30',   # the OTLP client. gRPC needs its trailers, te and reset handling
         'Punk'            => '0.50',   # pk_abi v5: a child span can find its parent
         'Hyperman'        => '0.26',   # hm_abi: the post-fork worker hook
         'DBIx::Loop'      => '0.07',   # dbil_abi v2: the statement observer

@@ -1,5 +1,5 @@
 package Linux::FD::Signal;
-$Linux::FD::Signal::VERSION = '0.017';
+$Linux::FD::Signal::VERSION = '0.018';
 use 5.006;
 
 use strict;
@@ -22,7 +22,7 @@ Linux::FD::Signal - Signal filehandles for Linux
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 SYNOPSIS
 
@@ -60,7 +60,7 @@ L<Signal::Mask>
 
 =head1 AUTHOR
 
-Leon Timmermans <leont@cpan.org>
+Leon Timmermans <fawaka@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

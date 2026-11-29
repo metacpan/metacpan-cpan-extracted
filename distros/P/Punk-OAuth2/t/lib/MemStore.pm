@@ -21,6 +21,7 @@ sub new {
         codes    => {},
         refresh  => {},
         consents => {},
+        devices  => {},
     }, $class;
 }
 
@@ -39,6 +40,12 @@ sub client_put {
         scopes        => $c->{scopes},
         auth_method   => $c->{auth_method} // 'basic',
         is_public     => $c->{public} ? 1 : 0,
+        resources     => $c->{resources},
+        # OpenID Connect: a store that drops these makes a pairwise client
+        # public, and its users' ids the same at every RP
+        subject_type      => $c->{subject_type},
+        sector_identifier => $c->{sector_identifier},
+        post_logout_redirect_uris => $c->{post_logout_redirect_uris},
     };
     return;
 }
@@ -106,6 +113,47 @@ sub consent_put {
     return;
 }
 
+# ---- device authorizations (RFC 8628) ---------------------------------------
+
+sub device_put {
+    my ($self, $device_code, $user_code, $rec) = @_;
+    my $ucd = _digest($user_code);
+    return 0 if grep { $_->{user_code_digest} eq $ucd }
+                     values %{ $self->{devices} };
+    my $id = _digest($device_code);
+    $self->{devices}{$id} = { status => 'pending', poll_interval => 5, %$rec,
+                              device_id => $id, user_code_digest => $ucd };
+    return 1;
+}
+
+sub device_get {
+    my ($self, $device_code) = @_;
+    my $r = $self->{devices}{ _digest($device_code) } or return undef;
+    return { %$r };
+}
+
+sub device_get_by_user_code {
+    my ($self, $user_code) = @_;
+    my $ucd = _digest($user_code);
+    my ($r) = grep { $_->{user_code_digest} eq $ucd }
+                   values %{ $self->{devices} };
+    return $r ? { %$r } : undef;
+}
+
+sub device_update {
+    my ($self, $id, $set, $expect) = @_;
+    my $r = $self->{devices}{$id} or return 0;
+    return 0 if defined $expect && ($r->{status} // '') ne $expect;
+    $r->{$_} = $set->{$_} for grep { exists $set->{$_} }
+        qw(status user_id auth_time acr claims poll_interval last_poll);
+    return 1;
+}
+
+sub device_delete {
+    my ($self, $id) = @_;
+    return delete $self->{devices}{$id} ? 1 : 0;
+}
+
 # ---- housekeeping ---------------------------------------------------------
 
 sub purge_expired {
@@ -118,6 +166,10 @@ sub purge_expired {
     for my $k (keys %{ $self->{refresh} }) {
         delete $self->{refresh}{$k}
             if ($self->{refresh}{$k}{expires} // 0) < $now;
+    }
+    for my $k (keys %{ $self->{devices} }) {
+        delete $self->{devices}{$k}
+            if ($self->{devices}{$k}{expires} // 0) < $now;
     }
     return;
 }

@@ -19,7 +19,7 @@ my %WriteMakefileArgs = (
         'Test::More' => '0',
     },
     PREREQ_PM => {
-        'Game::Terminal::Kit'  => '0.05',
+        'Game::Terminal::Kit'  => '0.06',
         'Object::Proto::Sugar' => '0.05',
     },
     META_MERGE => {

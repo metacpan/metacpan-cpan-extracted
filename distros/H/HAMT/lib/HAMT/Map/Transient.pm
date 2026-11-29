@@ -6,7 +6,7 @@ use warnings;
 
 use HAMT ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 1;
 
@@ -18,7 +18,7 @@ HAMT::Map::Transient - a map opened for a batch of updates
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -108,6 +108,12 @@ the transient was opened from. This does not copy anything.
 
 The transient is closed by it. Every method called on a closed transient
 dies with C<this transient is closed>, including a second C<persistent>.
+
+=head2 FREEZE
+
+A transient is not serialised: a serialiser that asks it how to be carried is
+told to call L</persistent> first, rather than being handed an object that
+would come back empty. See L<HAMT/Serialising>.
 
 =head1 THREADS
 

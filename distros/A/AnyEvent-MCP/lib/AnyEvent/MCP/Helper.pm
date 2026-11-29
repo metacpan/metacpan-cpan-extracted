@@ -16,7 +16,7 @@ AnyEvent::MCP::Helper - asynchronous JSON exchange with an external helper
 =head1 DESCRIPTION
 
 Runs an executable (or an argument array, never a shell command), writes one
-UTF-8 JSON value to its stdin and closes that input. A successful helper
+UTF-8 JSON value followed by LF to its stdin and closes that input. A successful helper
 writes one JSON value to stdout and exits zero. Diagnostics use stderr.
 
 C<ask ($input, $done)> calls C<$done-E<gt>($success, $result)> once. On failure,
@@ -58,7 +58,7 @@ sub ask {
    $self->{on_done} = $done;
    delete @$self{qw(status eof)};
    my $helper = $self->{helper} or die "No helper configured\n";
-   my $input = JSON::XS::encode_json $prepared;
+   my $input = JSON::XS::encode_json ($prepared) . "\n";
    my $output = "";
    my $ok = eval {
       my ($parent, $child) = AnyEvent::Util::portable_socketpair;
@@ -107,10 +107,16 @@ sub _complete {
    my ($self, $output) = @_;
 
    return unless defined $self->{status} && $self->{eof};
-   return $self->_finish (0, "Helper exited with status $self->{status}") if $self->{status};
+   $self->_finish ($self->_decode ($self->{status}, $output));
+}
+
+sub _decode {
+   my ($self, $status, $output) = @_;
+
+   return (0, "Helper exited with status $status") if $status;
    my $decision = eval { JSON::XS::decode_json $output };
-   return $self->_finish (0, "Invalid helper JSON: $@") if $@;
-   $self->_finish (1, $decision);
+   return (0, "Invalid helper JSON: $@") if $@;
+   (1, $decision)
 }
 
 sub _finish {

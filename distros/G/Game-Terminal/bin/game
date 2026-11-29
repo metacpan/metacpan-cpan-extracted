@@ -6,7 +6,7 @@ use warnings;
 use Getopt::Long ();
 use Game::Terminal;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 exit main(@ARGV) unless caller;
 
@@ -19,6 +19,7 @@ game - one command for every terminal game
 
 usage: game                      the menu: choose a game, set its options, play
        game <name> [options]     start that game; the options are the game's own
+       game <name> --resume FILE carry on a saved game; --replay FILE watches one
        game list                 every game, with its version or "not installed"
        game help <name>          that game's own --help
        game --help | --version
@@ -119,6 +120,8 @@ game - one command for every terminal game
     game sixtysix               # Schnapsen in the Sixty-Six variant
     game list
     game help oware
+    game reversi --resume reversi.save
+    game go --replay go.save
     game --no-colour --no-pick durak
 
 =head1 DESCRIPTION
@@ -128,9 +131,13 @@ starts any of them. With no arguments it draws a menu (L<Game::Terminal::Menu>):
 with the arrow keys, set its options on the screen that follows (the level,
 your side, a variant, a seed, or anything else as on the command line), and
 enter on Play starts it. The menu is drawn again when the game ends, with the
-options still set. With a name it starts that game at once, inside this process,
-through the game's own C<run> method, and everything after the name is the
-game's own command line.
+options still set. Under Play, a game that keeps saves has two more rows:
+Resume a saved game and Replay a saved game list the saves of that game in
+the current directory, and the one chosen is carried on or watched. With a
+name it starts that game at once, inside this process, through the game's own
+C<run> method, and everything after the name is the game's own command line:
+C<game reversi --resume reversi.save> is the way to the same without the
+menu.
 
 C<--ascii> and C<--no-pick> are spelt in each game's words before being
 passed on; C<--no-colour> sets C<NO_COLOR> for the game, since two of the

@@ -6,7 +6,7 @@ use warnings;
 use Punk::OAuth2;
 use Punk::OAuth2::JWKS;
 use Crypt::JWS::Key;
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 1;
 
@@ -58,7 +58,15 @@ checker/guard closures are XS.
 
 Local JWT validation: C<jwks_url> (keys fetched and cached via
 L<Punk::OAuth2::JWKS>) or a static C<key> (a L<Crypt::JWS::Key>, a PEM
-string, or an HS shared secret). Checks the algorithm allowlist before
+string, or an HS shared secret).
+
+C<audience> is B<required>, and C<jwt> croaks without one. A checker
+that does not check the audience accepts every JWT its issuer signs,
+whoever it was for: an access token minted for a different resource
+server, and an OpenID Connect id_token - which
+L<Punk::OAuth2::Server> signs with the same key, and which the client
+holds and passes on. Set it to the audience tokens for this API carry:
+the issuer, for a token requested without an RFC 8707 C<resource>. Checks the algorithm allowlist before
 any crypto, then the signature, then C<issuer> (exact), C<audience>
 (the C<aud> claim must contain it), C<exp>/C<nbf> with C<leeway>, and the
 required scopes against the C<scope> string or C<scp> array. Returns a

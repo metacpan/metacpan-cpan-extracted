@@ -18,9 +18,14 @@ my @modules = qw/
 	Game::Terminal::Kit::Choose
 	Game::Terminal::Kit::Form
 	Game::Terminal::Kit::History
+	Game::Terminal::Kit::Save
+	Game::Terminal::Kit::Replay
 	Game::Terminal::Kit::Run
 	Game::Terminal::Kit::Options
 	Game::Terminal::Kit::Ticker
+	Game::Terminal::Kit::Pixels
+	Game::Terminal::Kit::Shape
+	Game::Terminal::Kit::Zones
 	Game::Terminal::Kit::Test::Handle
 	Game::Terminal::Kit::Test::Screen
 /;

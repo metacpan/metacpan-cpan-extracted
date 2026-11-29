@@ -1441,7 +1441,7 @@ CODE:
 
         /* dispatch */
         if (pc) {
-            webview_dispatch(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(nav_js)));
+            webview_dispatch_with_free(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(nav_js)), free);
         } else {
             SV *wv = CHANDRA_WEBVIEW_SV(self);
             if (wv) {
@@ -1505,7 +1505,7 @@ CODE:
 {
     PerlChandra *pc = CHANDRA_PC_FROM_APP(self);
     if (pc) {
-        webview_dispatch(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(js_sv)));
+        webview_dispatch_with_free(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(js_sv)), free);
     } else {
         SV *wv = CHANDRA_WEBVIEW_SV(self);
         if (wv) {
@@ -1575,7 +1575,7 @@ CODE:
     SvREFCNT_dec(escaped_sel);
 
     if (pc) {
-        webview_dispatch(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(js)));
+        webview_dispatch_with_free(&pc->wv, deferred_eval_cb, strdup(SvPV_nolen(js)), free);
     } else {
         SV *wv = CHANDRA_WEBVIEW_SV(self);
         if (wv) {
@@ -1825,6 +1825,8 @@ CODE:
         FREETMPS; LEAVE;
     }
     (void)hv_stores(hv, "_started", newSViv(1));
+    /* the app's menu bar */
+    chandra_app_menu_activate(aTHX_ self);
     RETVAL = SvREFCNT_inc(self);
 }
 OUTPUT:
@@ -1839,8 +1841,6 @@ CODE:
 {
     PerlChandra *pc = CHANDRA_PC_FROM_APP(self);
     int blocking = (items > 1) ? SvIV(ST(1)) : 1;
-    # uncoverable condition left count:1
-    # uncoverable condition left count:2
     RETVAL = pc ? webview_loop(&pc->wv, blocking) : 1;
 }
 OUTPUT:
@@ -1858,10 +1858,11 @@ CODE:
     # uncoverable condition right count:1
     if (started_svp && SvIV(*started_svp)) {
         PerlChandra *pc = CHANDRA_PC_FROM_APP(self);
+        /* an app driven by hand closes here */
+        chandra_app_fire_on_close(aTHX_ self);
         # uncoverable branch true
         # uncoverable condition left count:1
         # uncoverable condition left count:2
-        # uncoverable condition right count:2
         if (pc && pc->initialized) {
             # uncoverable statement
             webview_exit(&pc->wv);
@@ -2196,6 +2197,67 @@ CODE:
 OUTPUT:
     RETVAL
 
+ # ---- menu() - the app's menu bar, a Chandra::Menu made on first use and
+ # shown while the app runs; menu(\@items) and menu($menu) install another,
+ # menu(undef) takes the bar away ----
+
+SV *
+menu(self, ...)
+    SV *self
+CODE:
+{
+    HV *hv = (HV *)SvRV(self);
+    SV *current = chandra_menu_get(aTHX_ hv, "_menu");
+    SV *arg = items > 1 ? ST(1) : NULL;
+    if (!arg && chandra_menu_is_hash(current)) {
+        RETVAL = newSVsv(current);
+    } else if (arg && !SvOK(arg)) {
+        if (chandra_menu_is_hash(current)) chandra_app_menu_remove(aTHX_ current);
+        CHANDRA_MENU_DELETE(hv, "_menu");
+        RETVAL = &PL_sv_undef;
+    } else if (arg && sv_isobject(arg) && sv_derived_from(arg, "Chandra::Menu")) {
+        HV *menu_hv = (HV *)SvRV(arg);
+        SV *owner = chandra_app_menu_app(aTHX_ menu_hv);
+        if (owner && SvRV(owner) != SvRV(self))
+            croak("Chandra::App::menu: that Chandra::Menu belongs to another app");
+        if (!owner) {
+            /* a menu made without an app becomes this one's */
+            SV *weak = newSVsv(self);
+            sv_rvweaken(weak);
+            (void)hv_stores(menu_hv, "app", weak);
+        }
+        chandra_app_menu_install(aTHX_ arg);
+        RETVAL = newSVsv(arg);
+    } else if (!arg || chandra_menu_is_array(arg)) {
+        dSP;
+        int count;
+        SV *menu;
+        load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("Chandra::Menu"), NULL);
+        ENTER; SAVETMPS;
+        PUSHMARK(SP);
+        EXTEND(SP, 5);
+        PUSHs(sv_2mortal(newSVpvs("Chandra::Menu")));
+        PUSHs(sv_2mortal(newSVpvs("app")));
+        PUSHs(self);
+        PUSHs(sv_2mortal(newSVpvs("items")));
+        PUSHs(arg ? arg : &PL_sv_undef);
+        PUTBACK;
+        count = call_method("new", G_SCALAR);
+        SPAGAIN;
+        # uncoverable condition right count:1
+        menu = count > 0 ? newSVsv(POPs) : newSV(0);
+        PUTBACK;
+        FREETMPS; LEAVE;
+        /* a menu is an app's when it is installed; the app holds it */
+        chandra_app_menu_install(aTHX_ menu);
+        RETVAL = menu;
+    } else {
+        croak("Chandra::App::menu takes a list of items, a Chandra::Menu or undef");
+    }
+}
+OUTPUT:
+    RETVAL
+
  # ---- protocol() ----
 
 SV *
@@ -2384,6 +2446,9 @@ CODE:
             }
         }
     }
+
+    /* The app's menu bar */
+    chandra_app_menu_activate(aTHX_ self);
 
     /* Routing mode */
     {
@@ -2602,6 +2667,9 @@ CODE:
             select(0, NULL, NULL, NULL, &tv);
         }
     }
+
+    /* The main window closed or the app quit: on_close, then exit */
+    chandra_app_fire_on_close(aTHX_ self);
 
     /* Exit */
     {
@@ -3332,16 +3400,9 @@ CODE:
         call_method("attach", G_DISCARD);
     # uncoverable condition right count:2
     } else if (SvROK(items_or_cb) && SvTYPE(SvRV(items_or_cb)) == SVt_PVAV) {
-        /* Static items: set items, then attach */
-        HV *cm_hv = (HV *)SvRV(cm);
-        (void)hv_stores(cm_hv, "_items", newSVsv(items_or_cb));
-
-        /* Register actions */
-        {
-            SV **actions_svp = hv_fetchs(cm_hv, "_actions", 0);
-            _cm_register_actions(aTHX_ cm_hv,
-                (AV *)SvRV(items_or_cb), (HV *)SvRV(*actions_svp));
-        }
+        /* Static items: the menu's items, then attach (0.31 registered the
+           items' actions twice here, once more in attach) */
+        chandra_cm_set_items(aTHX_ (HV *)SvRV(cm), items_or_cb);
 
         PUSHMARK(SP);
         XPUSHs(cm);

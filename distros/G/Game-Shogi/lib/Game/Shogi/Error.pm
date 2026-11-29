@@ -7,7 +7,7 @@ use warnings;
 use Carp ();
 use Object::Proto::Sugar;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my @CODES = qw(
     bad_move not_your_piece not_in_hand cannot_reach occupied

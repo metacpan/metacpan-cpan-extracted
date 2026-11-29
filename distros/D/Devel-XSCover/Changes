@@ -1,5 +1,9 @@
 Revision history for Devel-XSCover
 
+0.11    2026-11-28
+	- Read the branches of a gcc before 14 from gcov-dump, since its gcov JSON names no blocks and no branch was reported
+	- Touch the sources with the clock's full precision, a whole second being older than an object built within it
+
 0.10    2026-11-10
 	- Devel::Cover runs with -dir set to the distribution directory, so a test's child perl working in another directory still records the dist's files under their own names
 	- A file index in the LLVM flow dump is named by a function declared there only when the gcov text agrees, so an XSUB wrapper at a generated line that an included .xs file also numbers no longer takes that file's index (Punk: compile.xs read as Punk.c)

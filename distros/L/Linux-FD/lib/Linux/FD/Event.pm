@@ -1,5 +1,5 @@
 package Linux::FD::Event;
-$Linux::FD::Event::VERSION = '0.017';
+$Linux::FD::Event::VERSION = '0.018';
 use 5.006;
 
 use strict;
@@ -22,7 +22,7 @@ Linux::FD::Event - Event filehandles for Linux
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 SYNOPSIS
 
@@ -56,7 +56,7 @@ A C<add> call adds the 64 bit unsigned integer value $value to the counter. The 
 
 =head1 AUTHOR
 
-Leon Timmermans <leont@cpan.org>
+Leon Timmermans <fawaka@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

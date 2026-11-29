@@ -1,5 +1,30 @@
 Revision history for HTTP-Message-Signature:
 
+v0.1.2    2026-11-28 15:16:14+00:00 Europe/London
+  [Bug Fixes]
+  - Fixed checks of created and expires paramaters, GH#2.
+
+v0.1.1    2026-11-28 14:24:49+00:00 Europe/London
+  [Security]
+  - Added a default max_size and timeout to the user_agent that retrieves public keys. (CVE-2026-138258)
+
+  - The public_key_json decoder will set a max_body_size to max_public_keys_json_size. (CVE-2026-138259)
+
+  [Bug Fixes]
+  - @query changed to use uri, not uri_canonical.
+
+  - The request attribute updated to allow Plack::Request objects.
+
+  [Documentation]
+  - Updated description of is_expired and verify_public_keys.
+
+  - Fix documentation for max_keys.
+
+  - Updated SECURITY CONSIDERATIONS to discuss security settings.
+
+  [Tests]
+  - Removed hard requirement for Plack in the tests.
+
 v0.1.0    2026-11-27 21:42:02+00:00 Europe/London
   [Enhancements]
   - Added an options hash reference to the verify method.
@@ -25,7 +50,7 @@ v0.1.0    2026-11-27 21:42:02+00:00 Europe/London
 
 v0.0.4    2026-11-27 12:43:51+00:00 Europe/London
   [Security]
-  - Added max_keys attribute to truncate public keys.
+  - Added max_keys attribute to truncate public keys. (CVE-2026-138257)
 
   [Bug Fixes]
   - Removed unused prerequisite.

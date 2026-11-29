@@ -186,7 +186,7 @@ subtest 'absent and false are different values, natively' => sub {
     is($result->is_vpn // 0, 0, 'and reads an absent field as false too');
     ok(!exists $result->location->{city}, 'a paid member of a shared object is absent too');
     is_deeply([$result->fields], [qw(
-        is_bogon is_tor is_relay is_hosting is_anycast tor relay location asn company hostname abuse
+        is_bogon is_tor is_relay is_hosting is_anycast tor relay location asn hostname
     )], 'fields lists what was served, in wire order');
     is_deeply([sort keys %{ $result->raw }], [sort keys %{ lookup_body(is_hosting => \0) }], 'raw is the wire body');
     # raw keeps the JSON booleans, so it re-encodes to true/false rather than 1/0.
@@ -195,24 +195,26 @@ subtest 'absent and false are different values, natively' => sub {
     like($@, qr/unknown field/, 'has croaks on a name that is not a field');
 };
 
-# Unlimited answers none of the eight flags a paid plan or the trial adds, so an
-# answer without them reads, and each reads as absent where it was never served.
-subtest 'the paid flags are absent from an Unlimited answer and present on a paid one' => sub {
+# The basics carry none of the eight flags, nor company or abuse, that a paid plan or a
+# free key's full answers add, so an answer without them reads, and each reads as absent
+# where it was never served.
+subtest 'the paid flags, company and abuse are absent from an answer of the basics and present on a paid one' => sub {
     my @paid = @InternetDataTest::PAID_FLAGS;
-    my $unlimited = lookup_body();
+    my %objects = %InternetDataTest::PAID_OBJECTS;
+    my $basics = lookup_body();
     my %served_true = map { ($_ => \1) } @paid;
     my %served_false = map { ($_ => \0) } @paid;
     my $body;
     my $origin = InternetDataTest::Origin->new(sub {
         my ($c) = @_;
         return $c->render(json => { results => { '9.9.9.1' => lookup_body(ip => '9.9.9.1'),
-            '9.9.9.2' => lookup_body(ip => '9.9.9.2', %served_true) }, errors => {} })
+            '9.9.9.2' => lookup_body(ip => '9.9.9.2', %served_true, %objects) }, errors => {} })
             if $c->req->url->path->to_string eq '/batch';
         $c->render(json => $body);
     });
     my $client = InternetData->new(base_url => $origin->url, retries => 0, cache_size => 0);
 
-    $body = $unlimited;
+    $body = $basics;
     for my $call (['lookup', sub { $client->lookup('9.9.9.9') }], ['my_ip', sub { $client->my_ip }]) {
         my $result = eval { $call->[1]->() };
         ok($result, "$call->[0]: an answer without the eight is read") or do { diag("$@"); next };
@@ -221,9 +223,14 @@ subtest 'the paid flags are absent from an Unlimited answer and present on a pai
             is($result->$flag, undef, "$call->[0]: $flag reads as undef, never as false");
             ok(!exists $result->{$flag}, "$call->[0]: $flag has no key at all");
         }
-        is($result->is_anycast, 0, "$call->[0]: what Unlimited serves is read");
-        is_deeply([$result->fields], [qw(is_bogon is_tor is_relay is_anycast tor relay location asn company hostname abuse)],
-            "$call->[0]: fields lists none of the eight");
+        for my $object (sort keys %objects) {
+            is($result->has($object), 0, "$call->[0]: $object is not in the plan");
+            is($result->$object, undef, "$call->[0]: $object reads as undef, never as an empty object");
+            ok(!exists $result->{$object}, "$call->[0]: $object has no key at all");
+        }
+        is($result->is_anycast, 0, "$call->[0]: what the basics serve is read");
+        is_deeply([$result->fields], [qw(is_bogon is_tor is_relay is_anycast tor relay location asn hostname)],
+            "$call->[0]: fields lists none of the eight, nor company or abuse");
     }
 
     $body = lookup_body(%served_true);
@@ -244,11 +251,24 @@ subtest 'the paid flags are absent from an Unlimited answer and present on a pai
     my $some = eval { $client->lookup('9.9.9.9') };
     is_deeply([map { $some->has($_) } @paid], [1, (0) x 7], 'one served flag leaves the other seven absent');
 
+    $body = lookup_body(%objects);
+    my $full = eval { $client->lookup('9.9.9.9') };
+    ok($full, 'an answer carrying company and abuse is read') or diag("$@");
+    is_deeply($full->company, $objects{company}, 'company reads as served');
+    is_deeply($full->abuse, $objects{abuse}, 'abuse reads as served');
+    is_deeply([$full->fields], [qw(is_bogon is_tor is_relay is_anycast tor relay location asn company hostname abuse)],
+        'fields lists both, in wire order');
+    $body = lookup_body(company => $objects{company});
+    my $company = eval { $client->lookup('9.9.9.9') };
+    is_deeply([map { $company->has($_) } qw(company abuse)], [1, 0], 'one served object leaves the other absent');
+
     my $answers = $client->lookup_batch(['9.9.9.1', '9.9.9.2']);
     is($answers->{'9.9.9.1'}->has('is_bot'), 0, 'a batch entry without the eight is read, and lacks them');
+    is($answers->{'9.9.9.1'}->has('company'), 0, 'and lacks company');
     is($answers->{'9.9.9.2'}->is_web, 1, 'and one with them reads them');
+    is_deeply($answers->{'9.9.9.2'}->abuse, $objects{abuse}, 'and its abuse');
 
-    $body = lookup_body(asn => { map { $_ => $unlimited->{asn}{$_} } qw(asn name domain prefix country) });
+    $body = lookup_body(asn => { map { $_ => $basics->{asn}{$_} } qw(asn name domain prefix country) });
     my $untyped = eval { $client->lookup('9.9.9.9') };
     ok($untyped, 'an ASN without its network type is read') or diag("$@");
     ok(!exists $untyped->asn->{type}, 'and has no type');
@@ -469,7 +489,7 @@ subtest 'my_entitlement reports the plan and the usage, and is never cached' => 
     my $body = {
         org_id => '85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61',
         apikey => { id => '0ab424cc-7619-4dad-b027-afacdc2cedb0', expires => undef, allowed_cidrs => [] },
-        plan => { key => 'free', name => 'Unlimited', tier => 'free' },
+        plan => { key => 'free', name => 'Free', tier => 'free' },
         usage => {
             requests => 4, quota => 100, hard_limit => undef,
             window_start => '2026-11-13T00:00:00Z', window_end => '2026-11-14T00:00:00Z',
@@ -485,7 +505,7 @@ subtest 'my_entitlement reports the plan and the usage, and is never cached' => 
     my $account = $client->my_entitlement;
     is($account->{plan}{key}, 'free', 'reports the plan');
     is($account->{plan}{tier}, 'free', 'and the field tier');
-    is($account->{plan}{name}, 'Unlimited', 'and the name to show');
+    is($account->{plan}{name}, 'Free', 'and the name to show');
     is($account->{usage}{requests}, 4, 'and what has been spent');
     is($account->{usage}{quota}, 100, 'and what the plan includes');
     # Undef means NEVER stop, which is not the same as a limit of zero.
@@ -582,6 +602,18 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, a latitude of "48.2"', 'lookup', { %$lookup, location => { %{ $lookup->{location} }, latitude => '48.2' } }],
         ['lookup, an accuracy radius of 1.5', 'lookup', { %$lookup, location => { %{ $lookup->{location} }, accuracy_radius => 1.5 } }],
         ['lookup, a company of no name', 'lookup', { %$lookup, company => { domain => 'd' } }],
+        ['lookup, a company of no domain', 'lookup', { %$lookup, company => { name => 'n' } }],
+        ['lookup, a company of {}', 'lookup', { %$lookup, company => {} }],
+        ['lookup, a company of null', 'lookup', { %$lookup, company => undef }],
+        ['lookup, a company of "c"', 'lookup', { %$lookup, company => 'c' }],
+        ['lookup, a company of []', 'lookup', { %$lookup, company => [] }],
+        ['lookup, a company name of 1', 'lookup', { %$lookup, company => { name => 1, domain => 'd' } }],
+        ['lookup, abuse of null', 'lookup', { %$lookup, abuse => undef }],
+        ['lookup, abuse of "a"', 'lookup', { %$lookup, abuse => 'a' }],
+        ['lookup, abuse of {}', 'lookup', { %$lookup, abuse => {} }],
+        ['lookup, abuse of []', 'lookup', { %$lookup, abuse => [] }],
+        ['lookup, an abuse email of null', 'lookup', { %$lookup, abuse => { email => undef } }],
+        ['lookup, an abuse email of 5', 'lookup', { %$lookup, abuse => { email => 5 } }],
         ['lookup, no hostname', 'lookup', { %$lookup, hostname => undef }],
         ['lookup, abuse validated of "false"', 'lookup', { %$lookup, abuse => { email => 'e', validated => 'false' } }],
         ['lookup, a whois of no asn', 'lookup', { %$lookup, whois => { map { ($_ => '') } qw(id name org country status source domain abuse_email) } }],

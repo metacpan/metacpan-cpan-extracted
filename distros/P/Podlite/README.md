@@ -108,13 +108,13 @@ For complete documentation, run:
 perldoc Podlite
 ```
 
-Or see the [Podlite Specification 2.0](https://podlite.org/v2.0/specification) for a comprehensive reference.
+Or see the [Podlite Specification 3.0](https://podlite.org/v3.0/specification) for a comprehensive reference.
 
 ## Podlite Ecosystem
 
 ### Specification
-- [Specification 2.0 (HTML)](https://podlite.org/v2.0/specification)
-- [Specification 2.0 Source](https://github.com/podlite/podlite-specs/blob/v2.0.1/Specification.pod6)
+- [Specification 3.0 (HTML)](https://podlite.org/v3.0/specification)
+- [Specification 3.0 Source](https://github.com/podlite/podlite-specs/blob/v3.0/Specification.pod6)
 - [Discussions](https://github.com/podlite/podlite-specs/discussions)
 
 ### Implementation

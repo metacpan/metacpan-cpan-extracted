@@ -27,10 +27,13 @@ sub batch_case {
     return $case;
 }
 
-# The flags a paid plan or the trial answers and Unlimited does not.
+# The flags a paid plan or a free key's full answers carry and the basics do not.
 our @PAID_FLAGS = qw(is_bot is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent);
 
-# An address's answer on Unlimited, every member the spec requires and nothing
+# The objects the basics do not carry either: the address's company and its abuse contact.
+our %PAID_OBJECTS = (company => { name => 'M247', domain => 'm247.ro' }, abuse => { email => 'abuse@m247.ro' });
+
+# An address's answer of the basics, every member the spec requires and nothing
 # more, so a test can vary the one member it is about.
 sub lookup {
     my (%overrides) = @_;
@@ -46,14 +49,12 @@ sub lookup {
             currency_symbol => 'E', flag_emoji => 'AT', flag_unicode => 'U+1F1E6 U+1F1F9',
         },
         asn => { asn => 9009, name => 'M247 Europe SRL', domain => 'm247global.com', type => 'hosting', prefix => '9.9.9.0/24' },
-        company => { name => 'M247', domain => 'm247.ro' },
         hostname => '',
-        abuse => { email => 'abuse@m247.ro' },
         %overrides,
     };
 }
 
-# An AS's answer and a domain's on Unlimited, in the same terms.
+# An AS's answer and a domain's of the basics, in the same terms.
 sub asn {
     my (%overrides) = @_;
     return {

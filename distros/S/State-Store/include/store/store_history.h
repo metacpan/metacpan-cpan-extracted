@@ -132,6 +132,93 @@ static void store_set_limit(pTHX_ store *s, size_t limit, int limited, const cha
     if (dead) (STORE_HAMT->vec_release)(aTHX_ dead);
 }
 
+/* ---- the history as values ---------------------------------------------
+ *
+ * What undo and redo would reach, read without moving: for a program that
+ * keeps a store's history somewhere of its own, a file say, and builds the
+ * store again from it later. Nothing here changes a store that anyone has
+ * seen, so none of it is refused inside a transaction or the validator. */
+
+/* The value `index` steps into what undo can reach, 0 the oldest; NULL past
+ * the end. Steps beyond the limit that have not been cut yet are not there,
+ * as they are not there for undo. Borrowed. */
+static SV *store_past_at(pTHX_ const store *s, size_t index) {
+    if (index >= store_past_len(aTHX_ s)) return NULL;
+    return (STORE_HAMT->vec_fetch)(aTHX_ s->past, s->past_skip + index);
+}
+
+/* The value `index` redos ahead, 0 the next one; NULL past the end. The
+ * future is kept with the next one last, so this counts from the end. */
+static SV *store_future_at(pTHX_ const store *s, size_t index) {
+    size_t n = (STORE_HAMT->vec_count)(aTHX_ s->future);
+    if (index >= n) return NULL;
+    return (STORE_HAMT->vec_fetch)(aTHX_ s->future, n - 1 - index);
+}
+
+/* A new store's history, which is empty, replaced by `past`, oldest first,
+ * and `future`, the next to redo first: a copy of each value, read-only, a
+ * NULL among them being undef. Under a limit only the newest `limit` of the
+ * past are kept, as setting that limit would keep them. Both vectors are
+ * filled before either is taken, so running out of memory croaks with the
+ * store as it was. For a store nobody else has yet: no watcher is told and
+ * no validator asked. */
+static void store_fill_history(pTHX_ store *s, SV *const *past, size_t npast,
+                               SV *const *future, size_t nfuture, const char *what) {
+    hamt_vec *p, *f, *dead_past = s->past, *dead_future = s->future;
+    size_t i, from = 0;
+
+    if (s->limited && npast > s->limit) from = npast - s->limit;
+    p = (STORE_HAMT->vec_new)(aTHX);
+    f = p ? (STORE_HAMT->vec_new)(aTHX) : NULL;
+    if (!f) goto nomem;
+    for (i = from; i < npast; i++)
+        if ((STORE_HAMT->vec_push)(aTHX_ p, past[i] ? past[i] : &PL_sv_undef) != HAMT_ABI_OK)
+            goto nomem;
+    for (i = nfuture; i-- > 0; )
+        if ((STORE_HAMT->vec_push)(aTHX_ f, future[i] ? future[i] : &PL_sv_undef) != HAMT_ABI_OK)
+            goto nomem;
+
+    s->past = p;
+    s->future = f;
+    s->past_skip = 0;
+    (STORE_HAMT->vec_release)(aTHX_ dead_past);
+    (STORE_HAMT->vec_release)(aTHX_ dead_future);
+    return;
+
+  nomem:
+    if (p) (STORE_HAMT->vec_release)(aTHX_ p);
+    if (f) (STORE_HAMT->vec_release)(aTHX_ f);
+    croak("%s: out of memory", what);
+}
+
+/* A past or a future from Perl: undef for none, or a reference to an array,
+ * whose values are copied as they would be stored - read once each, so a
+ * tied array or element is read once - into a new mortal array. What the
+ * caller's array does afterwards, or a validator does to it, changes
+ * nothing here. */
+static AV *store_history_arg(pTHX_ SV *sv, const char *name, const char *what) {
+    AV *from, *into;
+    SSize_t i, top;
+
+    SvGETMAGIC(sv);
+    if (!SvOK(sv)) return NULL;
+    if (!SvROK(sv) || SvTYPE(SvRV(sv)) != SVt_PVAV)
+        croak("%s: %s is not an array reference", what, name);
+    from = (AV *)SvRV(sv);
+    into = (AV *)sv_2mortal((SV *)newAV());
+    top = av_len(from);
+    if (top >= 0) av_extend(into, top);
+    for (i = 0; i <= top; i++) {
+        SV **e = av_fetch(from, i, 0);
+        av_push(into, store_copy_in(aTHX_ e ? *e : &PL_sv_undef));
+    }
+    return into;
+}
+
+/* How many values such an array holds, and where they start. */
+#define STORE_AV_COUNT(av) ((av) ? (size_t)(av_len(av) + 1) : 0)
+#define STORE_AV_VALUES(av) ((av) ? AvARRAY(av) : NULL)
+
 /* A count of steps from Perl: absent is one, and anything else must be a
  * whole number that is not negative. */
 static size_t store_steps(pTHX_ SV *sv, const char *what) {

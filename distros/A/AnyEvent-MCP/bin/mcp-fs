@@ -16,8 +16,9 @@ C<mcp-fs> gives an MCP client tools to read, search and change files, and
 run commands. An assistant can use these tools to work on your projects
 without you writing a Perl server.
 
-Start it with one or more project directories, called workdirs. The client
-connects to the server, lists its tools and makes requests. A request can
+Start it with one or more project directories, called workdirs, or with
+C<--dynamic> to allow adding workdirs at runtime. The client connects
+to the server, lists its tools and makes requests. A request can
 select one of these workdirs; with only one, the selection can be omitted.
 Tools operate on files on disk. To work with unsaved Vim buffers, use
 L<mcp-vim>.
@@ -81,14 +82,17 @@ To use an existing directory on another machine:
 Workdir arguments are ordinary absolute paths on that host, without a
 C<host:> prefix. Omitting C<--host> retains local operation, regardless of
 C<--rsh>. The remote shell is started locally, outside the operation
-sandbox. Its connection does not require the remote operation's C<network>
+sandbox. Its connection does not require the remote operation's C<host-network>
 grant. Combine unrelated hosts through C<mcp-multibroker>.
 
-Remote request cancellation and timeouts terminate the local remote-shell
-process, but may leave the remote worker running. After a connection failure,
-the outcome of a modifying operation may be unknown; inspect the remote
-filesystem before retrying it. Reliable remote process termination is not
-yet implemented.
+Remote operations report the remote worker PID before any command output;
+unexpected shell startup output fails the handshake. Cancellation and timeouts
+send a best-effort SIGKILL through a second remote-shell invocation, using the
+same C<--sudo> or C<--exec-prefix> chain, then terminate the local remote-shell
+process. If startup has not completed, the kill connection fails, or the remote
+PID exits and gets reused, remote termination cannot be guaranteed.
+After a connection failure, the outcome of a modifying operation may be
+unknown; inspect the remote filesystem before retrying it.
 
 =head1 TOOLS
 
@@ -98,7 +102,23 @@ The filesystem tools are:
 
 =item C<workdirs>
 
-Report configured workdirs and available sandbox grants, without starting a worker.
+List workdir IDs, version-control markers, logical paths and configured mounts as
+two text tables, without starting a worker. Paths are JSON-encoded strings.
+
+=item C<workdir-add>
+
+Add an absolute directory path on the server's selected host and return its
+temporary negative ID. Requires C<--dynamic> and C<admin> permission with
+the C<world-write> grant.
+
+=item C<workdir-remove>
+
+Remove a temporary workdir by negative ID. Requires C<--dynamic>. Requests
+already using the workdir are not cancelled.
+
+=item C<list-grants>
+
+List sandbox grants, their direct implications and descriptions as text.
 
 =item C<list>, C<find>
 
@@ -158,7 +178,7 @@ starts. Inspect C<tools/list> rather than assuming every tool is present.
 
 =head2 Command output
 
-C<exec>, C<vcs-diff>, C<vcs-status> and C<vcs-log> share three presentation options:
+C<exec>, C<vcs-read> and C<vcs-write> share three presentation options:
 
 =over
 
@@ -196,32 +216,98 @@ merely because its output filter failed.
 
 =head2 Version control
 
-C<vcs-diff>, C<vcs-status> and C<vcs-log> take a required C<backend>: C<git>, C<svn>,
-C<cvs> or C<hg>, a workdir, an optional C<cwd> (default C<.>), and an optional
-C<files> array. C<cwd> selects a directory within the workdir; it does not
-change the granted mount boundary. Files are relative to C<cwd> and must
-stay within the selected workdir. The worker checks its resolved directory
-after chdir and before starting the client, rejecting symlink escapes.
-Backend selection is explicit. With no files, the command examines the
-working copy at C<cwd>. Files must be inside the selected workdir;
-they are passed as literal filenames, not options, revisions or shell code.
-Git diff shows unstaged changes; SVN, CVS and Mercurial diff compare the
-working copy with its base. No commit, update, fetch or push is performed.
-C<vcs-log> reads revision history. CVS reports revisions separately per file
-(including their commit IDs), unlike Git's repository-wide commits.
-Use output limits to bound potentially long histories.
+These tools run fixed VCS operations, not arbitrary client commands:
 
-These tools have separate C<vcs-diff>, C<vcs-status> and C<vcs-log> permission actions.
-They request C<workdir-read> for the selected working copy. CVS additionally
-requests C<ssh-agent>, which includes network access. SVN log may contact the
-repository and also requests C<ssh-agent> to support svn+ssh; SVN diff/status,
-Git and Mercurial operations run without network or home access.
-A saved approval can cover the fixed operation regardless of filenames or
-output filters, for that workdir and backend, or all supported backends.
-Configured VCS clients and their configuration are trusted, including any
-helpers they invoke; these tools do not sandbox the client's own semantics.
-The ordinary sandbox grants still bound its host access. In unsandboxed
-mode, the normal full-authority approval requirement applies.
+=over
+
+=item C<vcs-read>
+
+Inspect working-copy C<status>, C<diff> or revision C<log> for Git, SVN,
+CVS and Mercurial. Git diff shows unstaged changes; other backends compare
+the working copy with its base. CVS log reports revisions separately
+per file (including commit IDs).
+
+=item C<vcs-write>
+
+Modify working copies or publish changes. The supported operations are:
+
+=over
+
+=item Git
+
+C<add>, C<commit>, C<fetch>, C<pull>, C<checkout>, C<branch>, C<push>.
+Checkout switches to the named C<revision> (branch or commit), not a file.
+Branch creates C<branch>, optionally at C<revision>, without switching to it.
+Fetch, pull and push use the configured default remote or a named C<remote>.
+Push may select C<branch> when C<remote> is specified; it pushes that branch
+to the same branch name on the remote.
+
+=item SVN
+
+C<add>, C<commit>, C<update>, C<switch>, C<branch>.
+Update optionally takes C<revision>. Switch takes C<destination> and optionally
+C<revision>. Branch copies C<source> to C<destination> on the repository and
+requires C<message>. Source and destination are repository-relative URLs
+such as C<^/trunk> and C<^/branches/topic>.
+
+=item CVS
+
+C<add>, C<commit>, C<update>, C<branch>.
+Update includes new directories and optionally selects a C<revision> (tag or
+branch). Branch uses C<cvs tag -b> with C<branch> and optional files.
+
+=item Mercurial
+
+C<add>, C<commit>, C<pull>, C<update>, C<branch>, C<push>.
+Pull downloads changes without updating the working copy; update optionally
+takes C<revision>. Branch names the working directory's next commit.
+Pull and push accept an optional named C<remote>; push optionally selects
+C<branch> and permits creating that named branch on the remote.
+
+=back
+
+Add and commit require a nonempty C<files> list; use C<.> explicitly for the
+whole current directory. Commit requires C<message>. The clients' normal
+commit semantics apply (Git commits the specified paths, not the entire
+staged index). Forced operations, branch deletion, arbitrary refspecs and
+initial checkout/clone are not offered. A failure or timeout may leave
+partially completed changes; inspect status before retrying.
+
+=back
+
+Both tools take a required C<backend> (C<git>, C<svn>, C<cvs> or C<hg>),
+an C<operation>, a workdir and an optional C<cwd> (default C<.>).
+C<cwd> selects a directory within the workdir; it does not change the
+granted mount boundary. The worker checks its resolved directory after
+chdir and before starting the client, rejecting symlink escapes.
+Where accepted, files are relative to C<cwd>, must stay within the selected
+workdir and are passed as literal filenames, not options, revisions or shell
+code. Use output limits to bound potentially long histories.
+
+There are three permission actions: C<vcs-read> for inspection,
+C<vcs-write> for local changes (including Git/Hg commits, fetch, pull,
+update and switching branches), and C<vcs-publish> for push, CVS/SVN commit,
+and CVS/SVN branch creation. CVS add counts as a write even though it
+creates directories in the repository immediately. Saved approvals can
+cover an action for that workdir and backend, or all supported backends.
+
+Read operations request C<workdir-read>; write and publish operations
+request C<workdir-write>. CVS operations, SVN log/update/switch/commit/branch
+and Git/Hg fetch/pull/push where supported additionally request
+C<ssh-agent>, which includes network access. Other operations run without
+network or general home access.
+
+Dedicated Git operations implicitly expose C<~/.gitconfig> and
+C<~/.config/git/config>, and Mercurial operations C<~/.hgrc>, read-only
+if present and not already covered by broader mounts. This applies to both
+read and write operations, on the local or remote worker's home directory.
+No extra grant is needed; ordinary exec and output filters do not get these
+mounts. Additional config includes, nondefault config paths and credential
+stores require their own configured mounts or appropriate authority.
+Configured VCS clients and their
+configuration are trusted, including helpers they invoke. The ordinary
+sandbox grants still bound host access. In unsandboxed mode the normal
+full-authority approval requirement applies.
 
 Clients are resolved at startup. C<executable.git>, C<executable.svn>,
 C<executable.cvs> and C<executable.hg> in trusted program/instance settings
@@ -237,6 +323,7 @@ which tools are available.
 
 Remote startup resolves workdirs, HOME, required mounts, executable
 locations and VCS markers once; C<workdirs> thereafter uses this snapshot.
+Temporary remote workdirs are probed when added.
 Optional C<mount-try> paths are instead passed to bubblewrap for every
 invocation. Restart mcp-fs to refresh the workdir configuration and tools.
 
@@ -255,6 +342,17 @@ L<AnyEvent::MCP::Server::Simple/COMMON COMMAND-LINE OPTIONS>.
 The following switches are specific to C<mcp-fs>.
 
 =over
+
+=item --dynamic
+
+Allow clients to add arbitrary existing directories on the selected host as
+temporary workdirs, and remove them again. Disabled by default. Adding requires
+the C<admin> action with C<world-write> permission. Existing permission rules
+still apply, including wildcard rules and all-workdirs grants, which will
+also cover added workdirs. Enable only for trusted clients.
+Temporary workdirs have random IDs from -1 to -99999, unique among currently
+configured workdirs, and disappear on restart. No initial workdirs are
+required with this option.
 
 =item --exec-cmd SANDBOX-GRANT,...
 
@@ -289,6 +387,8 @@ The command is split into arguments locally without a local shell. The
 remote shell invokes a short Perl loader. The launcher source is transferred
 over stdin, followed by length-prefixed binary startup frames; subsequent
 worker input remains on the same stream.
+The loader writes a magic PID line before replacing itself with the worker;
+this line is consumed before the worker's ordinary stdout.
 
 =item --sandbox MODE
 
@@ -296,7 +396,7 @@ Worker sandbox mode: C<bwrap> (default), C<auto>, C<none>.
 C<bwrap> requires working bubblewrap. C<auto> uses bubblewrap if installed,
 otherwise runs unsandboxed; failing bubblewrap does not silently fall back.
 C<none> runs with full host-user privileges. Unsandboxed workers require
-approval for maximum authority (world-write, network, shared-tmp, host-proc)
+approval for maximum authority (world-write, host-network, shared-tmp, host-proc)
 even for reads; narrower grants cannot authorize them. Startup warns.
 
 =item --exec-prefix COMMAND
@@ -322,7 +422,8 @@ Keep the host user namespace and retain C<CAP_DAC_OVERRIDE> inside
 bubblewrap. For example, a root worker can inspect a 0700 directory owned
 by another user within a granted workdir. Other capabilities are dropped;
 the existing mount and MCP permission restrictions still apply. Requires
-privileged bubblewrap; C<--sandbox none> is incompatible.
+root when bubblewrap is in use; ignored when running unsandboxed, where
+the worker already has its host privileges.
 
 =item --bwrap PATH
 
@@ -355,7 +456,9 @@ For example, combining C<--auto-allow '*,inspect,workdir-read'> with
 C<--auto-allow '*,read,workdir-read'> approves only those two actions
 within read-only workdir authority. C<--auto-allow '*,*,workdir-write'>
 approves any action requiring at most workdir-write authority,
-including reads.
+including reads. C<--auto-allow '*,*,workdir-write+shared-tmp'>
+additionally covers requests combining workdir access and host temporary
+directory access, but not unrelated grants such as host-network.
 
 =back
 
@@ -490,15 +593,18 @@ host root is not exposed. A workdir covering C</etc> will instead show the
 host passwd file, without ever modifying it. A root workdir exposes the
 host passwd and group databases.
 
-The C<workdirs> result includes C<workdir_vcs>, a mapping from configured
-workdir identities to arrays of backends with metadata markers directly
-in that directory. Detection checks C<CVS>, C<.git>, C<.hg> and C<.svn>;
-a Git metadata file is supported as well as a directory. Symlink markers
-are reported without following them. This is a hint, not validation of a
-repository. There is no recursive scan or parent search, multiple markers
-are retained, and an empty array means no marker was found. Detection is
-independent of the available clients in C<vcs_backends> and does not choose
-the backend for a VCS command.
+The C<workdirs> table has columns C<id>, C<vcs> and C<path>. VCS markers
+are comma-separated or C<-> for none. Detection checks C<CVS>, C<.git>,
+C<.hg> and C<.svn> directly inside each workdir; a Git metadata file is
+supported as well as a directory. Symlink markers are reported without
+following them. This is a hint, not validation of a repository. There is
+no recursive scan or parent search, and multiple markers are retained.
+Detection is independent of installed VCS clients and does not select the
+backend for a VCS command. Remote markers are a startup snapshot.
+
+The second table has columns C<mount>, C<mode>, C<path>; the mount key
+distinguishes required C<mount.*> from optional C<mount-try.*>. A remote
+server also prints a C<host> line before the first table.
 
 =head1 SANDBOX GRANTS
 
@@ -535,16 +641,55 @@ Read access to the host filesystem.
 =item C<world-write>
 
 Write access to the host filesystem; implies C<world-read>.
-Also implies C<shared-tmp>, so host C</tmp> and C</var/tmp> remain
-writable and visible.
+Also implies C<shared-tmp>, C<host-x11>, C<host-wayland>, C<user-dbus>
+and C<host-dbus>.
+Host C</tmp> and C</var/tmp> remain writable and visible, and host
+IPC sockets are available when present. Does not imply C<host-network>.
 
-=item C<network>
+=item C<host-network>
 
-Enable networking outside the sandbox's network namespace. Without this
-grant, bubblewrap uses a separate network namespace. Loopback connections
-between processes in that same sandbox work, but its C<127.0.0.1> is not
-the host's C<127.0.0.1>. Connecting to a host-side loopback server requires
-C<network>.
+Use the host network namespace, including LAN, Internet and host loopback
+services. Without this grant, bubblewrap uses a separate network namespace.
+Loopback sockets between processes in that sandbox need no host-network
+grant, including tests that bind and connect locally. The sandbox's
+C<127.0.0.1> is not the host's C<127.0.0.1>; connecting to a host-side
+loopback server requires C<host-network>.
+
+=item C<host-x11>
+
+Use the host's local X11 display, when C<DISPLAY> names a pathname-based
+Unix socket. Mounts the selected C</tmp/.X11-unix/XN> socket and, where
+needed, the Xauthority file read-only. Passes C<DISPLAY> and C<XAUTHORITY>
+to the worker. An X11 connection may allow broad same-user control.
+
+=item C<host-wayland>
+
+Use the host's Wayland compositor through its pathname Unix socket.
+Resolves C<WAYLAND_DISPLAY> (default C<wayland-0>) relative to the host's
+C<XDG_RUNTIME_DIR>, or uses an absolute display pathname directly.
+Mounts the selected socket at C</run/anyevent-mcp/wayland> and sets
+C<WAYLAND_DISPLAY> to that absolute path (Wayland 1.15 or newer).
+Does not mount the host runtime directory, forward C<WAYLAND_SOCKET>
+file descriptors, or imply X11, D-Bus or host-network access.
+The compositor determines which operations the client can perform.
+
+=item C<user-dbus>
+
+Use the host user's D-Bus session bus through its pathname Unix socket.
+Uses C<DBUS_SESSION_BUS_ADDRESS> when it specifies a pathname; when unset,
+defaults to C<$XDG_RUNTIME_DIR/bus> or C</run/user/UID/bus>. Explicit
+non-pathname addresses are not redirected to another bus. Can permit
+arbitrary same-user control, including starting user services.
+
+=item C<host-dbus>
+
+Use the host system D-Bus through a pathname Unix socket, normally
+C</run/dbus/system_bus_socket>. What operations succeed depends on the
+bus services' own authorization.
+
+These grants expose individual interfaces, not the enclosing host runtime
+directories or the host network namespace. In remote mode, the interface
+addresses and authentication files come from the remote host.
 
 =item C<shared-tmp>
 
@@ -565,12 +710,12 @@ Host-process access, available only without bubblewrap.
 
 =item C<ssh-agent>
 
-Implies C<network>. Exposes the server's C<SSH_AUTH_SOCK> at
+Implies C<host-network>. Exposes the server's C<SSH_AUTH_SOCK> at
 C</run/anyevent-mcp/ssh-agent> and sets the child's variable to that path.
 In remote mode it uses the remote shell's agent socket, when available
 (for example through SSH agent forwarding), rather than mounting the local
 socket path. SSH authentication used to reach the host is separate from
-the worker's C<ssh-agent> and C<network> grants.
+the worker's C<ssh-agent> and C<host-network> grants.
 
 Also exposes C<~/.ssh/known_hosts> read-only if present, without mounting
 the rest of HOME. Private key files and SSH user configuration are not exposed.
@@ -594,9 +739,10 @@ option to match any configured workdir, including future additions. This
 controls reuse of the rule, not the workdirs accessible in one operation.
 The multibroker alias is shown in permission prompts, without changing the rule file.
 Tools accept C<workdir> as a persistent positive integer ID, a numeric
-string containing that ID, or an exact configured or resolved workdir path.
-C<workdirs> returns C<workdirs> and C<resolved_workdirs> objects keyed by ID,
-not arrays indexed by argument position. IDs are shared across server
+string containing that ID, an exact configured or resolved workdir path,
+or a temporary negative integer ID (also accepted as a string).
+C<workdirs> reports ID and logical path as a text table, sorted by ID;
+resolved physical paths are not included. IDs are shared across server
 instances in C<$XDG_CONFIG_HOME/anyevent-mcp/fs-workdir-ids.json>, or under
 C<$HOME/.config> when XDG_CONFIG_HOME is unset. IDs use the logical
 absolute pathname, without resolving symlinks (relative local arguments
@@ -618,6 +764,7 @@ but are not permanent references to paths that have expired.
 Non-numeric strings are matched only against configured workdirs, never
 interpreted as arbitrary filesystem paths. Unknown or ambiguous selectors
 fail. With only one workdir, the field may be omitted.
+Workdir arguments assigning the same ID are rejected at startup.
 Overlapping workdirs have unspecified mount order and access effects;
 do not rely on overlapping workdir boundaries for isolation.
 
@@ -684,10 +831,12 @@ Base64 patches are decoded for display: valid UTF-8 is shown as Unicode,
 otherwise non-printable bytes and backslashes are escaped in a byte view.
 The UI chooses whether to show a separate viewer or an inline preview.
 Each tool checks permissions before starting its worker. Approval
-defaults to the local helper selected by C<PERL_ANYEVENT_MCP_PERMISSION_HELPER>,
-which tries YAD, then a terminal, then denies once. Client elicitation is
-selected with C<--ask mcp>, C<--ask auto>, or the corresponding
-C<PERL_ANYEVENT_MCP_PERMISSION_ASK> value.
+defaults to a local helper; the bundled helper tries YAD, then a terminal,
+then denies once. Set C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> to use a
+replacement executable. See L<AnyEvent::MCP::Permissions::Helper> for
+the protocol and examples of custom helpers.
+Client elicitation is selected with C<--ask mcp>, C<--ask auto>, or
+the corresponding C<PERL_ANYEVENT_MCP_PERMISSION_ASK> value.
 
 You can edit the rule file at any time. It is reread on permission checks,
 so changes apply without restarting the server. Keep it owned by your user
@@ -795,6 +944,7 @@ my $server_options = mcp_getoptions
          ["--exec-prefix COMMAND", "Prefix worker commands (e.g. sudo -n), locally or remotely"],
          ["--sudo[=USER]", "Run workers through sudo -n, optionally as USER; overrides --exec-prefix"],
          ["--bwrap PATH", "Path to the bubblewrap executable"],
+         ["--dynamic", "Allow adding and removing temporary workdirs"],
          ["--exec-cmd GRANT,...", "Run a command directly with the named grants"],
       ],
       examples       => "  $0 --stdio /home/alice/src/project\n"
@@ -808,6 +958,7 @@ my $server_options = mcp_getoptions
    "rsh|e=s"    => \my $rsh,
    "exec-cmd=s" => \my $exec_cmd,
    "bwrap=s"    => \my $bwrap,
+   "dynamic"    => \my $dynamic,
    "host-dac!"  => \my $host_dac,
    "exec-prefix=s" => \my $exec_prefix,
    "sudo:s"     => \my $sudo,
@@ -816,12 +967,11 @@ my $server_options = mcp_getoptions
 my $name = $server_options->{name};
 my $stdio = delete $server_options->{stdio};
 
-(defined $exec_cmd or @ARGV)
+(defined $exec_cmd or $dynamic or @ARGV)
    or die $usage;
 
 $sandbox_mode =~ /\A(?:bwrap|auto|none)\z/
    or die "--sandbox must be bwrap, auto, or none\n";
-$host_dac && $sandbox_mode eq "none" and die "--host-dac requires bubblewrap\n";
 
 $host //= "";
 $host !~ m{[\s/\0]} && $host !~ /\A-/
@@ -942,6 +1092,8 @@ my $remote_launcher = q{#perl
       defined fcntl ($rd, F_SETFD, 0) or die "passwd fcntl: $!\n";
       $passwd_fd = $rd;
    }
+   my $hello = "aesh4eZe=$$\n";
+   (syswrite STDOUT, $hello) == length $hello or die "remote PID handshake: $!\n";
    exec {$command[0]} @command;
    die "remote exec $command[0]: $!\n";
 };
@@ -985,8 +1137,7 @@ if ($sandbox_mode ne "none" && !$remote) {
    undef $bwrap;
 }
 
-if ($host_dac && !$remote) {
-   $bwrap or die "--host-dac requires bubblewrap\n";
+if ($host_dac && $bwrap && !$remote) {
    if (@exec_prefix) {
       my @check = (@exec_prefix, $^X, "-e", 'exit $> ? 1 : 0');
       system {$check[0]} @check;
@@ -1063,6 +1214,10 @@ unless (defined $exec_cmd) {
 }
 
 my (%remote_program, @remote_vcs_marker, $remote_umask);
+my @host_env_names = qw(DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS WAYLAND_DISPLAY);
+my %host_env = map { $_ => $ENV{$_} } @host_env_names;
+$host_env{WAYLAND_DISPLAY} //= "wayland-0";
+my $host_uid = $>;
 my @tmp_realpath = map { Cwd::abs_path $_ || $_ } qw(/tmp /var/tmp);
 if ($remote) {
    # probe once per startup; the local MCP frontend keeps the result.
@@ -1138,7 +1293,9 @@ if ($remote) {
       print pack "N/a*", pack "(w/a*)*",
          $home, $bwrap, scalar umask, $>, @resolved, @markers,
          (map { -e $_ ? $_ : "" } @runtime), @program,
-         (map { Cwd::abs_path $_ || $_ } qw(/tmp /var/tmp));
+         (map { Cwd::abs_path $_ || $_ } qw(/tmp /var/tmp)),
+         (map { $ENV{$_} } qw(DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS)),
+         (defined $ENV{WAYLAND_DISPLAY} ? $ENV{WAYLAND_DISPLAY} : "wayland-0");
    };
 
    my @names = qw(perl find grep patch sed git svn cvs hg);
@@ -1155,6 +1312,9 @@ if ($remote) {
    binmode $out;
    print {$in} $remote_launcher, fs_remote_frame ("", @command) or die "remote probe input: $!\n";
    close $in or die "remote probe input: $!\n";
+   my $hello = <$out>;
+   defined $hello && $hello =~ /\Aaesh4eZe=[1-9][0-9]*\n\z/
+      or die "invalid remote probe PID handshake\n";
    my $output = do { local $/; <$out> };
    close $out;
    waitpid $pid, 0;
@@ -1164,27 +1324,28 @@ if ($remote) {
       or die "invalid remote probe frame (received " . length ($output)
          . " bytes, declared $declared, first bytes " . unpack ("H*", substr ($output, 0, 16)) . ")\n";
    my @values = unpack "(w/a*)*", substr $output, 4;
-   my $expected = 6 + 2 * @workdir + @runtime_path + @names;
+   my $expected = 6 + 2 * @workdir + @runtime_path + @names + @host_env_names;
    @values == $expected or die "invalid remote probe result\n";
    $home = shift @values;
    $bwrap = shift @values;
    $remote_umask = shift @values;
-   my $worker_uid = shift @values;
-   $host_dac && $worker_uid != 0
+   $host_uid = shift @values;
+   $host_dac && $bwrap && $host_uid != 0
       and die "--host-dac needs root privileges on the remote host\n";
    @workdir = splice @values, 0, @workdir;
    @remote_vcs_marker = map { [length $_ ? split /,/, $_ : ()] } splice @values, 0, @workdir;
    @runtime_path = grep length, splice @values, 0, @runtime_path;
    @remote_program{@names} = splice @values, 0, @names;
    @tmp_realpath = splice @values, 0, 2;
+   @host_env{@host_env_names} = splice @values, 0, @host_env_names;
    for ($home, @workdir, @runtime_path, @tmp_realpath) {
       utf8::decode $_ or die "remote path is not UTF-8\n";
    }
    # remote executable names and the bwrap path are OS bytes, like local discovery.
 }
 
-$host_dac && !$bwrap and die "--host-dac requires bubblewrap\n";
 my ($workdir_ids, $workdir_refresh);
+my %workdirs;
 
 unless (defined $exec_cmd) {
    # IDs represent logical pathnames, not physical symlink destinations.
@@ -1199,6 +1360,13 @@ unless (defined $exec_cmd) {
    };
 }
 
+# the ordered startup probe and ID registry are independent of runtime lookup.
+for my $i (0 .. $#workdir) {
+   my $id = defined $exec_cmd ? 0 : $workdir_ids->{ids}[$i];
+   !exists $workdirs{$id} or die "Duplicate workdir ID $id for '$workdir_identity[$i]'\n";
+   $workdirs{$id} = [$workdir[$i], $workdir_identity[$i], $remote_vcs_marker[$i]];
+}
+
 my %sandbox_grant = (
    "workdir-read"  => [],
    "workdir-write" => ["workdir-read"],
@@ -1207,9 +1375,13 @@ my %sandbox_grant = (
    "homedir-read"     => [],
    "homedir-write"    => ["homedir-read"],
    "world-read"    => [qw(all-workdirs-read homedir-read)],
-   "world-write"   => [qw(world-read all-workdirs-write homedir-write shared-tmp)],
-   "network"       => [],
-   "ssh-agent"     => ["network"],
+   "world-write"   => [qw(world-read all-workdirs-write homedir-write shared-tmp host-x11 host-wayland user-dbus host-dbus)],
+   "host-network"  => [],
+   "ssh-agent"     => ["host-network"],
+   "host-x11"      => [],
+   "host-wayland"  => [],
+   "user-dbus"     => [],
+   "host-dbus"     => [],
    "long-running"  => [],
    "shared-tmp"    => [],
    "host-proc"     => [],
@@ -1224,8 +1396,12 @@ my %sandbox_grant_description = (
    "homedir-write"    => "Change files in your home directory",
    "world-read"    => "Read the host filesystem",
    "world-write"   => "Change the host filesystem",
-   "network"       => "Use network connections",
+   "host-network"  => "Use the host network (LAN, Internet and host loopback services)",
    "ssh-agent"     => "Use your SSH agent to authenticate, read known_hosts and use network connections",
+   "host-x11"      => "Access the host X11 display (may allow arbitrary same-user control)",
+   "host-wayland"  => "Access the host Wayland compositor (subject to compositor authorization)",
+   "user-dbus"     => "Access the host user's D-Bus session bus (may allow arbitrary same-user control)",
+   "host-dbus"     => "Access the host system D-Bus (subject to service authorization)",
    "long-running"  => "Run commands longer than five minutes",
    "shared-tmp"    => "Access host temporary directories",
    "host-proc"     => $bwrap ? "Host process access (unavailable with bubblewrap)"
@@ -1238,6 +1414,7 @@ my $umask = $remote ? $remote_umask : umask;
 
 my $permissions;
 $permissions = AnyEvent::MCP::Server::Permissions->new (
+   program => "mcp-fs",
    sandbox_grants             => \%sandbox_grant,
    sandbox_grant_descriptions => sub {
       my ($request) = @_;
@@ -1257,10 +1434,11 @@ $permissions = AnyEvent::MCP::Server::Permissions->new (
       read    => "Read resource contents",
       write   => "Modify resource contents",
       manage  => "Rename, remove, and manage filesystem paths",
+      admin   => "Change server configuration",
       exec    => "Run arbitrary commands",
-      "vcs-diff"   => "Read working-copy differences using a VCS client",
-      "vcs-status" => "Read working-copy status using a VCS client",
-      "vcs-log"    => "Read revision history using a VCS client",
+      "vcs-read"    => "Inspect working copies and revision history",
+      "vcs-write"   => "Modify local VCS state (including fetch and update)",
+      "vcs-publish" => "Publish changes to repositories",
    },
    name         => $name,
    file         => "$config_home/anyevent-mcp/rules/fs-$name.ini",
@@ -1312,7 +1490,7 @@ sub fs_path_capability {
    return "workdir-$mode"
       if fs_inside $path, $workdir;
    return "all-workdirs-$mode"
-      if grep { fs_inside $path, $_ } @workdir;
+      if grep { fs_inside $path, $_->[0] } values %workdirs;
    return "homedir-$mode" if fs_inside $path, $home;
    return "shared-tmp" if (fs_inside $path, "/tmp") or (fs_inside $path, "/var/tmp");
 
@@ -1341,7 +1519,7 @@ sub fs_require_permission {
 
 # direct execution has no filesystem, network or process isolation. Request
 # every grant the process effectively receives, regardless of client wishes.
-my @unsandboxed_grants = qw(world-write network shared-tmp host-proc);
+my @unsandboxed_grants = qw(world-write host-network shared-tmp host-proc);
 sub fs_effective_grants {
    return @_ if $bwrap;
    (@unsandboxed_grants, grep $_ eq "long-running", @_)
@@ -1356,16 +1534,16 @@ sub fs_permission_dimensions {
    $dimensions{host} = {
       label => "Host", value => $host_id,
       choices => [
-         { label => "This host: " . ($remote ? $host : "local"), match => $host_id },
-         { label => "All hosts", match => "^" },
+         { id => "exact", label => "This host: " . ($remote ? $host : "local"), match => $host_id },
+         { id => "any", label => "All hosts", match => "^" },
       ],
    };
 
    $dimensions{workdir} = {
       label => "Workdir", value => $workdir,
       choices => [
-         { label => "This workdir: $workdir", match => $workdir },
-         { label => "Any configured workdir, including future ones", match => "^" },
+         { id => "exact", label => "This workdir: $workdir", match => $workdir },
+         { id => "any", label => "Any configured workdir, including future ones", match => "^" },
       ],
    } if defined $workdir;
    $dimensions{subject} = {
@@ -1407,7 +1585,7 @@ sub fs_writable {
    my ($workdir, $path, $have) = @_;
 
    $have->{"world-write"}
-      or ($have->{"all-workdirs-write"} and (grep { fs_inside $path, $_ } @workdir))
+      or ($have->{"all-workdirs-write"} and (grep { fs_inside $path, $_->[0] } values %workdirs))
       or ($have->{"workdir-write"} and fs_inside $path, $workdir)
       or ($have->{"homedir-write"} and (fs_inside $path, $home))
       or ($have->{"shared-tmp"} and ((fs_inside $path, "/tmp") or (fs_inside $path, "/var/tmp")))
@@ -1415,7 +1593,7 @@ sub fs_writable {
 
 # build the bubblewrap argv implementing the granted sandbox authority.
 sub fs_sandbox {
-   my ($workdir, $sandbox_grants) = @_;
+   my ($workdir, $sandbox_grants, @home_files) = @_;
 
    my $have = {};
    my @todo = @$sandbox_grants;
@@ -1443,10 +1621,10 @@ sub fs_sandbox {
    my $configured_root_write = grep $_->[2] eq "/" && $_->[1] eq "rw", @mount;
    my $root_read = $configured_root || $have->{"world-read"}
       || ($have->{"workdir-read"} && $workdir eq "/")
-      || ($have->{"all-workdirs-read"} && grep $_ eq "/", @workdir);
+      || ($have->{"all-workdirs-read"} && grep $_->[0] eq "/", values %workdirs);
    my $root_write = $configured_root_write || $have->{"world-write"}
       || ($have->{"workdir-write"} && $workdir eq "/")
-      || ($have->{"all-workdirs-write"} && grep $_ eq "/", @workdir);
+      || ($have->{"all-workdirs-write"} && grep $_->[0] eq "/", values %workdirs);
    $root_read ||= $root_write;
 
 
@@ -1459,7 +1637,7 @@ sub fs_sandbox {
    push @command, "--cap-add", "CAP_DAC_OVERRIDE" if $host_dac;
    push @command, "--new-session" unless defined $exec_cmd;
 
-   push @command, "--unshare-net" unless $have->{network};
+   push @command, "--unshare-net" unless $have->{"host-network"};
 
    # Prepare the private root before any host bind; never write to host passwd.
    push @command, "--file", 3, "/etc/passwd"
@@ -1485,7 +1663,7 @@ sub fs_sandbox {
    }
 
    if ($have->{"all-workdirs-read"}) {
-      for my $path (@workdir) {
+      for my $path (map $_->[0], values %workdirs) {
          next if $path eq "/";
          my $mount = ($have->{"all-workdirs-write"}
             or ($path eq $workdir && $have->{"workdir-write"}))
@@ -1550,7 +1728,7 @@ sub fs_sandbox {
       # Explicit access to the temporary directory itself takes precedence.
       next if (grep $_->[2] eq $tmp, @mount)
          || ($have->{"workdir-read"} && $workdir eq $tmp)
-         || ($have->{"all-workdirs-read"} && grep $_ eq $tmp, @workdir);
+         || ($have->{"all-workdirs-read"} && grep $_->[0] eq $tmp, values %workdirs);
 
       # If the host symlink is visible, bwrap must mount on its real target,
       # not the symlink. The remote probe supplies remote, not local, paths.
@@ -1568,6 +1746,16 @@ sub fs_sandbox {
    # Narrow explicit exceptions are allowed to override the private baseline.
    push @command, @configured_after;
 
+   # Dedicated VCS commands may read their usual global configuration.
+   for my $file (@home_files) {
+      my $path = "$home/$file";
+      my $bytes = AnyEvent::MCP::utf8enc $path;
+      next if $root_read
+         || (grep { fs_inside $bytes, $_->[2] } @visible)
+         || (grep { fs_inside $path, $_->[2] } @mount);
+      push @command, "--ro-bind-try", $bytes, $bytes;
+   }
+
    my $agent_socket;
    if ($have->{"ssh-agent"}) {
       if ($remote) {
@@ -1582,6 +1770,48 @@ sub fs_sandbox {
       }
       push @command, "--ro-bind-try", "$home_bytes/.ssh/known_hosts", "$home_bytes/.ssh/known_hosts"
          unless $have->{"homedir-read"} || $have->{"world-read"};
+   }
+
+   # Expose only the selected local IPC sockets, not their host directories.
+   my %ipc_env;
+   for my $bus (
+      ["user-dbus", "DBUS_SESSION_BUS_ADDRESS",
+         ($host_env{XDG_RUNTIME_DIR} =~ m{\A/}
+            ? $host_env{XDG_RUNTIME_DIR} : "/run/user/$host_uid") . "/bus"],
+      ["host-dbus", "DBUS_SYSTEM_BUS_ADDRESS", "/run/dbus/system_bus_socket"],
+   ) {
+      my ($grant, $name, $default) = @$bus;
+      next unless $have->{$grant};
+      my $address = $host_env{$name} || "unix:path=$default";
+      my ($path) = $address =~ /\Aunix:path=([^,;]+)/;
+      $path =~ s/%([0-9a-fA-F]{2})/chr hex $1/ge if defined $path;
+      next unless $path =~ m{\A/};
+      push @command, "--ro-bind-try", $path, $path;
+      $ipc_env{$name} = $address;
+   }
+
+   if ($have->{"host-x11"} && $host_env{DISPLAY} =~ /\A(?:unix\/)?:(\d+)(?:\.\d+)?\z/) {
+      my $socket = "/tmp/.X11-unix/X$1";
+      push @command, "--ro-bind-try", $socket, $socket
+         unless $have->{"shared-tmp"} || $root_write;
+
+      my $auth = $host_env{XAUTHORITY} || "$home_bytes/.Xauthority";
+      if ($auth =~ m{\A/}) {
+         push @command, "--ro-bind-try", $auth, "/run/anyevent-mcp/Xauthority";
+         $ipc_env{XAUTHORITY} = "/run/anyevent-mcp/Xauthority";
+      }
+      $ipc_env{DISPLAY} = $host_env{DISPLAY};
+   }
+
+   if ($have->{"host-wayland"}) {
+      my $socket = $host_env{WAYLAND_DISPLAY};
+      $socket = "$host_env{XDG_RUNTIME_DIR}/$socket"
+         if length $socket && $socket !~ m{\A/} && $host_env{XDG_RUNTIME_DIR} =~ m{\A/};
+      if ($socket =~ m{\A/}) {
+         my $display = "/run/anyevent-mcp/wayland";
+         push @command, "--ro-bind-try", $socket, $display;
+         $ipc_env{WAYLAND_DISPLAY} = $display;
+      }
    }
 
    push @command, "--remount-ro", "/"
@@ -1604,6 +1834,7 @@ sub fs_sandbox {
       $value = defined $value ? AnyEvent::MCP::utf8enc $value : $ENV{$name};
       push @command, "--setenv", $name, $value if defined $value;
    }
+   push @command, map { ("--setenv", $_, $ipc_env{$_}) } sort keys %ipc_env;
    push @command, "--setenv", "SSH_AUTH_SOCK", $agent_socket if defined $agent_socket;
 
    push @command,
@@ -1687,7 +1918,7 @@ my @names = qw(perl find grep patch sed git svn cvs hg);
 my $perl_name = $executable{perl} || "perl";
 my %program = %remote_program;
 unless ($remote) {
-   my @command = (@exec_prefix, $bwrap ? (fs_sandbox $workdir[0], []) : (),
+   my @command = (@exec_prefix, $bwrap ? (fs_sandbox ($workdir[0] // "/", [])) : (),
       $perl_name, "-e", $probe,
       map { ($_, $executable{$_} || $_, length $settings{"executable.$_"} ? 1 : 0) } @names);
    my $pid = open my $fh, "-|";
@@ -1718,16 +1949,20 @@ AE::log warn => "bubblewrap unavailable, running without sandbox"
 
 AnyEvent::detect; # proc_spawn creates child watchers after they might have died
 
+sub proc_kill;
+sub proc_run;
+
 # spawn stdin/stdout and stderr handles; proc_destroy closes them and terminates the child.
 # the independent child watcher remains alive until the child is reaped.
 sub proc_spawn {
-   my ($program, @argv) = @_;
+   my ($command, $raw) = @_;
+   my ($program, @argv) = @$command;
 
    my $remote_input;
-   if ($remote) {
+   if ($remote && !$raw) {
       $remote_input = $remote_launcher . fs_remote_frame ($bwrap ? AnyEvent::MCP::utf8enc $home : "", $program, @argv);
       ($program, @argv) = (@rsh, $host, $remote_command);
-   } elsif (@exec_prefix) {
+   } elsif (!$raw && @exec_prefix) {
       ($program, @argv) = (@exec_prefix, $program, @argv);
    }
 
@@ -1774,7 +2009,23 @@ sub proc_spawn {
 
    $io->{proc}     = $proc;
    $io->{proc_err} = $err;
-   $io->push_write ($remote_input) if $remote;
+   if ($remote_input) {
+      $io->push_read (line => sub {
+         my ($handle, $line) = @_;
+         if ($line =~ /\Aaesh4eZe=([1-9][0-9]*)\z/) {
+            $proc->{remote_pid} = $1;
+         } else {
+            $proc->{startup_error} = "remote startup: unexpected first stdout line "
+               . JSON::XS->new->encode (substr $line, 0, 200) . "\n";
+            if (my $cb = $proc->{on_startup_error}) {
+               $cb->();
+            } else {
+               proc_kill $proc;
+            }
+         }
+      });
+      $io->push_write ($remote_input);
+   }
 
    $io
 }
@@ -1786,6 +2037,23 @@ sub proc_kill {
    my $pid = $proc->{pid} or return;
 
    $signal //= "KILL";
+   if (my $remote_pid = delete $proc->{remote_pid}) {
+      my $command = "exec " . join " ", map shell_quote ($_),
+         @exec_prefix, ($executable{perl} || "perl"), "-e",
+         q{kill "KILL", shift or die "remote kill: $!\n"}, $remote_pid;
+      eval {
+         proc_run {}, [@rsh, $host, $command], "", 15,
+            sub { $_[0]{rbuf} = ""; 0 },
+            sub { $_[0]{rbuf} = ""; 0 },
+            sub {
+               my ($status, $timed_out, $failure) = @_;
+               AE::log warn => "remote kill $remote_pid failed: "
+                  . ($failure || ($timed_out ? "timed out" : "exit " . ($status >> 8) . ", signal " . ($status & 127)))
+                  if $failure || $timed_out || $status;
+            }, 1;
+      };
+      AE::log warn => "remote kill $remote_pid could not start: $@" if $@;
+   }
    kill $signal => $pid
 }
 
@@ -1811,9 +2079,9 @@ sub proc_on_exit {
 # run a one-shot subprocess, leaving output interpretation to the caller.
 # the stream callbacks consume rbuf and may return true to terminate the child.
 sub proc_run {
-   my ($req, $command, $input, $timeout, $on_stdout, $on_stderr, $done) = @_;
+   my ($req, $command, $input, $timeout, $on_stdout, $on_stderr, $done, $raw) = @_;
 
-   my $io = proc_spawn @$command;
+   my $io = proc_spawn $command, $raw;
    my $err = $io->{proc_err};
    my $proc = $io->{proc};
    my ($open, $timed_out, $failure, $timer) = (2);
@@ -1821,6 +2089,7 @@ sub proc_run {
    my $complete = sub {
       return if $open || !defined $proc->{status};
       my $cb = $done or return;
+      $failure ||= $proc->{startup_error};
       undef $done;
       undef $timer;
       proc_destroy $io;
@@ -1835,6 +2104,10 @@ sub proc_run {
       $open = 0;
       proc_destroy $io;
       $complete->();
+   };
+   $proc->{on_startup_error} = sub {
+      $failure ||= $proc->{startup_error};
+      $stop->();
    };
    $req->{on_cancel} = $stop;
 
@@ -1863,7 +2136,7 @@ sub proc_run {
       $handle->on_error (sub {
          return unless $_[1];
          $read->($_[0], 0);
-         $failure ||= "subprocess I/O: $_[2]\n" unless $timed_out;
+         $failure ||= $proc->{startup_error} || "subprocess I/O: $_[2]\n" unless $timed_out;
          proc_kill $proc;
          $finish->();
       });
@@ -1990,7 +2263,7 @@ sub perl_eval {
    }
 
    unless ($io) {
-      $io = proc_spawn @command;
+      $io = proc_spawn \@command;
       $io->{rbuf_max} = (1 << 20) + 4096;
       $io->{perl_key} = $key;
       weaken (my $this = $io);
@@ -2030,6 +2303,7 @@ sub perl_eval {
    my $finish = sub {
       my ($failure, $payload) = @_;
       my $cb = $done or return;
+      $failure ||= $io->{proc}{startup_error};
       undef $done;
       undef $timer;
       delete $req->{on_cancel};
@@ -2083,6 +2357,7 @@ sub perl_eval {
          . ", signal " . ($status & 127) . "): $stderr\n");
    };
 
+   $io->{proc}{on_startup_error} = sub { $finish->($io->{proc}{startup_error}) };
    $req->{on_cancel} = sub { $finish->("sandbox perl cancelled\n") };
    $io->on_eof (sub { $finish->("short perl response\n") });
    $io->on_error (sub { $finish->("sandbox perl stdout: $_[2]\n") if $_[1] });
@@ -2113,30 +2388,29 @@ sub perl_eval {
 sub fs_workdir {
    my ($id) = @_;
 
-   $id = $workdir_ids->{ids}[0] if !defined $id and @workdir == 1;
+   ($id) = keys %workdirs if !defined $id and keys %workdirs == 1;
 
    defined $id && !ref $id
       or die "select a configured workdir by ID or exact path\n";
 
-   my $i;
-   if ($id =~ /\A[0-9]+\z/) {
-      ($i) = grep $workdir_ids->{ids}[$_] == $id, 0 .. $#workdir;
-      defined $i or die "Unknown workdir ID '$id'\n";
+   my $entry;
+   if ($id =~ /\A-?[0-9]+\z/) {
+      $entry = $workdirs{$id*1} or die "Unknown workdir ID '$id'\n";
    } else {
-      my @match = grep { $id eq $workdir_identity[$_] || $id eq $workdir[$_] } 0 .. $#workdir;
+      my @match = grep { $id eq $_->[0] || $id eq $_->[1] } values %workdirs;
       @match == 1 or die @match
          ? "Ambiguous configured workdir '$id'\n"
          : "Unknown configured workdir '$id'\n";
-      $i = $match[0];
+      $entry = $match[0];
    }
 
-   wantarray ? ($workdir[$i], $workdir_identity[$i]) : $workdir[$i]
+   wantarray ? @$entry[0, 1] : $entry->[0]
 }
 
 my $workdir_schema = {
-   description => "Workdir ID or configured absolute path. Get IDs/paths from cerebro-fs.workdirs. IDs are persistent.",
+   description => "Workdir ID or path from workdirs. Positive IDs persist; negative IDs are temporary.",
    anyOf => [
-      { type => "integer", minimum => 1 },
+      { type => "integer" },
       { type => "string", minLength => 1 },
    ],
 };
@@ -2188,7 +2462,7 @@ sub fs_output_text {
 
 # preserve child status while bounding capture and, separately, returned output.
 sub fs_command {
-   my ($req, $workdir, $grants, $argv, $input, $timeout, $options, $cwd) = @_;
+   my ($req, $workdir, $grants, $argv, $input, $timeout, $options, $cwd, @home_files) = @_;
 
    # argv and input are octets; workdir and cwd are Unicode paths.
    my $workdir_bytes = AnyEvent::MCP::utf8enc $workdir;
@@ -2204,7 +2478,7 @@ sub fs_command {
       die "VCS exec: $!\n";
    }, $workdir_bytes, (AnyEvent::MCP::utf8enc $cwd), @$argv] if defined $cwd;
 
-   my @command = ((fs_sandbox $workdir, $grants),
+   my @command = ((fs_sandbox $workdir, $grants, @home_files),
       $bwrap ? @$argv
          : ($remote ? $perl : $^X, "-e", 'chdir shift or die "chdir: $!"; exec @ARGV; die "exec: $!";', $workdir_bytes, @$argv));
    my ($stdout, $stderr) = ("", "");
@@ -2307,12 +2581,13 @@ sub fs_result {
 }
 
 mcp_tool workdirs =>
-   "List workdirs, VCS markers (remote snapshot at startup), available VCS clients, sandbox grants, trusted mounts, runtime paths.",
+   "List workdir IDs, VCS markers, logical paths and configured sandbox mounts as text tables. Remote VCS markers are cached.",
    {
       type                 => "object",
       properties           => {},
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -2320,26 +2595,139 @@ mcp_tool workdirs =>
 
       # report metadata markers, not an inferred repository for the tree.
       my %marker = (cvs => "CVS", git => ".git", hg => ".hg", svn => ".svn");
-      my %workdir_vcs = map {
-         my $i = $_;
-         ($workdir_identity[$i] => $remote ? $remote_vcs_marker[$i] : [grep {
-            lstat "$workdir[$i]/$marker{$_}" && (-d _ || -l _ || ($_ eq "git" && -f _))
-         } sort keys %marker])
-      } 0 .. $#workdir;
+      my $json = JSON::XS->new->allow_nonref;
+      my @line = ($remote ? ("host\t" . $json->encode ($host)) : (), "id\tvcs\tpath");
 
-      $req->reply (fs_result +{
-         ($remote ? (host => $host, rsh => $rsh) : ()),
-         workdirs                   => { map { $workdir_ids->{ids}[$_] => $workdir_identity[$_] } reverse 0 .. $#workdir },
-         resolved_workdirs          => { map { $workdir_ids->{ids}[$_] => $workdir[$_] } 0 .. $#workdir },
-         workdir_vcs                => \%workdir_vcs,
-         vcs_backends               => [sort grep defined $vcs_program{$_}, keys %vcs_program],
-         umask                      => (sprintf "%04o", $umask),
-         runtime_paths              => \@runtime_path,
-         mounts                     => \@mount,
-         sandbox_grants             => \%sandbox_grant,
-         exec_default_sandbox_grants => \@exec_default_sandbox_grants,
-         unavailable_sandbox_grants  => ["host-proc"],
+      for my $id (sort { $a <=> $b } keys %workdirs) {
+         my ($path, $identity, $remote_marker) = @{$workdirs{$id}};
+         my @vcs = $remote ? @$remote_marker : grep {
+            lstat "$path/$marker{$_}" && (-d _ || -l _ || ($_ eq "git" && -f _))
+         } sort keys %marker;
+
+         push @line, join "\t", $id,
+            (@vcs ? join ",", @vcs : "-"), $json->encode ($identity);
+      }
+
+      push @line, "", "mount\tmode\tpath";
+      push @line, map { join "\t", $_->[0], $_->[1], $json->encode ($_->[2]) } @mount;
+
+      $req->reply (fs_text_result (join "\n", @line, ""));
+   }
+;
+
+mcp_tool "workdir-add" =>
+   "Add a temporary workdir and return its negative ID.",
+   {
+      type => "object",
+      properties => {
+         path => { type => "string", minLength => 1, description => "Absolute directory path on the selected host." },
+      },
+      required => ["path"],
+      additionalProperties => JSON::XS::false,
+   },
+   sub {
+      my ($req, $args) = @_;
+
+      $dynamic or die "Dynamic workdirs are disabled. Ask the user to start mcp-fs with --dynamic to enable them.\n";
+      my $identity = $args->{path};
+      $identity =~ m{\A/} && $identity !~ /\0/
+         or die "workdir must be an absolute path without NUL\n";
+
+      my $granted = fs_require_permission ($req, undef, {
+         tool => $req->{tool}, action => "admin",
+         dimensions => fs_permission_dimensions (undef, $identity, [
+            { id => "exact", label => "Add this workdir: $identity", match => $identity },
+            { id => "any", label => "Add any workdir", match => "^" },
+         ]),
+         sandbox_grants => ["world-write"],
+         paths => [$identity],
+         reason => "Add temporary workdir $identity",
       });
+      $permissions->closure ($granted)->{"world-write"}
+         or die "permission reduced below world-write for workdir-add\n";
+
+      my $add = sub {
+         my ($path, $markers) = @_;
+
+         my $logical = File::Spec::Unix->rel2abs ($identity);
+         for my $entry (values %workdirs) {
+            return $req->error ("Workdir '$identity' is already configured\n")
+               if File::Spec::Unix->rel2abs ($entry->[1]) eq $logical;
+         }
+
+         return $req->error ("No temporary workdir IDs available\n")
+            if 99999 == grep $_ < 0, keys %workdirs;
+
+         my $id;
+         do {
+            $id = -1 - int rand 99999;
+         } while exists $workdirs{$id};
+         $workdirs{$id} = [$path, $identity, $markers];
+         $req->result ({ id => $id*1 });
+      };
+
+      if ($remote) {
+         fs_run $req, [$perl, "-e", q{
+            use Cwd ();
+            binmode STDOUT;
+            my $path = Cwd::abs_path $ARGV[0];
+            -d $path or die "invalid remote workdir\n";
+            my %marker = (cvs => "CVS", git => ".git", hg => ".hg", svn => ".svn");
+            print join "\0", $path, grep {
+               lstat "$path/$marker{$_}" && (-d _ || -l _ || ($_ eq "git" && -f _))
+            } sort keys %marker;
+         }, (AnyEvent::MCP::utf8enc $identity)], "", 30, 65536, 0, sub {
+            my ($ok, $result) = @_;
+
+            return $req->error ($result) unless $ok;
+            return $req->error ("Cannot resolve remote workdir '$identity'\n")
+               if $result->{exit} || $result->{signal} || $result->{timed_out} || $result->{truncated};
+            my ($path, @markers) = split /\0/, $result->{stdout};
+            $path = eval { AnyEvent::MCP::utf8dec $path };
+            return $req->error ("Invalid remote workdir probe response\n") if $@ || $path !~ m{\A/};
+            $add->($path, \@markers);
+         };
+      } else {
+         my $path = Cwd::abs_path (AnyEvent::MCP::utf8enc $identity);
+         -d $path or die "invalid workdir '$identity'\n";
+         $add->((AnyEvent::MCP::utf8dec $path), undef);
+      }
+   }
+;
+
+mcp_tool "workdir-remove" =>
+   "Remove a temporary workdir.",
+   {
+      type => "object",
+      properties => { workdir => { type => "integer", maximum => -1 } },
+      required => ["workdir"],
+      additionalProperties => JSON::XS::false,
+   },
+   sub {
+      my ($req, $args) = @_;
+
+      $dynamic or die "Dynamic workdirs are disabled. Ask the user to start mcp-fs with --dynamic to enable them.\n";
+      my $id = $args->{workdir};
+      $id < 0 && delete $workdirs{$id} or die "Unknown temporary workdir ID '$id'\n";
+      $req->reply (fs_text_result ("Removed workdir $id"));
+   }
+;
+
+mcp_tool list_grants =>
+   "List sandbox grant names, implied grants and descriptions as text. A grant is requested per operation, not held globally.",
+   {
+      type                 => "object",
+      properties           => {},
+      additionalProperties => JSON::XS::false,
+   },
+   readonly => 1, closedworld => 1,
+   sub {
+      my ($req, $args) = @_;
+
+      $req->reply (fs_text_result (join "\n",
+         "grant\timplies\tdescription",
+         (map { join "\t", $_, (@{$sandbox_grant{$_}} ? join ",", @{$sandbox_grant{$_}} : "-"),
+            $sandbox_grant_description{$_} } sort keys %sandbox_grant), ""));
    }
 ;
 
@@ -2369,15 +2757,21 @@ sub fs_find_relative {
 }
 
 sub format_path_listing {
-   my ($base, $record, $truncated) = @_;
+   my ($base, $record, $truncated, $recurse) = @_;
 
    my (@line, $directory);
+   push @line, "/" unless $recurse;
 
    for my $record (sort { $a->[2] cmp $b->[2] } @$record) {
       my ($type, $size, $full_path) = @$record;
       my $relative = fs_find_relative $base, $full_path;
 
       if ($type eq "d") {
+         if (!$recurse) {
+            push @line, "d\t" . (escape_path $relative) if length $relative;
+            next;
+         }
+
          push @line, "/" . (escape_path $relative);
          $directory = $relative;
          next;
@@ -2391,7 +2785,7 @@ sub format_path_listing {
          ($dir, $name) = $relative =~ m{\A(?:(.*)/)?([^/]*)\z};
          $dir //= "";
 
-         if (!defined $directory or $directory ne $dir) {
+         if ($recurse && (!defined $directory or $directory ne $dir)) {
             push @line, "/" . (escape_path $dir);
             $directory = $dir;
          }
@@ -2493,7 +2887,7 @@ sub fs_list_find {
                die "$tool failed (exit " . ($status >> 8) . ", signal " . ($status & 127) . "): $error\n";
             }
 
-            $result = fs_text_result (format_path_listing $path, \@record, $truncated);
+            $result = fs_text_result (format_path_listing $path, \@record, $truncated, $recurse);
             1
          };
 
@@ -2507,8 +2901,8 @@ sub fs_list_find {
 
 $find && mcp_tool list =>
    "List immediate entries; no symlink following. "
-   . "Text format: /relative-directory headers; f<TAB>approx-size<TAB>name for files; "
-   . "TYPE<TAB>name for l/p/s/b/c/? nodes. "
+   . "Text format: one / header, then d<TAB>name for directories, "
+   . "f<TAB>approx-size<TAB>name for files; TYPE<TAB>name for l/p/s/b/c/? nodes. "
    . "Size suffixes k/M/G/T/P use IEC powers (1024); "
    . "!truncated means limit exceeded. Names escape backslash/newline.",
    {
@@ -2532,6 +2926,7 @@ $find && mcp_tool list =>
       },
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       fs_list_find $_[0], $_[1], 0
    }
@@ -2566,6 +2961,7 @@ $find && mcp_tool find =>
       required             => ["name"],
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       fs_list_find $_[0], $_[1], 1
    }
@@ -2610,6 +3006,7 @@ $perl && mcp_tool file_read =>
       required             => ["path"],
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -2691,6 +3088,7 @@ $sed && mcp_tool read_lines =>
       required             => ["path", "ranges"],
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -2824,6 +3222,7 @@ $perl && mcp_tool file_write =>
       required             => ["path", "data"],
       additionalProperties => JSON::XS::false,
    },
+   closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -2987,6 +3386,7 @@ $perl && mcp_tool path_op =>
       required             => ["path"],
       additionalProperties => JSON::XS::false,
    },
+   closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -3237,6 +3637,7 @@ $perl && $patch && mcp_tool file_patch =>
       required             => ["path", "diff"],
       additionalProperties => JSON::XS::false,
    },
+   closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -3335,6 +3736,7 @@ $find && $grep && mcp_tool grep =>
       required             => ["pattern"],
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -3433,6 +3835,7 @@ $perl && mcp_tool stat =>
       required             => ["paths"],
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -3490,9 +3893,11 @@ $perl && mcp_tool stat =>
 mcp_tool exec =>
    "Run argv " . ($bwrap ? "in bubblewrap. " : "UNSANDBOXED with full host-user privileges. ")
    . ($bwrap ? "Private /tmp by default (gone after exec); use for temp files/IPC. shared-tmp exposes HOST /tmp (sockets/services). Request ONLY for HOST /tmp, NOT ordinary temp/IPC. " : "")
+   . ($bwrap ? "Private network by default: localhost sockets inside sandbox need NO host-network. Request host-network ONLY for host loopback, LAN or Internet. " : "")
+   . ($bwrap ? "For local desktop/service sockets request host-x11, host-wayland, user-dbus or host-dbus; world-write also implies these, but not host-network. " : "")
    . "stdin_encoding: utf-8 (default), latin1 or base64; max 4 MiB decoded. "
    . "stdout/stderr UTF-8, captured to 1 MiB each; max_lines/max_bytes bound response. Optional grep: PCRE stdout filter after capture; stderr unfiltered. Reports capture truncation. "
-   . "Explicit sandbox_grants replace default workdir-read. Exit/signal/timeout are normal results, not tool errors. No command-prefix safety classification. Timeout >300 s requires "
+   . "Exit/signal/timeout are normal results, not tool errors. Prefix scopes match literal argv, not command semantics. Timeout >300 s requires "
    . "long-running grant; max six hours.",
    {
       type       => "object",
@@ -3501,12 +3906,14 @@ mcp_tool exec =>
          workdir => $workdir_schema,
          argv => {
             type     => "array",
+            description => "Use a separate -- before operands if supported by the executable; enables a permission rule for the fixed argv prefix through --.",
             items    => { type => "string" },
             minItems => 1,
          },
          sandbox_grants => {
             type        => "array",
-            description => "Providing sandbox_grants (even []) replaces this default entirely; otherwise workdir-read under bubblewrap. Without bubblewrap: full host authority. host-proc unavailable under bubblewrap.",
+            default     => \@exec_default_sandbox_grants,
+            description => "Providing sandbox_grants (even []) replaces this default entirely (workdir-read). host-network accesses host loopback/LAN/Internet; not needed for private loopback. Without bubblewrap: full host authority. host-proc unavailable under bubblewrap.",
             items       => {
                type => "string",
                enum => [sort keys %sandbox_grant],
@@ -3592,18 +3999,32 @@ mcp_tool exec =>
       my $executable_label = $args->{argv}[0];
       $executable_label = substr ($executable_label, 0, 97) . "..."
          if length $executable_label > 100;
+
+      my @command_choices = ({ id => "command", label => "Exact command: $command_label", match => $subject });
+      my ($end) = grep $args->{argv}[$_] eq "--", 1 .. $#{$args->{argv}};
+      if (defined $end) {
+         my $prefix = $coder->encode ([@{$args->{argv}}[0 .. $end]]);
+         my $label = length $prefix > 100 ? substr ($prefix, 0, 97) . "..." : $prefix;
+         chop $prefix; # remove the array's closing bracket
+         push @command_choices, {
+            id => "prefix",
+            label => "Through --: $label (any following arguments)",
+            match => "^\Q$prefix\E(?:,.*)?\\]\\z",
+         };
+      }
+      push @command_choices,
+         { id => "executable", label => "This executable: $executable_label (any arguments)",
+            match => "^\\[\Q$executable\E(?:,.*)?\\]\\z" },
+         { id => "any-command", label => "any command", match => "^" };
+
       my $granted = fs_require_permission ($req, $identity, {
          tool           => "exec",
          action         => "exec",
          dimensions     => fs_permission_dimensions (fs_grant_workdir ($identity, $sandbox_grants),
-            $subject, [
-               { label => "Exact command: $command_label", match => $subject },
-               { label => "This executable: $executable_label (any arguments)",
-                  match => "^\\[\Q$executable\E(?:,.*)?\\]\\z" },
-               { label => "any command", match => "^" },
-            ]),
+            $subject, \@command_choices),
          reason         => $args->{reason},
          sandbox_grants => $sandbox_grants,
+         context        => { argv => $args->{argv}, stdin_bytes => length ($input), stdin_encoding => $stdin_encoding },
          (length $input ? (details => { "View stdin" => $stdin_detail }) : ()),
       });
 
@@ -3619,43 +4040,168 @@ mcp_tool exec =>
    }
 ;
 
-# fixed operations accept filenames, never caller-supplied VCS options or shell code.
-for my $operation (qw(diff status log)) {
-   mcp_tool "vcs-$operation" =>
-      "Run $operation via Git, SVN, CVS or Mercurial in workdir. "
-      . "Explicit backend; cwd within workdir (default .). "
-      . "files relative to cwd; must stay in workdir; never options. "
-      . "Dedicated permission plus workdir-read; CVS and SVN log also need ssh-agent/network. "
-      . "Returns exit/signal, bounded stdout/stderr, truncation flags. "
-      . "grep filters stdout via PCRE after 1 MiB capture; max_lines/max_bytes bound output. "
-      . "Trusts VCS client/config; sandbox enforces approved filesystem/network grants.",
+# Each operation describes its action, SSH/network requirement, required and
+# optional operands, and command arguments (or a builder for dynamic arguments).
+# File operands, where accepted, follow the command's option terminator.
+my %vcs_commands = (
+   git => {
+      status   => [read    => 0, [], [qw(files)], [qw(status --short --untracked-files=normal --ignore-submodules --)]],
+      diff     => [read    => 0, [], [qw(files)], [qw(diff --no-ext-diff --no-textconv --no-color --ignore-submodules --)]],
+      log      => [read    => 0, [], [qw(files)], [qw(log --no-decorate --)]],
+      add      => [write   => 0, [qw(files)], [], [qw(add --)]],
+      commit   => [write   => 0, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
+      fetch    => [write   => 1, [], [qw(remote)], sub { ("fetch", "--", grep defined, $_[0]{remote}) }],
+      pull     => [write   => 1, [], [qw(remote)], sub { ("pull", "--no-edit", "--", grep defined, $_[0]{remote}) }],
+      checkout => [write   => 0, [qw(revision)], [], sub { (qw(checkout --no-guess --no-overwrite-ignore), $_[0]{revision}, "--") }],
+      branch   => [write   => 0, [qw(branch)], [qw(revision)], sub { ("branch", "--", grep defined, @{$_[0]}{qw(branch revision)}) }],
+      push     => [publish => 1, [], [qw(remote branch)], sub {
+         my ($args) = @_;
+         die "git push with branch requires remote\n" if defined $args->{branch} && !defined $args->{remote};
+         ("push", "--", grep defined, $args->{remote},
+            defined $args->{branch} ? "refs/heads/$args->{branch}:refs/heads/$args->{branch}" : undef)
+      }],
+   },
+   svn => {
+      status => [read    => 0, [], [qw(files)], [qw(status --)]],
+      diff   => [read    => 0, [], [qw(files)], [qw(diff --internal-diff --)]],
+      log    => [read    => 1, [], [qw(files)], [qw(log --)]],
+      add    => [write   => 0, [qw(files)], [], [qw(add --)]],
+      commit => [publish => 1, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
+      update => [write   => 1, [], [qw(files revision)], sub { ("update", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      switch => [write   => 1, [qw(destination)], [qw(revision)], sub {
+         ("switch", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--", $_[0]{destination}, ".")
+      }],
+      branch => [publish => 1, [qw(source destination message)], [], sub { ("copy", "-m", $_[0]{message}, "--", @{$_[0]}{qw(source destination)}) }],
+   },
+   cvs => {
+      status => [read    => 1, [], [qw(files)], [qw(status --)]],
+      diff   => [read    => 1, [], [qw(files)], [qw(diff -u --)]],
+      log    => [read    => 1, [], [qw(files)], [qw(log -N --)]],
+      add    => [write   => 1, [qw(files)], [], [qw(add --)]],
+      commit => [publish => 1, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
+      update => [write   => 1, [], [qw(files revision)], sub { ("update", "-d", (defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()), "--") }],
+      branch => [publish => 1, [qw(branch)], [qw(files)], sub { ("tag", "-b", "--", $_[0]{branch}) }],
+   },
+   hg => {
+      status => [read    => 0, [], [qw(files)], [qw(status --)]],
+      diff   => [read    => 0, [], [qw(files)], [qw(diff --)]],
+      log    => [read    => 0, [], [qw(files)], [qw(log --)]],
+      add    => [write   => 0, [qw(files)], [], [qw(add --)]],
+      commit => [write   => 0, [qw(files message)], [], sub { ("commit", "-m", $_[0]{message}, "--") }],
+      pull   => [write   => 1, [], [qw(remote)], sub { ("pull", "--", grep defined, $_[0]{remote}) }],
+      update => [write   => 0, [], [qw(revision)], sub { ("update", defined $_[0]{revision} ? ("-r", $_[0]{revision}) : ()) }],
+      branch => [write   => 0, [qw(branch)], [], sub { ("branch", "--", $_[0]{branch}) }],
+      push   => [publish => 1, [], [qw(remote branch)], sub {
+         ("push", (defined $_[0]{branch} ? ("--new-branch", "-b", $_[0]{branch}) : ()), "--", grep defined, $_[0]{remote})
+      }],
+   },
+);
+
+my %vcs_prefix = (
+   git => [qw(--no-pager --literal-pathspecs -c core.fsmonitor=false)],
+   svn => [qw(--non-interactive --no-auth-cache)],
+   cvs => ["-f"],
+   hg  => [qw(--noninteractive --config ui.paginate=never)],
+);
+
+my %vcs_operand = (
+   files       => { type => "array", items => { type => "string" }, default => [],
+      description => "Paths relative to cwd, inside workdir. Required nonempty list for add/commit; use . explicitly for a directory." },
+   message     => { type => "string", description => "Commit message; required for commit and SVN branch." },
+   revision    => { type => "string", description => "Revision, branch or tag for Git checkout/branch or SVN/CVS/Hg update (SVN switch also accepts revision)." },
+   branch      => { type => "string", description => "Branch name for Git/CVS/Hg branch creation or Git/Hg push. Git push with branch requires remote." },
+   remote      => { type => "string", description => "Configured Git/Hg remote name for fetch/pull/push; omit for client default." },
+   source      => { type => "string", description => "SVN branch source repository-relative URL (^/path)." },
+   destination => { type => "string", description => "SVN branch or switch destination repository-relative URL (^/path)." },
+);
+
+for my $group (qw(read write)) {
+   my %operations;
+   my %operands;
+   my @supported;
+   for my $backend (sort keys %vcs_commands) {
+      my @operations = sort grep {
+         ($vcs_commands{$backend}{$_}[0] eq "read") == ($group eq "read")
+      } keys %{$vcs_commands{$backend}};
+      push @supported, "$backend: " . join (", ", @operations);
+      for my $operation (@operations) {
+         $operations{$operation} = 1;
+         $operands{$_} = $vcs_operand{$_} for map @$_, @{$vcs_commands{$backend}{$operation}}[2, 3];
+      }
+   }
+
+   mcp_tool "vcs-$group" =>
+      ($group eq "read" ? "Inspect working copies and history. CVS and SVN log need ssh-agent; other reads use workdir-read."
+                        : "Modify working copies or publish changes. Add/commit need explicit files; commit needs message. "
+                          . "Git/Hg commit is local; push and CVS/SVN commit/branch publish. Network operations need ssh-agent.")
+      . " Supported operations: " . join ("; ", @supported) . ". "
+      . "Fixed argv, no arbitrary options. cwd within workdir. "
+      . "Returns exit/signal, bounded stdout/stderr, truncation flags. grep filters stdout after capture. "
+      . "Implicit read-only home config: Git .gitconfig/.config/git/config; Hg .hgrc. "
+      . "Trusts VCS client/config; sandbox enforces approved grants.",
       {
          type => "object",
          properties => {
-            workdir => $workdir_schema,
-            cwd => { type => "string", default => ".",
+            workdir   => $workdir_schema,
+            cwd       => { type => "string", default => ".",
                description => "cwd relative to workdir; empty = .; must stay inside. Mount boundary unchanged." },
-            backend => { type => "string", enum => [qw(git svn cvs hg)] },
-            files => { type => "array", items => { type => "string" }, default => [] },
+            backend   => { type => "string", enum => [qw(git svn cvs hg)] },
+            operation => { type => "string", enum => [sort keys %operations] },
+            %operands,
             %output_schema,
          },
-         required => ["backend"],
+         required => [qw(backend operation)],
          additionalProperties => JSON::XS::false,
       },
+      readonly => ($group eq "read" ? 1 : 0),
+      closedworld => ($group eq "read" ? 1 : 0),
       sub {
          my ($req, $args) = @_;
 
-         my $backend = $args->{backend};
-         defined $backend && !ref $backend && $backend =~ /\A(?:git|svn|cvs|hg)\z/
+         my ($backend, $operation) = @{$args}{qw(backend operation)};
+         defined $backend && !ref $backend && exists $vcs_commands{$backend}
             or die "backend must be git, svn, cvs or hg\n";
+         defined $operation && !ref $operation && exists $operations{$operation}
+            or die "Invalid vcs-$group operation\n";
+         my $command = $vcs_commands{$backend}{$operation}
+            or die "$backend does not support $operation\n";
+         my ($action, $network, $required, $optional, $build) = @$command;
+         ($action eq "read") == ($group eq "read")
+            or die "Invalid vcs-$group operation\n";
          my $program = $vcs_program{$backend}
             or die "$backend executable is unavailable\n";
+
+         my %common = map { $_ => 1 } qw(backend operation workdir cwd), keys %output_schema;
+         die "Unknown VCS argument '$_'\n" for grep !$common{$_} && !exists $vcs_operand{$_}, keys %$args;
+         my %allowed = map { $_ => 1 } @$required, @$optional;
+         my $files = $args->{files} // [];
+         ref $files eq "ARRAY" or die "files must be an array of filenames\n";
+         die "$backend $operation does not accept files\n" if @$files && !$allowed{files};
+         die "$backend $operation needs explicit files\n" if (grep $_ eq "files", @$required) && !@$files;
+         for my $key (grep $_ ne "files", keys %vcs_operand) {
+            if (exists $args->{$key}) {
+               $allowed{$key} or die "$backend $operation does not accept $key\n";
+               defined $args->{$key} && !ref $args->{$key} && length $args->{$key} && $args->{$key} !~ /\0/
+                  or die "$key must be a nonempty string without NUL\n";
+               $key eq "message" || $args->{$key} !~ /\A-/
+                  or die "$key must not start with -\n";
+            } elsif (grep $_ eq $key, @$required) {
+               die "$backend $operation needs $key\n";
+            }
+         }
+         die "remote must be a configured remote name\n"
+            if defined $args->{remote} && $args->{remote} !~ /\A[A-Za-z0-9_][A-Za-z0-9_.-]*\z/;
+         die "branch must be a branch name, not a refspec\n"
+            if defined $args->{branch} && $args->{branch} =~ /[:*]/;
+         for my $key (qw(source destination)) {
+            die "$key must be a repository-relative SVN URL (^/path)\n"
+               if defined $args->{$key} && $args->{$key} !~ m{\A\^/[^/].*\z}s;
+         }
+
          my $output = fs_output_options $args;
          my ($workdir, $identity) = fs_workdir $args->{workdir};
          my $cwd = fs_path $workdir, length $args->{cwd} ? $args->{cwd} : ".";
          fs_inside $cwd, $workdir or die "VCS cwd must stay within the selected workdir\n";
-         my $files = $args->{files} // [];
-         ref $files eq "ARRAY" or die "files must be an array of filenames\n";
          my @files;
          my @paths = ($cwd);
          for my $file (@$files) {
@@ -3663,43 +4209,39 @@ for my $operation (qw(diff status log)) {
             fs_inside $path, $workdir or die "VCS files must stay within the selected workdir\n";
             push @paths, $path;
             my $relative = File::Spec::Unix->abs2rel ($path, $cwd);
-            push @files, (AnyEvent::MCP::utf8enc "./$relative");
+            push @files, "./$relative" . ($backend eq "svn" ? "@" : "");
          }
 
-         my @argv = $backend eq "git"
-            ? ($program, "--no-pager", "--no-optional-locks", "--literal-pathspecs", "-c", "core.fsmonitor=false",
-               $operation, ($operation eq "diff" ? qw(--no-ext-diff --no-textconv --no-color --ignore-submodules)
-                         : $operation eq "status" ? qw(--short --untracked-files=normal --ignore-submodules)
-                                                  : qw(--no-decorate)),
-               "--", @files)
-            : $backend eq "svn"
-            ? ($program, "--non-interactive", "--no-auth-cache", $operation,
-               ($operation eq "diff" ? ("--internal-diff") : ()), "--", map "$_\@", @files)
-            : $backend eq "cvs"
-            ? ($program, "-f", $operation,
-               ($operation eq "diff" ? ("-u") : $operation eq "log" ? ("-N") : ()),
-               "--", @files)
-            : ($program, "--noninteractive", "--config", "ui.paginate=never", $operation, "--", @files);
+         my @command = (ref $build eq "CODE" ? $build->($args) : @$build);
+         my @argv = ($program, @{$vcs_prefix{$backend}},
+            ($backend eq "git" && $action eq "read" ? "--no-optional-locks" : ()),
+            map AnyEvent::MCP::utf8enc ($_), @command, @files);
 
-         my @need = fs_effective_grants ("workdir-read",
-            ($backend eq "cvs" || $backend eq "svn" && $operation eq "log" ? ("ssh-agent") : ()));
+         my @need = fs_effective_grants ($action eq "read" ? "workdir-read" : "workdir-write",
+            ($network ? "ssh-agent" : ()));
+         my $reason = "$backend $operation in $cwd (workdir $identity)"
+            . (@files ? ": " . join (", ", @$files) : "");
+         for my $key (qw(revision branch remote source destination message)) {
+            $reason .= "\n$key: $args->{$key}" if defined $args->{$key};
+         }
          my $granted = fs_require_permission ($req, $identity, {
-            tool => $req->{tool}, action => "vcs-$operation",
+            tool => $req->{tool}, action => "vcs-$action",
             dimensions => fs_permission_dimensions (fs_grant_workdir ($identity, \@need),
                $backend, [
-                  { label => "$backend working copies", match => $backend },
-                  { label => "all supported VCS clients", match => "^" },
+                  { id => "backend", label => "$backend working copies", match => $backend },
+                  { id => "any-backend", label => "all supported VCS clients", match => "^" },
                ]),
             sandbox_grants => \@need, paths => \@paths,
-            reason => "$backend $operation in $cwd (workdir $identity)"
-               . (@files ? ": " . join (", ", @files) : " (entire working copy)"),
+            reason => $reason,
          });
          my $have = $permissions->closure ($granted);
          $have->{$_} or die "permission reduced below $_ for $req->{tool}\n" for @need;
 
-         AE::log debug => join " ", "fs vcs-$operation", $backend, $cwd, @files;
+         AE::log debug => join " ", "fs vcs-$group", $backend, $operation, $cwd, @files;
 
-         fs_command $req, $workdir, $granted, \@argv, "", 30, $output, $cwd;
+         fs_command $req, $workdir, $granted, \@argv, "", 30, $output, $cwd,
+            $backend eq "git" ? qw(.gitconfig .config/git/config)
+            : $backend eq "hg" ? ".hgrc" : ();
       };
 }
 
@@ -3713,11 +4255,11 @@ mcp_config
       print STDERR "Permission rules: $permissions->{file}\n"
          if $_[0]->isa ("AnyEvent::MCP::Server::HTTP");
    },
-   short_instructions => "Filesystem access: read/edit files, run sandboxed commands, inspect VCS in configured workdirs. Discover tools when working with files.",
+   short_instructions => "Filesystem access: read/edit files, run sandboxed commands, read/write VCS in configured workdirs. Discover tools when working with files.",
    instructions =>
-      "Start with workdirs: IDs/paths, mounts, sandbox_grants. "
-      . "Select persistent integer ID (listing key, not array position) or configured/resolved path. "
-      . "Inactive mappings expire after seven days; IDs may be reused; stale paths fail. "
+      "Start with workdirs: ID, VCS, logical paths, configured mounts. list-grants explains sandbox permissions. "
+      . "Select integer ID (table ID, not row position) or configured/resolved path. "
+      . "Inactive positive ID mappings expire after seven days and may be reused. "
       . "Paths relative to selected workdir. "
       . "workdir-read/write grant only selected workdir; all-workdirs-read/write grant every workdir. "
       . "all-workdirs-read + workdir-write: read all, write selected only. "
@@ -3726,7 +4268,7 @@ mcp_config
       . "Symlinks resolve inside granted mounts; overlapping workdir access unspecified. "
       . "Trusted mounts add baseline authority; world-read keeps writable exceptions, world-write ignores them. "
       . "exec requires useful reason and explicit sandbox_grants when needed. "
-      . "Prefer vcs-diff/vcs-status/vcs-log for working copies: explicit backend, fixed argv, automatic grants. "
+      . "Prefer vcs-read/vcs-write for working copies: explicit backend and operation, fixed argv, automatic grants. "
       . "exec/VCS: grep filters stdout via PCRE after capture; max_lines/max_bytes bound output; stderr unfiltered. "
       . "capture_truncated means possible unseen matches.\n";
 

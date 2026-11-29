@@ -52,6 +52,7 @@ CODE:
     RETVAL->wv.resizable = resizable;
     RETVAL->wv.debug = debug;
     RETVAL->initialized = 0;
+    RETVAL->menubar.pc = RETVAL;
     
     /* Set up callback if provided */
     # uncoverable condition right count:2
@@ -146,7 +147,7 @@ dispatch_eval_js(self, js)
     PerlChandra *self
     const char *js
 CODE:
-    webview_dispatch(&self->wv, deferred_eval_cb, strdup(js));
+    webview_dispatch_with_free(&self->wv, deferred_eval_cb, strdup(js), free);
 
 void
 set_title(self, title)
@@ -191,21 +192,18 @@ CODE:
     if (self->wv.url) {
         Safefree((char*)self->wv.url);
     }
-    /* Clean up tray */
-    if (self->tray_active) {
-        webview_tray_destroy(&self->tray);
-        self->tray_active = 0;
-    }
-    if (self->tray.icon_path) {
-        Safefree((char *)self->tray.icon_path);
-    }
-    if (self->tray.tooltip) {
-        Safefree((char *)self->tray.tooltip);
-    }
-    if (self->tray_callback) {
-        SvREFCNT_dec(self->tray_callback);
-        self->tray_callback = NULL;
-    }
+    /* the tray, its menu's C tree, icon path, tooltip and callback */
+    chandra_tray_teardown(aTHX_ self);
+    /* the menu bar, its C trees and callback */
+    chandra_menubar_teardown(aTHX_ &self->menubar);
+#ifdef WEBVIEW_COCOA
+    /* a quit must not end the loop of a window that is gone */
+    webview_cocoa_menu_detach(&self->wv);
+#endif
+    /* nothing may reach the freed memory: the calls still waiting for the
+     * event loop (a deferred tray sync, dispatch_eval_js) are dropped, the
+     * window's signal handlers and delegates let go, and the window goes */
+    webview_forget(&self->wv);
     Safefree(self);
 
 const char *
@@ -467,7 +465,6 @@ CODE:
     SV *bind = get_sv("Chandra::_xs_bind", 0);
 
     /* Ensure bind exists */
-    # uncoverable condition left count:2
     if (!bind || !SvOK(bind)) {
         /* Create Chandra::Bind hash directly in C */
         HV *bind_hv = newHV();
@@ -508,30 +505,348 @@ _xs_test_tray_menu_parse(menu_json)
     const char *menu_json
 CODE:
 {
-    struct webview_tray tray;
-    AV *out = newAV();
-    int i;
-    memset(&tray, 0, sizeof(tray));
-    chandra_tray_parse_menu_json(menu_json, &tray);
-    for (i = 0; i < tray.item_count; i++) {
-        HV *item = newHV();
-        (void)hv_stores(item, "id", newSViv(tray.items[i].id));
-        (void)hv_stores(item, "label", tray.items[i].label ? newSVpv(tray.items[i].label, 0) : newSV(0));
-        (void)hv_stores(item, "separator", newSViv(tray.items[i].is_separator));
-        (void)hv_stores(item, "disabled", newSViv(tray.items[i].is_disabled));
-        (void)hv_stores(item, "checked", newSViv(tray.items[i].is_checked));
-        av_push(out, newRV_noinc((SV *)item));
-    }
-    chandra_tray_free_item_labels(&tray);
-    RETVAL = newRV_noinc((SV *)out);
+    /* what a low-level tray is given for its JSON menu */
+    int count = 0;
+    struct webview_menu_item *c = chandra_menu_build_c(aTHX_
+        chandra_tray_items_from_json(aTHX_ menu_json), &count);
+    RETVAL = newRV_noinc((SV *)chandra_menu_c_dump(aTHX_ c, count));
+    chandra_menu_free_c(c, count);
+}
+OUTPUT:
+    RETVAL
+
+ # ---- Test doors: the default macOS menu bar ----
+ # The specification (webview-default-menu.h) is data and is read on every
+ # platform. The _xs_test_cocoa_* doors exist on macOS only: they read the menu
+ # AppKit has, send key equivalents to it and ask the application delegate.
+
+SV *
+_xs_test_default_menu()
+CODE:
+    RETVAL = chandra_default_menu_spec(aTHX);
+OUTPUT:
+    RETVAL
+
+SV *
+_xs_test_default_menu_mods(mods)
+    UV mods
+CODE:
+    RETVAL = newRV_noinc((SV *)chandra_default_menu_mods(aTHX_ (unsigned long)mods));
+OUTPUT:
+    RETVAL
+
+#ifdef WEBVIEW_COCOA
+
+SV *
+_xs_test_cocoa_main_menu()
+CODE:
+{
+    chandra_default_menu_collect ctx;
+    HV *hv = newHV();
+    int state;
+    ctx.menus = newAV();
+    ctx.items = NULL;
+    state = webview_cocoa_menu_visit(chandra_default_menu_collect_cb, &ctx);
+    (void)hv_stores(hv, "state", newSViv(state));
+    (void)hv_stores(hv, "menus", newRV_noinc((SV *)ctx.menus));
+    RETVAL = newRV_noinc((SV *)hv);
+}
+OUTPUT:
+    RETVAL
+
+int
+_xs_test_cocoa_install_default_menu()
+CODE:
+    RETVAL = webview_cocoa_install_default_menu();
+OUTPUT:
+    RETVAL
+
+int
+_xs_test_cocoa_key(chars, mods)
+    const char *chars
+    UV mods
+CODE:
+    RETVAL = webview_cocoa_menu_perform_key(chars, (unsigned long)mods);
+OUTPUT:
+    RETVAL
+
+void
+_xs_test_cocoa_focus(self)
+    PerlChandra *self
+CODE:
+    webview_cocoa_menu_focus_webview(&self->wv);
+
+IV
+_xs_test_cocoa_ask_terminate()
+CODE:
+    RETVAL = (IV)webview_cocoa_menu_ask_terminate();
+OUTPUT:
+    RETVAL
+
+#endif
+
+ # ---- Test doors: key combinations and the menu model ----
+ # chandra_accel.h and chandra_menu.h, the pieces Chandra::Menu, Chandra::Tray and
+ # Chandra::ContextMenu share, reached without a window.
+
+SV *
+_xs_test_combo_normalize(combo, primary_is_meta = 0)
+    SV *combo
+    int primary_is_meta
+CODE:
+{
+    STRLEN len;
+    const char *s = SvPV(combo, len);
+    char out[1024];
+    size_t n = chandra_combo_normalize(s, len,
+        primary_is_meta ? CHANDRA_MOD_META : CHANDRA_MOD_CTRL, out, sizeof(out));
+    RETVAL = newSVpvn(out, n);
 }
 OUTPUT:
     RETVAL
 
 SV *
-_xs_test_tray_build_json(tray_sv)
-    SV *tray_sv
+_xs_test_accel(accel, mac = 0)
+    SV *accel
+    int mac
 CODE:
-    RETVAL = chandra_tray_build_menu_json(aTHX_ tray_sv);
+{
+    STRLEN len;
+    const char *s = SvPV(accel, len);
+    chandra_combo c;
+    HV *hv = newHV();
+    int err = chandra_accel_parse(s, len, mac ? CHANDRA_MOD_META : CHANDRA_MOD_CTRL, &c);
+    (void)hv_stores(hv, "error", newSVpv(chandra_accel_error(err), 0));
+    (void)hv_stores(hv, "ok", newSViv(err == CHANDRA_ACCEL_OK));
+    if (err == CHANDRA_ACCEL_OK) {
+        char buf[256];
+        chandra_accel_key_facts f;
+        SV *display;
+        chandra_combo_format(&c, buf, sizeof(buf), 0);
+        (void)hv_stores(hv, "canonical", newSVpv(buf, 0));
+        (void)hv_stores(hv, "key", newSVpv(c.key, 0));
+        (void)hv_stores(hv, "mods", newSVuv(c.mods));
+        chandra_accel_key_lookup(c.key, &f);
+        (void)hv_stores(hv, "cocoa", newSVuv(f.cocoa));
+        (void)hv_stores(hv, "gdk", newSVpv(f.gdk, 0));
+        (void)hv_stores(hv, "vk", newSViv(f.vk));
+        chandra_accel_display(&c, mac, buf, sizeof(buf));
+        display = newSVpv(buf, 0);
+        SvUTF8_on(display);
+        (void)hv_stores(hv, "display", display);
+    }
+    RETVAL = newRV_noinc((SV *)hv);
+}
 OUTPUT:
     RETVAL
+
+SV *
+_xs_test_accel_key(key)
+    const char *key
+CODE:
+{
+    /* what a platform is told for a key, valid or not */
+    chandra_accel_key_facts f;
+    HV *hv = newHV();
+    chandra_accel_key_lookup(key, &f);
+    (void)hv_stores(hv, "cocoa", newSVuv(f.cocoa));
+    (void)hv_stores(hv, "gdk", newSVpv(f.gdk, 0));
+    (void)hv_stores(hv, "vk", newSViv(f.vk));
+    RETVAL = newRV_noinc((SV *)hv);
+}
+OUTPUT:
+    RETVAL
+
+SV *
+_xs_test_menu_roles()
+CODE:
+{
+    AV *av = newAV();
+    int i;
+    for (i = 0; i < CHANDRA_MENU_ROLE_COUNT; i++) {
+        const chandra_menu_role *r = &chandra_menu_roles[i];
+        HV *hv = newHV();
+        (void)hv_stores(hv, "name", newSVpv(r->name, 0));
+        (void)hv_stores(hv, "label", newSVpv(r->label, 0));
+        (void)hv_stores(hv, "accel_mac", newSVpv(r->accel_mac, 0));
+        (void)hv_stores(hv, "accel_other", newSVpv(r->accel_other, 0));
+        (void)hv_stores(hv, "accel", newSVpv(chandra_menu_role_accel(r), 0));
+        (void)hv_stores(hv, "selector", r->selector ? newSVpv(r->selector, 0) : newSV(0));
+        (void)hv_stores(hv, "edit", newSViv(r->edit));
+        av_push(av, newRV_noinc((SV *)hv));
+    }
+    RETVAL = newRV_noinc((SV *)av);
+}
+OUTPUT:
+    RETVAL
+
+SV *
+_xs_test_menu_normalize(items)
+    SV *items
+CODE:
+    RETVAL = newRV_noinc((SV *)chandra_menu_normalize_items(aTHX_ items, "Chandra::Menu"));
+OUTPUT:
+    RETVAL
+
+void
+_xs_test_menu_assign_ids(owner, items)
+    SV *owner
+    SV *items
+CODE:
+    chandra_menu_assign_ids(aTHX_ (HV *)SvRV(owner), (AV *)SvRV(items), "Chandra::Menu");
+
+SV *
+_xs_test_menu_build(items)
+    SV *items
+CODE:
+{
+    int count = 0;
+    struct webview_menu_item *c = chandra_menu_build_c(aTHX_ (AV *)SvRV(items), &count);
+    RETVAL = newRV_noinc((SV *)chandra_menu_c_dump(aTHX_ c, count));
+    chandra_menu_free_c(c, count);
+}
+OUTPUT:
+    RETVAL
+
+SV *
+_xs_test_menu_find(items, key)
+    SV *items
+    SV *key
+CODE:
+{
+    HV *found = chandra_menu_find(aTHX_ (AV *)SvRV(items), key);
+    RETVAL = found ? newRV_inc((SV *)found) : newSV(0);
+}
+OUTPUT:
+    RETVAL
+
+SV *
+_xs_test_menu_json(items)
+    SV *items
+CODE:
+    RETVAL = chandra_menu_to_json(aTHX_ (AV *)SvRV(items));
+OUTPUT:
+    RETVAL
+
+ # ---- Test doors: dispatch, and the tray's native menu ----
+
+void
+_xs_test_menu_dispatch(owner, id, style = 0, checked = NULL)
+    SV *owner
+    IV id
+    int style
+    SV *checked
+PPCODE:
+{
+    int changed = 0;
+    int ran = chandra_menu_dispatch(aTHX_ owner, id, style,
+        (checked && SvOK(checked)) ? checked : NULL, &changed, "Chandra::Menu");
+    mXPUSHi(ran);
+    mXPUSHi(changed);
+}
+
+SV *
+_xs_test_menu_closure(owner)
+    SV *owner
+CODE:
+    RETVAL = chandra_menu_closure(aTHX_ owner, xs_chandra_menu_dispatch_closure);
+OUTPUT:
+    RETVAL
+
+ # ---- Test doors: calls waiting for the event loop (webview_dispatch) ----
+
+void
+_xs_test_dispatch_probe(self)
+    PerlChandra *self
+CODE:
+    webview_dispatch_with_free(&self->wv, chandra_dispatch_probe_cb, NULL,
+                               chandra_dispatch_probe_free);
+
+SV *
+_xs_test_dispatch_counts(reset = 0)
+    int reset
+CODE:
+{
+    AV *av = newAV();
+    av_push(av, newSViv(chandra_dispatch_probe_ran));
+    av_push(av, newSViv(chandra_dispatch_probe_freed));
+    if (reset) chandra_dispatch_probe_ran = chandra_dispatch_probe_freed = 0;
+    RETVAL = newRV_noinc((SV *)av);
+}
+OUTPUT:
+    RETVAL
+
+ # webview_forget without freeing the object, to watch the window let go
+
+void
+_xs_test_forget(self)
+    PerlChandra *self
+CODE:
+    webview_forget(&self->wv);
+
+#ifdef WEBVIEW_GTK
+
+ # the titles of the GTK windows there are
+
+SV *
+_xs_test_toplevels()
+CODE:
+{
+    AV *av = newAV();
+    GList *all = gtk_window_list_toplevels(), *l;
+    for (l = all; l; l = l->next) {
+        /* undef for a window without a title */
+        av_push(av, newSVpv(gtk_window_get_title(GTK_WINDOW(l->data)), 0));
+    }
+    g_list_free(all);
+    RETVAL = newRV_noinc((SV *)av);
+}
+OUTPUT:
+    RETVAL
+
+#endif
+
+ # the calls waiting for this window, or (as a class method) for every one
+
+int
+_xs_test_dispatch_pending(self_sv)
+    SV *self_sv
+CODE:
+{
+    if (sv_isobject(self_sv)) {
+        PerlChandra *pc = INT2PTR(PerlChandra *, SvIV(SvRV(self_sv)));
+        /* the window's own calls, and its menu bar's */
+        RETVAL = webview_dispatch_pending(&pc->wv) + webview_dispatch_pending(&pc->menubar);
+    } else {
+        RETVAL = webview_dispatch_pending(NULL);
+    }
+}
+OUTPUT:
+    RETVAL
+
+IV
+_xs_test_tray_sync_pending(self)
+    PerlChandra *self
+CODE:
+    RETVAL = self->tray_sync_pending;
+OUTPUT:
+    RETVAL
+
+#ifdef WEBVIEW_GTK
+
+SV *
+_xs_test_tray_native(self)
+    PerlChandra *self
+CODE:
+{
+    /* the GtkMenu the tray pops up, as GTK has it */
+    struct webview_tray_gtk *priv = (struct webview_tray_gtk *)self->tray._priv;
+    AV *list = newAV();
+    /* a tray that is shown always has its menu */
+    if (priv) webview_menu_gtk_visit(priv->menu, chandra_menu_gtk_collect, list);
+    RETVAL = newRV_noinc((SV *)list);
+}
+OUTPUT:
+    RETVAL
+
+#endif

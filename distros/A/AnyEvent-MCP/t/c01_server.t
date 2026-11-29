@@ -32,6 +32,43 @@ sub message {
    { jsonrpc => "2.0", id => $id, method => $method, params => { %{$params || {}}, _meta => {%$meta} } }
 }
 
+my $classified = AnyEvent::MCP::Server::Toolset->new;
+my $schema = { type => "object" };
+$classified->tool (all_hints => "all", $schema,
+   readonly => 1, nondestructive => 1, idempotent => 1, closedworld => 1,
+   sub { $_[0]->result ({ ok => 1 }) });
+$classified->tool (default_hints => "default", {},
+   readonly => 0, nondestructive => 0, idempotent => 0, closedworld => 0,
+   sub { $_[0]->result ({}) });
+$classified->tool (some_hints => "some", {},
+   nondestructive => 1, closedworld => 0, sub { $_[0]->result ({}) });
+
+my $listed = $classified->list;
+my $annotations = $listed->[0]{annotations};
+is_deeply JSON::XS::decode_json (JSON::XS::encode_json ($annotations)), {
+   readOnlyHint    => JSON::XS::true,
+   destructiveHint => JSON::XS::false,
+   idempotentHint  => JSON::XS::true,
+   openWorldHint   => JSON::XS::false,
+}, "all positive tool options map to typed MCP annotations";
+ok !exists $listed->[1]{annotations}, "default option values emit no annotations";
+is_deeply $listed->[2]{annotations}, { destructiveHint => JSON::XS::false },
+   "only off-default options are emitted";
+is_deeply $schema, { type => "object" }, "tool options do not change input schema";
+eval { $classified->tool (wrong => "wrong", {}, read_only => 1, sub {}) };
+like $@, qr/unknown MCP tool option 'read_only'/, "unknown option rejected";
+eval { $classified->tool (invalid => "invalid", {}, readonly => "yes", sub {}) };
+like $@, qr/invalid MCP tool option 'readonly'/, "nonboolean option rejected";
+
+my $classified_server = AnyEvent::MCP::Server->new (toolsets => [$classified]);
+my $classified_result;
+$classified_server->rpc (message (200, "tools/list"), sub { $classified_result = shift });
+my ($advertised) = grep $_->{name} eq "all-hints", @{$classified_result->{result}{tools}};
+is_deeply $advertised->{annotations}, $annotations, "tools/list forwards annotations";
+$classified_server->rpc (message (201, "tools/call", { name => "all-hints" }),
+   sub { $classified_result = shift });
+ok $classified_result->{result}{structuredContent}{ok}, "option-bearing tool callback still runs";
+
 my $response;
 for my $id (1, 0, -1, 1.5, "1", "opaque") {
    for my $method ("ping", "unknown") {

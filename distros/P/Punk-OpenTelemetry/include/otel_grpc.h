@@ -228,6 +228,15 @@ static int otel_grpc_verdict(int have_status, int code, int has_retry_info) {
     return otel_grpc_retryable(code, has_retry_info) ? 1 : 2;
 }
 
+/* ASCII equality without regard to case, over n bytes. Perl's foldEQ would
+ * serve, but it arrived in 5.14 and this dist builds on 5.10. */
+static int otel_eq_nocase(const char *a, const char *b, I32 n) {
+    I32 i;
+    for (i = 0; i < n; i++)
+        if (toLOWER((unsigned char)a[i]) != toLOWER((unsigned char)b[i])) return 0;
+    return 1;
+}
+
 /* ---- reading the status off a response ---------------------------------- *
  *
  * Fetch 0.15 exposes HTTP/2 trailers as $res->trailers
@@ -257,7 +266,10 @@ static SV *otel_grpc_hdr(pTHX_ SV *list, const char *want, STRLEN wlen) {
         const char *ks;
         if (!(k && *k)) continue;
         ks = SvPV_const(*k, kl);
-        if (kl == wlen && strnEQ(ks, want, wlen)) {
+        /* Matched without regard to case. HTTP/2 lowercases names, but an
+         * HTTP/1.1 trailer section arrives in the server's own case, and
+         * field names are case-insensitive on every transport anyway. */
+        if (kl == wlen && otel_eq_nocase(ks, want, (I32)wlen)) {
             SV **v = av_fetch(av, i + 1, 0);
             return (v && *v) ? *v : NULL;
         }
@@ -282,6 +294,294 @@ static SV *otel_grpc_field(pTHX_ SV *res, const char *want, STRLEN wlen) {
     e = hv_fetchs(h, "headers", 0);
     if (e && *e) return otel_grpc_hdr(aTHX_ *e, want, wlen);
     return NULL;
+}
+
+/* ---- an HTTP status and no grpc-status ------------------------------------ *
+ *
+ * Something in front of the collector answered in HTTP rather than gRPC: an
+ * auth gateway with a 401, a load balancer with a 503 and nothing healthy
+ * behind it. Such a reply carries no grpc-status, and reading it as "no
+ * status, so retry" would retry the 401 until the end of time. The gRPC
+ * spec maps HTTP statuses to codes, and that mapping is applied here, but
+ * only to a reply with no grpc-status of its own, which always takes
+ * precedence. */
+static int otel_grpc_code_for_http(IV status) {
+    switch (status) {
+        case 400: return GRPC_INTERNAL;
+        case 401: return GRPC_UNAUTHENTICATED;
+        case 403: return GRPC_PERMISSION_DENIED;
+        case 404: return GRPC_UNIMPLEMENTED;
+        case 429: case 502: case 503: case 504: return GRPC_UNAVAILABLE;
+        default:  return GRPC_UNKNOWN;
+    }
+}
+
+/* A defined slot of a response hash, or NULL. */
+static SV *otel_res_slot(pTHX_ SV *res, const char *k, I32 kl) {
+    SV **e;
+    if (!res || !SvROK(res) || SvTYPE(SvRV(res)) != SVt_PVHV) return NULL;
+    e = hv_fetch((HV *)SvRV(res), k, kl, 0);
+    return (e && *e && SvOK(*e)) ? *e : NULL;
+}
+
+/* The outcome of a gRPC exchange, read once here for both GRPC::classify
+ * and the exporter so the two cannot disagree:
+ *
+ *   1. grpc-status, from the trailers or else the headers (Trailers-Only)
+ *   2. with none, an HTTP status other than 200 is mapped to a code.
+ *      *mapped is set and *msg names the HTTP status
+ *   3. with neither there is no status, which is a retryable failure and
+ *      never a success. That covers HTTP 200 with no grpc-status, a stream
+ *      the server ended without saying how the call went, and status 0,
+ *      an agent's way of reporting that nothing came back at all (Fetch
+ *      before 0.30 did that for a reset HTTP/2 stream)
+ *
+ * *code is -1 when there was no status of either kind. *after is the delay
+ * from RetryInfo, or -1. *msg is borrowed or mortal, or NULL. */
+static int otel_grpc_outcome(pTHX_ SV *res, int *code, SV **msg,
+                             double *after, int *mapped) {
+    SV *st  = otel_grpc_field(aTHX_ res, "grpc-status", 11);
+    SV *det = otel_grpc_field(aTHX_ res, "grpc-status-details-bin", 23);
+    SV *hs  = otel_res_slot(aTHX_ res, "status", 6);
+    int have = (st && SvOK(st)) ? 1 : 0;
+    int has_ri = 0;
+    *mapped = 0;
+    *after  = -1;
+    *msg    = otel_grpc_field(aTHX_ res, "grpc-message", 12);
+    if (*msg && !SvOK(*msg)) *msg = NULL;
+    *code   = have ? (int)SvIV(st) : -1;
+    if (det && SvOK(det)) {
+        STRLEN dl;
+        const char *ds = SvPV_const(det, dl);
+        *after = otel_grpc_retry_after(ds, dl);
+        has_ri = *after >= 0;
+    }
+    if (!have && hs) {
+        IV h = SvIV(hs);
+        if (h != 0 && h != 200) {
+            *code   = otel_grpc_code_for_http(h);
+            *mapped = 1;
+            have    = 1;
+            if (!*msg) *msg = sv_2mortal(newSVpvf("HTTP %" IVdf, h));
+        }
+    }
+    return otel_grpc_verdict(have, have ? *code : 0, has_ri);
+}
+
+/* ---- the exporter's gRPC path ----------------------------------------------- *
+ *
+ * Punk::OpenTelemetry::Exporter->new(protocol => 'grpc') sends the message
+ * OTLP/HTTP sends. Everything around the message is different. */
+
+/* The offset at which a URL's path starts: the first '/' after "scheme://",
+ * or the length when there is no path. */
+static STRLEN otel_url_path_start(const char *u, STRLEN l) {
+    STRLEN i = 0;
+    while (i + 2 < l && !(u[i] == ':' && u[i + 1] == '/' && u[i + 2] == '/')) i++;
+    i = (i + 2 < l) ? i + 3 : 0;
+    while (i < l && u[i] != '/') i++;
+    return i;
+}
+
+/* An endpoint gRPC cannot use is refused when the exporter is built, with
+ * the reason. Left until the first export it would surface as every batch
+ * failing at the collector with a complaint about HTTP/1.1 that points at
+ * nothing in the configuration.
+ *
+ *   The scheme must be https. gRPC is HTTP/2, Fetch negotiates HTTP/2 only
+ *   through ALPN in the TLS handshake, and a plain http connection speaks
+ *   HTTP/1.1, which a gRPC server turns away.
+ *
+ *   There must be no path. A gRPC endpoint is scheme://host:port and the
+ *   path is the service's own, so a configured one could not be honoured,
+ *   and dropping it quietly would send to a place the operator did not
+ *   write. A trailing slash does not count as a path. */
+static void otel_grpc_vet_endpoint(pTHX_ SV *url, const char *what) {
+    STRLEN l, at, j;
+    const char *u;
+    if (!url || !SvTRUE(url)) return;          /* unset: nothing to check */
+    u = SvPV_const(url, l);
+    if (!(l >= 8 && otel_eq_nocase(u, "https://", 8)))
+        croak("Punk::OpenTelemetry::Exporter: OTLP/gRPC needs an https:// "
+              "endpoint, and %s is '%" SVf "'.\n"
+              "  gRPC is HTTP/2, and HTTP/2 is negotiated only during the TLS "
+              "handshake:\n"
+              "  over plain http:// the connection is HTTP/1.1, which a gRPC "
+              "server refuses.\n"
+              "  Use https://host:4317, or protocol => 'http/protobuf' "
+              "(port 4318) for plain http.\n", what, SVfARG(url));
+    at = otel_url_path_start(u, l);
+    for (j = at; j < l; j++)
+        if (u[j] != '/')
+            croak("Punk::OpenTelemetry::Exporter: a gRPC endpoint is "
+                  "https://host:port, and %s is '%" SVf "'.\n"
+                  "  The path is fixed by the protocol (for traces, "
+                  "/opentelemetry.proto.collector.trace.v1.TraceService/Export),"
+                  "\n  so the one given here could not be honoured.\n",
+                  what, SVfARG(url));
+}
+
+/* The URL a signal is exported to: its own endpoint when one is configured,
+ * otherwise the general one, cut back to scheme://host:port and given the
+ * service path. There is no "used as given" here as there is for OTLP/HTTP,
+ * since the path is the protocol's and new() refused any other. Mortal, or
+ * NULL when nothing is configured or the signal is not one of the three. */
+static SV *otel_grpc_url_for(pTHX_ HV *self, SV *signal) {
+    const char *path = (signal && SvOK(signal)) ? otel_grpc_path(SvPV_nolen(signal)) : NULL;
+    HV *eps;
+    SV *base = NULL, *out;
+    STRLEN bl;
+    const char *bp;
+    if (!path) return NULL;
+    eps = otel_h_hv(aTHX_ self, "endpoints");
+    if (eps) {
+        STRLEN sl;
+        const char *sp = SvPV_const(signal, sl);
+        SV **e = hv_fetch(eps, sp, (I32)sl, 0);
+        if (e && *e && SvTRUE(*e)) base = *e;
+    }
+    if (!base) base = otel_h(aTHX_ self, "endpoint");
+    if (!base || !SvTRUE(base)) return NULL;
+    bp = SvPV_const(base, bl);
+    out = sv_2mortal(newSVpvn(bp, otel_url_path_start(bp, bl)));
+    sv_catpv(out, path);
+    return out;
+}
+
+/* Header names the exporter writes itself. A configured header under one of
+ * them would sit beside the exporter's copy and contradict it. */
+static int otel_grpc_owns_header(const char *k, STRLEN kl) {
+    switch (kl) {
+        case 2:  return otel_eq_nocase(k, "te", 2);
+        case 12: return otel_eq_nocase(k, "content-type", 12)
+                     || otel_eq_nocase(k, "grpc-timeout", 12);
+        case 13: return otel_eq_nocase(k, "grpc-encoding", 13);
+        case 16: return otel_eq_nocase(k, "content-encoding", 16);
+        default: return 0;
+    }
+}
+
+/* grpc-timeout for the request. A TimeoutValue has at most eight digits, so
+ * the deadline goes in milliseconds while that fits and in whole seconds
+ * past it. No deadline is sent for a timeout of zero or less. */
+static void otel_grpc_push_deadline(pTHX_ AV *hdrs, NV secs) {
+    NV ms;
+    if (!(secs > 0)) return;
+    ms = secs * 1000.0;
+    if (ms < 1) ms = 1;
+    av_push(hdrs, newSVpvs("grpc-timeout"));
+    if (ms <= 99999999.0)
+        av_push(hdrs, newSVpvf("%lum", (unsigned long)(ms + 0.5)));
+    else
+        av_push(hdrs, newSVpvf("%luS", (unsigned long)(secs < 99999999.0 ? secs + 0.5 : 99999999.0)));
+}
+
+/* One export over gRPC: the payload in a gRPC frame, POSTed over HTTP/2 to
+ * the signal's service path. The agent's future as a new SV, or NULL when
+ * no endpoint is configured for the signal. The request carries
+ *
+ *   content-type: application/grpc+proto
+ *   te: trailers           the client's promise to read the trailing
+ *                          metadata, which is where the status comes back
+ *   grpc-timeout           the exporter's timeout, so the collector can
+ *                          abandon a call nobody is waiting for any more
+ *   grpc-encoding: gzip    when compressed, together with the frame flag.
+ *                          HTTP's content-encoding is never used
+ *   the configured headers as metadata, with lowercased names */
+static SV *otel_grpc_post(pTHX_ HV *h, SV *signal, SV *bytes) {
+    SV *url = otel_grpc_url_for(aTHX_ h, signal);
+    SV *ua, *timeout, *message = bytes;
+    AV *hdrs;
+    HV *extra;
+    int compressed = 0;
+    if (!url) return NULL;
+    ua = otel_h(aTHX_ h, "ua");
+    if (!ua) croak("Punk::OpenTelemetry::Exporter::_attempt: no ua");
+    if (otel_exp_wants_gzip(aTHX_ h)) {
+        SV *gz = otel_exp_gzip(aTHX_ bytes);
+        if (gz) { message = gz; compressed = 1; }
+    }
+    hdrs = (AV *)sv_2mortal((SV *)newAV());
+    av_push(hdrs, newSVpvs("content-type"));
+    av_push(hdrs, newSVpvs("application/grpc+proto"));
+    av_push(hdrs, newSVpvs("te"));
+    av_push(hdrs, newSVpvs("trailers"));
+    if (compressed) {
+        av_push(hdrs, newSVpvs("grpc-encoding"));
+        av_push(hdrs, newSVpvs("gzip"));
+    }
+    timeout = otel_h(aTHX_ h, "timeout");
+    otel_grpc_push_deadline(aTHX_ hdrs, timeout ? SvNV(timeout) : 10);
+    extra = otel_h_hv(aTHX_ h, "headers");
+    if (extra) {
+        HE *e;
+        hv_iterinit(extra);
+        while ((e = hv_iternext(extra))) {
+            STRLEN kl, j;
+            const char *k = HePV(e, kl);
+            SV *name;
+            char *lc;
+            if (otel_grpc_owns_header(k, kl)) continue;
+            name = newSVpvn(k, kl);
+            lc = SvPVX(name);
+            for (j = 0; j < kl; j++) lc[j] = (char)toLOWER((unsigned char)lc[j]);
+            av_push(hdrs, name);
+            av_push(hdrs, newSVsv(HeVAL(e)));
+        }
+    }
+    return otel_exp_request(aTHX_ ua, url, hdrs,
+                            sv_2mortal(otel_grpc_frame(aTHX_ message, compressed)),
+                            timeout);
+}
+
+/* The partial-success report in a gRPC response body: the same
+ * Export*ServiceResponse that OTLP/HTTP returns, inside one gRPC frame. A
+ * compressed frame is inflated first, though a server should not send one
+ * to a client that never offered grpc-accept-encoding, and without
+ * IO::Uncompress::Gunzip it goes unread. A body that will not parse means
+ * no partial success was reported, the same safe reading OTLP/HTTP takes.
+ * Mortal, or NULL. */
+static SV *otel_grpc_partial_success(pTHX_ SV *res) {
+    SV *content = otel_res_slot(aTHX_ res, "content", 7);
+    const char *p, *mb;
+    STRLEN l, ml, used;
+    int compressed = 0;
+    SV *message;
+    if (!content) return NULL;
+    p = SvPV_const(content, l);
+    if (!otel_grpc_unframe(p, l, &mb, &ml, &compressed, &used)) return NULL;
+    message = sv_2mortal(newSVpvn(mb, ml));
+    if (compressed && !(message = otel_exp_gunzip(aTHX_ message))) return NULL;
+    return otel_exp_parse_partial(aTHX_ message);
+}
+
+/* The verdict on a gRPC export in the words the HTTP side uses, so the
+ * plugin has one set of branches: ok, partial, retry or permanent, with
+ * *detail as _classify would give it, the partial-success hash or the retry
+ * delay. A retry's delay is the server's RetryInfo when it sent one. When
+ * the status was mapped from HTTP, that is a proxy answering, and its
+ * Retry-After is used instead. */
+static const char *otel_grpc_export_verdict(pTHX_ SV *res, SV **detail) {
+    int code, mapped, v;
+    SV *msg;
+    double after;
+    *detail = NULL;
+    if (!res || !SvROK(res) || SvTYPE(SvRV(res)) != SVt_PVHV) return "retry";
+    v = otel_grpc_outcome(aTHX_ res, &code, &msg, &after, &mapped);
+    if (v == 0) {
+        SV *p = otel_grpc_partial_success(aTHX_ res);
+        if (otel_exp_rejected_some(aTHX_ p)) { *detail = p; return "partial"; }
+        return "ok";
+    }
+    if (v == 1) {
+        if (after >= 0) *detail = sv_2mortal(newSVnv(after));
+        else if (mapped) {
+            SV **hd = hv_fetchs((HV *)SvRV(res), "headers", 0);
+            *detail = otel_exp_retry_after(aTHX_ hd ? *hd : NULL);
+        }
+        return "retry";
+    }
+    return "permanent";
 }
 
 #endif /* OTEL_GRPC_H */

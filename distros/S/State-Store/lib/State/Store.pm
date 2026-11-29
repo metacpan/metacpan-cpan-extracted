@@ -6,7 +6,7 @@ use warnings;
 
 use HAMT ();
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 require XSLoader;
 XSLoader::load('State::Store', $VERSION);
@@ -21,7 +21,7 @@ State::Store - state with undo, redo and watchers
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -52,6 +52,10 @@ Version 0.01
     $s->checkpoint('ten');
     $s->swap(sub { $_[0]->set(count => 0) });   # count 10 -> 0
     $s->restore('ten');                         # count 0 -> 10
+
+    my @back  = $s->past;       # what undo would reach, oldest first
+    my @ahead = $s->future;     # what redo would reach, the next first
+    my $again = State::Store->new($s->current, past => \@back, future => \@ahead);
 
 The value can be any scalar. With an ordinary hash reference, give the
 store a new hash for each change rather than changing the one it holds,
@@ -245,7 +249,8 @@ validator is running, dies.
 
 Setting a validator does not check the value the store already holds. A
 validator given to L</new> checks the first value, with C<undef> as the one
-before it, and C<undef> for the store, which does not exist yet.
+before it, and C<undef> for the store, which does not exist yet; and, when
+L</new> is given a history, every value of it, as L</new> says.
 
 The store is handed to the validator so that it need not close over it: a
 validator that refers to its own store from inside the sub keeps the store
@@ -337,6 +342,28 @@ transaction is not allowed.
 
 =back
 
+=head2 Keeping a history
+
+A store lives in memory and ends with the program. Its history can be kept
+somewhere else, a file say, and a store built again from it later:
+L</past> and L</future> read every value undo and redo would reach,
+without moving, and L</new> takes them back.
+
+    my %kept = (past => [$s->past], value => $s->current, future => [$s->future]);
+    ...
+    my $again = State::Store->new($kept{value},
+        past => $kept{past}, future => $kept{future}, history => 100);
+
+The store writes nothing itself and has no format to write in. It holds any
+scalar, and only the program knows how its values are written down and read
+back: a store of strings can write them as they are, while a store of
+L<HAMT> containers, or of objects, must turn each into something that can be
+written, and back again.
+
+What L</past> and L</future> give is the values and nothing else. The
+history limit, the validator, the watchers and the checkpoints are not part
+of them: a program that wants them again sets them again.
+
 =head1 METHODS
 
 =head2 new
@@ -344,6 +371,8 @@ transaction is not allowed.
     my $s = State::Store->new;
     my $s = State::Store->new($value);
     my $s = State::Store->new($value, history => 100);
+
+    my $s = State::Store->new($value, past => \@older, future => \@newer);
 
 A store holding C<$value>, or C<undef>. Called on an object, it makes a
 store of that object's class. The options:
@@ -358,9 +387,32 @@ step is kept.
 =item validator
 
 A sub that decides whether a value may be stored; see L</The validator>.
-The first value must satisfy it, or no store is made.
+Every value the store is given must satisfy it, or no store is made: the
+values of C<past>, then C<$value>, then the values of C<future>, each shown
+with the one before it, and the first with C<undef>. A value in the history
+is one that L</undo> or L</redo> can make current without asking, so it is
+asked now.
+
+=item past
+
+A reference to an array of values to undo to, oldest first: one undo makes
+the last of them current. Under a C<history> limit only the newest that many
+are kept, as setting that limit would keep them. An element that does not
+exist is C<undef>.
+
+=item future
+
+A reference to an array of values to redo to, the next first: one redo makes
+the first of them current.
 
 =back
+
+The values of C<past> and C<future> are copied, as any value stored is, so
+changing the arrays afterwards changes nothing. They are kept as they are
+given: the store does not compare them, so a value the same as the one
+beside it is a step all the same. What L</past> and L</future> read from a
+store is, given back to C<new>, the same history. No watcher is told of it;
+there are none yet.
 
 An option the store does not know is an error.
 
@@ -419,6 +471,28 @@ How many steps can be undone.
 =head2 redo_count
 
 How many undos can be taken back.
+
+=head2 past
+
+    my @values = $s->past;
+    my $count  = $s->past;
+
+The values L</undo> would reach, oldest first: the last is the one a single
+undo makes current. They are the stored scalars themselves, as L</current>
+hands out, and read-only. In scalar context, how many: L</undo_count>.
+
+Reading moves nothing and tells no watcher, so it is allowed anywhere, in a
+transaction or a validator. Inside a transaction it gives the history as it
+was when the transaction began, since a transaction records its step when it
+ends. See L</Keeping a history>.
+
+=head2 future
+
+    my @values = $s->future;
+    my $count  = $s->future;
+
+The values L</redo> would reach, the next first. Otherwise as L</past>; in
+scalar context, L</redo_count>.
 
 =head2 clear_history
 
@@ -529,7 +603,9 @@ module. A consuming distribution finds it with L<ExtUtils::Depends>:
 
 and resolves the table once, when it loads; the header shows how. Nothing
 is linked against, and the table is versioned, so the two distributions can
-be upgraded independently. It is at version 1.
+be upgraded independently. It is at version 2: version 2 added
+C<past_value>, C<future_value> and C<store_new_with_history>, which are
+L</past>, L</future> and L</new> with a history.
 
 A validator set from C is not a sub, so L</validator> reads it as C<undef>;
 setting a sub replaces it.

@@ -3,7 +3,7 @@ package Fetch::Response;
 use strict;
 use warnings;
 
-our $VERSION = '0.29';
+our $VERSION = '0.30';
 
 require Fetch;
 
@@ -40,6 +40,35 @@ give case-insensitive and multi-valued access (C<get_all('set-cookie')>).
 =head2 header($name)
 
 The value of a single header, matched case-insensitively (first occurrence).
+
+=head2 trailers
+
+    my $t = $res->trailers;                      # undef, or a Fetch::Headers
+    my $status = $t && $t->get('grpc-status');
+
+The fields the server sent B<after> the body, as a L<Fetch::Headers> in
+arrival order, or C<undef> when there were none, which is true of most
+responses. They are not merged into L</headers>, because arriving after the
+body is the point: a gRPC client learns the outcome of its call from the
+C<grpc-status> trailer and from nothing else, the HTTP status being 200
+either way, and it has to know which fields were trailers.
+
+=over 4
+
+=item * B<HTTP/2>: the trailing C<HEADERS> frame, with names in lower case
+as HTTP/2 requires.
+
+=item * B<HTTP/1.1>: the trailer section of a chunked body, with names in
+the case the server used (C<get> matches case-insensitively) and values
+trimmed. A server sends a trailer section only to a client that asked for
+one:
+
+    my $res = $ua->get($url, headers => { TE => 'trailers' })->get;
+
+=back
+
+A trailer section may run to 64KB. A response whose section grows past that
+fails rather than being buffered indefinitely.
 
 =head2 content
 

@@ -75,7 +75,7 @@ Features:
 
 =cut
 
-our $VERSION = '0.15';
+our $VERSION = '0.16';
 
 use Carp qw(croak);
 use Scalar::Util qw(blessed);

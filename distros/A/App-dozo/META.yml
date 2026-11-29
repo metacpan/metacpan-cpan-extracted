@@ -26,16 +26,17 @@ no_index:
 provides:
   App::dozo:
     file: lib/App/dozo.pm
-    version: '1.03'
+    version: '1.04'
 requires:
-  Getopt::Long::Bash: v1.4.0
+  Getopt::Long::Bash: v2.0.0
   perl: '5.024'
 resources:
   bugtracker: https://github.com/tecolicom/App-dozo/issues
   homepage: https://github.com/tecolicom/App-dozo
   repository: https://github.com/tecolicom/App-dozo.git
-version: '1.03'
+version: '1.04'
 x_contributors:
   - 'Kazumasa Utashiro <kaz@utashiro.com>'
+  - 'renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'
 x_static_install: 0

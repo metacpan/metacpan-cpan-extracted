@@ -312,3 +312,40 @@ clear(st)
         RETVAL = (STORE->clear_history)(aTHX_ st);
     OUTPUT:
         RETVAL
+
+# ---- version 2: the history as values
+
+# [ [past, oldest first], [future, next first] ], read through the table.
+SV *
+history(st)
+        SV *st
+    PREINIT:
+        AV *past, *future;
+        size_t i, n;
+    CODE:
+        NEED_ABI("history");
+        past   = newAV();
+        future = newAV();
+        n = (STORE->undo_count)(aTHX_ st);
+        for (i = 0; i < n; i++) av_push(past, newSVsv((STORE->past_value)(aTHX_ st, i)));
+        n = (STORE->redo_count)(aTHX_ st);
+        for (i = 0; i < n; i++) av_push(future, newSVsv((STORE->future_value)(aTHX_ st, i)));
+        RETVAL = newRV_noinc((SV *)newAV());
+        av_push((AV *)SvRV(RETVAL), newRV_noinc((SV *)past));
+        av_push((AV *)SvRV(RETVAL), newRV_noinc((SV *)future));
+    OUTPUT:
+        RETVAL
+
+# A store made with a history, from two array references.
+SV *
+make_with(initial, past, future)
+        SV *initial
+        AV *past
+        AV *future
+    CODE:
+        NEED_ABI("make_with");
+        RETVAL = (STORE->store_new_with_history)(aTHX_ initial,
+            AvARRAY(past), (size_t)(av_len(past) + 1),
+            AvARRAY(future), (size_t)(av_len(future) + 1));
+    OUTPUT:
+        RETVAL

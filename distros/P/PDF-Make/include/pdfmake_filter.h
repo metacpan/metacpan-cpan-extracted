@@ -46,6 +46,12 @@ void pdfmake_flate_params_init(pdfmake_flate_params_t *params);
 pdfmake_err_t pdfmake_flate_params_from_dict(pdfmake_flate_params_t *params,
                                              const pdfmake_obj_t *dict);
 
+/* Read /Predictor, /Colors, /BitsPerComponent, /Columns and /EarlyChange
+ * through the arena that interned the dict's keys. */
+pdfmake_err_t pdfmake_flate_params_from_dict_arena(pdfmake_flate_params_t *params,
+                                                   pdfmake_arena_t *arena,
+                                                   const pdfmake_obj_t *dict);
+
 /*----------------------------------------------------------------------------
  * Single filter encode/decode
  *--------------------------------------------------------------------------*/
@@ -90,7 +96,7 @@ pdfmake_err_t pdfmake_filter_decode(const char *name,
  * in_len   - Input length
  * out      - Output buffer (must be initialized)
  *
- * Filters are applied in reverse order (last filter in array is decoded first).
+ * Filters are applied in array order (§7.4.1).
  * Returns PDFMAKE_OK on success.
  */
 pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
@@ -102,7 +108,7 @@ pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
 /*
  * Encode data through a chain of filters.
  *
- * Filters are applied in order (first filter in array is applied first).
+ * Filters are applied last to first, so the result decodes in array order.
  * Returns PDFMAKE_OK on success.
  */
 pdfmake_err_t pdfmake_filter_chain_encode(pdfmake_arena_t *arena,

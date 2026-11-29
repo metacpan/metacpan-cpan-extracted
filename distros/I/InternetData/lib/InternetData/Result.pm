@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '1.21.0';
+our $VERSION = '1.22.0';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn
@@ -34,8 +34,8 @@ our %MEMBERS = (
     rwhois => [qw(id name country source domain abuse_email)],
 );
 # On answers to a key on the free plan only, and so never on a bogon's: false
-# while its organization's trial of every field lasts, true once the answer has
-# Unlimited's. cap_reached is
+# while its organization's lookups of the UTC day answer every field, true once
+# those are used up and the answer has the basics. cap_reached is
 # its paid-plan twin: false while the answer has every field, true once the
 # organization's overage cap is reached.
 our @MARKERS = qw(trial_expired cap_reached);
@@ -55,7 +55,7 @@ sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip});
     # A served null stays undef, as a detail's does: read as 0 it would say the
-    # address is no hosting server, or that the trial lasts, when nothing was said.
+    # address is no hosting server, or that the day's full answers last, when nothing was said.
     for my $flag ('is_bogon', @FLAGS, @MARKERS) {
         next unless exists $body->{$flag};
         $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
@@ -117,7 +117,7 @@ InternetData::Result - what an address lookup answers
     $result->is_anycast;            # 0
     $result->location->{country};   # the ISO 3166 country code
     $result->asn->{name};           # who runs the announcing network
-    $result->company->{name};       # who holds the address
+    ($result->company // {})->{name};   # who holds the address, on a paid plan or a free key's full answers
 
     $result->is_hosting;            # 1, 0, or undef when your plan omits it
     $result->is_hosting // 0;       # read an absent field as false
@@ -164,26 +164,36 @@ The paid flags: C<1>, C<0>, or C<undef> when your plan omits the field.
 
 =head2 is_bot, is_carrier, is_satellite, is_ssh, is_smtp, is_web, is_dns_resolver, is_bittorrent
 
-On a paid plan or the trial: C<1>, C<0>, or C<undef> on Unlimited's answer, which
-does not carry them.
+On a paid plan or a free key's full answers: C<1>, C<0>, or C<undef> on an answer
+of the basics, which does not carry them.
 
 =head2 vpn, tor, relay, resproxy, dcproxy, mobproxy, pubproxy, hosting, cdn, bot, carrier, satellite, ssh, smtp, web, dns_resolver, bittorrent
 
 The detail behind each flag, as plain hash references (C<web> an array reference
-of the web servers found), or C<undef> when your plan omits them. Unlimited
-answers C<tor> and C<relay>; a paid plan answers them all. C<bot> names whose
+of the web servers found), or C<undef> when your plan omits them. The basics
+answer C<tor> and C<relay>; a paid plan answers them all. C<bot> names whose
 bot uses the address (C<provider>, C<provider_name>), its bots as their user
 agents name them (C<agents>), what they do (C<categories>) and whether the
 operator vouches for the address (C<verified>, C<identity>, C<verified_by>).
 
-=head2 location, asn, company, hostname, abuse
+=head2 location, asn, hostname
 
-On every answer, with a key or without one. C<location>, C<asn>, C<company> and
-C<abuse> are plain hash references whose paid members are absent on Unlimited:
-C<location> carries the country there and the city, coordinates and the rest on a
-paid plan, C<company> its C<type> and C<country>, and C<abuse> everything past
-C<email>. C<hostname> is the reverse-DNS
+On every answer, with a key or without one. C<location> and C<asn> are plain hash
+references whose paid members are absent on the basics: C<location> carries the
+country there and the city, coordinates and the rest on a paid plan or a free
+key's full answers, and C<asn> its C<type> likewise. C<hostname> is the reverse-DNS
 name, an empty string where there is none.
+
+=head2 company, abuse
+
+The company that uses the address and where to report abuse from it, on a paid
+plan or a free key's full answers, as plain hash references, or C<undef> on an
+answer of the basics, which does not carry them: C<has('company')> says which.
+A served one always carries C<name> and C<domain>, or C<email>, and the rest of
+each is a paid member as inside C<location>. A bogon's carries every member
+empty.
+
+    my $email = ($result->abuse // {})->{email} // '';
 
 =head2 whois, rwhois, hosted_domains
 
@@ -210,15 +220,15 @@ confirm, and C<not_bot> for a browser, an app or a script.
 
 =head2 trial_expired
 
-On answers to a key on the free plan only: C<0> while its organization's trial of
-every field lasts, C<1> once the answer has Unlimited's, and C<undef> on any other
-answer.
+On answers to a key on the free plan only: C<0> while its organization's lookups
+of the UTC day answer every field, C<1> once those are used up and the answer has
+the basics, and C<undef> on any other answer.
 
 =head2 cap_reached
 
 On answers to a key on a paid plan only: C<0> while the answer has every field,
 C<1> once its organization's overage cap is reached and the answer has
-Unlimited's, which is not billed, and C<undef> on any other answer.
+the basics, which is not billed, and C<undef> on any other answer.
 
 =head2 has($field)
 

@@ -4,7 +4,7 @@ use 5.014;
 use strict;
 use warnings;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 1;
 
@@ -16,7 +16,7 @@ Game::Terminal::Kit - kit for creating terminal games
 
 =head1 VERSION
 
-Version 0.05
+Version 0.06
 
 =head1 SYNOPSIS
 
@@ -56,15 +56,28 @@ This module holds the version and this page. The work is in:
 
 =item L<Game::Terminal::Kit::Keys>
 
-One key at a time, by name, waiting or not.
+One key at a time, by name, waiting or not, and what the mouse did.
 
 =item L<Game::Terminal::Kit::Screen>
 
-One handle: frames, colour, the cursor, the size of the window.
+One handle: frames, colour, the cursor, the mouse, the size of the window.
 
 =item L<Game::Terminal::Kit::Canvas>
 
 A grid of characters to put a board on, a piece at a time.
+
+=item L<Game::Terminal::Kit::Pixels>
+
+A picture in any colours, two pixels to a character, redrawn only where it
+changed.
+
+=item L<Game::Terminal::Kit::Shape>
+
+The points of a line, a rectangle or a circle, for a brush or a board.
+
+=item L<Game::Terminal::Kit::Zones>
+
+Which of the things on screen a click landed on.
 
 =item L<Game::Terminal::Kit::Frame>
 
@@ -86,6 +99,15 @@ What just happened, drawn in every frame so a redraw cannot lose it.
 =item L<Game::Terminal::Kit::History>
 
 Undo and redo, a turn at a time, kept in a L<State::Store>.
+
+=item L<Game::Terminal::Kit::Save>
+
+A game written to a file with its undo and redo, to carry on with
+C<--resume>; and the C<--save>, C<--resume> and C<--replay> every game takes.
+
+=item L<Game::Terminal::Kit::Replay>
+
+A saved game, watched a step at a time.
 
 =item L<Game::Terminal::Kit::Ticker>
 
@@ -112,7 +134,7 @@ being played.
 
 =head2 What it needs
 
-L<Object::Proto::Sugar> and L<State::Store>. L<Term::ReadKey> is used when it
+L<Object::Proto::Sugar> and L<State::Store> 0.02. L<Term::ReadKey> is used when it
 is installed; without it a game still runs, a line at a time.
 
 =head1 SEE ALSO

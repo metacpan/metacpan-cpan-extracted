@@ -1,7 +1,8 @@
-use strict;
-use warnings;
+use v5.44;
 use utf8;
-use Test::More;
+use Test2::V0;
+use lib 't/lib';
+use Test::PrettyCure;
 
 use Acme::PrettyCure;
 
@@ -19,7 +20,7 @@ for my $member (@girls) {
     is $member->name, $member->human_name;
     if (ref($member) =~ $needs_buddy) {
         ok !eval { $member->transform; 1 }, ref($member) . ' cannot transform alone';
-        ok !$member->is_precure, ref($member) . ' is not transformed';
+        ok !$member->is_precure,            ref($member) . ' is not transformed';
         next;
     }
     $member->transform;

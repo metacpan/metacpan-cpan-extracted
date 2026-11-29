@@ -7,12 +7,9 @@ use Struct::Codec qw(struct_encode struct_decode);
 
 # ENCODE INTO A BUFFER SOMEBODY ELSE OWNS.
 #
-# encode_to is the ABI entry a fixed-slot store calls: it writes into caller
-# memory of a fixed capacity, and when the value does not fit it writes
-# nothing past the capacity, allocates nothing, and says how much it needed.
-# _encode_to is the private XSUB that exposes it to a test, with a buffer of
-# exactly the capacity asked for, so a byte written past it is a byte written
-# past a malloc'd block.
+# encode_to writes nothing past its capacity and says how much it needed.
+# _encode_to gives it a buffer of exactly that size, so an overrun is a
+# write past a malloc'd block.
 
 my $s = [1, 2];
 my @fixtures = (

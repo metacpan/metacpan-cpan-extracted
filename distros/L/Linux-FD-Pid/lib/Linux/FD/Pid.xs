@@ -13,7 +13,8 @@
 static SV* S_io_fdopen(pTHX_ int fd, const char* classname, char type) {
 	PerlIO* pio = PerlIO_fdopen(fd, "r");
 	GV* gv = newGVgen(classname ? classname : "Linux::FD::Pid");
-	SV* ret = newRV_noinc((SV*)gv);
+	SV* ret = newRV_inc((SV*)gv);
+	hv_delete(GvSTASH(gv), GvNAME(gv), GvNAMELEN(gv), G_DISCARD);
 	IO* io = GvIOn(gv);
 	IoTYPE(io) = type;
 	IoIFP(io) = pio;
@@ -70,18 +71,17 @@ static UV S_get_pid_flag(pTHX_ SV* flag_name) {
 
 #define get_fd(self) PerlIO_fileno(IoOFP(sv_2io(SvRV(self))))
 
+typedef int signo_t;
+
 MODULE = Linux::FD::Pid				PACKAGE = Linux::FD::Pid
 
-PROTOTYPES: DISABLED
+PROTOTYPES: DISABLE
 
-BOOT:
-    load_module(PERL_LOADMOD_NOIMPORT, newSVpvs("IO::Handle"), NULL);
-    av_push(get_av("Linux::FD::Pid::ISA" , GV_ADD), newSVpvs("IO::Handle"));
+TYPEMAP: <<END
+signo_t T_SIGNO
+END
 
-SV*
-new(classname, pid, ...)
-	const char* classname;
-	int pid;
+SV* new(const char* classname, int pid, ...)
 	PREINIT:
 	int pidfd;
 	int i, flags = 0;
@@ -95,23 +95,16 @@ new(classname, pid, ...)
 	OUTPUT:
 		RETVAL
 
-void
-send(file_handle, signal)
-	SV* file_handle;
-	SV* signal;
+void send(SV* file_handle, signo_t signal)
 	PREINIT:
 		int fd, ret;
 	CODE:
 		fd = get_fd(file_handle);
-		int signo = (SvIOK(signal) || looks_like_number(signal)) && SvIV(signal) ? SvIV(signal) : whichsig(SvPV_nolen(signal));
-		ret = syscall(__NR_pidfd_send_signal, fd, signo, NULL, 0);
+		ret = syscall(__NR_pidfd_send_signal, fd, signal, NULL, 0);
 		if (ret < 0)
 			die_sys("Couldn't send signal: %s");
 
-int
-wait(file_handle, flags = WEXITED)
-	SV* file_handle;
-	int flags;
+int wait(SV* file_handle, int flags = WEXITED)
 	PREINIT:
 		int fd, wait_result;
 		siginfo_t info;
@@ -133,10 +126,7 @@ wait(file_handle, flags = WEXITED)
 	OUTPUT:
 		RETVAL
 
-SV*
-get_handle(file_handle, fd)
-	SV* file_handle;
-	int fd;
+SV* get_handle(SV* file_handle, int fd)
 	PREINIT:
 		int pidfd, newfd;
 	CODE:

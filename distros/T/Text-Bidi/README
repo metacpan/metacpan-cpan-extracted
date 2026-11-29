@@ -4,7 +4,7 @@ NAME
 
 VERSION
 
-    version 3.03
+    version 3.04
 
 SYNOPSIS
 
@@ -413,7 +413,7 @@ SEE ALSO
 
 AUTHOR
 
-    Moshe Kamensky <kamensky@cpan.org>
+    Moshe Kamensky <moshe.kamensky@gmail.com>
 
 COPYRIGHT AND LICENSE
 

@@ -2,115 +2,73 @@
  * webview-tray-cocoa.c - macOS system tray (NSStatusBar) backend
  *
  * Uses the Objective-C runtime via objc_msgSend, matching the pattern
- * established in webview-cocoa.c.
+ * established in webview-cocoa.c. The menu is built by
+ * webview_menu_cocoa_build (webview-cocoa-menu.c); its items send
+ * trayMenuAction: to the tray's delegate with their id as the tag.
  */
 
 /* NSStatusBar constants */
 #define NSVariableStatusItemLength (-1.0)
 #define NSSquareStatusItemLength   (-2.0)
 
-/* Forward: tray menu item action handler */
-static void tray_menu_item_action(id self, SEL cmd, id sender);
-
 /* Private data for the cocoa tray */
 struct webview_tray_cocoa {
-  id status_item;    /* NSStatusItem */
-  id menu;           /* NSMenu */
+  id status_item;    /* NSStatusItem, retained */
+  id menu;           /* NSMenu, retained */
   id delegate_class; /* Registered ObjC class for click handling */
-  id delegate;       /* Instance */
+  id delegate;       /* Instance, retained */
 };
 
-static void tray_build_menu(struct webview_tray *t, id menu,
-                            struct webview_tray_item *items, int count);
-
-static id tray_create_menu_for_items(struct webview_tray *t,
-                                     struct webview_tray_item *items, int count) {
-  id menu = ((id(*)(id, SEL))objc_msgSend)(
-      ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSMenu"),
-                                     sel_registerName("alloc")),
-      sel_registerName("init"));
-  ((void(*)(id, SEL, BOOL))objc_msgSend)(menu,
-      sel_registerName("setAutoenablesItems:"), NO);
-  tray_build_menu(t, menu, items, count);
-  return menu;
-}
-
-static void tray_build_menu(struct webview_tray *t, id menu,
-                            struct webview_tray_item *items, int count) {
-  struct webview_tray_cocoa *priv = (struct webview_tray_cocoa *)t->_priv;
-  for (int i = 0; i < count; i++) {
-    struct webview_tray_item *it = &items[i];
-    if (it->is_separator) {
-      id sep = ((id(*)(id, SEL))objc_msgSend)(
-          (id)objc_getClass("NSMenuItem"),
-          sel_registerName("separatorItem"));
-      ((void(*)(id, SEL, id))objc_msgSend)(menu,
-          sel_registerName("addItem:"), sep);
-      continue;
-    }
-    id title = get_nsstring(it->label ? it->label : "");
-    id item = ((id(*)(id, SEL))objc_msgSend)(
-        (id)objc_getClass("NSMenuItem"), sel_registerName("alloc"));
-    ((void(*)(id, SEL, id, SEL, id))objc_msgSend)(item,
-        sel_registerName("initWithTitle:action:keyEquivalent:"),
-        title,
-        it->submenu_count > 0 ? (SEL)NULL : sel_registerName("trayMenuAction:"),
-        get_nsstring(""));
-
-    if (it->submenu_count <= 0) {
-      ((void(*)(id, SEL, id))objc_msgSend)(item,
-          sel_registerName("setTarget:"), priv->delegate);
-      /* Store item id as tag */
-      ((void(*)(id, SEL, long))objc_msgSend)(item,
-          sel_registerName("setTag:"), (long)it->id);
-    }
-
-    if (it->is_disabled) {
-      ((void(*)(id, SEL, BOOL))objc_msgSend)(item,
-          sel_registerName("setEnabled:"), NO);
-    }
-    if (it->is_checked) {
-      ((void(*)(id, SEL, long))objc_msgSend)(item,
-          sel_registerName("setState:"), 1L); /* NSOnState = 1 */
-    }
-
-    if (it->submenu_count > 0 && it->submenu) {
-      id submenu = tray_create_menu_for_items(t, it->submenu, it->submenu_count);
-      ((void(*)(id, SEL, id))objc_msgSend)(submenu,
-          sel_registerName("setTitle:"), title);
-      ((void(*)(id, SEL, id))objc_msgSend)(item,
-          sel_registerName("setSubmenu:"), submenu);
-    }
-
-    ((void(*)(id, SEL, id))objc_msgSend)(menu,
-        sel_registerName("addItem:"), item);
+/* The delegate's trayMenuAction: - the tray is an associated object of the
+ * delegate, the item's id the sender's tag */
+static void tray_menu_item_action(id self, SEL cmd, id sender) {
+  struct webview_tray *t;
+  long item_id;
+  (void)cmd;
+  t = (struct webview_tray *)objc_getAssociatedObject(self, "webview_tray");
+  item_id = ((long(*)(id, SEL))objc_msgSend)(sender, sel_registerName("tag"));
+  if (t && t->menu_cb) {
+    t->menu_cb(t->w, (int)item_id);
   }
 }
 
-/* ObjC action handler for tray menu items */
-static void tray_menu_item_action(id self, SEL cmd, id sender) {
-  (void)self; (void)cmd;
-  /* Get the webview_tray pointer stored as associated object on the delegate */
-  struct webview_tray *t = (struct webview_tray *)
-      (uintptr_t)((long(*)(id, SEL))objc_msgSend)(sender, sel_registerName("tag"));
+static id tray_cocoa_build_menu(struct webview_tray *t) {
+  struct webview_tray_cocoa *priv = (struct webview_tray_cocoa *)t->_priv;
+  return webview_menu_cocoa_build("", t->items, t->item_count, priv->delegate,
+                                  sel_registerName("trayMenuAction:"));
+}
 
-  /* The tag encodes the item_id; but we stored the tray pointer on the delegate.
-     Actually, the tag stores the item's id field. We get the tray from the delegate's
-     associated object. */
-  long item_id = ((long(*)(id, SEL))objc_msgSend)(sender, sel_registerName("tag"));
-
-  /* Retrieve the tray struct from the delegate (self) via objc_getAssociatedObject */
-  void *tray_ptr = (void *)objc_getAssociatedObject(self, "webview_tray");
-  if (tray_ptr) {
-    t = (struct webview_tray *)tray_ptr;
-    if (t->menu_cb) {
-      t->menu_cb(t->w, (int)item_id);
+static void tray_cocoa_set_icon(struct webview_tray_cocoa *priv, const char *path) {
+  id icon = ((id(*)(id, SEL, id))objc_msgSend)(
+      ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSImage"),
+                                     sel_registerName("alloc")),
+      sel_registerName("initWithContentsOfFile:"), get_nsstring(path));
+  if (icon) {
+    id button;
+    CGSize sz = {18, 18};
+    /* Template image adapts to dark/light menu bar; menu bar size 18x18 */
+    ((void(*)(id, SEL, BOOL))objc_msgSend)(icon, sel_registerName("setTemplate:"), YES);
+    ((void(*)(id, SEL, CGSize))objc_msgSend)(icon, sel_registerName("setSize:"), sz);
+    button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item, sel_registerName("button"));
+    if (button) {
+      ((void(*)(id, SEL, id))objc_msgSend)(button, sel_registerName("setImage:"), icon);
     }
+    /* the button holds it now */
+    ((void(*)(id, SEL))objc_msgSend)(icon, sel_registerName("release"));
+  }
+}
+
+static void tray_cocoa_set_tooltip(struct webview_tray_cocoa *priv, const char *tooltip) {
+  id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item, sel_registerName("button"));
+  if (button) {
+    ((void(*)(id, SEL, id))objc_msgSend)(button, sel_registerName("setToolTip:"),
+                                         get_nsstring(tooltip));
   }
 }
 
 WEBVIEW_API int webview_tray_create(struct webview_tray *t) {
   struct webview_tray_cocoa *priv = (struct webview_tray_cocoa *)calloc(1, sizeof(*priv));
+  id status_bar;
   if (!priv) return -1;
   t->_priv = priv;
 
@@ -128,8 +86,7 @@ WEBVIEW_API int webview_tray_create(struct webview_tray *t) {
     }
   }
   priv->delegate = ((id(*)(id, SEL))objc_msgSend)(
-      ((id(*)(id, SEL))objc_msgSend)(priv->delegate_class,
-                                     sel_registerName("alloc")),
+      ((id(*)(id, SEL))objc_msgSend)(priv->delegate_class, sel_registerName("alloc")),
       sel_registerName("init"));
 
   /* Store tray pointer as associated object on delegate */
@@ -137,121 +94,72 @@ WEBVIEW_API int webview_tray_create(struct webview_tray *t) {
                            (id)(uintptr_t)t, OBJC_ASSOCIATION_ASSIGN);
 
   /* Get system status bar and create status item */
-  id status_bar = ((id(*)(id, SEL))objc_msgSend)(
-      (id)objc_getClass("NSStatusBar"),
-      sel_registerName("systemStatusBar"));
-
+  status_bar = ((id(*)(id, SEL))objc_msgSend)(
+      (id)objc_getClass("NSStatusBar"), sel_registerName("systemStatusBar"));
   priv->status_item = ((id(*)(id, SEL, double))objc_msgSend)(status_bar,
       sel_registerName("statusItemWithLength:"), NSVariableStatusItemLength);
   /* Retain it so it doesn't get released */
   ((void(*)(id, SEL))objc_msgSend)(priv->status_item, sel_registerName("retain"));
 
-  /* Set tooltip */
   if (t->tooltip) {
-    id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item,
-        sel_registerName("button"));
-    if (button) {
-      ((void(*)(id, SEL, id))objc_msgSend)(button,
-          sel_registerName("setToolTip:"), get_nsstring(t->tooltip));
-    }
+    tray_cocoa_set_tooltip(priv, t->tooltip);
   }
 
-  /* Set icon if provided */
   if (t->icon_path && strlen(t->icon_path) > 0) {
-    id icon = ((id(*)(id, SEL, id))objc_msgSend)(
-        ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSImage"),
-                                       sel_registerName("alloc")),
-        sel_registerName("initWithContentsOfFile:"),
-        get_nsstring(t->icon_path));
-    if (icon) {
-      /* Template image adapts to dark/light menu bar */
-      ((void(*)(id, SEL, BOOL))objc_msgSend)(icon,
-          sel_registerName("setTemplate:"), YES);
-      /* Resize to menu bar size (18x18) */
-      CGSize sz = {18, 18};
-      ((void(*)(id, SEL, CGSize))objc_msgSend)(icon,
-          sel_registerName("setSize:"), sz);
-      id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item,
-          sel_registerName("button"));
-      if (button) {
-        ((void(*)(id, SEL, id))objc_msgSend)(button,
-            sel_registerName("setImage:"), icon);
-      }
-    }
+    tray_cocoa_set_icon(priv, t->icon_path);
   } else {
     /* No icon - use tooltip text as title */
-    id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item,
-        sel_registerName("button"));
+    id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item, sel_registerName("button"));
     if (button) {
-      ((void(*)(id, SEL, id))objc_msgSend)(button,
-          sel_registerName("setTitle:"),
-          get_nsstring(t->tooltip ? t->tooltip : "App"));
+      ((void(*)(id, SEL, id))objc_msgSend)(button, sel_registerName("setTitle:"),
+          get_nsstring(t->tooltip && t->tooltip[0] ? t->tooltip : "App"));
     }
   }
 
   /* Build and attach menu */
-  priv->menu = tray_create_menu_for_items(t, t->items, t->item_count);
-  ((void(*)(id, SEL, id))objc_msgSend)(priv->status_item,
-      sel_registerName("setMenu:"), priv->menu);
+  priv->menu = tray_cocoa_build_menu(t);
+  ((void(*)(id, SEL, id))objc_msgSend)(priv->status_item, sel_registerName("setMenu:"), priv->menu);
 
   return 0;
 }
 
 WEBVIEW_API void webview_tray_update(struct webview_tray *t) {
+  struct webview_tray_cocoa *priv;
+  id old;
   if (!t || !t->_priv) return;
-  struct webview_tray_cocoa *priv = (struct webview_tray_cocoa *)t->_priv;
+  priv = (struct webview_tray_cocoa *)t->_priv;
 
-  /* Update tooltip */
   if (t->tooltip) {
-    id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item,
-        sel_registerName("button"));
-    if (button) {
-      ((void(*)(id, SEL, id))objc_msgSend)(button,
-          sel_registerName("setToolTip:"), get_nsstring(t->tooltip));
-    }
+    tray_cocoa_set_tooltip(priv, t->tooltip);
   }
-
-  /* Update icon */
   if (t->icon_path && strlen(t->icon_path) > 0) {
-    id icon = ((id(*)(id, SEL, id))objc_msgSend)(
-        ((id(*)(id, SEL))objc_msgSend)((id)objc_getClass("NSImage"),
-                                       sel_registerName("alloc")),
-        sel_registerName("initWithContentsOfFile:"),
-        get_nsstring(t->icon_path));
-    if (icon) {
-      ((void(*)(id, SEL, BOOL))objc_msgSend)(icon,
-          sel_registerName("setTemplate:"), YES);
-      CGSize sz = {18, 18};
-      ((void(*)(id, SEL, CGSize))objc_msgSend)(icon,
-          sel_registerName("setSize:"), sz);
-      id button = ((id(*)(id, SEL))objc_msgSend)(priv->status_item,
-          sel_registerName("button"));
-      if (button) {
-        ((void(*)(id, SEL, id))objc_msgSend)(button,
-            sel_registerName("setImage:"), icon);
-      }
-    }
+    tray_cocoa_set_icon(priv, t->icon_path);
   }
 
-  /* Rebuild menu */
-  id new_menu = tray_create_menu_for_items(t, t->items, t->item_count);
-  ((void(*)(id, SEL, id))objc_msgSend)(priv->status_item,
-      sel_registerName("setMenu:"), new_menu);
-  priv->menu = new_menu;
+  /* Rebuild the menu; the status item lets go of the old one */
+  old = priv->menu;
+  priv->menu = tray_cocoa_build_menu(t);
+  ((void(*)(id, SEL, id))objc_msgSend)(priv->status_item, sel_registerName("setMenu:"), priv->menu);
+  ((void(*)(id, SEL))objc_msgSend)(old, sel_registerName("release"));
 }
 
 WEBVIEW_API void webview_tray_destroy(struct webview_tray *t) {
+  struct webview_tray_cocoa *priv;
+  id status_bar;
   if (!t || !t->_priv) return;
-  struct webview_tray_cocoa *priv = (struct webview_tray_cocoa *)t->_priv;
+  priv = (struct webview_tray_cocoa *)t->_priv;
 
   /* Remove status item from status bar */
-  id status_bar = ((id(*)(id, SEL))objc_msgSend)(
-      (id)objc_getClass("NSStatusBar"),
-      sel_registerName("systemStatusBar"));
+  status_bar = ((id(*)(id, SEL))objc_msgSend)(
+      (id)objc_getClass("NSStatusBar"), sel_registerName("systemStatusBar"));
   ((void(*)(id, SEL, id))objc_msgSend)(status_bar,
       sel_registerName("removeStatusItem:"), priv->status_item);
-  ((void(*)(id, SEL))objc_msgSend)(priv->status_item,
-      sel_registerName("release"));
+  ((void(*)(id, SEL, id))objc_msgSend)(priv->status_item, sel_registerName("setMenu:"), (id)NULL);
+  ((void(*)(id, SEL))objc_msgSend)(priv->status_item, sel_registerName("release"));
+  ((void(*)(id, SEL))objc_msgSend)(priv->menu, sel_registerName("release"));
+  /* the delegate no longer answers for this tray */
+  objc_setAssociatedObject(priv->delegate, "webview_tray", (id)NULL, OBJC_ASSOCIATION_ASSIGN);
+  ((void(*)(id, SEL))objc_msgSend)(priv->delegate, sel_registerName("release"));
 
   free(priv);
   t->_priv = NULL;

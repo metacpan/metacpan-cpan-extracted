@@ -10,7 +10,7 @@ use File::Spec ();
 use IPC::Open3 ();
 use Symbol ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our (%SOURCE_EXT, $COVERAGE);
 
@@ -96,8 +96,19 @@ sub flow_kind {
     return $self->{flow} if defined $self->{flow};
     my $banner = $self->_capture(@{ $self->gcov_command }, '--version') // '';
     return $self->{flow} = 'llvm' if $banner =~ /LLVM/;
-    return $self->{flow} = 'gcc' if $banner =~ /\b(\d+)\.\d+(?:\.\d+)?\b/ && $1 >= 9;
-    return $self->{flow} = '';
+    return $self->{flow} = '' unless $banner =~ /\b(\d+)\.\d+(?:\.\d+)?\b/;
+    return $self->{flow} = 'gcc' if $1 >= 14;
+    return $self->{flow} = $self->dump_command ? 'dump' : '';
+}
+
+sub dump_command {
+    my ($self) = @_;
+    return $self->{dump} if exists $self->{dump};
+    my @gcov = @{ $self->gcov_command };
+    my ($vol, $dir, $name) = File::Spec->splitpath($gcov[0]);
+    return $self->{dump} = undef unless @gcov == 1 && $name =~ s/gcov(?=(?:-[\d.]+)?(?:\.exe)?\z)/gcov-dump/;
+    my $path = length $dir ? File::Spec->catpath($vol, $dir, $name) : $self->_which($name);
+    return $self->{dump} = defined $path && -f $path && -x $path ? [$path] : undef;
 }
 
 sub flags {
@@ -167,7 +178,6 @@ sub touch {
     my ($self) = @_;
     my %skip = map { $_ => 1 } @{ $self->{skip} };
     my $top  = _slashes($self->{dir});
-    my $now  = time;
     my @touched;
     File::Find::find({
         no_chdir => 1,
@@ -180,7 +190,7 @@ sub touch {
             return unless /\.([A-Za-z]+)\z/ && $SOURCE_EXT{ lc $1 };
             return if lc $1 eq 'c' && -f substr($_, 0, -1) . 'xs';
             push @touched, $_;
-            utime $now, $now, $_ unless $self->{dry};
+            utime undef, undef, $_ unless $self->{dry};
         },
     }, $self->{dir});
     $self->_say(sprintf 'xs_cover: touched %d source file%s', scalar @touched, @touched == 1 ? '' : 's');
@@ -297,9 +307,20 @@ condition column stays empty for C with them.
 =head2 flow_kind
 
 How the gcov tool can give the flow graph beside its text: C<llvm> when it is
-LLVM's, which has C<--dump>, C<gcc> when it is gcc 9 or later, which has
-C<--json-format>, and empty for an older gcov, whose branches then come from the
-blocks in its text alone. The C<flow> option overrides the detection.
+LLVM's, which has C<--dump>, C<gcc> when it is gcc 14 or later, whose
+C<--json-format> names the blocks of every line and where each arc goes, C<dump>
+for an older gcc with its C<gcov-dump> at hand, which prints the graph and the
+counters as the compiler wrote them, and empty otherwise, when the branches come
+from the blocks in gcov's text alone. The C<flow> option overrides the detection.
+
+=head2 dump_command
+
+    my $dump = $build->dump_command;
+
+The C<gcov-dump> that belongs to the gcov tool, as a list of words: the same name
+with C<gcov-dump> for C<gcov>, so C<gcov-13> has C<gcov-dump-13>, in the same
+directory when the tool is a path and on the path when it is a bare name. Undefined
+when there is none.
 
 =head2 compiler
 
@@ -350,7 +371,9 @@ Sets the modification time of every C<.xs>, C<.c>, C<.cc>, C<.cpp>, C<.cxx>, C<.
 C<.hh> and C<.hpp> under the directory to now, skipping the directories in C<skip>,
 and leaving alone a C<.c> beside a C<.xs> of the same name, which xsubpp writes:
 touched with its source, it would be as new as it and never written again, and the
-build would compile the C of the last run. Returns the files touched.
+build would compile the C of the last run. The time is the clock's, to the fraction
+the file system keeps, so that an object built a moment ago is not the newer of the
+two. Returns the files touched.
 
 =head2 build
 

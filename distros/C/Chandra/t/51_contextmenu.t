@@ -171,7 +171,7 @@ use Chandra::ContextMenu;
         ],
     );
     my $it = $cm->items->[0];
-    ok($it->{checkable}, 'checkable flag');
+    is($it->{type}, 'checkbox', 'checkable => 1 makes a checkbox (0.32: items are menu items)');
     ok($it->{checked},   'initially checked');
 }
 
@@ -209,8 +209,8 @@ use Chandra::ContextMenu;
     like($js, qr/contextmenu/, 'contextmenu event');
     like($js, qr/closeAll/, 'close function');
     like($js, qr/buildMenu/, 'build function');
-    like($js, qr/l:'Cut'/, 'item label in JS');
-    like($js, qr/sep:1/, 'separator in JS');
+    like($js, qr/"label":"Cut"/, 'item label in JS (0.32: the items as JSON)');
+    like($js, qr/"type":"separator"/, 'separator in JS');
 }
 
 # ---- _dispatch action ----
@@ -223,8 +223,8 @@ use Chandra::ContextMenu;
     $cm->attach('#x');
 
     # Find the action ID
-    my $id = $cm->items->[0]{_id};
-    ok(defined $id, 'action ID assigned');
+    my $id = $cm->items->[0]{id};
+    ok(defined $id, 'action ID assigned (0.32: id, was _id)');
 
     my $called = 0;
     $cm->items->[0]{action} = sub { $called++ };
@@ -262,7 +262,7 @@ use Chandra::ContextMenu;
         ],
     );
     $cm->attach('#x');
-    my $id = $cm->items->[0]{_id};
+    my $id = $cm->items->[0]{id};
     $cm->_dispatch('{"type":"action","id":' . $id . ',"chk":false}');
     is($cm->items->[0]{checked}, 0, 'checked toggled to 0');
 }

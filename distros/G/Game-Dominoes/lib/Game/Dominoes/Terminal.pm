@@ -14,11 +14,13 @@ use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
 use Game::Terminal::Kit::Log;
 use Game::Terminal::Kit::Picker;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Getopt::Long ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 our @PIPS = (
 	[],
@@ -122,6 +124,7 @@ has screen => (is => 'rw');
 has log => (is => 'rw');
 
 has history => (is => 'rw');
+has save_file => (is => 'rw');
 
 has _picking => (is => 'rw', init_arg => 'picking', private => 1);
 has _seen => (is => 'rw', isa => Int, default => 0, private => 1);
@@ -153,14 +156,23 @@ sub BUILD {
 	)) unless $self->screen;
 	$self->log(Game::Terminal::Kit::Log->new(keep => $self->game->players))
 		unless $self->log;
-	$self->history(Game::Terminal::Kit::History->new(
-		save => sub { $_[0]->to_text(with_seed => 1) },
-		load => sub { Game::Dominoes->from_text($_[0]) },
-	)) unless $self->history;
+	$self->history(_new_history()) unless $self->history;
+	$self->history->name('dominoes') unless defined $self->history->name;
+	$self->history->version($VERSION);
+	$self->history->file($self->save_file) if defined $self->save_file;
 	$self->history->start($self->game);
 	$self->_seen(scalar @{ $self->game->history });
 	$self->screen->utf8->flush_on;
 	return $self;
+}
+
+sub _new_history {
+	return Game::Terminal::Kit::History->new(
+		name    => 'dominoes',
+		version => $VERSION,
+		save    => sub { $_[0]->to_text(with_seed => 1) },
+		load    => sub { Game::Dominoes->from_text($_[0]) },
+	);
 }
 
 sub _in_step {
@@ -507,7 +519,7 @@ sub picker {
 	return Game::Terminal::Kit::Picker->new(
 		items => \@items,
 		window => $WINDOW,
-		game_keys => { %PICK_KEY, %{ $self->history->game_keys } },
+		game_keys => { %PICK_KEY, %{ $self->history->game_keys }, %{ Game::Terminal::Kit::Save::game_keys() } },
 		log => $self->log,
 		screen => $self->_in_step,
 		(defined $at ? (at => $at) : ()),
@@ -528,7 +540,7 @@ sub legend {
 	return (
 		'arrows to choose, enter to play, a number to jump to it',
 		'v for the table as it stands, ? for the commands, t to type, q to quit',
-		'u to take back your last move, r to play it again',
+		'u to take back your last move, r to play it again, S to save',
 	);
 }
 
@@ -576,6 +588,13 @@ sub pick {
 
 		if ($value eq 'live') { $live = !$live; next }
 		if ($value eq 'help') { $log->note($self->help); next }
+		if ($value eq 'save') {
+			my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->_in_step,
+				default => $self->save_default,
+				head => [ '', $self->table($view), '', $self->hand_lines($view), '' ]);
+			$log->note($self->save($file)) if defined $file;
+			next;
+		}
 		if ($value eq 'undo' || $value eq 'redo') {
 			my $moved = $value eq 'undo' ? $self->take_back : $self->play_again;
 			next unless $moved;
@@ -696,6 +715,10 @@ sub command {
 	if ($word eq 'compact') { $self->compact(!$self->compact); return 1 }
 	if ($word eq 'colour' || $word eq 'color') { $self->colour(!$self->colour); return 1 }
 	if ($word eq 'history' || $word eq 'log') { $self->_say($game->to_text); return 1 }
+	if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+		$self->_say($self->save($file));
+		return 1;
+	}
 	if ($word eq 'undo') { $self->take_back; return 1 }
 	if ($word eq 'redo') { $self->play_again; return 1 }
 
@@ -758,6 +781,7 @@ sub help {
 		'  play <tile> [arm]   or just 6-4, or the number from `legal`',
 		'  legal   table   hand   ends   scores   history   hint',
 		'  undo   redo   take back your last move and the replies to it, or play it again',
+		'  save [FILE]   save the game, to carry on with --resume or watch with --replay',
 		'  pick   type   ascii   colour   compact   quit',
 		'  arms are L and R along the line, U and D off the spinner',
 		'  a double is laid crosswise, which is how the table is drawn',
@@ -896,6 +920,67 @@ sub start {
 	return $game->result;
 }
 
+sub _person_seat {
+	my ($self) = @_;
+	my ($seat) = grep { !$self->bots->{$_} } $self->game->seats;
+	return defined $seat ? $seat : ($self->game->seats)[0];
+}
+
+sub settings {
+	my ($self) = @_;
+	my $bots = $self->bots;
+	my @seats = $self->game->seats;
+	my @bot_seats = grep { $bots->{$_} } @seats;
+	return {
+		seat         => $self->_person_seat,
+		hotseat      => @bot_seats ? 0 : 1,
+		'bot-vs-bot' => @bot_seats == @seats ? 1 : 0,
+		(@bot_seats ? (level => join ',', map { $bots->{$_}->level } @bot_seats) : ()),
+	};
+}
+
+sub save_default {
+	my ($self) = @_;
+	my $file = $self->history->file;
+	return defined $file ? $file : Game::Terminal::Kit::Save::default_file('dominoes');
+}
+
+sub save {
+	my ($self, $file) = @_;
+	$file = $self->save_default unless defined $file && length $file;
+	my $history = $self->history;
+	$history->settings($self->settings);
+	$history->version($VERSION);
+	my $path = eval { $history->saved($self->game)->write_file($file) };
+	return 'the game was not saved: ' . Game::Terminal::Kit::Save::why($@) unless $path;
+	$history->file($path);
+	return "the game is saved to $path";
+}
+
+sub read_save {
+	my ($class, $file) = @_;
+	return Game::Terminal::Kit::Save->read_game($file, 'dominoes');
+}
+
+sub replay_lines {
+	my ($self, $game) = @_;
+	my $was = $self->game;
+	$self->game($game);
+	my @lines = eval {
+		my $view = $game->view($self->_person_seat);
+		my $result = $game->result;
+		("hand $view->{hand_number}   " . $self->_scores_line($view), '',
+			$self->table($view), '',
+			($view->{layout}->count ? ($self->_ends_line($view), '') : ()),
+			$self->hand_lines($view),
+			($result ? ('', $result->stringify) : ()));
+	};
+	my $died = $@;
+	$self->game($was);
+	die $died unless @lines;
+	return @lines;
+}
+
 sub _usage {
 	return <<'USAGE';
 dominoes - draw dominoes with All Fives scoring
@@ -919,6 +1004,10 @@ dominoes - draw dominoes with All Fives scoring
                    terminal's width)
   --colour         force colour on or off (--nocolour)
   --nopick         type the moves out instead of choosing them with the keys
+  --save=FILE      where S, or save, writes the game: FILE, else the file it
+                   was resumed from, else dominoes.save
+  --resume=FILE    carry on a saved game, with its undo and redo
+  --replay=FILE    watch a saved game a turn at a time; enter plays on
   --version        print the version
   --help           this
 
@@ -932,7 +1021,7 @@ dominoes - draw dominoes with All Fives scoring
   Term::ReadKey; without it, or off a terminal, the moves are typed out.
 
   u takes back your last move and every reply to it, and r plays them again;
-  typed, they are undo and redo. Nothing before a tile you drew from the
+  typed, they are undo and redo. S saves the game; typed, it is save. Nothing before a tile you drew from the
   boneyard, or before a new hand, can be taken back.
 
   The tile each seat just played is marked on the table, because at four
@@ -975,7 +1064,7 @@ sub run {
 
 sub _run {
 	my ($class, $argv) = @_;
-	my %opt = (players => 2, seat => 1, level => [], variant => 'all_fives');
+	my %opt = (level => []);
 
 	Getopt::Long::GetOptionsFromArray($argv,
 		'players=i'   => \$opt{players},
@@ -996,6 +1085,9 @@ sub _run {
 		'pick!'       => \$opt{pick},
 		'version'     => \$opt{version},
 		'help|h|?'    => \$opt{help},
+		'save=s'      => \$opt{save},
+		'resume=s'    => \$opt{resume},
+		'replay=s'    => \$opt{replay},
 	) or do { print {\*STDERR} _usage(); return 2 };
 
 	if ($opt{help}) { print _usage(); return 0 }
@@ -1009,28 +1101,62 @@ sub _run {
 		print {\*STDERR} "dominoes: there is nothing to do with '$argv->[0]': options begin with --\n", _usage();
 		return 2;
 	}
+	if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { return _bad($why) }
+
+	my ($game, $save, $history);
+	my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+	if (defined $from) {
+		my %new = (players => 'players', variant => 'variant', target => 'target', scale => 'scale',
+			reserve => 'reserve', seed => 'seed');
+		for my $name (grep { defined $opt{$_} } sort keys %new) {
+			return _bad("--$name begins a new game, and --" . (defined $opt{resume} ? 'resume' : 'replay')
+				. ' starts from a saved one');
+		}
+		($save, my $why) = $class->read_save($from);
+		return _bad($why) unless $save;
+		my $settings = $save->settings;
+		$opt{seat}    = $settings->{seat} if !defined $opt{seat} && defined $settings->{seat};
+		$opt{hotseat} = 1 if !defined $opt{hotseat} && !defined $opt{botonly} && $settings->{hotseat};
+		$opt{botonly} = 1 if !defined $opt{hotseat} && !defined $opt{botonly} && $settings->{'bot-vs-bot'};
+		@{ $opt{level} } = split /,/, $settings->{level} if !@{ $opt{level} } && defined $settings->{level};
+		$history = _new_history();
+		unless (defined $opt{replay}) {
+			$game = eval { $history->resume($save) };
+			return _bad("'" . $save->file . "' cannot be carried on: " . Game::Terminal::Kit::Save::why($@)) unless $game;
+		}
+		else {
+			$game = eval { Game::Dominoes->from_text(($save->steps)[0]) };
+			return _bad("'" . $save->file . "' cannot be watched: " . Game::Terminal::Kit::Save::why($@)) unless $game;
+		}
+		$opt{players} = $game->players;
+	}
+	$opt{players} = 2 unless defined $opt{players};
+	$opt{seat}    = 1 unless defined $opt{seat};
+	$opt{variant} = 'all_fives' unless defined $opt{variant};
 
 	return _bad('--players must be 2, 3 or 4') unless $opt{players} =~ /\A[234]\z/;
 	return _bad("--seat must be a seat from 1 to $opt{players}")
 		unless $opt{seat} =~ /\A\d+\z/
 		&& $opt{seat} >= 1 && $opt{seat} <= $opt{players};
 
-	my $seed = defined $opt{seed}
-		? substr(($opt{seed} x 32), 0, 32)
-		: pack('N8', map { int rand 2**32 } 1 .. 8);
+	unless ($game) {
+		my $seed = defined $opt{seed}
+			? substr(($opt{seed} x 32), 0, 32)
+			: pack('N8', map { int rand 2**32 } 1 .. 8);
 
-	my $game = eval {
-		Game::Dominoes->new(
-			seed    => $seed,
-			players => $opt{players},
-			variant => $opt{variant},
-			(defined $opt{target}  ? (target  => $opt{target})  : ()),
-			(defined $opt{scale}   ? (scale   => $opt{scale})   : ()),
-			(defined $opt{reserve} ? (reserve => $opt{reserve}) : ()),
-		);
-	};
+		$game = eval {
+			Game::Dominoes->new(
+				seed    => $seed,
+				players => $opt{players},
+				variant => $opt{variant},
+				(defined $opt{target}  ? (target  => $opt{target})  : ()),
+				(defined $opt{scale}   ? (scale   => $opt{scale})   : ()),
+				(defined $opt{reserve} ? (reserve => $opt{reserve}) : ()),
+			);
+		};
 
-	return _bad($@ || 'could not deal') unless $game;
+		return _bad($@ || 'could not deal') unless $game;
+	}
 
 	my @bot_seats =
 		  $opt{hotseat} ? ()
@@ -1050,6 +1176,8 @@ sub _run {
 		$class->new(
 			game => $game,
 			bots => \%bots,
+			($history && !defined $opt{replay} ? (history => $history) : ()),
+			(defined $opt{save} ? (save_file => $opt{save}) : ()),
 			(defined $opt{colour} ? (colour => $opt{colour}) : ()),
 			($opt{ascii} ? (ascii => 1) : ()),
 			($opt{compact} ? (compact => 1) : ()),
@@ -1059,6 +1187,23 @@ sub _run {
 	};
 
 	return _bad($@ || 'could not start') unless $terminal;
+
+	if (defined $opt{replay}) {
+		my $replay = Game::Terminal::Kit::Replay->new(
+			save   => $save,
+			load   => sub { Game::Dominoes->from_text($_[0]) },
+			draw   => sub { $terminal->replay_lines($_[0]) },
+			head   => [ 'dominoes, a replay of ' . $save->file
+				. (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+			screen => $terminal->screen,
+		);
+		my ($event, $step) = Game::Terminal::Kit::Run::guard(
+			sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+		return 0 unless $event eq 'chosen';
+		my $resumed = eval { $terminal->history->resume($save->from_step($step)) };
+		return _bad("'" . $save->file . "' cannot be carried on: " . Game::Terminal::Kit::Save::why($@)) unless $resumed;
+		$terminal->swap($resumed);
+	}
 
 	my $result = Game::Terminal::Kit::Run::guard(
 		sub { $terminal->start }, $terminal->keyboard, $terminal->screen,
@@ -1082,7 +1227,7 @@ Game::Dominoes::Terminal - the interactive game, and the only module here that d
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -1366,14 +1511,14 @@ others.
 	$term->keyboard;
 
 The L<Game::Terminal::Kit::Keys> the keys and the typed lines are read
-through, built from L</in>, L</keysource> and L</pending> unless one is given.
+through, built from L</in, out>, L</keysource> and L</pending> unless one is given.
 
 =head2 screen
 
 	$term->screen;
 
 The L<Game::Terminal::Kit::Screen> everything is printed through, built from
-L</out>, L</colour> and L</ascii> unless one is given.
+L</in, out>, L</colour> and L</ascii> unless one is given.
 
 =head2 log
 
@@ -1392,6 +1537,25 @@ full text with its seed, which is never printed: the C<history> command
 prints the moves alone. A turn is kept each time the move passes to a person;
 a draw from the boneyard into a person's hand, or a new hand, forgets every
 step before it. L</start> begins it again.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and your seat, whether every seat or none is a person, and the levels of the bots it is played
+with. On the keys it asks where, with the file already typed. The seats, the rules, the target and the seed are in the game itself; C<--players>, C<--variant>, C<--target>, C<--scale>, C<--reserve> and C<--seed> begin a new game and are refused with C<--resume> and C<--replay>. What cannot be taken back, after a draw from the boneyard or a new hand, cannot be taken back after a resume either. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<dominoes.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<dominoes --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<dominoes --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
 
 =head1 FUNCTIONS
 
@@ -1630,6 +1794,43 @@ input is end of file and stops cleanly.
 	$term->help;
 
 The command list, as lines.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<dominoes.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of your seat, whether every seat or none is a person, and the levels of the bots.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Dominoes::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of dominoes from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =head1 SEE ALSO
 

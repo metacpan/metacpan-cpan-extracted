@@ -104,8 +104,11 @@ header(self, name)
     OUTPUT:
         RETVAL
 
-# The response TRAILERS as a Fetch::Headers, or undef when the response
-# carried none - which is every HTTP/1 response and most HTTP/2 ones.
+# The response's trailer fields as a Fetch::Headers, or undef when there
+# were none, which is the common case over every transport. Over HTTP/2 they
+# come from the trailing HEADERS frame. Over HTTP/1.1 they come from the
+# section after the last chunk (ft_chunk_feed), which a server sends to a
+# client whose TE asked for it.
 #
 # Kept separate from headers() rather than merged: a trailer arrived AFTER the
 # body, and a consumer that cares about the difference has to be able to tell.

@@ -137,7 +137,7 @@ static pdfmake_resolved_font_t *font_cache_find(
 {
     size_t i;
     for (i = 0; i < r->font_cache_len; i++) {
-        if (r->font_cache[i].font_dict == font_dict) return &r->font_cache[i];
+        if (r->font_cache[i].source_dict == font_dict) return &r->font_cache[i];
     }
     return NULL;
 }
@@ -156,6 +156,7 @@ static pdfmake_resolved_font_t *font_cache_add(
     }
     slot = &r->font_cache[r->font_cache_len++];
     memset(slot, 0, sizeof(*slot));
+    slot->source_dict = font_dict;
     slot->font_dict = font_dict;
     slot->std14_id = -1;
     return slot;
@@ -192,6 +193,46 @@ static pdfmake_cmap_t *resolve_to_unicode(pdfmake_textract_result_t *r,
     return rf->to_unicode;
 }
 
+/* A Type 3 font gives its widths in glyph space, which /FontMatrix maps
+ * to text space (§9.6.4). Every other font's glyph space is a thousandth
+ * of an em, so the table is rescaled to that. */
+static void type3_scale_widths(pdfmake_textract_result_t *r,
+                                pdfmake_resolved_font_t *rf)
+{
+    uint32_t key;
+    pdfmake_obj_t *node;
+    const char *subtype;
+    double scale = 0.001;
+    int16_t *scaled;
+    size_t count, i;
+
+    if (!rf->widths.table) return;
+    key = pdfmake_arena_intern_name(r->arena, "Subtype", 7);
+    node = pdfmake_dict_get(rf->font_dict, key);
+    if (!node || node->kind != PDFMAKE_NAME) return;
+    subtype = pdfmake_get_name_bytes(r->arena, node);
+    if (!subtype || strcmp(subtype, "Type3") != 0) return;
+
+    key = pdfmake_arena_intern_name(r->arena, "FontMatrix", 10);
+    node = pdfmake_dict_get(rf->font_dict, key);
+    if (node && node->kind == PDFMAKE_ARRAY && pdfmake_array_len(node) >= 1) {
+        double first = pdfmake_get_number(pdfmake_array_get(node, 0));
+        if (first != 0) scale = fabs(first);
+    }
+    if (scale == 0.001) return;
+
+    count = (size_t)(rf->widths.last_char - rf->widths.first_char) + 1;
+    scaled = pdfmake_arena_alloc(r->arena, count * sizeof(*scaled));
+    if (!scaled) return;
+    for (i = 0; i < count; i++) {
+        double width = rf->widths.table[i] * scale * 1000.0;
+        if (width > 32767) width = 32767;
+        if (width < -32767) width = -32767;
+        scaled[i] = (int16_t)(width < 0 ? width - 0.5 : width + 0.5);
+    }
+    rf->widths.table = scaled;
+}
+
 /* Resolve /Widths or /W for the font, plus font descriptor metrics. */
 static void resolve_widths(pdfmake_textract_result_t *r,
                             pdfmake_resolved_font_t *rf)
@@ -208,6 +249,7 @@ static void resolve_widths(pdfmake_textract_result_t *r,
         pdfmake_font_widths_from_cid(r->arena, rf->font_dict, &rf->widths);
     } else {
         pdfmake_font_widths_from_simple(r->arena, rf->font_dict, &rf->widths);
+        type3_scale_widths(r, rf);
     }
 
     /* Phase 6: overlay with TTF metrics from /FontFile2 if present.
@@ -295,6 +337,62 @@ textract_follow_ref(pdfmake_textract_result_t *r, pdfmake_obj_t *obj)
     return obj;
 }
 
+/* Copy a font dictionary with every indirect reference inside it replaced
+ * by the object it names, so /DescendantFonts, /FontDescriptor, /W,
+ * /Widths and /Encoding read the same whether a producer wrote them inline
+ * or as references. Streams stay references: their readers decode them by
+ * object number. /Parent, /Resources and /CharProcs are not followed. */
+#define TEXTRACT_FLATTEN_DEPTH 8
+
+static pdfmake_obj_t
+textract_flatten(pdfmake_textract_result_t *r, pdfmake_obj_t *obj, int depth)
+{
+    pdfmake_obj_t out;
+
+    if (!obj) return pdfmake_null();
+    if (depth > TEXTRACT_FLATTEN_DEPTH) return *obj;
+
+    if (obj->kind == PDFMAKE_REF) {
+        pdfmake_obj_t *target = textract_follow_ref(r, obj);
+        if (!target || target == obj || target->kind == PDFMAKE_STREAM)
+            return *obj;
+        return textract_flatten(r, target, depth + 1);
+    }
+
+    if (obj->kind == PDFMAKE_ARRAY) {
+        size_t i, n = pdfmake_array_len(obj);
+        out = pdfmake_array_new(r->arena);
+        if (out.kind != PDFMAKE_ARRAY) return *obj;
+        for (i = 0; i < n; i++) {
+            pdfmake_array_push(r->arena, &out,
+                textract_flatten(r, pdfmake_array_get(obj, i), depth + 1));
+        }
+        return out;
+    }
+
+    if (obj->kind == PDFMAKE_DICT) {
+        pdfmake_dict_iter_t iter;
+        uint32_t parent = pdfmake_arena_intern_name(r->arena, "Parent", 6);
+        uint32_t resources = pdfmake_arena_intern_name(r->arena, "Resources", 9);
+        uint32_t char_procs = pdfmake_arena_intern_name(r->arena, "CharProcs", 9);
+        out = pdfmake_dict_new(r->arena);
+        if (out.kind != PDFMAKE_DICT) return *obj;
+        pdfmake_dict_iter_init(&iter, obj);
+        while (pdfmake_dict_iter_next(&iter)) {
+            uint32_t key = iter.current_key;
+            if (key == parent || key == resources || key == char_procs) {
+                pdfmake_dict_set(r->arena, &out, key, *iter.current_value);
+            } else {
+                pdfmake_dict_set(r->arena, &out, key,
+                    textract_flatten(r, iter.current_value, depth + 1));
+            }
+        }
+        return out;
+    }
+
+    return *obj;
+}
+
 /* For Type0/CID fonts, derive writing mode and default vertical advance:
  *   - /Encoding: name ending in "-V" → vertical; a CMap stream with
  *     /WMode 1 overrides (§9.7.5.2).
@@ -357,7 +455,52 @@ resolve_cid_font_modes(pdfmake_textract_result_t *r,
     }
 }
 
+/* Name the Adobe CJK collection in /DescendantFonts[0]/CIDSystemInfo. */
+static int cid_collection_of(pdfmake_textract_result_t *r, pdfmake_obj_t *font_dict)
+{
+    uint32_t key;
+    pdfmake_obj_t *node;
+
+    key = pdfmake_arena_intern_name(r->arena, "DescendantFonts", 15);
+    node = textract_follow_ref(r, pdfmake_dict_get(font_dict, key));
+    if (!node || node->kind != PDFMAKE_ARRAY || pdfmake_array_len(node) == 0)
+        return PDFMAKE_CID_COLLECTION_NONE;
+    node = textract_follow_ref(r, pdfmake_array_get(node, 0));
+    if (!node || node->kind != PDFMAKE_DICT) return PDFMAKE_CID_COLLECTION_NONE;
+
+    key = pdfmake_arena_intern_name(r->arena, "CIDSystemInfo", 13);
+    node = textract_follow_ref(r, pdfmake_dict_get(node, key));
+    if (!node || node->kind != PDFMAKE_DICT) return PDFMAKE_CID_COLLECTION_NONE;
+
+    key = pdfmake_arena_intern_name(r->arena, "Ordering", 8);
+    node = textract_follow_ref(r, pdfmake_dict_get(node, key));
+    if (!node || node->kind != PDFMAKE_STR) return PDFMAKE_CID_COLLECTION_NONE;
+
+    return pdfmake_cid_collection_by_ordering(
+        (const char *)node->as.str.bytes, node->as.str.len);
+}
+
+/* Say what a character code is under a Type0 font's /Encoding. */
+static int cid_code_kind_of(pdfmake_textract_result_t *r, pdfmake_obj_t *font_dict)
+{
+    uint32_t key = pdfmake_arena_intern_name(r->arena, "Encoding", 8);
+    pdfmake_obj_t *enc = textract_follow_ref(r, pdfmake_dict_get(font_dict, key));
+    const char *name;
+
+    if (!enc) return PDFMAKE_CID_CODE_IS_CID;
+    if (enc->kind != PDFMAKE_NAME) return PDFMAKE_CID_CODE_IS_UNKNOWN;
+    name = pdfmake_get_name_bytes(r->arena, enc);
+    if (!name) return PDFMAKE_CID_CODE_IS_UNKNOWN;
+    if (strcmp(name, "Identity-H") == 0 || strcmp(name, "Identity-V") == 0)
+        return PDFMAKE_CID_CODE_IS_CID;
+    if (strncmp(name, "Uni", 3) == 0
+        && (strstr(name, "-UCS2-") || strstr(name, "-UTF16-")))
+        return PDFMAKE_CID_CODE_IS_UTF16;
+    return PDFMAKE_CID_CODE_IS_UNKNOWN;
+}
+
 /* Resolve the font dict into a cached resolved_font. NULL if dict is NULL. */
+
 static pdfmake_resolved_font_t *resolve_font(
     pdfmake_textract_result_t *r, pdfmake_obj_t *font_dict)
 {
@@ -379,6 +522,17 @@ static pdfmake_resolved_font_t *resolve_font(
     rf = font_cache_add(r, font_dict);
     if (!rf) return NULL;
 
+    if (r->reader) {
+        pdfmake_obj_t *flat = pdfmake_arena_alloc(r->arena, sizeof(*flat));
+        if (flat) {
+            *flat = textract_flatten(r, font_dict, 0);
+            if (flat->kind == PDFMAKE_DICT) {
+                rf->font_dict = flat;
+                font_dict = flat;
+            }
+        }
+    }
+
     /* Std14 lookup */
     bf_key = pdfmake_arena_intern_name(r->arena, "BaseFont", 8);
     bf = pdfmake_dict_get(font_dict, bf_key);
@@ -399,6 +553,10 @@ static pdfmake_resolved_font_t *resolve_font(
     rf->wmode = 0;
     rf->default_v_advance = -1000;  /* spec default for vertical */
     if (rf->is_cid) resolve_cid_font_modes(r, font_dict, rf);
+    if (rf->is_cid) {
+        rf->cid_collection = cid_collection_of(r, font_dict);
+        rf->cid_code = cid_code_kind_of(r, font_dict);
+    }
 
     /* Resolve /Encoding for simple fonts only; CID fonts use ToUnicode */
     if (!rf->is_cid) resolve_encoding(r, rf);
@@ -490,6 +648,26 @@ textract_code_to_unicode(const pdfmake_resolved_font_t *rf,
         uni_list[0] = pdfmake_winansi_to_unicode((uint8_t)code);
         return 1;
     }
+    /* A CID font from an Adobe CJK collection. Under an Identity encoding
+     * the code is the CID and the collection's table gives its text.
+     * Under a Uni... CMap the code is the UTF-16 unit itself. Any other
+     * CMap needs its own code table, so the text is reported unknown. */
+    if (rf && rf->cid_collection != PDFMAKE_CID_COLLECTION_NONE) {
+        size_t count = 0;
+        if (rf->cid_code == PDFMAKE_CID_CODE_IS_CID) {
+            count = pdfmake_cid_to_unicode(rf->cid_collection, code,
+                                           uni_list, PDFMAKE_CMAP_MAX_UNI);
+        } else if (rf->cid_code == PDFMAKE_CID_CODE_IS_UTF16
+                   && code != 0 && (code < 0xD800 || code > 0xDFFF)) {
+            uni_list[0] = code;
+            count = 1;
+        }
+        if (count == 0) {
+            uni_list[0] = 0xFFFD;
+            count = 1;
+        }
+        return count;
+    }
     /* CID fallback: use the raw code. */
     uni_list[0] = code;
     return 1;
@@ -507,11 +685,22 @@ textract_glyph_advance(const pdfmake_resolved_font_t *rf,
 {
     textract_advance_t adv = { 0.0, 0.0, 0 };
 
-    int16_t w1000 = 0;
+    /* A font that states its widths is believed, a stated 0 included:
+     * that is a combining mark, and giving it a guessed width instead
+     * pushes the rest of the line along. A CID font always states one,
+     * through /W or /DW. A simple font states one for the codes inside
+     * /FirstChar to /LastChar. */
+    int stated = 0;
     if (rf && rf->widths_resolved) {
-        w1000 = pdfmake_font_widths_lookup(&rf->widths, code);
+        if (is_cid) {
+            stated = 1;
+        } else if (rf->widths.table && code >= rf->widths.first_char
+                   && code <= rf->widths.last_char) {
+            stated = 1;
+        }
     }
-    if (w1000 > 0) {
+    if (stated) {
+        int16_t w1000 = pdfmake_font_widths_lookup(&rf->widths, code);
         adv.horizontal = (double)w1000 / 1000.0 * font_size;
         adv.reliable = 1;
     } else if (std14_id >= 0 && !is_cid) {
@@ -569,6 +758,11 @@ static void textract_on_text_show(void *ctx,
     double ascent_ratio;
     double descent_ratio;
     const pdfmake_std14_data_t *data;
+    double trm[6];
+    double theta;
+    double cos_theta;
+    double sin_theta;
+    int angle;
     double sx;
     double sy;
     double effective_size;
@@ -628,26 +822,30 @@ static void textract_on_text_show(void *ctx,
         if (rf->widths.ascent)  ascent_ratio  = rf->widths.ascent  / 1000.0;
         if (rf->widths.descent) descent_ratio = rf->widths.descent / 1000.0;
     }
-    /* Effective font sizes in user space (account for text matrix scaling).
-     * sx scales horizontally (advances); sy scales vertically (ascent/descent). */
-    sx = sqrt(gs->text_matrix[0] * gs->text_matrix[0] +
-                     gs->text_matrix[1] * gs->text_matrix[1]);
-    sy = sqrt(gs->text_matrix[2] * gs->text_matrix[2] +
-                     gs->text_matrix[3] * gs->text_matrix[3]);
+    /* Text space to page space is the text matrix then the CTM. Every
+     * glyph box is built in text space and carried through both, so a
+     * scaled, flipped or rotated CTM lands the box where the glyph is
+     * painted. */
+    pdfmake_matrix_multiply(trm, gs->text_matrix, gs->ctm);
+    sx = sqrt(trm[0] * trm[0] + trm[1] * trm[1]);
+    sy = sqrt(trm[2] * trm[2] + trm[3] * trm[3]);
     if (sy == 0) sy = sx;
-    effective_size = font_size * sx;
-    ascent  = ascent_ratio  * font_size * sy;
-    descent = descent_ratio * font_size * sy;
+    effective_size = fabs(font_size) * sy;
+    theta = is_vertical ? 0.0 : atan2(trm[1], trm[0]);
+    cos_theta = cos(theta);
+    sin_theta = sin(theta);
+    angle = (int)floor(theta * 180.0 / 3.14159265358979323846 + 0.5);
+    if (angle <= -180) angle += 360;
+    ascent  = ascent_ratio  * font_size;
+    descent = descent_ratio * font_size;
 
-    /* Accumulated displacement through the string.  For horizontal text
-     * (WMode 0) this is the x-offset in text space; for vertical text
-     * (WMode 1) it's the y-offset (negative because glyphs flow downward). */
-    accum_x = 0.0;  /* reused for both axes, name kept for symmetry */
+    /* Displacement through the string in text space: along +x for
+     * horizontal writing, along -y for vertical. */
+    accum_x = 0.0;
 
     pos = 0;
     while (pos < len) {
-        /* Extract the character code (1 or 2 bytes depending on font type).
-         * CID fonts are 2-byte by default; simple fonts are 1-byte. */
+        /* CID fonts are 2-byte by default; simple fonts are 1-byte. */
         if (is_cid && pos + 1 < len) {
             code = ((uint32_t)bytes[pos] << 8) | bytes[pos + 1];
             code_width = 2;
@@ -656,9 +854,8 @@ static void textract_on_text_show(void *ctx,
             code_width = 1;
         }
 
-        /* Phase 9: ligature-style mappings may yield multiple codepoints
-         * for a single glyph; emit one sub-glyph per codepoint, sharing
-         * the glyph's bounding box (advance split uniformly). */
+        /* A ligature mapping yields several codepoints for one glyph:
+         * emit one sub-glyph per codepoint, the advance split evenly. */
         uni_list_n = textract_code_to_unicode(rf, to_uni, is_cid, code, uni_list);
         unicode = uni_list[0];
 
@@ -667,52 +864,69 @@ static void textract_on_text_show(void *ctx,
 
         pos += code_width;
 
-        /* Glyph origin in text space — for horizontal writing the pen
-         * travels along +x; for vertical writing it travels along -y.
-         * `rise` still adjusts the cross axis. */
-        gx = is_vertical ? rise    : accum_x;
-        gy = is_vertical ? accum_x : rise;
+        gx = is_vertical ? 0.0     : accum_x;
+        gy = is_vertical ? accum_x : 0.0;
 
-        textract_text_to_device(gs->text_matrix, gs->ctm, gx, gy, &fx, &fy);
-
-        /* Bounding box — for horizontal, extent runs along x; for vertical
-         * it runs along -y (each glyph sits below the previous one). */
-        adv = (is_vertical ? glyph_adv.vertical : glyph_adv.horizontal) * sx * h_scale;
-
-        /* Phase 9: emit one glyph per decoded codepoint. */
+        adv = is_vertical ? glyph_adv.vertical
+                          : glyph_adv.horizontal * h_scale;
         sub_adv = (uni_list_n > 0) ? adv / (double)uni_list_n : adv;
+
         for (k = 0; k < uni_list_n; k++) {
-            g.unicode = uni_list[k];
+            double tx0, tx1, ty0, ty1, origin_x, origin_y;
+            double corner_x[4], corner_y[4];
+            int corner;
+
             if (is_vertical) {
-                /* Vertical: each sub-glyph occupies a horizontal strip whose
-                 * height is sub_adv and width is effective_size (1 em). */
-                double top    = fy - sub_adv * (double)k;
-                double bottom = fy - sub_adv * (double)(k + 1);
-                g.x0 = fx - effective_size * 0.5;
-                g.x1 = fx + effective_size * 0.5;
-                g.y0 = bottom;
-                g.y1 = top;
+                tx0 = gx - font_size * 0.5;
+                tx1 = gx + font_size * 0.5;
+                ty1 = gy + rise - sub_adv * (double)k;
+                ty0 = gy + rise - sub_adv * (double)(k + 1);
+                origin_x = gx;
+                origin_y = ty1;
             } else {
-                g.x0 = fx + sub_adv * (double)k;
-                g.y0 = fy + descent;
-                g.x1 = fx + sub_adv * (double)(k + 1);
-                g.y1 = fy + ascent;
+                tx0 = gx + sub_adv * (double)k;
+                tx1 = gx + sub_adv * (double)(k + 1);
+                ty0 = gy + rise + descent;
+                ty1 = gy + rise + ascent;
+                origin_x = tx0;
+                origin_y = gy + rise;
             }
-            g.advance = sub_adv;
+
+            corner_x[0] = tx0; corner_y[0] = ty0;
+            corner_x[1] = tx1; corner_y[1] = ty0;
+            corner_x[2] = tx1; corner_y[2] = ty1;
+            corner_x[3] = tx0; corner_y[3] = ty1;
+            for (corner = 0; corner < 4; corner++) {
+                textract_text_to_device(gs->text_matrix, gs->ctm,
+                    corner_x[corner], corner_y[corner], &fx, &fy);
+                if (corner == 0 || fx < g.x0) g.x0 = fx;
+                if (corner == 0 || fx > g.x1) g.x1 = fx;
+                if (corner == 0 || fy < g.y0) g.y0 = fy;
+                if (corner == 0 || fy > g.y1) g.y1 = fy;
+            }
+            textract_text_to_device(gs->text_matrix, gs->ctm,
+                origin_x, origin_y, &fx, &fy);
+
+            g.unicode = uni_list[k];
+            g.baseline = fy;
+            g.advance = fabs(sub_adv) * (is_vertical ? sy : sx);
             g.font_size = effective_size;
             g.reliable_advance = (uint8_t)glyph_adv.reliable;
-            g.mcid = result->current_mcid;  /* Phase 12 */
-            g.vertical = (uint8_t)is_vertical;  /* Phase 14 */
+            g.mcid = result->current_mcid;
+            g.vertical = (uint8_t)is_vertical;
+            g.angle = (int16_t)angle;
+            g.along0 = fx * cos_theta + fy * sin_theta;
+            g.along1 = g.along0 + g.advance;
+            g.across = fy * cos_theta - fx * sin_theta;
+            g.line = 0;
 
             if (!result_push_glyph(result, &g)) break;
         }
 
-        /* Advance text position: §9.4.4. Horizontal moves along +x by the
-         * glyph's horizontal advance; vertical moves along -y by the
-         * vertical advance. Word-spacing only triggers on a space. */
-        ws = (unicode == 0x20) ? word_space : 0.0;
+        /* §9.4.4: word spacing applies to the single-byte code 32 only. */
+        ws = (code_width == 1 && code == 0x20) ? word_space : 0.0;
         if (is_vertical) {
-            accum_x -= (glyph_adv.vertical + char_space + ws) * h_scale;
+            accum_x -= glyph_adv.vertical + char_space + ws;
         } else {
             accum_x += (glyph_adv.horizontal + char_space + ws) * h_scale;
         }
@@ -738,11 +952,10 @@ static double textract_get_string_advance(void *ctx,
     size_t pos;
     uint32_t code;
     size_t code_w;
-    int16_t w1000;
+    pdfmake_cmap_t *to_uni;
+    uint32_t uni_list[PDFMAKE_CMAP_MAX_UNI];
+    textract_advance_t glyph_adv;
     double glyph_advance;
-    uint32_t uni;
-    int w;
-    double mag;
     int is_space;
     double ws;
     if (!gs || !bytes || len == 0) return 0;
@@ -751,6 +964,7 @@ static double textract_get_string_advance(void *ctx,
     std14_id = rf ? rf->std14_id : -1;
     is_cid = rf ? rf->is_cid : 0;
     is_vertical = rf ? rf->wmode : 0;
+    to_uni = rf ? resolve_to_unicode(result, rf) : NULL;
     font_size = gs->font_size;
     char_space = gs->char_space;
     word_space = gs->word_space;
@@ -766,43 +980,170 @@ static double textract_get_string_advance(void *ctx,
             code_w = 1;
         }
 
-        /* Lookup advance in 1/1000 em, same priority order as on_text_show */
-        w1000 = 0;
-        if (rf && rf->widths_resolved) {
-            w1000 = pdfmake_font_widths_lookup(&rf->widths, code);
-        }
-        if (w1000 > 0) {
-            glyph_advance = (double)w1000 / 1000.0 * font_size;
-        } else if (std14_id >= 0 && !is_cid) {
-            /* Resolve unicode via encoding for the Std14 lookup */
-            uni = rf && rf->encoding_resolved
-                         ? rf->encoding.map[code & 0xFF]
-                         : (uint32_t)code;
-            w = pdfmake_std14_width((pdfmake_std14_id_t)std14_id, uni);
-            glyph_advance = (w > 0) ? (double)w / 1000.0 * font_size
-                                    : 0.25 * font_size;
-        } else {
-            glyph_advance = 0.5 * font_size;
-        }
-
-        /* In vertical mode use the magnitude of /DW2 second element as the
-         * advance; the sign is absorbed by the text-matrix branch in the
-         * interpreter, which treats the returned value as a signed
-         * displacement along -y. */
-        if (is_vertical && rf) {
-            mag = (double)(rf->default_v_advance < 0
-                ? -rf->default_v_advance : rf->default_v_advance);
-            if (mag > 0) glyph_advance = mag / 1000.0 * font_size;
-        }
+        /* The same advance on_text_show gives the glyph. */
+        textract_code_to_unicode(rf, to_uni, is_cid, code, uni_list);
+        glyph_adv = textract_glyph_advance(
+            rf, std14_id, is_cid, code, uni_list[0], font_size);
+        glyph_advance = is_vertical ? glyph_adv.vertical : glyph_adv.horizontal;
 
         /* Add spacing contributions (matches on_text_show) */
-        is_space = (code == 0x20);
+        is_space = (code_w == 1 && code == 0x20);
         ws = is_space ? word_space : 0.0;
         accum += glyph_advance + char_space + ws;
 
         pos += code_w;
     }
     return accum;
+}
+
+/* Strong right-to-left letters: Hebrew, Arabic and their presentation
+ * forms. */
+static int is_rtl_codepoint(uint32_t cp) {
+    return (cp >= 0x0590 && cp <= 0x08FF)
+        || (cp >= 0xFB1D && cp <= 0xFDFF)
+        || (cp >= 0xFE70 && cp <= 0xFEFF);
+}
+
+static int actual_hex_digit(uint8_t c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+/* Decode an /ActualText string operand to codepoints: UTF-16BE behind a
+ * FE FF mark, UTF-8 behind EF BB BF, one byte per character otherwise.
+ * Returns the arena-held codepoints and sets *out_len, or NULL when the
+ * operand is not a string. An empty string is a non-NULL result of length
+ * zero: it means the span has no text. */
+static uint32_t *actual_text_decode(pdfmake_arena_t *arena,
+                                    const pdfmake_obj_t *str, size_t *out_len)
+{
+    const uint8_t *bytes;
+    size_t len, i, n = 0;
+    uint32_t *out;
+
+    *out_len = 0;
+    if (!str || str->kind != PDFMAKE_STR) return NULL;
+    bytes = str->as.str.bytes;
+    len = str->as.str.len;
+
+    if (str->as.str.hex) {
+        uint8_t *raw = pdfmake_arena_alloc(arena, len / 2 + 1);
+        size_t written = 0;
+        int high = -1;
+        if (!raw) return NULL;
+        for (i = 0; i < len; i++) {
+            int digit = actual_hex_digit(bytes[i]);
+            if (digit < 0) continue;
+            if (high < 0) { high = digit; continue; }
+            raw[written++] = (uint8_t)((high << 4) | digit);
+            high = -1;
+        }
+        if (high >= 0) raw[written++] = (uint8_t)(high << 4);
+        bytes = raw;
+        len = written;
+    }
+
+    out = pdfmake_arena_alloc(arena, (len + 1) * sizeof(*out));
+    if (!out) return NULL;
+
+    if (len >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+        for (i = 2; i + 1 < len; i += 2) {
+            uint32_t unit = ((uint32_t)bytes[i] << 8) | bytes[i + 1];
+            if (unit >= 0xD800 && unit <= 0xDBFF && i + 3 < len) {
+                uint32_t low = ((uint32_t)bytes[i + 2] << 8) | bytes[i + 3];
+                if (low >= 0xDC00 && low <= 0xDFFF) {
+                    unit = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+                    i += 2;
+                }
+            }
+            out[n++] = unit;
+        }
+    } else if (len >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) {
+        i = 3;
+        while (i < len) {
+            uint8_t lead = bytes[i];
+            uint32_t cp = lead;
+            int extra = lead >= 0xF0 ? 3 : lead >= 0xE0 ? 2 : lead >= 0xC0 ? 1 : 0;
+            if (extra) cp = lead & (0x3F >> extra);
+            i++;
+            while (extra-- > 0 && i < len && (bytes[i] & 0xC0) == 0x80)
+                cp = (cp << 6) | (bytes[i++] & 0x3F);
+            out[n++] = cp;
+        }
+    } else {
+        for (i = 0; i < len; i++) out[n++] = bytes[i];
+    }
+    *out_len = n;
+    return out;
+}
+
+/* Replace the glyphs a span painted with the text its /ActualText gives.
+ * The same number of characters keeps every glyph's own box. Any other
+ * count shares the span's extent evenly between the characters.
+ *
+ * The text is in reading order and the boxes run left to right, so
+ * right-to-left text is laid over them from the far end: the word it
+ * lands in is turned to reading order later, with every other
+ * right-to-left word. A span whose glyphs were painted right to left is
+ * already in reading order and is left as it is. */
+static void actual_text_apply(pdfmake_textract_result_t *r)
+{
+    size_t start = r->actual_start;
+    size_t painted = r->raw_len > start ? r->raw_len - start : 0;
+    size_t count = r->actual_len;
+    pdfmake_text_glyph_t first, *glyphs;
+    double x0, y0, x1, y1, along0, along1;
+    size_t i;
+    int rtl = 0;
+
+    if (painted == 0) return;
+    glyphs = r->raw_glyphs + start;
+
+    for (i = 0; i < count; i++) {
+        if (is_rtl_codepoint(r->actual_text[i])) { rtl = 1; break; }
+    }
+
+    if (count == painted) {
+        if (rtl && glyphs[painted - 1].along0 < glyphs[0].along0) rtl = 0;
+        for (i = 0; i < count; i++)
+            glyphs[i].unicode = r->actual_text[rtl ? count - 1 - i : i];
+        return;
+    }
+
+    first = glyphs[0];
+    x0 = first.x0; y0 = first.y0; x1 = first.x1; y1 = first.y1;
+    along0 = first.along0; along1 = first.along1;
+    for (i = 1; i < painted; i++) {
+        if (glyphs[i].x0 < x0) x0 = glyphs[i].x0;
+        if (glyphs[i].y0 < y0) y0 = glyphs[i].y0;
+        if (glyphs[i].x1 > x1) x1 = glyphs[i].x1;
+        if (glyphs[i].y1 > y1) y1 = glyphs[i].y1;
+        if (glyphs[i].along0 < along0) along0 = glyphs[i].along0;
+        if (glyphs[i].along1 > along1) along1 = glyphs[i].along1;
+    }
+
+    r->raw_len = start;
+    for (i = 0; i < count; i++) {
+        pdfmake_text_glyph_t g = first;
+        double from = (double)i / (double)count;
+        double to = (double)(i + 1) / (double)count;
+        g.unicode = r->actual_text[rtl ? count - 1 - i : i];
+        g.y0 = y0;
+        g.y1 = y1;
+        if (first.angle == 0 && !first.vertical) {
+            g.x0 = x0 + (x1 - x0) * from;
+            g.x1 = x0 + (x1 - x0) * to;
+        } else {
+            g.x0 = x0;
+            g.x1 = x1;
+        }
+        g.along0 = along0 + (along1 - along0) * from;
+        g.along1 = along0 + (along1 - along0) * to;
+        g.advance = g.along1 - g.along0;
+        if (!result_push_glyph(r, &g)) break;
+    }
 }
 
 /* Phase 12: BDC / BMC — push the current MCID on entry to a marked-content
@@ -819,11 +1160,25 @@ static void textract_on_mc_begin(void *ctx,
     (void)tag;
     if (!result) return;
 
+    result->mc_depth++;
     if (properties && properties->kind == PDFMAKE_DICT && result->arena) {
         uint32_t mcid_key = pdfmake_arena_intern_name(result->arena, "MCID", 4);
         pdfmake_obj_t *v = pdfmake_dict_get(properties, mcid_key);
         if (v && v->kind == PDFMAKE_INT) {
             mcid = (int32_t)v->as.i;
+        }
+        if (result->actual_depth == 0) {
+            uint32_t actual_key = pdfmake_arena_intern_name(
+                result->arena, "ActualText", 10);
+            size_t actual_len = 0;
+            uint32_t *actual = actual_text_decode(result->arena,
+                pdfmake_dict_get(properties, actual_key), &actual_len);
+            if (actual) {
+                result->actual_depth = result->mc_depth;
+                result->actual_start = result->raw_len;
+                result->actual_text = actual;
+                result->actual_len = actual_len;
+            }
         }
     }
 
@@ -840,6 +1195,11 @@ static void textract_on_mc_end(void *ctx, const pdfmake_gstate_t *gs)
     pdfmake_textract_result_t *result = (pdfmake_textract_result_t *)ctx;
     (void)gs;
     if (!result) return;
+    if (result->actual_depth > 0 && result->actual_depth == result->mc_depth) {
+        actual_text_apply(result);
+        result->actual_depth = 0;
+    }
+    if (result->mc_depth > 0) result->mc_depth--;
     if (result->mcid_depth > 0) {
         result->current_mcid = result->mcid_stack[--result->mcid_depth];
     } else {
@@ -896,8 +1256,6 @@ static int cmp_glyph_position(const void *a, const void *b) {
     double col_tol;
     double dx_cx;
     double dy2;
-    int ca;
-    int cb;
     double dy;
     double dx;
 
@@ -924,23 +1282,329 @@ static int cmp_glyph_position(const void *a, const void *b) {
         return ga->vertical ? 1 : -1;
     }
 
-    /* Phase 10: columns first so column 1 flows fully before column 2 */
-    if (g_sort_column_count > 0) {
-        ca = glyph_column(ga);
-        cb = glyph_column(gb);
-        if (ca != cb) return ca - cb;
+    /* Upright text first, then each rotation in turn. */
+    if (ga->angle != gb->angle) {
+        if (ga->angle == 0) return -1;
+        if (gb->angle == 0) return 1;
+        return ga->angle - gb->angle;
     }
 
-    /* Group by baseline (y0): higher y first (PDF y increases upward) */
-    dy = gb->y0 - ga->y0;
-    if (fabs(dy) > ga->font_size * 0.3) {
-        return dy > 0 ? 1 : -1;
-    }
-    /* Same line: left to right */
-    dx = ga->x0 - gb->x0;
+    /* Top line first, then along the line. The comparison is exact so the
+     * order is a strict one; assign_lines() applies the tolerance. */
+    dy = gb->across - ga->across;
+    if (dy > 0) return 1;
+    if (dy < 0) return -1;
+    dx = ga->along0 - gb->along0;
     if (dx < 0) return -1;
     if (dx > 0) return 1;
     return 0;
+}
+
+static int cmp_glyph_along(const void *a, const void *b) {
+    const pdfmake_text_glyph_t *ga = (const pdfmake_text_glyph_t *)a;
+    const pdfmake_text_glyph_t *gb = (const pdfmake_text_glyph_t *)b;
+    if (ga->along0 < gb->along0) return -1;
+    if (ga->along0 > gb->along0) return 1;
+    if (ga->across > gb->across) return -1;
+    if (ga->across < gb->across) return 1;
+    return 0;
+}
+
+/* A stretch of one line that reads as a unit: the whole line, or the part
+ * of it inside one column. */
+typedef struct {
+    size_t start;
+    size_t len;
+    int    group;    /* rotation, in sort order */
+    int    column;
+    size_t order;    /* position among the segments before reordering */
+} line_segment_t;
+
+static int cmp_line_segment(const void *a, const void *b) {
+    const line_segment_t *sa = (const line_segment_t *)a;
+    const line_segment_t *sb = (const line_segment_t *)b;
+    if (sa->group != sb->group) return sa->group - sb->group;
+    if (sa->column != sb->column) return sa->column - sb->column;
+    if (sa->order < sb->order) return -1;
+    if (sa->order > sb->order) return 1;
+    return 0;
+}
+
+/* A line breaks at a column boundary only where the text itself has a gap
+ * this many font sizes wide. A heading or a sentence that runs across the
+ * boundary with ordinary word spacing stays whole. */
+#define COLUMN_BREAK_GAP 0.9
+
+/* Give every glyph a line number and put the lines in reading order.
+ *
+ * The glyphs arrive sorted by rotation and baseline. A glyph joins the
+ * line above it when its baseline is close to that of the line's anchor,
+ * the largest glyph seen on that line so far. Close is measured in the
+ * font size of the larger of the two, which keeps a superscript or a
+ * subscript on the line of the text it belongs to: up to `tolerance` font
+ * sizes above the larger glyph's baseline, and SUBSCRIPT_REACH of that
+ * below it. The reach below is the shorter one because a subscript drops
+ * less than a superscript rises, and because the text under a large
+ * heading starts not far below its baseline and is a line of its own.
+ * Each line is then cut into column segments, and the segments are ordered
+ * column by column. */
+#define SUBSCRIPT_REACH 0.6
+
+static void assign_lines(pdfmake_text_glyph_t *glyphs, size_t n, double tolerance)
+{
+    size_t i, count = 0, start = 0, segment_count = 0, out = 0;
+    uint32_t provisional = 0;
+    double anchor_across = 0, anchor_size = 0;
+    line_segment_t *segments;
+    pdfmake_text_glyph_t *ordered;
+    int group = 0;
+
+    while (count < n && !glyphs[count].vertical) count++;
+    for (i = count; i < n; i++) glyphs[i].line = 0xFFFFFFFFu;
+    if (count == 0) return;
+
+    /* Baseline clustering: line holds a provisional line number. */
+    for (i = 0; i < count; i++) {
+        pdfmake_text_glyph_t *g = &glyphs[i];
+        int fresh = (i == 0);
+        if (!fresh) {
+            /* How far the smaller of the two sits above the baseline of
+             * the larger, in the larger one's font size. */
+            int larger = g->font_size >= anchor_size;
+            double size = larger ? g->font_size : anchor_size;
+            double rise = larger ? anchor_across - g->across
+                                 : g->across - anchor_across;
+            fresh = g->angle != glyphs[i - 1].angle
+                 || rise > tolerance * size
+                 || rise < -SUBSCRIPT_REACH * tolerance * size;
+        }
+        if (fresh) {
+            if (i > start)
+                qsort(glyphs + start, i - start, sizeof(*glyphs), cmp_glyph_along);
+            if (i > 0) provisional++;
+            start = i;
+            anchor_across = g->across;
+            anchor_size = g->font_size;
+        } else if (g->font_size > anchor_size) {
+            anchor_across = g->across;
+            anchor_size = g->font_size;
+        }
+        g->line = provisional;
+    }
+    qsort(glyphs + start, count - start, sizeof(*glyphs), cmp_glyph_along);
+
+    segments = malloc(count * sizeof(*segments));
+    ordered = malloc(count * sizeof(*ordered));
+    if (!segments || !ordered) {
+        free(segments);
+        free(ordered);
+        return;
+    }
+
+    for (i = 0; i < count; i++) {
+        pdfmake_text_glyph_t *g = &glyphs[i];
+        int column = g->angle == 0 ? glyph_column(g) : 0;
+        int fresh = (i == 0);
+        if (!fresh) {
+            pdfmake_text_glyph_t *prev = &glyphs[i - 1];
+            if (g->angle != prev->angle) {
+                group++;
+                fresh = 1;
+            } else if (g->line != prev->line) {
+                fresh = 1;
+            } else if (column != segments[segment_count - 1].column
+                       && g->along0 - prev->along1 > COLUMN_BREAK_GAP * g->font_size) {
+                fresh = 1;
+            }
+        }
+        if (fresh) {
+            segments[segment_count].start = i;
+            segments[segment_count].len = 0;
+            segments[segment_count].group = group;
+            segments[segment_count].column = column;
+            segments[segment_count].order = segment_count;
+            segment_count++;
+        }
+        segments[segment_count - 1].len++;
+    }
+
+    qsort(segments, segment_count, sizeof(*segments), cmp_line_segment);
+    for (i = 0; i < segment_count; i++) {
+        size_t k;
+        for (k = 0; k < segments[i].len; k++) {
+            ordered[out] = glyphs[segments[i].start + k];
+            ordered[out].line = (uint32_t)i;
+            out++;
+        }
+    }
+    memcpy(glyphs, ordered, count * sizeof(*glyphs));
+    free(segments);
+    free(ordered);
+}
+
+/* Characters that separate words and are never part of one. */
+static int is_space_codepoint(uint32_t cp) {
+    return cp == 0x20 || cp == 0xA0 || (cp >= 0x09 && cp <= 0x0D)
+        || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200B)
+        || cp == 0x2028 || cp == 0x2029 || cp == 0x202F || cp == 0x205F
+        || cp == 0x3000 || cp == 0xFEFF;
+}
+
+/* Put each space back between the two glyphs it was drawn between.
+ *
+ * The glyphs are still in the order the page painted them. A producer
+ * that kerns with TJ or resets the text matrix after a space can leave
+ * the space glyph inside the next word, where sorting by position would
+ * make it break that word and join the two it was meant to part. A space
+ * on the same line as both its neighbours, and outside the stretch
+ * between their origins, is moved to the middle of that stretch. */
+static void settle_spaces(pdfmake_text_glyph_t *glyphs, size_t n, double tolerance)
+{
+    size_t i;
+    for (i = 1; i + 1 < n; i++) {
+        pdfmake_text_glyph_t *space = &glyphs[i];
+        const pdfmake_text_glyph_t *before = &glyphs[i - 1];
+        const pdfmake_text_glyph_t *after = &glyphs[i + 1];
+        double low, high, reach;
+
+        if (!is_space_codepoint(space->unicode) || space->vertical) continue;
+        if (is_space_codepoint(before->unicode) || is_space_codepoint(after->unicode))
+            continue;
+        if (before->vertical || after->vertical) continue;
+        if (before->angle != space->angle || after->angle != space->angle) continue;
+        reach = tolerance * space->font_size;
+        if (fabs(before->across - space->across) > reach
+            || fabs(after->across - space->across) > reach) continue;
+
+        low = before->along0 < after->along0 ? before->along0 : after->along0;
+        high = before->along0 < after->along0 ? after->along0 : before->along0;
+        if (space->along0 > low && space->along0 < high) continue;
+        space->along0 = (low + high) / 2.0;
+        space->along1 = space->along0;
+    }
+}
+
+/* Nonspacing marks: accents, vowel points and signs that sit on a base
+ * letter. The ranges cover the general combining blocks and the marks of
+ * Hebrew, Arabic, Devanagari and Thai. */
+static int is_mark_codepoint(uint32_t cp) {
+    if (cp < 0x0300) return 0;
+    return (cp <= 0x036F)
+        || (cp >= 0x0483 && cp <= 0x0489)
+        || (cp >= 0x0591 && cp <= 0x05BD) || cp == 0x05BF
+        || cp == 0x05C1 || cp == 0x05C2 || cp == 0x05C4 || cp == 0x05C5
+        || cp == 0x05C7
+        || (cp >= 0x0610 && cp <= 0x061A) || (cp >= 0x064B && cp <= 0x065F)
+        || cp == 0x0670 || (cp >= 0x06D6 && cp <= 0x06DC)
+        || (cp >= 0x06DF && cp <= 0x06E4) || cp == 0x06E7 || cp == 0x06E8
+        || (cp >= 0x06EA && cp <= 0x06ED)
+        || (cp >= 0x0900 && cp <= 0x0902) || cp == 0x093A || cp == 0x093C
+        || (cp >= 0x0941 && cp <= 0x0948) || cp == 0x094D
+        || (cp >= 0x0951 && cp <= 0x0957) || cp == 0x0962 || cp == 0x0963
+        || cp == 0x0E31 || (cp >= 0x0E34 && cp <= 0x0E3A)
+        || (cp >= 0x0E47 && cp <= 0x0E4E)
+        || (cp >= 0x1AB0 && cp <= 0x1AFF) || (cp >= 0x1DC0 && cp <= 0x1DFF)
+        || (cp >= 0x20D0 && cp <= 0x20FF) || (cp >= 0xFE20 && cp <= 0xFE2F);
+}
+
+static int same_line_glyphs(const pdfmake_text_glyph_t *a,
+                            const pdfmake_text_glyph_t *b, double tolerance)
+{
+    double size = a->font_size > b->font_size ? a->font_size : b->font_size;
+    return !a->vertical && !b->vertical && a->angle == b->angle
+        && fabs(a->across - b->across) <= tolerance * size;
+}
+
+/* Keep each mark beside the letter it was painted with.
+ *
+ * The glyphs are still in the order the page painted them, where a mark
+ * follows its base. Its own origin says little: producers place a mark
+ * over the middle of the base, past its end, or over the next letter, so
+ * sorting by position can carry it into the wrong cluster. A mark is given
+ * a position a hair past its base, on the side the text is heading, so it
+ * sorts next to the base and reads after it whichever way the run was
+ * drawn. */
+#define MARK_STEP 1e-4
+
+static void settle_marks(pdfmake_text_glyph_t *glyphs, size_t n, double tolerance)
+{
+    size_t i;
+    for (i = 1; i < n; i++) {
+        pdfmake_text_glyph_t *mark = &glyphs[i];
+        const pdfmake_text_glyph_t *base;
+        size_t b = i, next = i + 1, rank;
+        double heading = 1.0;
+
+        if (!is_mark_codepoint(mark->unicode) || mark->vertical) continue;
+        while (b > 0 && is_mark_codepoint(glyphs[b - 1].unicode)) b--;
+        if (b == 0) continue;
+        base = &glyphs[b - 1];
+        rank = i - b + 1;
+        if (is_space_codepoint(base->unicode)) continue;
+        if (!same_line_glyphs(base, mark, tolerance)) continue;
+
+        while (next < n && is_mark_codepoint(glyphs[next].unicode)) next++;
+        if (next < n && same_line_glyphs(base, &glyphs[next], tolerance)) {
+            if (glyphs[next].along0 < base->along0) heading = -1.0;
+        } else if (b >= 2 && same_line_glyphs(base, &glyphs[b - 2], tolerance)) {
+            if (base->along0 < glyphs[b - 2].along0) heading = -1.0;
+        }
+
+        if (heading > 0) {
+            double end = mark->along1 > base->along1 ? mark->along1 : base->along1;
+            mark->along0 = base->along0 + MARK_STEP * (double)rank;
+            mark->along1 = end;
+        } else {
+            mark->along0 = base->along0 - MARK_STEP * (double)rank;
+            mark->along1 = mark->along0;
+        }
+    }
+}
+
+static int is_ltr_letter(uint32_t cp) {
+    return (cp >= 'A' && cp <= 'Z') || (cp >= 'a' && cp <= 'z')
+        || (cp >= 0x00C0 && cp <= 0x058F) || (cp >= 0x0900 && cp <= 0x1FFF)
+        || (cp >= 0x2E80 && cp <= 0xD7FF);
+}
+
+/* A word is right-to-left when it has such letters and no left-to-right
+ * ones. Its glyphs were gathered in visual order, so reading order is the
+ * reverse. */
+static int word_is_rtl(const pdfmake_text_word_t *w) {
+    size_t i;
+    int rtl = 0;
+    for (i = 0; i < w->len; i++) {
+        if (is_ltr_letter(w->glyphs[i].unicode)) return 0;
+        if (is_rtl_codepoint(w->glyphs[i].unicode)) rtl = 1;
+    }
+    return rtl;
+}
+
+static void word_to_reading_order(pdfmake_text_word_t *w) {
+    size_t i;
+    if (!word_is_rtl(w)) return;
+    for (i = 0; i < w->len / 2; i++) {
+        pdfmake_text_glyph_t swap = w->glyphs[i];
+        w->glyphs[i] = w->glyphs[w->len - 1 - i];
+        w->glyphs[w->len - 1 - i] = swap;
+    }
+}
+
+/* Reverse each run of right-to-left words so the line reads in order. */
+static void line_to_reading_order(pdfmake_text_line_t *l) {
+    size_t i = 0;
+    while (i < l->len) {
+        size_t j = i, a, b;
+        while (j < l->len && l->words[j].len > 0
+               && is_rtl_codepoint(l->words[j].glyphs[0].unicode)) j++;
+        if (j == i) { i++; continue; }
+        for (a = i, b = j - 1; a < b; a++, b--) {
+            pdfmake_text_word_t swap = l->words[a];
+            l->words[a] = l->words[b];
+            l->words[b] = swap;
+        }
+        i = j;
+    }
 }
 
 /* Detect column splits via largest-gap analysis on x0 values.
@@ -981,10 +1645,10 @@ static int count_baselines(const pdfmake_text_glyph_t *glyphs, size_t n,
         const pdfmake_text_glyph_t *g = &glyphs[i];
         if (g->x0 < x_from || g->x1 > x_to) continue;
         for (j = 0; j < count; j++)
-            if (fabs(seen[j] - g->y0) <= COLUMN_BASELINE_TOL) break;
+            if (fabs(seen[j] - g->baseline) <= COLUMN_BASELINE_TOL) break;
         if (j < count) continue;
         if (count >= COLUMN_BASELINE_MAX) return count;
-        seen[count++] = g->y0;
+        seen[count++] = g->baseline;
     }
     return count;
 }
@@ -1207,6 +1871,7 @@ pdfmake_err_t pdfmake_textract_aggregate(
     size_t lines_len;
     size_t lines_cap;
     pdfmake_text_line_t cur_line;
+    double cur_line_size = 0;
     pdfmake_text_block_t cur_block;
     size_t i;
     if (!result || result->raw_len == 0) return PDFMAKE_OK;
@@ -1219,9 +1884,13 @@ pdfmake_err_t pdfmake_textract_aggregate(
     g_sort_column_splits = result->column_splits;
     g_sort_column_count  = result->column_split_count;
 
+    settle_spaces(result->raw_glyphs, result->raw_len, opts.line_tolerance);
+    settle_marks(result->raw_glyphs, result->raw_len, opts.line_tolerance);
+
     /* Sort glyphs into reading order */
     qsort(result->raw_glyphs, result->raw_len, sizeof(pdfmake_text_glyph_t),
           cmp_glyph_position);
+    assign_lines(result->raw_glyphs, result->raw_len, opts.line_tolerance);
 
     /* Don't leak static pointers past this function */
     g_sort_column_splits = NULL;
@@ -1281,17 +1950,24 @@ pdfmake_err_t pdfmake_textract_aggregate(
                     new_word = 1;
                 }
             } else {
-                double gap = g->x0 - prev->x1;
-                double baseline_diff = fabs(g->y0 - prev->y0);
+                double gap = g->along0 - prev->along1;
 
-                /* Rule 1: baseline change = new line = new word */
-                if (baseline_diff > opts.line_tolerance * g->font_size) {
+                /* Rule 1: a new line is a new word */
+                if (g->line != prev->line) {
                     new_word = 1;
+                }
+
+                /* The same glyph painted twice in one place is one glyph:
+                 * synthetic bold and shadows are drawn this way. */
+                if (!new_word && g->unicode == prev->unicode
+                    && fabs(g->along0 - prev->along0) < 0.06 * g->font_size
+                    && fabs(g->across - prev->across) < 0.06 * g->font_size) {
+                    continue;
                 }
 
                 /* Rule 2: explicit space character = word boundary */
                 if (!new_word &&
-                    (prev->unicode == 0x20 || g->unicode == 0x20)) {
+                    is_space_codepoint(g->unicode)) {
                     new_word = 1;
                 }
 
@@ -1319,6 +1995,7 @@ pdfmake_err_t pdfmake_textract_aggregate(
                 words = realloc(words, words_cap * sizeof(*words));
                 if (!words) return PDFMAKE_ENOMEM;
             }
+            word_to_reading_order(&cur_word);
             words[words_len++] = cur_word;
             memset(&cur_word, 0, sizeof(cur_word));
             cur_word.x0 = cur_word.y0 = 1e18;
@@ -1327,10 +2004,13 @@ pdfmake_err_t pdfmake_textract_aggregate(
         }
 
         /* Skip spaces (don't include in words) */
-        if (g->unicode == 0x20) continue;
+        if (is_space_codepoint(g->unicode)) continue;
 
-        /* Phase 12: first glyph sets the word's MCID */
-        if (cur_word.len == 0) cur_word.mcid = g->mcid;
+        /* Phase 12: first glyph sets the word's MCID and its baseline */
+        if (cur_word.len == 0) {
+            cur_word.mcid = g->mcid;
+            cur_word.baseline = g->baseline;
+        }
 
         word_push_glyph(&cur_word, g);
         update_bbox_from_glyph(&cur_word.x0, &cur_word.y0,
@@ -1342,7 +2022,10 @@ pdfmake_err_t pdfmake_textract_aggregate(
             words_cap = words_cap == 0 ? 16 : words_cap * 2;
             words = realloc(words, words_cap * sizeof(*words));
         }
-        if (words) words[words_len++] = cur_word;
+        if (words) {
+            word_to_reading_order(&cur_word);
+            words[words_len++] = cur_word;
+        }
     }
 
     if (words_len == 0) {
@@ -1369,7 +2052,7 @@ pdfmake_err_t pdfmake_textract_aggregate(
 
         int new_line = 0;
         if (cur_line.len == 0) {
-            cur_line.baseline_y = w->y0;
+            cur_line.baseline_y = w->baseline;
         } else {
             double ref_size = cur_line.words[0].glyphs[0].font_size;
             if (w_vertical) {
@@ -1377,9 +2060,10 @@ pdfmake_err_t pdfmake_textract_aggregate(
                 double col_diff = fabs(w->x0 - cur_line.words[0].x0);
                 if (col_diff > ref_size * 0.5) new_line = 1;
             } else {
-                double baseline_diff = fabs(w->y0 - cur_line.baseline_y);
-                if (baseline_diff > opts.line_tolerance * ref_size) {
+                if (w->glyphs[0].line != cur_line.words[0].glyphs[0].line) {
                     new_line = 1;
+                } else if (w->glyphs[0].font_size > cur_line_size) {
+                    cur_line.baseline_y = w->baseline;
                 }
             }
         }
@@ -1390,13 +2074,16 @@ pdfmake_err_t pdfmake_textract_aggregate(
                 lines = realloc(lines, lines_cap * sizeof(*lines));
                 if (!lines) { free(words); return PDFMAKE_ENOMEM; }
             }
+            line_to_reading_order(&cur_line);
             lines[lines_len++] = cur_line;
             memset(&cur_line, 0, sizeof(cur_line));
             cur_line.x0 = cur_line.y0 = 1e18;
             cur_line.x1 = cur_line.y1 = -1e18;
-            cur_line.baseline_y = w->y0;
+            cur_line.baseline_y = w->baseline;
         }
 
+        if (cur_line.len == 0 || w->glyphs[0].font_size > cur_line_size)
+            cur_line_size = w->glyphs[0].font_size;
         line_push_word(&cur_line, w);
         if (w->x0 < cur_line.x0) cur_line.x0 = w->x0;
         if (w->y0 < cur_line.y0) cur_line.y0 = w->y0;
@@ -1408,7 +2095,10 @@ pdfmake_err_t pdfmake_textract_aggregate(
             lines_cap = lines_cap == 0 ? 8 : lines_cap * 2;
             lines = realloc(lines, lines_cap * sizeof(*lines));
         }
-        if (lines) lines[lines_len++] = cur_line;
+        if (lines) {
+            line_to_reading_order(&cur_line);
+            lines[lines_len++] = cur_line;
+        }
     }
     free(words); /* words are now owned by lines */
 
@@ -1434,6 +2124,9 @@ pdfmake_err_t pdfmake_textract_aggregate(
                 gap = fabs(prev->baseline_y - l->baseline_y);
             }
             if (gap > opts.block_leading * ref_size) {
+                new_block = 1;
+            }
+            if (prev->words[0].glyphs[0].angle != l->words[0].glyphs[0].angle) {
                 new_block = 1;
             }
         }
@@ -2204,14 +2897,14 @@ pdfmake_err_t pdfmake_textract_detect_tables(
 
     gi = 0;
     while (gi < result->raw_len) {
-        ry = glyphs[gi].y0;
+        ry = glyphs[gi].baseline;
         rfs = glyphs[gi].font_size > 0 ? glyphs[gi].font_size : 10.0;
         if (glyphs[gi].vertical) { gi++; continue; }
 
         /* Rows go until baseline jump > row_tolerance × fs. */
         rend = gi + 1;
         while (rend < result->raw_len && !glyphs[rend].vertical &&
-               fabs(glyphs[rend].y0 - ry) <= rfs * opts.row_tolerance) {
+               fabs(glyphs[rend].baseline - ry) <= rfs * opts.row_tolerance) {
             rend++;
         }
 

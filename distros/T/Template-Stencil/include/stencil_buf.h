@@ -13,6 +13,7 @@ typedef struct stencil_buf {
     char *cur;   /* write head */
     char *end;   /* last writable byte + 1 (the NUL slot is excluded) */
     int   utf8;  /* set when any contributing source/value was UTF-8 */
+    int   grew;  /* the initial capacity was not enough: grow ran */
 #ifdef PERL_IMPLICIT_CONTEXT
     PerlInterpreter *perl;
 #endif

@@ -16,5 +16,6 @@
 \.tar\.gz$
 ^MANIFEST\.bak$
 ^plan/
+^xt/
 ^cover_db
 ~$

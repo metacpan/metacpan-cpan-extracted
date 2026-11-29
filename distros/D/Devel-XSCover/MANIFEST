@@ -81,8 +81,11 @@ t/76-report-hand-db.t
 t/77-report-api.t
 t/80-flow-llvm-files.t
 t/81-flow-gcc-formats.t
+t/82-flow-parse-dump.t
 t/fixtures/ex-op/Op.c
 t/fixtures/ex-op/Op.xs
+t/fixtures/flow/dump/helper.flow.txt
+t/fixtures/flow/dump/Spike.flow.txt
 t/fixtures/flow/gcc/helper.flow.json
 t/fixtures/flow/gcc/Spike.flow.json
 t/fixtures/flow/llvm/helper.flow.txt
@@ -92,6 +95,7 @@ t/fixtures/gcov/gcc/conditions.gcov.txt
 t/fixtures/gcov/gcc/helper.gcov.txt
 t/fixtures/gcov/gcc/manual.gcov.txt
 t/fixtures/gcov/gcc/Spike.gcov.txt
+t/fixtures/gcov/gcc13/helper.gcov.txt
 t/fixtures/gcov/llvm/helper.gcov.txt
 t/fixtures/gcov/llvm/Spike.gcov.txt
 t/fixtures/perl/run.pl

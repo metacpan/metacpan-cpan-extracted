@@ -3,12 +3,10 @@ use strict;
 use warnings;
 use utf8;
 
-# The helpers shared by the tests. They are written on Test2 (Test2::API and Test2::Tools::*), so that
-# they work both in the tests on Test::More and in the ones on Test2::V0 (phase 2 moves every test to
-# Test2::V0; #6).
-use Test2::API qw(context test2_add_callback_post_load test2_stack);
+# The helpers shared by the tests, on Test2 (Test2::API and Test2::Tools::*) as the tests are.
+use Test2::API            qw(context test2_add_callback_post_load test2_stack);
 use Test2::Tools::Compare ();
-use Encode qw(decode_utf8);
+use Encode                qw(decode_utf8);
 use Exporter 'import';
 
 our @EXPORT = qw(is_output);
@@ -26,7 +24,7 @@ test2_add_callback_post_load(
 #
 # Runs CODE, and checks that what it printed to STDOUT is $expected, with the colors stripped.
 sub is_output(&$;$) {
-    my ( $func, $expected, $name ) = @_;
+    my ($func, $expected, $name) = @_;
     my $ctx = context();
 
     my $output = '';
@@ -38,6 +36,7 @@ sub is_output(&$;$) {
         1;
     };
     unless ($ok) {
+
         # Release the context before the error goes on, or Test2 adds a warning about a context
         # destroyed without release() that hides the real failure.
         my $error = $@;
@@ -46,7 +45,7 @@ sub is_output(&$;$) {
     }
     $output =~ s/\e\[(?:[34]8;5;[0-9]+?|0)m//g;    # strip the colors
 
-    my $passed = Test2::Tools::Compare::is( decode_utf8($output), $expected, $name );
+    my $passed = Test2::Tools::Compare::is(decode_utf8($output), $expected, $name);
     $ctx->release;
     return $passed;
 }

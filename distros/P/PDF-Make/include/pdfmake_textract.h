@@ -18,6 +18,7 @@
 #include "pdfmake_cmap.h"
 #include "pdfmake_font_encoding.h"
 #include "pdfmake_font_widths.h"
+#include "pdfmake_cid_unicode.h"
 
 /* Forward declaration to avoid circular include */
 struct pdfmake_reader;
@@ -34,6 +35,9 @@ extern "C" {
 typedef struct {
     uint32_t unicode;          /* Unicode codepoint (U+FFFD if unknown) */
     double   x0, y0, x1, y1;   /* Bounding box in user space */
+    double   baseline;         /* Baseline y in user space: y0 is the
+                                * descender line, y1 the ascender line,
+                                * and the glyph origin sits between them. */
     double   advance;          /* Glyph advance width in user space */
     double   font_size;        /* Font size at rendering time */
     uint8_t  reliable_advance; /* 1 if advance came from /Widths or Std14;
@@ -45,6 +49,13 @@ typedef struct {
     uint8_t  vertical;         /* Phase 14: 1 if rendered in WMode 1 (top-
                                 * to-bottom). Changes how the aggregator
                                 * groups glyphs into "lines" (columns). */
+    int16_t  angle;            /* Direction the text runs in, whole degrees
+                                * anticlockwise from left-to-right. */
+    double   along0, along1;   /* Extent along that direction. For angle 0
+                                * these are the origin x and x + advance. */
+    double   across;           /* Baseline position across that direction.
+                                * For angle 0 this is the baseline y. */
+    uint32_t line;             /* Line the aggregator placed the glyph on. */
 } pdfmake_text_glyph_t;
 
 /* A word: sequence of glyphs with no significant gap */
@@ -53,6 +64,7 @@ typedef struct {
     size_t                len;
     size_t                cap;
     double                x0, y0, x1, y1;  /* Bounding box (union of glyphs) */
+    double                baseline;        /* Baseline of the first glyph */
     int32_t               mcid;            /* Phase 12: dominant MCID of
                                             * constituent glyphs, or -1 if
                                             * none. Set during aggregation. */
@@ -75,10 +87,18 @@ typedef struct {
     double                x0, y0, x1, y1;
 } pdfmake_text_block_t;
 
+/* What a character code of a CID font is, by the font's /Encoding. */
+#define PDFMAKE_CID_CODE_IS_CID     0  /* Identity-H, Identity-V */
+#define PDFMAKE_CID_CODE_IS_UTF16   1  /* a Uni...-UCS2 or Uni...-UTF16 CMap */
+#define PDFMAKE_CID_CODE_IS_UNKNOWN 2  /* any other CMap */
+
 /* Per-font resolution cache.
+
+
  * Populated lazily the first time a font dict is seen during extraction. */
 typedef struct pdfmake_resolved_font {
-    pdfmake_obj_t          *font_dict;       /* identity key (pointer compare) */
+    pdfmake_obj_t          *source_dict;     /* identity key (pointer compare) */
+    pdfmake_obj_t          *font_dict;       /* source_dict with its references resolved */
     pdfmake_cmap_t         *to_unicode;      /* NULL if no /ToUnicode stream */
     pdfmake_font_encoding_t encoding;        /* byte -> Unicode fallback */
     pdfmake_font_widths_t   widths;          /* code -> advance (1/1000 em) */
@@ -95,7 +115,14 @@ typedef struct pdfmake_resolved_font {
     /* Default vertical advance in 1/1000 em (/DW2 second element, defaults
      * to -1000 per PDF spec). Only meaningful when wmode == 1. */
     int16_t                 default_v_advance;
+    /* The Adobe character collection a CID font draws from, one of
+     * PDFMAKE_CID_COLLECTION_*, and how its /Encoding turns a character
+     * code into text when there is no /ToUnicode map: one of
+     * PDFMAKE_CID_CODE_*. */
+    int                     cid_collection;
+    int                     cid_code;
 } pdfmake_resolved_font_t;
+
 
 /* Phase 12: mapping from MCID (per-page) to a structure-element role.
  * One entry per marked-content item encountered while walking
@@ -148,6 +175,15 @@ typedef struct {
     int32_t                  mcid_stack[16];
     int                      mcid_depth;
     int32_t                  current_mcid;
+
+    /* /ActualText (§14.9.4): the marked-content nesting depth, and for the
+     * outermost span carrying replacement text, the depth it opened at,
+     * the first glyph it covers and the text itself. */
+    int                      mc_depth;
+    int                      actual_depth;
+    size_t                   actual_start;
+    uint32_t                *actual_text;
+    size_t                   actual_len;
 
     /* Phase 12: parsed structure tree — flat mcid → role map, populated by
      * pdfmake_textract_resolve_struct_tree() before running extraction. */

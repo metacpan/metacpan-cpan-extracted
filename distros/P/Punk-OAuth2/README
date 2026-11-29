@@ -1,9 +1,17 @@
 Punk-OAuth2
 
-OAuth2 and OpenID Connect client (social login) for the Punk web
-framework: "Log in with Google / GitHub / any OIDC provider" using the
-authorization-code flow with PKCE, signed single-use state, and
-id_token verification through Crypt::JWS.
+OAuth2 and OpenID Connect for the Punk web framework, both sides:
+
+- the client (social login): "Log in with Google / GitHub / any OIDC
+  provider" using the authorization-code flow with PKCE, signed
+  single-use state, and id_token verification through Crypt::JWS;
+- an authorization server and OpenID Provider (oauth2_server):
+  authorization code + PKCE, refresh, client credentials and device
+  authorization grants, id_tokens, UserInfo, RP-initiated logout,
+  prompt/max_age/acr, pairwise subjects, dynamic registration;
+- resource-server token checkers (Punk::OAuth2::Checker).
+
+A runnable authorization server is in example/ (see example/README.md).
 
 	package MyApp;
 	use Punk;
@@ -23,9 +31,9 @@ id_token verification through Crypt::JWS.
 		base_url => 'https://app.example.com',
 	};
 
-The flow crypto, token exchange, JWKS handling, and id_token
-verification run in XS over the Crypt::JWS, File::Raw::JSON, and Fetch C
-ABIs; the Perl layer is Punk registration glue.
+The protocol logic on both sides runs in XS over the Crypt::JWS,
+File::Raw::JSON, and Fetch C ABIs; the Perl layer is Punk registration
+glue.
 
 INSTALLATION
 
@@ -35,12 +43,16 @@ INSTALLATION
 	make install
 
 Requires Crypt::JWS, File::Raw::JSON, and Fetch (their C ABI headers at
-build time), and Punk 0.04+.
+build time), and Punk 0.17+. The shipped server store needs DBI and a DBD
+(DBD::SQLite in the tests and the example), and the device grant's
+attempt limit needs Hyperman (or a limiter of your own).
 
 SUPPORT AND DOCUMENTATION
 
 	perldoc Punk::OAuth2
 	perldoc Punk::Plugin::OAuth2
+	perldoc Punk::OAuth2::Server
+	perldoc Punk::OAuth2::Checker
 
 LICENSE AND COPYRIGHT
 

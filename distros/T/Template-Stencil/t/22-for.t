@@ -94,4 +94,30 @@ is(r('{% for i in items %}[{% i %}]{% end %}', { items => [undef, 'x'] }),
        'draft-test nested loop scenario');
 }
 
+# switch and loops, both ways round. The loop variable and the loop
+# metadata can be a topic or a == operand; a hash loop can switch on its key;
+# a set inside an arm is fresh each iteration; and a loop inside an arm runs
+# only in the iterations that choose that arm.
+is(r('{% for i in l %}{% switch i %}{% case 1 %}one{% case [2 .. 3] %}few'
+   . '{% default %}many{% end %},{% end %}', { l => [ 1, 2, 3, 9 ] }),
+   'one,few,few,many,', 'a switch in a loop');
+is(r('{% for i in l %}{% switch loop.index %}{% case 0 %}F{% case == last %}L'
+   . '{% default %}.{% end %}{% end %}', { l => [ 1 .. 4 ], last => 3 }),
+   'F..L', 'loop metadata as a topic, data as an operand');
+is(r('{% for i in l %}{% switch i %}{% case == loop.index1 %}={% default %}!{% end %}{% end %}',
+     { l => [ 1, 5, 3 ] }), '=!=', 'loop metadata as a == operand');
+is(r('{% for k, v in h %}{% switch k %}{% case /^a/ %}[{% v %}]{% default %}{% k %}{% end %}'
+   . '{% end %}', { h => { apple => 1, banana => 2, avocado => 3 } }),
+   '[1][3]banana', 'a hash loop switching on its key');
+is(r('{% for i in l %}{% switch i %}{% case 1 %}{% set x = "a" %}{% x %}'
+   . '{% default %}{% x %}{% end %}{% end %}', { l => [ 1, 2 ] }),
+   'a', 'a set in an arm does not survive into the next iteration');
+is(r('{% switch t %}{% case "list" %}{% for i in l %}<{% i %}>{% end %}'
+   . '{% default %}none{% end %}', { t => 'list', l => [ 1, 2 ] }),
+   '<1><2>', 'a loop inside an arm');
+is(r('{% for o in outer %}{% switch o.kind %}{% case "n" %}{% for i in o.v %}{% i %}{% end %}'
+   . '{% default %}-{% end %};{% end %}',
+     { outer => [ { kind => 'n', v => [ 1, 2 ] }, { kind => 'x' }, { kind => 'n', v => [ 3 ] } ] }),
+   '12;-;3;', 'a loop inside an arm runs only in the iterations that choose it');
+
 done_testing;

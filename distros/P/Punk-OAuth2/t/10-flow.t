@@ -105,6 +105,8 @@ my $app = FlowApp->to_app;
     my ($sr, undef, $b) = POTest::hit($app, GET => $cb, cookies => \%jar);
     is $sr, 400, 'replayed callback rejected (state single-use)';
     like $b, qr/Login failed/, 'with the generic failure page';
+    is_deeply [login_log()], ['login expired or state mismatch'],
+        'and logged as a state the session does not hold';
 }
 
 # a callback with a state the session never issued is rejected
@@ -115,6 +117,8 @@ my $app = FlowApp->to_app;
         GET => '/auth/idp/callback?code=x&state=never-issued',
         cookies => \%jar);
     is $s, 400, 'unknown state rejected';
+    is_deeply [login_log()], ['login expired or state mismatch'],
+        'and logged the same way';
 }
 
 done_testing();

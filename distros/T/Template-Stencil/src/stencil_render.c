@@ -1,4 +1,5 @@
 #include "stencil.h"
+#include "stencil_str.h"
 
 #include <stdarg.h>
 #include <stdlib.h>
@@ -78,6 +79,7 @@ typedef struct stencil_rstate {
     int                  content_done;
     /* filters */
     HV                  *filters;    /* engine's user coderef registry */
+    stencil_rx_cache   **rx_cache;   /* engine's data-pattern cache, or NULL */
     SV                  *scratch[2]; /* filter output SVs, round-robin */
     int                  scr_i;
     /* shared render state */
@@ -671,6 +673,510 @@ static int filter_apply(pTHX_ stencil_rstate *r, uint32_t idx)
     }
 }
 
+/* ---- {% switch %}: evaluating a case ------------------------------------
+ *
+ * The topic sits at stack[sp-1] for the whole block and is only read here.
+ * Switch::Declare's rules: an undef topic matches only `case undef` and no
+ * other pattern is evaluated (a predicate is not called); a numeric pattern
+ * needs a topic that looks like a number and compares as perl's == does,
+ * exactly for integers; a string pattern compares with eq, by code point
+ * across latin-1 and UTF-8. The topic was fetched once when pushed, so
+ * nothing here fires get magic again, and nothing allocates: an integer is
+ * stringified into a stack buffer, never cached in the caller's SV. */
+
+typedef struct stencil_num {
+    int is_int, is_uv;
+    IV  iv;
+    NV  nv;
+} stencil_num;
+
+/* a grok_number result into a stencil_num; 0 if not an exact integer */
+static int num_from_grok(int grok, UV uv, stencil_num *n)
+{
+    if (!(grok & IS_NUMBER_IN_UV)
+        || (grok & (IS_NUMBER_NOT_INT | IS_NUMBER_GREATER_THAN_UV_MAX)))
+        return 0;
+    n->is_uv = 0;
+    if (grok & IS_NUMBER_NEG) {
+        if (uv <= (UV)IV_MAX)
+            n->iv = -(IV)uv;
+        else if (uv == (UV)IV_MAX + 1)
+            n->iv = IV_MIN;
+        else
+            return 0;
+    } else {
+        n->iv    = (IV)uv;
+        n->is_uv = uv > (UV)IV_MAX;
+    }
+    n->is_int = 1;
+    n->nv     = n->is_uv ? (NV)uv : (NV)n->iv;
+    return 1;
+}
+
+/* The numeric value of a defined SV, if it looks like a number: the same
+ * test as perl's looks_like_number, done inline so a string is parsed once
+ * (grok_number) rather than once to test and again to read. Integers come
+ * back exact. A string is read, not numified in place, so the caller's SV
+ * is left as it was. */
+static int sv_num(pTHX_ SV *sv, stencil_num *n)
+{
+    U32         flags = SvFLAGS(sv);
+    const char *pv    = NULL;
+    STRLEN      len   = 0;
+    UV          uv    = 0;
+    int         grok  = 0;
+    n->is_int = n->is_uv = 0;
+    n->iv = 0;
+    if (flags & SVp_POK) {
+        pv   = SvPV_nomg_const(sv, len);
+        grok = grok_number(pv, len, &uv);
+        if (!grok)
+            return 0;               /* not a number: a miss, no warning */
+    } else if (!(flags & (SVf_IOK | SVp_IOK | SVf_NOK | SVp_NOK))) {
+        return 0;                   /* a reference, or no value at all */
+    }
+    /* the value perl's == would use: an integer when perl holds one, else
+     * its float, else the string's own numification */
+    if ((flags & SVf_IOK)
+        || ((flags & SVp_IOK) && !(flags & (SVp_NOK | SVp_POK)))) {
+        n->is_int = 1;
+        n->is_uv  = SvIsUV(sv) ? 1 : 0;
+        n->iv     = SvIVX(sv);
+        n->nv     = n->is_uv ? (NV)SvUVX(sv) : (NV)n->iv;
+    } else if (flags & SVp_NOK) {
+        n->nv = SvNVX(sv);
+    } else if (!num_from_grok(grok, uv, n)) {
+        n->nv = my_atof(pv);        /* perl's own numification */
+    }
+    return 1;
+}
+
+static void num_from_cval(const stencil_cval *v, stencil_num *n)
+{
+    n->is_int = v->is_int;
+    n->is_uv  = v->is_uv;
+    n->iv     = v->iv;
+    n->nv     = v->nv;
+}
+
+/* -1, 0, 1 - or 2 when unordered (a NaN) */
+static int num_cmp(const stencil_num *a, const stencil_num *b)
+{
+    if (a->is_int && b->is_int) {
+        if (a->is_uv || b->is_uv) {
+            /* a UV is above IV_MAX; a negative IV is below every UV */
+            if (!a->is_uv && a->iv < 0) return -1;
+            if (!b->is_uv && b->iv < 0) return 1;
+            return (UV)a->iv < (UV)b->iv ? -1 : (UV)a->iv > (UV)b->iv;
+        }
+        return a->iv < b->iv ? -1 : a->iv > b->iv;
+    }
+    if (a->nv < b->nv) return -1;
+    if (a->nv > b->nv) return 1;
+    if (a->nv == b->nv) return 0;
+    return 2;
+}
+
+#define STENCIL_INTBUF 32
+
+/* The string form of a defined SV. An integer that has no string yet is
+ * written into buf (perl's own spelling for an IV/UV) instead of caching a
+ * PV in the caller's SV; anything else is read with SvPV_nomg. */
+static const char *sv_str(pTHX_ SV *sv, STRLEN *len, int *utf8, char *buf)
+{
+    U32 f = SvFLAGS(sv);
+    if ((f & SVp_IOK) && !(f & (SVp_POK | SVp_NOK | SVf_ROK))) {
+        char *e = buf + STENCIL_INTBUF, *p = e;
+        UV    u;
+        int   neg = 0;
+        if (SvIsUV(sv)) {
+            u = SvUVX(sv);
+        } else if (SvIVX(sv) < 0) {
+            neg = 1;
+            u = (UV)(-(SvIVX(sv) + 1)) + 1;   /* safe for IV_MIN */
+        } else {
+            u = (UV)SvIVX(sv);
+        }
+        do {
+            *--p = (char)('0' + u % 10);
+            u /= 10;
+        } while (u);
+        if (neg)
+            *--p = '-';
+        *len  = (STRLEN)(e - p);
+        *utf8 = 0;
+        return p;
+    }
+    {
+        const char *pv = SvPV_nomg_const(sv, *len);
+        *utf8 = SvUTF8(sv) ? 1 : 0;
+        return pv;
+    }
+}
+
+/* is the program's source (and so every case literal) UTF-8? */
+#define POOL_UTF8(r) (((r)->prog->flags & STENCIL_PROG_SRC_UTF8) ? 1 : 0)
+
+/* the topic (a defined SV) compared with one case literal: <0, 0, >0, or 2
+ * for a numeric literal against a topic that is not a number or is NaN */
+static int cval_cmp(pTHX_ stencil_rstate *r, SV *topic, const stencil_cval *v)
+{
+    if (v->is_num) {
+        stencil_num topic_num, lit_num;
+        if (!sv_num(aTHX_ topic, &topic_num))
+            return 2;
+        num_from_cval(v, &lit_num);
+        return num_cmp(&topic_num, &lit_num);
+    } else {
+        char        buf[STENCIL_INTBUF];
+        STRLEN      topic_len;
+        int         topic_utf8;
+        const char *topic_pv = sv_str(aTHX_ topic, &topic_len, &topic_utf8,
+                                      buf);
+        return stencil_str_cmp(topic_pv, topic_len, topic_utf8,
+                               r->pool + v->str_off, v->str_len,
+                               POOL_UTF8(r));
+    }
+}
+
+/* topic within [lo, hi], each bound compared by its own spelling */
+static int cval_in_range(pTHX_ stencil_rstate *r, SV *topic,
+                         const stencil_cval *lo, const stencil_cval *hi)
+{
+    int c = cval_cmp(aTHX_ r, topic, lo);
+    if (c == 2 || c < 0)
+        return 0;
+    c = cval_cmp(aTHX_ r, topic, hi);
+    return c != 2 && c <= 0;
+}
+
+/* Match the topic with a compiled program. Out of line: the matcher's
+ * state sets are a few KB of stack. */
+static STENCIL_NOINLINE int rx_match_sv(pTHX_ const stencil_rx *rx, SV *sv)
+{
+    char        buf[STENCIL_INTBUF];
+    STRLEN      len;
+    int         utf8;
+    const char *s = sv_str(aTHX_ sv, &len, &utf8, buf);
+    return stencil_rx_match(rx, s, len, utf8);
+}
+
+/* The per-engine cache of compiled data patterns, keyed by the exact
+ * pattern bytes, flags and encoding. Four entries replaced round-robin in
+ * one block allocated on the engine's first data pattern, so a steady
+ * state allocates nothing and a template without =~ never pays. Lookup and
+ * match run with no perl call between them, so a render nested inside a
+ * predicate cannot replace an entry from under its user. */
+#define STENCIL_RX_CACHE_N 4
+
+typedef struct stencil_rx_cache_ent {
+    uint32_t len;
+    uint16_t flags;
+    uint8_t  utf8, used;
+    char     pat[STENCIL_RX_MAX_PATTERN];
+    union {
+        stencil_rx rx;
+        uint32_t   w[(STENCIL_RX_PROG_MAX + 3) / 4];
+    } prog;
+} stencil_rx_cache_ent;
+
+struct stencil_rx_cache {
+    uint32_t             next;
+    stencil_rx_cache_ent e[STENCIL_RX_CACHE_N];
+};
+
+static const stencil_rx *rx_cache_find(stencil_rx_cache *cache,
+                                       const char *pat, STRLEN len,
+                                       unsigned flags, int utf8)
+{
+    int i;
+    for (i = 0; i < STENCIL_RX_CACHE_N; i++) {
+        const stencil_rx_cache_ent *e = &cache->e[i];
+        if (e->used && e->len == len && e->flags == flags && e->utf8 == utf8
+            && memcmp(e->pat, pat, len) == 0)
+            return &e->prog.rx;
+    }
+    return NULL;
+}
+
+static void rx_cache_store(stencil_rx_cache *cache, const char *pat,
+                           STRLEN len, unsigned flags, int utf8,
+                           const stencil_rx *rx)
+{
+    stencil_rx_cache_ent *e = &cache->e[cache->next];
+    cache->next = (cache->next + 1) % STENCIL_RX_CACHE_N;
+    e->used  = 1;
+    e->len   = (uint32_t)len;
+    e->flags = (uint16_t)flags;
+    e->utf8  = (uint8_t)utf8;
+    memcpy(e->pat, pat, len);
+    memcpy(&e->prog, rx, rx->size);
+}
+
+/* {% case =~ path %}: a pattern from the data, compiled per evaluation by
+ * the same engine and under the same caps as a template pattern, into a
+ * work area on this frame's stack (cached per engine, see above). Out of
+ * line so the ~19 KB work area is never part of the recursive VM's frame.
+ * Returns 1/0, or -1 with the error set. */
+static STENCIL_NOINLINE int case_data_regex(pTHX_ stencil_rstate *r,
+                                            uint32_t pid, SV *pat,
+                                            SV *topic)
+{
+    const stencil_cpath *path = &r->paths[pid];
+    stencil_rx_work      w;
+    stencil_rx_err       err;
+    const stencil_rx    *rx;
+    const char          *pat_pv;
+    STRLEN               pat_len;
+    int                  pat_utf8;
+    unsigned             flags = 0;
+
+    if (SvROK(pat) && SvRXOK(pat)) {
+        REGEXP *re = SvRX(pat);
+        U32     ef = RX_EXTFLAGS(re);
+#ifdef RXf_PMf_EXTENDED_MORE
+        if (ef & RXf_PMf_EXTENDED_MORE)
+            return rerror(r, "case =~ %.*s: the /xx flag is not supported "
+                          "(i, m, s and x are)", (int)path->full_len,
+                          r->pool + path->full_off) - 1;
+#endif
+        if (ef & RXf_PMf_FOLD)       flags |= STENCIL_RX_I;
+        if (ef & RXf_PMf_MULTILINE)  flags |= STENCIL_RX_M;
+        if (ef & RXf_PMf_SINGLELINE) flags |= STENCIL_RX_S;
+        if (ef & RXf_PMf_EXTENDED)   flags |= STENCIL_RX_X;
+        /* /a /u /l /d, /n and /p change nothing here: classes are always
+         * ASCII and captures are never seen */
+        pat_pv   = RX_PRECOMP(re);
+        pat_len  = RX_PRELEN(re);
+        pat_utf8 = RX_UTF8(re) ? 1 : 0;
+    } else if (SvROK(pat)) {
+        return rerror(r, "case =~ %.*s: not a pattern (a qr// or a string)",
+                      (int)path->full_len, r->pool + path->full_off) - 1;
+    } else {
+        pat_pv   = SvPV_nomg_const(pat, pat_len);
+        pat_utf8 = SvUTF8(pat) ? 1 : 0;
+    }
+    if (r->rx_cache && *r->rx_cache && pat_len <= STENCIL_RX_MAX_PATTERN) {
+        rx = rx_cache_find(*r->rx_cache, pat_pv, pat_len, flags, pat_utf8);
+        if (rx)
+            return rx_match_sv(aTHX_ rx, topic);
+    }
+    rx = stencil_rx_compile(pat_pv, pat_len, pat_utf8, flags, &w, &err);
+    if (!rx)
+        return rerror(r, "case =~ %.*s: regex: %s (at byte %lu)",
+                      (int)path->full_len, r->pool + path->full_off,
+                      err.msg, (unsigned long)err.at) - 1;
+    if (r->rx_cache) {
+        if (!*r->rx_cache)       /* once per engine, on its first pattern */
+            *r->rx_cache = (stencil_rx_cache *)calloc(1, sizeof **r->rx_cache);
+        if (*r->rx_cache)        /* no memory: just don't cache */
+            rx_cache_store(*r->rx_cache, pat_pv, pat_len, flags, pat_utf8,
+                           rx);
+    }
+    return rx_match_sv(aTHX_ rx, topic);
+}
+
+/* {% case \&name %}: the registered filter `name`, called with the topic;
+ * a perl-true return matches. Returns 1/0, or -1 with the error set. */
+static int case_predicate_call(pTHX_ stencil_rstate *r, uint32_t fidx,
+                               SV *topic)
+{
+    const stencil_cfilt *f   = &r->filts[fidx];
+    SV                 **cvp = r->filters
+        ? hv_fetch(r->filters, r->pool + f->name_off, (I32)f->name_len, 0)
+        : NULL;
+    int                  died, truth = 0;
+    if (!cvp || !SvROK(*cvp) || SvTYPE(SvRV(*cvp)) != SVt_PVCV)
+        return rerror(r, "unknown filter '%.*s' in case predicate",
+                      (int)f->name_len, r->pool + f->name_off) - 1;
+    {
+        dSP;
+        ENTER;
+        SAVETMPS;
+        PUSHMARK(SP);
+        if (SvGMAGICAL(topic)) {
+            /* a tied topic was FETCHed once, when the switch pushed it;
+             * hand the predicate that value, not the tie, or its $_[0]
+             * would FETCH again */
+            SV *copy = sv_newmortal();
+            sv_setsv_flags(copy, topic, 0);
+            XPUSHs(copy);
+        } else {
+            XPUSHs(topic);
+        }
+        PUTBACK;
+        (void)call_sv(*cvp, G_SCALAR | G_EVAL);
+        SPAGAIN;
+        died = SvTRUE(ERRSV);
+        {
+            SV *ret = POPs;
+            if (!died)
+                truth = SvTRUE(ret) ? 1 : 0;
+        }
+        PUTBACK;
+        FREETMPS;
+        LEAVE;
+    }
+    if (died)
+        return rerror(r, "case predicate '%.*s' died: %s",
+                      (int)f->name_len, r->pool + f->name_off,
+                      SvPV_nolen(ERRSV)) - 1;
+    return truth;
+}
+
+/* `ref(T)` / `reftype(T)`: the reference's type name against T */
+static int reftype_is(pTHX_ stencil_rstate *r, SV *topic,
+                      const stencil_ccase *cs, int blessed_name)
+{
+    SV         *rv = SvRV(topic);
+    const char *name;
+    int         name_utf8 = 0;
+    if (!cs->b)
+        return 1;           /* bare ref / reftype: any reference */
+    name = sv_reftype(rv, blessed_name);
+#ifdef HvNAMEUTF8
+    if (blessed_name && SvOBJECT(rv) && SvSTASH(rv))
+        name_utf8 = HvNAMEUTF8(SvSTASH(rv)) ? 1 : 0;
+#endif
+    return stencil_str_cmp(name, strlen(name), name_utf8,
+                           r->pool + cs->str_off, cs->str_len,
+                           POOL_UTF8(r)) == 0;
+}
+
+/* `isa(Class)`: a blessed object derived from Class (an @ISA walk, no
+ * method call); never matches a class-name string or a plain reference */
+static int isa_is(pTHX_ stencil_rstate *r, SV *topic, const stencil_ccase *cs)
+{
+    const char *class_pv = r->pool + cs->str_off;
+    if (!sv_isobject(topic))
+        return 0;
+#if PERL_VERSION_GE(5,16,0)
+    return sv_derived_from_pvn(topic, class_pv, cs->str_len,
+                               POOL_UTF8(r) ? SVf_UTF8 : 0) ? 1 : 0;
+#else
+    {
+        char buf[256];
+        if (cs->str_len < sizeof buf) {
+            memcpy(buf, class_pv, cs->str_len);
+            buf[cs->str_len] = '\0';
+            return sv_derived_from(topic, buf) ? 1 : 0;
+        }
+        return sv_derived_from(topic,
+                   SvPVX(sv_2mortal(newSVpvn(class_pv, cs->str_len))))
+               ? 1 : 0;
+    }
+#endif
+}
+
+/* A run of string arms compiled into a dispatch table: binary-search the
+ * topic's string among the sorted keys. Returns the matching arm's body
+ * offset, or 0 for no match (the topic push precedes every arm, so no
+ * arm body is at offset 0). An undef topic matches no string arm. */
+static uint32_t case_table_lookup(pTHX_ stencil_rstate *r, uint32_t id,
+                                  SV *topic)
+{
+    const stencil_ctab  *tab  = &stencil_prog_ctabs(r->prog)[id];
+    const stencil_ctent *keys = stencil_prog_ctents(r->prog) + tab->first;
+    int                  keys_utf8 = POOL_UTF8(r);
+    char                 buf[STENCIL_INTBUF];
+    STRLEN               topic_len;
+    int                  topic_utf8;
+    const char          *topic_pv;
+    uint32_t             lo = 0, hi = tab->n;
+    if (!topic || !SvOK(topic))
+        return 0;
+    topic_pv = sv_str(aTHX_ topic, &topic_len, &topic_utf8, buf);
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2;
+        int      c   = stencil_str_cmp(topic_pv, topic_len, topic_utf8,
+                                       r->pool + keys[mid].str_off,
+                                       keys[mid].str_len, keys_utf8);
+        if (c == 0)
+            return keys[mid].target;
+        if (c < 0)
+            hi = mid;
+        else
+            lo = mid + 1;
+    }
+    return 0;
+}
+
+/* == path / eq path / =~ path: the topic against a value from the data.
+ * A missing or undef operand is a miss. 1/0, or -1 with the error set. */
+static int case_path_match(pTHX_ stencil_rstate *r, const stencil_ccase *cs,
+                           SV *topic)
+{
+    int owned = 0, matched = 0;
+    SV *operand = resolve_path(aTHX_ r, cs->a, &owned);
+    if (STENCIL_UNLIKELY(r->failed)) {
+        if (owned)
+            SvREFCNT_dec(operand);
+        return -1;
+    }
+    if (operand && SvOK(operand)) {
+        if (cs->kind == STENCIL_CASE_PATH_NUM) {
+            stencil_num topic_num, operand_num;
+            matched = sv_num(aTHX_ topic, &topic_num)
+                   && sv_num(aTHX_ operand, &operand_num)
+                   && num_cmp(&topic_num, &operand_num) == 0;
+        } else if (cs->kind == STENCIL_CASE_PATH_STR) {
+            char        tbuf[STENCIL_INTBUF], obuf[STENCIL_INTBUF];
+            STRLEN      tlen, olen;
+            int         tutf8, outf8;
+            const char *tpv = sv_str(aTHX_ topic, &tlen, &tutf8, tbuf);
+            const char *opv = sv_str(aTHX_ operand, &olen, &outf8, obuf);
+            matched = stencil_str_cmp(tpv, tlen, tutf8, opv, olen, outf8) == 0;
+        } else {
+            matched = case_data_regex(aTHX_ r, cs->a, operand, topic);
+        }
+    }
+    if (owned)
+        SvREFCNT_dec(operand);
+    return matched;
+}
+
+/* Does case `id` match the topic? 1 or 0; -1 on a render error (set). */
+static int case_match(pTHX_ stencil_rstate *r, uint32_t id, SV *topic)
+{
+    const stencil_ccase *cs = &stencil_prog_cases(r->prog)[id];
+    const stencil_cval  *vals;
+
+    if (!topic || !SvOK(topic))
+        return cs->kind == STENCIL_CASE_UNDEF;
+
+    vals = stencil_prog_cvals(r->prog) + cs->a;
+    switch (cs->kind) {
+    case STENCIL_CASE_UNDEF:
+        return 0;
+    case STENCIL_CASE_VALUE:
+        return cval_cmp(aTHX_ r, topic, &vals[0]) == 0;
+    case STENCIL_CASE_LIST: {
+        uint32_t i;
+        for (i = 0; i < cs->b; i++)
+            if (cval_cmp(aTHX_ r, topic, &vals[i]) == 0)
+                return 1;
+        return 0;
+    }
+    case STENCIL_CASE_RANGE:
+        return cval_in_range(aTHX_ r, topic, &vals[0], &vals[1]);
+    case STENCIL_CASE_RX:
+        return rx_match_sv(aTHX_ stencil_prog_rx(r->prog, cs->a), topic);
+    case STENCIL_CASE_PATH_NUM:
+    case STENCIL_CASE_PATH_STR:
+    case STENCIL_CASE_PATH_RX:
+        return case_path_match(aTHX_ r, cs, topic);
+    case STENCIL_CASE_PRED:
+        return case_predicate_call(aTHX_ r, cs->a, topic);
+    case STENCIL_CASE_REF:
+        return SvROK(topic) && reftype_is(aTHX_ r, topic, cs, 1);
+    case STENCIL_CASE_REFTYPE:
+        return SvROK(topic) && reftype_is(aTHX_ r, topic, cs, 0);
+    case STENCIL_CASE_ISA:
+        return isa_is(aTHX_ r, topic, cs);
+    }
+    return rerror(r, "corrupt case table") - 1;
+}
+
 /* ---- comparison macros for the VM body -------------------------------- */
 
 #define VM_CMP_NUM(OPR)                                                  \
@@ -729,7 +1235,8 @@ SV *stencil_render_core(pTHX_
     stencil_program *wrap_prog, stencil_cache_ent **wrap_incs,
     const char *wrap_name,
     uint32_t eff_stack, uint32_t eff_frames, uint32_t eff_binds,
-    HV *data, HV *filters, uint32_t flags, SV **err)
+    HV *data, HV *filters, stencil_rx_cache **rx_cache, uint32_t flags,
+    SV **err)
 {
     stencil_rstate  r;
     stencil_val     fix_stack[16];
@@ -750,8 +1257,9 @@ SV *stencil_render_core(pTHX_
         set_unit(&r, page_prog, page_incs,
                  page_name ? page_name : "<string>");
     }
-    r.data    = data;
-    r.filters = filters;
+    r.data     = data;
+    r.filters  = filters;
+    r.rx_cache = rx_cache;
     r.flags   = flags;
 
     if (eff_stack <= 16) {
@@ -773,9 +1281,8 @@ SV *stencil_render_core(pTHX_
         heap_binds = 1;
     }
 
-    /* profiled_size is a capacity high-water (SvLEN), so it is used
-     * as-is: adding headroom here would compound with the stored
-     * capacity into geometric growth */
+    /* profiled_size is a capacity that was once enough (see below), so
+     * it is asked for as-is */
     stencil_buf_init(aTHX_ &r.buf,
                      entry_prog->profiled_size
                          ? entry_prog->profiled_size : 64);
@@ -822,11 +1329,13 @@ SV *stencil_render_core(pTHX_
         SV *out = stencil_buf_done(&r.buf);
         if (!(flags & STENCIL_RF_CHARS))
             SvUTF8_off(out);   /* default: wire-ready UTF-8 bytes */
-        /* profile the capacity high-water (SvLEN, not SvCUR): the
-         * escaper reserves worst-case space, and pre-growing to only
-         * the final length would re-grow on every render of small
-         * templates with escaped values */
-        if (SvLEN(out) > entry_prog->profiled_size)
+        /* Profile the capacity (SvLEN, not SvCUR): the escaper reserves
+         * worst-case space, so a profile of the final length alone would
+         * re-grow on every render with escaped values. Only a render that
+         * had to grow raises it: newSV(n) returns a little more than n,
+         * so recording SvLEN after every render ratcheted the buffer up
+         * two bytes a render, without end. */
+        if (r.buf.grew && SvLEN(out) > entry_prog->profiled_size)
             entry_prog->profiled_size = SvLEN(out);
         return out;
     }
@@ -838,5 +1347,5 @@ SV *stencil_render_run(pTHX_ stencil_program *prog, HV *data,
     return stencil_render_core(aTHX_ prog, NULL, tname,
                                NULL, NULL, NULL,
                                prog->max_stack, prog->max_frames,
-                               prog->max_binds, data, NULL, flags, err);
+                               prog->max_binds, data, NULL, NULL, flags, err);
 }

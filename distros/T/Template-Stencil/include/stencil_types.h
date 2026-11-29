@@ -23,7 +23,7 @@
     X(SOP_PRINT_RAW)     /* none - pop value, write */ \
     X(SOP_PUSH_PATH)     /* u32 path_id */ \
     X(SOP_PUSH_LIT_STR)  /* u32 pool_off, u32 len */ \
-    X(SOP_PUSH_LIT_NUM)  /* 8-byte double */ \
+    X(SOP_PUSH_LIT_NUM)  /* NV, sizeof(NV) bytes */ \
     X(SOP_PUSH_UNDEF)    /* none */ \
     X(SOP_NOT)           /* none - pop, push boolean negation */ \
     X(SOP_DEFINED)       /* none - pop, push definedness */ \
@@ -44,7 +44,12 @@
     X(SOP_POP_BINDS)     /* u32 count - drop newest binds (block end) */ \
     X(SOP_INCLUDE)       /* u32 include_id (linked in phase 05) */ \
     X(SOP_CONTENT)       /* none - wrapper slot (phase 05) */ \
-    X(SOP_FILTER)        /* u32 filter_id (semantics in phase 06) */
+    X(SOP_FILTER)        /* u32 filter_id (semantics in phase 06) */ \
+    X(SOP_CASE)          /* u32 case_id, u32 miss_target - test the topic
+                            (stack top, not popped); jump if no match */ \
+    X(SOP_CASE_TABLE)    /* u32 table_id, u32 miss_target - a run of string
+                            arms: binary-search the topic, jump to the
+                            matching arm's body or to miss */
 
 typedef enum stencil_op {
 #define STENCIL_X_ENUM(n) n,

@@ -1,5 +1,5 @@
 package Text::Bidi::private;
-$Text::Bidi::private::VERSION = '3.03';
+$Text::Bidi::private::VERSION = '3.04';
 use 5.010;
 use strict;
 use warnings;
@@ -255,7 +255,7 @@ Text::Bidi::private - Private FFI bindings for FriBidi
 
 =head1 VERSION
 
-version 3.03
+version 3.04
 
 =head1 DESCRIPTION
 
@@ -270,7 +270,7 @@ is required. No FriBidi headers or generated wrapper are needed.
 
 =head1 AUTHOR
 
-Moshe Kamensky <kamensky@cpan.org>
+Moshe Kamensky <moshe.kamensky@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

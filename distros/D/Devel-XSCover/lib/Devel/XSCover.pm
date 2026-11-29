@@ -16,7 +16,7 @@ use Devel::XSCover::XS ();
 use Devel::XSCover::Gcov ();
 use Devel::XSCover::DB ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our (%DEFAULTS);
 
@@ -147,7 +147,7 @@ sub run {
     $status = $test->run;
     warn "xs_cover: the tests failed with status $status, reporting what ran\n" if $status;
     my @maps   = grep { !$self->ignored($_->{c}) } Devel::XSCover::XS->new(dir => $self->{dir}, skip => $self->skip_dirs)->read;
-    my $reader = Devel::XSCover::Gcov->new(%common, gcov => $build->gcov_command, conditions => $build->conditions, flow => $build->flow_kind, ignore => $self->{ignore},
+    my $reader = Devel::XSCover::Gcov->new(%common, gcov => $build->gcov_command, conditions => $build->conditions, flow => $build->flow_kind, dump => $build->dump_command, ignore => $self->{ignore},
         generated => [ map { $_->{c} } @maps ], xsubs => { map { my $m = $_; map { $_ => $m->{xsubs}{$_}{file} } keys %{ $m->{xsubs} } } @maps },
         inverse => { map { %{ $_->{inverse} || {} } } @maps },
         skip => $self->skip_dirs, save => $self->gcov_dir($test->db_path));
@@ -281,15 +281,15 @@ compilers give gcov nothing of the kind, and the column stays empty for C.
 
 A branch of a C file is a decision of its source, an C<if>, C<while>, C<for> or
 C<switch>, with one arm per way out of it, read from the flow graph the compiler
-wrote beside the counters (C<llvm-cov gcov --dump>, or C<gcov --json-format> from
-gcc 9). gcov's text alone lists every block on the line, and on a line such as
+wrote beside the counters (C<llvm-cov gcov --dump>, C<gcov --json-format> from
+gcc 14, or C<gcov-dump> for a gcc before that). gcov's text alone lists every block on the line, and on a line such as
 C<if (!stash || !HvNAME_get(stash))> most of them are the macro's own: its inner
 tests jump within the line and nothing in the source can take their other arm. The
 arcs that leave the decision's lines are its outcomes, and those that stay on them
 are not, so the macro's tests vanish and the C<if> has two arms, the one into its
 body first. A conditional expression inside a statement, C<x ? y : z> or C<return
 a && b>, is not a branch, since its outcomes merge on its own line: under gcc 14 its
-terms are in the condition column. An older gcov, which has no flow graph, gives
+terms are in the condition column. A gcov with no flow graph to give, an older gcc's without its C<gcov-dump>, gives
 every block with two or more arms as a branch, leaving out the blocks on lines
 with no decision in their text.
 

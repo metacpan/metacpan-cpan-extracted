@@ -1,16 +1,10 @@
-
-use strict;
-use warnings;
+use v5.44;
 use utf8;
-use Test::More;
-use Test::Exception;
+use Test2::V0;
 use lib 't/lib';
 use Test::PrettyCure;
 
 use Acme::PrettyCure;
-
-# skip warnings
-binmode(Test::More->builder->$_, ':utf8') for qw/failure_output output todo_output/;
 
 my ($hibi, $kana, $eren, $ako) = Acme::PrettyCure->girls('Suite');
 
@@ -19,11 +13,11 @@ isa_ok $kana, 'Acme::PrettyCure::Girl::CureRhythm';
 isa_ok $eren, 'Acme::PrettyCure::Girl::CureBeat';
 isa_ok $ako,  'Acme::PrettyCure::Girl::CureMuse';
 
-throws_ok { $hibi->transform } qr/ニャ/, 'スイートのメロディ、リズムは単独変身不可能';
-throws_ok { $hibi->transform($eren) } qr/ニャ/, '奏以外とも変身は出来ない';
+like(dies { $hibi->transform },        qr/ニャ/, 'スイートのメロディ、リズムは単独変身不可能');
+like(dies { $hibi->transform($eren) }, qr/ニャ/, '奏以外とも変身は出来ない');
 
-throws_ok { $kana->transform } qr/ニャ/, 'スイートのメロディ、リズムは単独変身不可能';
-throws_ok { $kana->transform($eren) } qr/ニャ/, '響以外とも変身は出来ない';
+like(dies { $kana->transform },        qr/ニャ/, 'スイートのメロディ、リズムは単独変身不可能');
+like(dies { $kana->transform($eren) }, qr/ニャ/, '響以外とも変身は出来ない');
 
 is $hibi->name, '北条響';
 is $kana->name, '南野奏';

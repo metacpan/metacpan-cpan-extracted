@@ -4,55 +4,14 @@ AnyEvent::MCP::Permissions::Ask - pluggable external permission prompts
 
 =head1 DESCRIPTION
 
-An MCP tool may need to ask a human for permission, but its server should not
-have to know whether the answer comes from a terminal, a graphical dialog or
-a desktop service. This module runs a separate permission helper so the
-prompting mechanism can be changed without changing the tool.
+Invokes an external permission helper asynchronously and receives its
+semantic answer. Inherits the subprocess transport from
+L<AnyEvent::MCP::Helper> and adds permission-specific result decoding,
+form projection and native MCP integration.
 
-The helper receives one UTF-8 JSON request on stdin, terminated by EOF,
-and writes one JSON decision to stdout. C<helper> is an executable or an
-argument array. C<timeout> limits elapsed time; C<max_size> limits output,
-defaulting to 1 MiB. C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> selects the
-default executable.
-
-C<ask ($prepared, $done)> calls C<$done-E<gt>($success, $decision)> once.
-C<cancel> terminates the helper and completes with failure. Helpers are reaped
-by AnyEvent::Util even after cancellation.
-
-The default helper tries YAD, letting GTK select its display backend,
-and asks on C</dev/tty> if YAD cannot start. If neither is available,
-the request is denied rather than silently allowed. Applications can substitute a desktop-daemon client.
-Rule management is available separately via C<anyevent-mcp manage-rules NAME>.
-
-C<< AnyEvent::MCP::Permissions::Ask->elicitation ($req, %config) >> handles
-a permission-tagged Client::Request with the external helper and replies to it.
-Use this in the client's C<on_request> callback for local permission dialogs.
-It preserves cancellation and validates the selected C<sandbox_grants>
-and all named dimension scopes.
-
-The functions C<schema>, C<message>, C<decision> and C<build> implement the
-shared form/helper representation. The initial form offers allow/deny,
-once/always, and an optional denial C<message>. Persistent choices are omitted
-if any requested dimension has no available persistent scope. Approval never
-attaches that message to a successful tool result. Only the C<always>
-choices lead to a second form for persistent rule grants, scopes and lifetime;
-C<back> returns to the first form. The local graphical helper can
-complete this two-screen flow without a network round-trip; the terminal
-helper offers a C<m> shortcut to edit the denial reason. A dimension with only
-one possible scope is saved automatically without asking the user to select it.
-Decisions are validated again by the permission engine before use.
-
-The typical place to use C<elicitation> is in an
-L<AnyEvent::MCP::Client/on_request> callback:
-
-   on_request => sub {
-      my ($client, $req) = @_;
-      AnyEvent::MCP::Permissions::Ask->elicitation ($req);
-   },
-
-Load this module before using the callback. It handles
-permission-tagged requests; the application must route or reject
-unrelated form requests. The server-side authorization logic lives in
+For the language-independent helper protocol, configuration, tutorial
+and integration examples, see L<AnyEvent::MCP::Permissions::Helper>.
+For preparing offers, validating answers and saving rules, see
 L<AnyEvent::MCP::Server::Permissions>.
 
 =head1 METHODS
@@ -61,93 +20,104 @@ L<AnyEvent::MCP::Server::Permissions>.
 
 =item $ask = AnyEvent::MCP::Permissions::Ask->new (%config)
 
-Create a helper runner with these options:
+Options C<helper> (executable or argv array), C<timeout> (seconds, default
+300), and C<max_size> (output bytes, default 1 MiB) are inherited from
+L<AnyEvent::MCP::Helper>.
 
-=over
+=item $ask->ask ($offer, $done->($success, $decision))
 
-=item helper => $executable
-
-=item helper => [$executable, $arg...]
-
-Executable or argument array, not a shell command. Defaults to
-C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> or C<anyevent-mcp-askpermission>.
-
-=item timeout => $seconds
-
-Maximum elapsed time for a prompt, defaulting to 300 seconds. Zero
-also selects the default; it does not disable the timer.
-
-=item max_size => $bytes
-
-Maximum helper output size, defaulting to 1 MiB.
-
-=back
-
-=item $ask->ask ($prepared, $done->($success, $decision))
-
-Send a prepared permission request to the external helper. C<$done> receives
-the decoded decision hash on successful completion, or an error message
-when C<$success> is false. Process success does not mean permission was
-granted: the permission engine validates the decision separately.
-Only one request may be active per runner.
+Send the public semantic offer and receive an answer or error. Success
+means an answer was obtained, not that permission was granted.
 
 =item $ask->cancel ($reason)
 
-Terminate an active helper, completing its callback with failure.
-C<$reason> is optional. The child is reaped asynchronously.
+Cancel the helper and reap its child asynchronously.
 
 =item $job = AnyEvent::MCP::Permissions::Ask->elicitation ($req, %config)
 
-Handle a permission-tagged C<elicitation/create> Client::Request using the
-local helper. C<%config> is passed to the runner constructor. Cancellation
-of C<$req> cancels the helper. Other elicitation requests are rejected.
+Handle a permission-aware modern MCP input request. The client must
+advertise the permission extension described in
+L<AnyEvent::MCP::Permissions::Helper/Native MCP integration>.
+Invokes the helper once, converts its semantic answer into a flat MCP
+form response, and replies to C<$req>. Propagates cancellation to the
+helper. C<%config> contains constructor options for the helper runner.
+
+Returns the helper job. A request without a permission offer is an error;
+route ordinary form requests to a separate renderer.
 
 =back
 
 =head1 FORM UTILITIES
 
-These functions are called with fully qualified names, not as methods.
-C<$prepared> is the prepared request returned by the permission engine.
-C<$stage> is C<choice> for the initial form or C<rule> for persistent rule
-details. C<$previous> holds the selection from the preceding form.
+The following package functions work with public semantic offers, not
+the private prepared requests returned by the permission engine. They
+project an offer into ordinary form elicitation or translate a form
+answer back into a semantic answer. They do not construct rules or
+authorize operations.
+
+The stage is C<choice>, C<rule>, or C<complete>. C<choice> is the initial
+decision form, C<rule> selects persistent settings, and C<complete>
+offers all selections in a single form. In the rule stage C<$previous>
+is the semantic answer from the initial choice stage.
 
 =over
 
-=item $schema = AnyEvent::MCP::Permissions::Ask::schema $prepared, $stage, $previous
+=item @names = AnyEvent::MCP::Permissions::Ask::dimension_names ($offer)
 
-Returns the JSON Schema hash reference for the selected form stage.
+Return the offered dimension names in display order.
 
-=item $text = AnyEvent::MCP::Permissions::Ask::message $prepared, $stage
+=item $schema = AnyEvent::MCP::Permissions::Ask::schema ($offer, $stage, $previous)
 
-Formats the request and, for the rule stage, available grants and scopes
-as readable text.
+Return the JSON schema for the specified stage. The default stage is
+C<choice>.
 
-=item $text = AnyEvent::MCP::Permissions::Ask::detail_text $label, $text
+=item $message = AnyEvent::MCP::Permissions::Ask::message ($offer, $stage)
 
-Formats one display-only detail with its size and a preview of at most
-65536 Unicode characters. Control and bidi characters are visibly escaped;
-tabs and newlines are preserved. Longer text carries an explicit warning.
+Format the operation, context and bounded detail previews as a
+human-readable prompt. The optional C<rule> stage also describes the
+available grant and scope choices.
 
-=item $decision = AnyEvent::MCP::Permissions::Ask::build $prepared, $answer, $stage, $previous
+=item $params = AnyEvent::MCP::Permissions::Ask::form ($offer, $stage, $previous)
 
-Validates an answer hash and constructs a decision hash. An initial
-always choice selects the next stage; the rule stage completes it or
-returns C<back>. Grant selections here are arrays, unlike the
-comma-separated grant string in the native MCP form. Persistent answers may
-select C<lifetime>: C<indefinite> (the default), C<900> or C<57600>, all
-strings. A finite lifetime produces an absolute C<expires> Unix timestamp
-in the rule; the selected lifetime is retained when forwarding native forms.
-Each named dimension is selected as C<dim_NAME> from the matchers offered in
-C<dimensions-E<gt>{NAME}{choices}>; the rule saves it as C<match.NAME>.
+Return the complete C<elicitation/create> form parameters (mode, message
+and requestedSchema) for the given stage.
 
-=item $decision = AnyEvent::MCP::Permissions::Ask::decision $prepared, $response, $stage, $previous
+=item $answer = AnyEvent::MCP::Permissions::Ask::decision ($offer, $response, $stage, $previous)
 
-Converts the MCP elicitation response hash to a decision, including
-decoding its grant string. A declined or cancelled form becomes deny-once.
-Invalid answers die. The permission engine still validates and resolves
-the decision against its current policy.
+Decode an ordinary MCP form response into a semantic answer.
+Decline or cancel produces deny-once. In the choice stage an
+C<allow-always> or C<deny-always> result still needs rule settings.
+In the rule stage C<back> is an intermediate answer, not a valid
+final permission decision. Invalid response shape throws an exception.
+The engine still needs to validate the actual final selections.
+
+=item $response = AnyEvent::MCP::Permissions::Ask::response ($offer, $answer)
+
+Flatten a final semantic answer into a complete form response.
+Custom regex scopes cannot be represented here. Dies on an invalid
+answer or form shape. This is not authorization validation.
+
+=item $offer = AnyEvent::MCP::Permissions::Ask::permission_offer ($req)
+
+Extract the semantic permission offer from an embedded input request's
+outer result metadata, or return undef if there is no such offer.
+Malformed permission metadata can throw an exception. Call this
+before selecting a permission helper instead of an ordinary form
+renderer.
+
+=item $text = AnyEvent::MCP::Permissions::Ask::detail_text ($label, $text)
+
+Format a display-only detail. Escape control characters, show character
+and byte counts, and limit the preview to 65536 characters, marking
+incomplete previews.
 
 =back
+
+=head1 SEE ALSO
+
+L<AnyEvent::MCP::Permissions::Helper>, L<AnyEvent::MCP::Helper>,
+L<AnyEvent::MCP::Server::Permissions>.
+
 
 =cut
 
@@ -167,83 +137,76 @@ sub dimension_names {
    (@first, sort keys %remaining)
 }
 
+our $extension = "de.schmorp.anyevent-mcp/permission";
+
 sub schema {
    my ($request, $stage, $previous) = @_;
 
-   $previous ||= {};
-   my $persistent = !grep !@{$_->{choices}}, values %{$request->{dimensions} || {}};
+   $stage ||= "choice";
+   my $rule = $stage eq "rule";
+   my $complete = $stage eq "complete";
+   my $persistent = grep $_ eq "allow-always", @{$request->{decisions}};
+   my $chosen = $previous->{decision};
+   my $allow = !$rule || $chosen eq "allow-always";
+   my $deny = !$rule || $chosen eq "deny-always";
 
-   if ($stage && $stage eq "rule") {
-      my $chosen = $previous->{decision};
-      die "Invalid persistent decision\n" unless $persistent
-         && $chosen =~ /\A(?:allow|deny)-always\z/;
-      my $allow = $chosen =~ /\Aallow/;
-      my $schema = {
-         type       => "object",
-         required   => ["decision"],
-         properties => {
-            lifetime => {
-               type    => "string",
-               enum    => ["indefinite", "900", "57600"],
-               default => "indefinite",
-               title   => "Rule lifetime (indefinite, 900 seconds, or 57600 seconds / 16 hours)",
-            },
-            decision => {
-               type    => "string",
-               enum    => ["back", $chosen],
-               default => $chosen,
-               title   => "Save rule or go back",
-            },
-         },
+   my $properties = {
+      decision => {
+         type    => "string",
+         enum    => $rule ? ["back", $chosen] : $request->{decisions},
+         default => $rule ? $chosen : "deny-once",
+         title   => $rule ? "Save rule or go back" : "Decision",
+      },
+   };
+
+   $properties->{message} = {
+      type      => "string",
+      title     => "Reason if denied (optional)",
+      maxLength => 2048,
+      default   => $previous->{message} // "",
+   } unless $rule;
+
+   if ($allow && @{$request->{sandbox_grant_choices}}) {
+      $properties->{sandbox_grants} = {
+         type    => "array",
+         title   => "Allowed sandbox grants",
+         items   => { anyOf => [map {
+            my $description = $request->{sandbox_grant_descriptions}{$_};
+            +{ const => $_, title => $_ . (length $description ? " - $description" : "") }
+         } @{$request->{sandbox_grant_choices}}] },
+         default => $request->{sandbox_grants},
       };
-      if ($allow) {
-         $schema->{properties}{sandbox_grants} = {
-            type    => "string",
-            default => join (",", @{$request->{sandbox_grants}}),
-            title   => "Allowed sandbox grants (comma-separated; empty for none)",
-         };
-      } else {
-         my @paths = grep defined && !ref, @{$request->{paths} || []};
-         $schema->{properties}{path} = {
-            type    => "string",
-            title   => "Deny-always file scope (empty means all paths)",
-            enum    => ["", @paths],
-            default => $paths[0],
-         } if @paths;
-      }
+   }
+
+   if ($persistent && ($rule || $complete)) {
+      $properties->{lifetime} = {
+         type    => "string",
+         oneOf   => [map { +{ const => $_->{value}, title => $_->{label} } } @{$request->{lifetimes}}],
+         default => $request->{lifetime_default},
+         title   => "Rule lifetime",
+      };
+
+      my @paths = grep defined && !ref, @{$request->{paths} || []};
+      $properties->{path} = {
+         type    => "string",
+         title   => "Deny-always file scope (empty means all paths)",
+         oneOf   => [{ const => "", title => "All paths" }, map { +{ const => $_, title => $_ } } @paths],
+         default => $paths[0],
+      } if $deny && @paths;
+
       for my $name (dimension_names $request) {
          my $dim = $request->{dimensions}{$name};
-         next if @{$dim->{choices}} == 1;
-         $schema->{properties}{"dim_$name"} = {
+         next if !$complete && @{$dim->{choices}} == 1;
+         $properties->{"dim_$name"} = {
             type    => "string",
             title   => "$dim->{label} scope",
-            enum    => [map $_->{match}, @{$dim->{choices}}],
-            default => $dim->{default} // $dim->{choices}[0]{match},
+            oneOf   => [map { +{ const => $_->{id}, title => $_->{label} } } @{$dim->{choices}}],
+            default => $dim->{default},
          };
       }
-      return $schema
    }
 
-   my @decisions = qw(allow-once deny-once);
-   push @decisions, qw(allow-always deny-always) if $persistent;
-   {
-      type       => "object",
-      required   => ["decision"],
-      properties => {
-         message => {
-            type      => "string",
-            title     => "Reason if denied (optional)",
-            maxLength => 2048,
-            default   => $previous->{message} // "",
-         },
-         decision => {
-            type    => "string",
-            enum    => \@decisions,
-            default => "deny-once",
-            title   => "Decision",
-         },
-      },
-   }
+   { type => "object", required => ["decision"], properties => $properties }
 }
 
 sub message {
@@ -252,6 +215,8 @@ sub message {
    my $json = JSON::XS->new;
    my %label = (
       name                   => "Server",
+      program                => "Program",
+      selected_workdir       => "Selected workdir",
       multibroker_alias      => "Multibroker alias",
       tool                   => "Tool",
       action                 => "Action",
@@ -269,7 +234,7 @@ sub message {
       "Requested sandbox grants: " . join (", ", @{$request->{sandbox_grants}}),
       (map { "$label{$_}: " . $json->encode ($request->{$_}) }
          grep defined $request->{$_},
-            qw(name multibroker_alias tool action action_description sandbox_implementation paths)),
+            qw(name program multibroker_alias tool action action_description sandbox_implementation selected_workdir paths)),
       (defined $reason ? "Reason: $reason" : ()),
       (map {
          my $dim = $request->{dimensions}{$_};
@@ -284,10 +249,22 @@ sub message {
          } @{$request->{sandbox_grant_choices}}),
          (map {
             my $dim = $request->{dimensions}{$_};
-            map { "  " . $json->encode ($_->{label}) . ": " . $json->encode ($_->{match}) }
+            map { "  " . $json->encode ($_->{label}) }
                @{$dim->{choices}}
          } dimension_names ($request))
       ) : ())
+}
+
+sub form {
+   my ($offer, $stage, $previous) = @_;
+
+   {
+      mode => "form",
+      message => $stage eq "rule" ? "Configure the persistent permission rule.\n"
+         . ($previous->{decision} eq "deny-always" ? "Denial reason: " . ($previous->{message} // "(none)") . "\n" : "")
+         . message ($offer, $stage) : message ($offer),
+      requestedSchema => schema ($offer, $stage, $previous),
+   }
 }
 
 sub detail_text {
@@ -308,149 +285,122 @@ sub detail_text {
       . $text
 }
 
-sub build {
-   my ($prepared, $answer, $stage, $previous) = @_;
+sub decision {
+   my ($offer, $response, $stage, $previous) = @_;
 
-   $previous ||= {};
-   die "Invalid permission answer\n" unless ref $answer eq "HASH"
-      && defined $answer->{decision} && !ref $answer->{decision};
+   $stage ||= "choice";
+   ref $response eq "HASH" && defined $response->{action} && !ref $response->{action}
+      or die "Invalid elicitation response\n";
+   return { decision => "deny-once" } if $response->{action} eq "decline" || $response->{action} eq "cancel";
+   $response->{action} eq "accept" && ref $response->{content} eq "HASH"
+      or die "Invalid elicitation action\n";
 
-   my $choice = $answer->{decision};
-   if ($stage && $stage eq "rule") {
-      return { decision => "back" } if $choice eq "back";
-      die "Invalid rule decision\n" unless $choice eq ($previous->{decision} // "")
-         && $choice =~ /-always\z/;
-   } else {
-      die "Invalid permission decision\n"
-         unless $choice =~ /\A(?:allow|deny)-(?:once|always)\z/;
-   }
+   my $content = $response->{content};
+   my $properties = schema ($offer, $stage, $previous)->{properties};
+   !grep !exists $properties->{$_}, keys %$content
+      or die "Unknown permission form field\n";
+   my $choice = $content->{decision};
+   defined $choice && !ref $choice && (grep $_ eq $choice, @{$properties->{decision}{enum}})
+      or die "Invalid permission decision\n";
+   return { decision => "back" } if $choice eq "back";
 
-   my $message = $choice =~ /\Adeny-/ ? ($stage && $stage eq "rule"
-      ? $previous->{message} : $answer->{message}) : undef;
-   if (defined $message) {
-      die "Invalid permission message\n" if ref $message || length $message > 2048
-         || $message =~ /[\r\n]/;
-      undef $message unless $message =~ /\S/;
-   }
-
-   # a native MCP "always" choice opens a second form for rule details.
-   if ($stage && $stage eq "choice" && $choice =~ /-always\z/) {
-      return { decision => $choice, (defined $message ? (message => $message) : ()) };
-   }
-
+   my $answer = { decision => $choice };
    my $allow = $choice =~ /\Aallow-/;
-   my $decision = { decision => $choice, (defined $message ? (message => $message) : ()) };
-   if ($allow) {
-      my $grants = $answer->{sandbox_grants};
-      $grants = $prepared->{sandbox_grants} if !defined $grants && $choice eq "allow-once";
-      die "Permission answer needs sandbox grants\n" unless ref $grants eq "ARRAY";
-      my %available = map { $_ => 1 } @{$prepared->{sandbox_grant_choices}};
-      die "Unknown selected sandbox grant\n" if grep !$available{$_}, @$grants;
-      $decision->{sandbox_grants} = [@$grants];
+   my $message = $stage eq "rule" ? $previous->{message} : $content->{message};
+   if (!$allow && defined $message) {
+      !ref $message && length $message <= 2048 && $message !~ /[\r\n]/
+         or die "Invalid permission message\n";
+      $answer->{message} = $message if $message =~ /\S/;
    }
 
+   return $answer if $stage eq "choice" && $choice =~ /-always\z/;
+
+   $answer->{sandbox_grants} = $content->{sandbox_grants} if $allow && exists $content->{sandbox_grants};
    if ($choice =~ /-always\z/) {
-      my $rule = $decision->{rule} = {
-         decision         => $allow ? "allow" : "deny",
-         action           => $prepared->{action_matcher},
-         "sandbox-grants" => join (",", @{$allow ? $decision->{sandbox_grants} : $prepared->{sandbox_grants}}),
-      };
-      my $lifetime = exists $answer->{lifetime} ? $answer->{lifetime} : "indefinite";
-      defined $lifetime && !ref $lifetime && $lifetime =~ /\A(?:indefinite|900|57600)\z/
-         or die "Invalid permission rule lifetime\n";
-      $decision->{lifetime} = $lifetime;
-      $rule->{expires} = time + $lifetime unless $lifetime eq "indefinite";
-      for my $name (keys %{$prepared->{dimensions} || {}}) {
-         my $dim = $prepared->{dimensions}{$name};
-         my $selected = $answer->{"dim_$name"}
-            // (@{$dim->{choices}} == 1 ? $dim->{choices}[0]{match} : undef);
-         die "Persistent dimension scope was not offered\n"
-            unless defined $selected && !ref $selected
-               && grep $_->{match} eq $selected, @{$dim->{choices}};
-         $rule->{"match.$name"} = $selected;
+      $answer->{lifetime} = $content->{lifetime} if exists $content->{lifetime};
+      $answer->{scopes} = { map { substr ($_, 4) => $content->{$_} } grep /\Adim_/, keys %$content };
+      if (!$allow && exists $content->{path}) {
+         defined $content->{path} && !ref $content->{path}
+            or die "Invalid denial path\n";
+         $answer->{path} = length $content->{path} ? $content->{path} : undef;
       }
-      if (!$allow && defined $answer->{path} && length $answer->{path}) {
-         die "Unrequested denial path\n"
-            unless !ref $answer->{path}
-               && grep !ref $_ && $_ eq $answer->{path}, @{$prepared->{paths} || []};
-         $rule->{path} = $answer->{path};
-      }
-      $rule->{message} = $message if !$allow && defined $message;
    }
-   $decision
+
+   $answer
 }
 
-sub decision {
-   my ($prepared, $response, $stage, $previous) = @_;
+sub response {
+   my ($offer, $answer) = @_;
 
-   die "Invalid elicitation response\n" unless ref $response eq "HASH";
-   return { decision => "deny-once" } if $response->{action} eq "decline" || $response->{action} eq "cancel";
-   die "Invalid elicitation action\n" unless $response->{action} eq "accept" && ref $response->{content} eq "HASH";
-   my %answer = %{$response->{content}};
-   if ($answer{decision} =~ /\Aallow-/ && defined $answer{sandbox_grants}) {
-      die "Invalid sandbox-grants answer\n" if ref $answer{sandbox_grants};
-      $answer{sandbox_grants} = [length $answer{sandbox_grants}
-         ? split /\s*,\s*/, $answer{sandbox_grants}, -1 : ()];
+   ref $answer eq "HASH" && !grep !/\A(?:decision|message|sandbox_grants|scopes|path|lifetime)\z/, keys %$answer
+      or die "Invalid permission helper answer\n";
+
+   my %content = %$answer;
+   if (exists $content{scopes}) {
+      my $scopes = delete $content{scopes};
+      ref $scopes eq "HASH" && !grep { !defined || ref } values %$scopes
+         or die "Native permission scopes must select offered IDs\n";
+      @content{map "dim_$_", keys %$scopes} = values %$scopes;
    }
-   build ($prepared, \%answer, $stage, $previous)
+   if (exists $content{path} && !defined $content{path}) {
+      $content{path} = "";
+   }
+   delete $content{sandbox_grants} if !@{$offer->{sandbox_grant_choices}}
+      && ref $content{sandbox_grants} eq "ARRAY" && !@{$content{sandbox_grants}};
+
+   my $response = { action => "accept", content => \%content };
+   decision ($offer, $response, "complete"); # check form shape, not authority
+   $response
+}
+
+sub permission_offer {
+   my ($req) = @_;
+
+   my $meta = $req->{input_result_meta}{$extension};
+   return unless defined $meta;
+   ref $meta eq "HASH" or die "Invalid permission metadata\n";
+   my $offer = $meta->{$req->{id}};
+   return unless defined $offer;
+   $req->{method} eq "elicitation/create" && ref $offer eq "HASH" && $offer->{version} == 1
+      or die "Invalid permission offer\n";
+   $offer
 }
 
 sub elicitation {
    my ($class, $req, %kv) = @_;
 
-   my $meta = $req->{params}{_meta}{"anyevent-mcp/permission"};
-   die "Not a permission elicitation\n" unless $req->{method} eq "elicitation/create"
-      && ref $meta eq "HASH" && $meta->{version} == 1 && ref $meta->{request} eq "HASH";
-   my $stage = $meta->{stage};
+   my $offer = permission_offer $req or die "Not a permission elicitation\n";
    my $job = $class->new (%kv);
    my $old_cancel = $req->{on_cancel};
    $req->{on_cancel} = sub { $job->cancel; $old_cancel->(@_) if $old_cancel };
-   $job->ask ({
-      %{$meta->{request}},
-      _permission_stage     => $stage,
-      _permission_selection => $meta->{selection} || {},
-   }, sub {
-      my ($success, $decision) = @_;
+   $job->ask ($offer, sub {
+      my ($success, $answer) = @_;
 
       return if $req->{finished};
-      return $req->error (-32603, $decision) unless $success;
-      my $valid = eval {
-         build ($meta->{request}, {
-            %$decision,
-            (ref $decision->{rule} eq "HASH"
-               ? (map { $_ => $decision->{rule}{$_} } qw(path)) : ()),
-            (ref $decision->{rule} eq "HASH"
-               ? (map { (my $key = $_) =~ s/^match\./dim_/; $key => $decision->{rule}{$_} }
-                  grep /^match\./, keys %{$decision->{rule}}) : ()),
-         }, $stage, $meta->{selection});
-      };
+      return $req->error (-32603, $answer) unless $success;
+      my $response = eval { response ($offer, $answer) };
       return $req->error (-32603, "Invalid permission helper decision: $@") if $@;
-      $req->reply ({
-         action  => "accept",
-         content => {
-            decision => $valid->{decision},
-            (exists $valid->{lifetime} ? (lifetime => $valid->{lifetime}) : ()),
-            (defined $valid->{message} ? (message => $valid->{message}) : ()),
-            (ref $valid->{rule} eq "HASH" && defined $valid->{rule}{path}
-               ? (path => $valid->{rule}{path}) : ()),
-            (exists $valid->{sandbox_grants} ? (sandbox_grants => join (",", @{$valid->{sandbox_grants}})) : ()),
-            (ref $valid->{rule} eq "HASH"
-               ? (map { (my $key = $_) =~ s/^match\./dim_/; $key => $valid->{rule}{$_} }
-                  grep /^match\./, keys %{$valid->{rule}}) : ()),
-         },
-      });
+      $req->reply ($response);
    });
    $job
+}
+
+sub _decode {
+   my ($self, $status, $output) = @_;
+
+   return (1, { decision => "allow-once" }) if !length $output && !$status;
+   return (1, { decision => "deny-once" }) if !length $output && $status == 1 << 8;
+   my ($success, $answer) = $self->SUPER::_decode ($status, $output);
+   return (0, "Permission helper answer must be an object") if $success && ref $answer ne "HASH";
+   ($success, $answer)
 }
 
 sub ask {
    my ($self, $prepared, $done) = @_;
 
-   my %input = %$prepared;
-   delete $input{rules_file};
    local $self->{helper} = $self->{helper}
       || $ENV{PERL_ANYEVENT_MCP_PERMISSION_HELPER} || "anyevent-mcp-askpermission";
-   $self->SUPER::ask (\%input, $done);
+   $self->SUPER::ask ($prepared, $done);
 }
 
 1

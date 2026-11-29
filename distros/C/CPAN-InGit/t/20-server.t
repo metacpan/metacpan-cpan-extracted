@@ -140,10 +140,15 @@ subtest all_branches => sub {
       ->element_exists('.module-progress #load-more[hidden]')
       ->element_exists('.module-progress #load-all[hidden]')
       ->element_count_is('#module-rows td.cve-reports[hidden]', 9)
-      ->text_is('#commit-date', gmtime($initial_commit->time)->strftime('%a, %d %b %Y %H:%M:%S GMT'))
-      ->text_is('#index-updated', 'Wed, 19 Nov 2025 23:29:01 GMT')
+      ->attr_is('#commit-date', title => gmtime($initial_commit->time)->strftime('%Y-%m-%d %H:%M:%S'))
+      ->text_is('#commit-summary', 'Initial Commit')
+      ->text_is('span#commit-id', substr($initial_commit->id, 0, 8))
+      ->text_is('#commit-date', gmtime($initial_commit->time)->strftime('%a. %b %d'))
+      ->element_exists('#commit-author')
+      ->text_is('#index-updated', '2025 Nov 19')
+      ->attr_is('#index-updated', title => '2025-11-19 23:29:01')
       ->element_count_is('#module-rows tr', 9)
-      ->element_exists('a[href="/~branch/test/authors/id/M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz"]');
+      ->element_exists('a[href="/~branch/test/authors/id/M/MS/MSCHWERN/AAAAAAAAA-1.01.tar.gz/"]');
    $t->get_ok('/test/modules/')->status_is(200)->json_is('/complete', JSON::PP::true)
       ->json_is('/next_after', undef)->json_is('/previous_before', undef);
    for my $filter ('a1Z', 'cEeJaY', '0.04', '[.*', 'not-present') {
@@ -254,10 +259,11 @@ END
    my $t= Test::Mojo->new('Mojolicious');
    CPAN::InGit::Server->mount($t->app->routes->any('/pan'), $cpan_repo, app => $t->app, module_index_max_rows => 3);
    $t->get_ok('/pan/pinned/')->status_is(200)->text_is('thead th:nth-child(3)', 'Src. Ver.')
-      ->text_is('.source-branch a[href="/pan/~branch/source~newer/"]', 'source/newer')
-      ->element_exists('.source-branch a[href="/pan/~branch/source~older/"]')
-      ->text_like('.source-branch a[href="/pan/~branch/source~newer/"] + .source-index-updated',
-         qr/20 Nov 2025 11:00:00 GMT/)
+      ->text_is('a.source-branch[href="/pan/~branch/source~newer/"] .source-name b', 'source/newer')
+      ->element_exists('a.source-branch[href="/pan/~branch/source~older/"]')
+      ->attr_is('a.source-branch[href="/pan/~branch/source~newer/"] .source-index-updated', title => '2025-11-20 11:00:00')
+      ->text_is('a.source-branch[href="/pan/~branch/source~newer/"] .source-index-updated', '2025 Nov 20')
+      ->attr_like('a.source-branch[href="/pan/~branch/source~newer/"] time.source-commit-date', title => qr/\A\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\z/)
       ->text_is('tbody tr:nth-child(1) .source-version a[target="_blank"][rel="noopener"]', '2.00')
       ->text_like('tbody tr:nth-child(2) .source-version', qr/\A\s*\z/)
       ->text_like('tbody tr:nth-child(3) .source-version', qr/\A\s*1\.000\s*\z/)
@@ -385,7 +391,7 @@ END
    CPAN::InGit::Server->mount($fixed->app->routes->any('/mirror'), $cpan_repo,
       archive_tree => $cpan_repo->get_archive_tree('pinned'));
    $fixed->get_ok('/mirror/')->status_is(200)
-      ->element_exists('.source-branch a[href="https://example.test/source/"]');
+      ->element_exists('a.source-branch[href="https://example.test/source/"]');
    $fixed->get_ok($fixed->tx->res->dom->at('.source-version a')->attr('href'))->status_is(200)
       ->text_is('#to-dist', $release);
 };
@@ -456,14 +462,14 @@ subtest index_variants => sub {
       ->json_is('/next_after', undef)->json_is('/modules/499/name', 'Exact::M0500');
    $t->get_ok('/exact/')->status_is(200)->element_exists('#load-more[hidden]');
    $t->get_ok('/'.$commit->id.'/')->status_is(200)
-      ->text_is('#commit-date', gmtime($commit->time)->strftime('%a, %d %b %Y %H:%M:%S GMT'));
+      ->attr_is('#commit-date', title => gmtime($commit->time)->strftime('%Y-%m-%d %H:%M:%S'));
 
    # A fixed commit mount retains its reference for commit metadata as well.
    my $fixed= Test::Mojo->new('Mojolicious');
    CPAN::InGit::Server->mount($fixed->app->routes->any('/'), $cpan_repo, app => $fixed->app,
       archive_tree => $cpan_repo->get_archive_tree($commit->id));
    $fixed->get_ok('/')->status_is(200)
-      ->text_is('#commit-date', gmtime($commit->time)->strftime('%a, %d %b %Y %H:%M:%S GMT'))
+      ->attr_is('#commit-date', title => gmtime($commit->time)->strftime('%Y-%m-%d %H:%M:%S'))
       ->attr_is('main', 'data-json-url', '/modules/');
    $fixed->get_ok('/modules/')->status_is(200)->json_is('/complete', JSON::PP::true);
 
@@ -476,6 +482,26 @@ subtest index_variants => sub {
    $missing->commit('No package index', create_branch => 'noindex');
    $t->get_ok('/noindex/')->status_is(404);
    $t->get_ok('/noindex/modules/')->status_is(404);
+
+   # repo_web_url links the commit ID to the web interface of the repository
+   for (['https://git.example/me/pan/', 'https://git.example/me/pan/commit/%s'],
+        ['https://git.example/cgit/pan/commit/?id={commit}', 'https://git.example/cgit/pan/commit/?id=%s'],
+        ['javascript:alert(1)', undef],
+        ['https://git.example/me/pan', 'https://git.example/me/pan/commit/%s', 'https://git.example/me/pan/tree/web'],
+   ) {
+      my ($config, $expect, $branch_url)= @$_;
+      my $web= CPAN::InGit::MutableTree->new(parent => $cpan_repo);
+      $web->set_path('cpan_ingit.json', \JSON::PP->new->encode({ repo_web_url => $config, branch_web_url => $branch_url }));
+      $web->set_path('modules/02packages.details.txt', \"Last-Updated: unknown\n\n");
+      my $web_commit= $web->commit('Has a web interface', create_branch => 'web');
+      for my $page ('/web/', '/'.$web_commit->id.'/') {
+         $t->get_ok($page)->status_is(200)->text_is('#commit-id', substr($web_commit->id, 0, 8));
+         if ($branch_url && $page eq '/web/') { $t->attr_is('a#commit-id', href => $branch_url) }
+         elsif ($expect) { $t->attr_is('a#commit-id', href => sprintf($expect, $web_commit->id)) }
+         else { $t->element_exists('span#commit-id')->text_is('#index-updated', 'unknown') }
+      }
+      Git::Raw::Branch->lookup($cpan_repo->git_repo, 'web', 1)->delete;
+   }
 
    my $unsafe= "Last-Updated: unknown\n\nExample::<b> undef L/LO/LOCAL/Example-<b>&\".tar.gz\n";
    my $escape= CPAN::InGit::MutableTree->new(parent => $cpan_repo);
@@ -583,7 +609,7 @@ subtest explicit_tree_names => sub {
       ->attr_is('main', 'data-json-url', '/pan/~branch/release~v1.0/modules/');
    $t->get_ok('/pan/~tag/release~v1.0/')->status_is(200)->text_is('h1', 'release/v1.0')
       ->attr_is('main', 'data-json-url', '/pan/~tag/release~v1.0/modules/')
-      ->text_is('#commit-date', gmtime($second->time)->strftime('%a, %d %b %Y %H:%M:%S GMT'));
+      ->attr_is('#commit-date', title => gmtime($second->time)->strftime('%Y-%m-%d %H:%M:%S'));
    $t->get_ok('/pan/~tag/release~v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
    $t->get_ok('/pan/annotated/v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
    $t->get_ok('/pan/~tag/annotated~v1.0/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
@@ -595,7 +621,7 @@ subtest explicit_tree_names => sub {
    $t->get_ok('/pan/'.$second->id.'/modules/')->status_is(200)->json_is('/modules/0/version', '1.00');
    $t->get_ok('/pan/~commit/'.$second->id.'/modules/')->status_is(200)->json_is('/modules/0/version', '2.00');
    $t->get_ok('/pan/'.substr($second->id, 0, 12).'/')->status_is(200)
-      ->text_is('#commit-date', gmtime($second->time)->strftime('%a, %d %b %Y %H:%M:%S GMT'));
+      ->attr_is('#commit-date', title => gmtime($second->time)->strftime('%Y-%m-%d %H:%M:%S'));
    $t->get_ok('/pan/~commit/'.$first->tree->id.'/')->status_is(404);
    $t->get_ok('/pan/~branch/annotated~v1.0/')->status_is(404);
    $t->get_ok('/pan/~tag/missing/')->status_is(404);
@@ -673,7 +699,7 @@ subtest mounted_urls => sub {
                   is( \@scripts, ["$root/~static/cpan_cves.js", "$root/~static/archive_tree_index.js"],
                      'asset URLs include application and CPAN route prefixes exactly once' );
                   my $json= $t->tx->res->dom->at('main')->attr('data-json-url');
-                  my $download= $t->tx->res->dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz"]')->attr('href');
+                  my $download= $t->tx->res->dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz/"]')->attr('href') =~ s,/\z,,r;
                   for my $script (@scripts) {
                      $t->get_ok($script)->status_is(200)->content_type_like(qr/javascript/);
                   }
@@ -730,7 +756,7 @@ subtest mounted_urls => sub {
          is( $dom->at('main')->attr('data-json-url'), "$tree_url/modules/", 'JSON URL retains SCRIPT_NAME' );
          my $json= JSON::PP::decode_json($get->($dom->at('main')->attr('data-json-url').'?filter=A1z-Html-0.04.tar.gz'));
          is( $json->{modules}[0]{name}, 'A1z::Html', 'generated JSON URL serves filtered modules' );
-         my $download= $dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz"]')->attr('href');
+         my $download= $dom->at('#module-rows a[href$="A1z-Html-0.04.tar.gz/"]')->attr('href') =~ s,/\z,,r;
          is( $get->($download), 'Mock distribution', 'generated download URL works through PSGI' );
       };
    }

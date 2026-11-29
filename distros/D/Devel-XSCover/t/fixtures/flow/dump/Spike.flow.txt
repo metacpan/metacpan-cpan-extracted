@@ -1,0 +1,993 @@
+Spike.gcno:note:magic `gcno':version `B34*'
+Spike.gcno:stamp 551160059
+Spike.gcno:checksum 0
+Spike.gcno:cwd: /w
+Spike.gcno:  01000000:  59:FUNCTION ident=1844904240, lineno_checksum=0xa04cc14a, cfg_checksum=0x1392a36b, `boot_Spike' Spike.c:438:1-485:1
+Spike.gcno:    01410000:   4:BLOCKS 17 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 4: 5:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 6: 7:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 8: 9:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 10: 11:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':438, 443
+Spike.gcno:    01450000:  40:LINES
+Spike.gcno:                  block 3:`Spike.c':443, 448, 462
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 4:`Spike.c':463, 464
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 5:`Spike.c':465, 466
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':467
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':468
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':469
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 9:`Spike.c':470
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':471
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':472
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 12:`Spike.c':473
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 13:`Spike.c':474
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':475
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':483
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':485
+Spike.gcno:  01000000:  69:FUNCTION ident=682891456, lineno_checksum=0x0287ca2a, cfg_checksum=0x668d1338, `XS_Spike__More_never' Spike.c:412:1-412:1
+Spike.gcno:    01410000:   4:BLOCKS 17 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 14:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 15:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 16:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':412, 414
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':414, 415
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':416
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':418
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':418
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':418
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':418
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':418, 421
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':421
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':421
+Spike.gcno:    01450000:  81:LINES
+Spike.gcno:                  block 12:`Spike.c':421
+Spike.gcno:                  block 12:`./xs/more.xs':31
+Spike.gcno:                  block 12:`Spike.c':425, 426
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 13:`Spike.c':426
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':426
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 15:`Spike.c':426, 428
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':428
+Spike.gcno:  01000000:  73:FUNCTION ident=1032026632, lineno_checksum=0x634c9fca, cfg_checksum=0x668d1338, `XS_Spike__More_exit_only' Spike.c:391:1-391:1
+Spike.gcno:    01410000:   4:BLOCKS 17 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 14:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 15:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 16:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':391, 393
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':393, 394
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':395
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':397
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':397
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':397
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':397
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':397, 400
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':400
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':400
+Spike.gcno:    01450000:  81:LINES
+Spike.gcno:                  block 12:`Spike.c':400
+Spike.gcno:                  block 12:`./xs/more.xs':23
+Spike.gcno:                  block 12:`Spike.c':404, 405
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 13:`Spike.c':405
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':405
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 15:`Spike.c':405, 407
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':407
+Spike.gcno:  01000000:  74:FUNCTION ident=1380933238, lineno_checksum=0x689ce38b, cfg_checksum=0x668d1338, `XS_Spike__More_child_only' Spike.c:370:1-370:1
+Spike.gcno:    01410000:   4:BLOCKS 17 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 14:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 15:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 16:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':370, 372
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':372, 373
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':374
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':376
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':376
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':376
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':376
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':376, 379
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':379
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':379
+Spike.gcno:    01450000:  81:LINES
+Spike.gcno:                  block 12:`Spike.c':379
+Spike.gcno:                  block 12:`./xs/more.xs':15
+Spike.gcno:                  block 12:`Spike.c':383, 384
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 13:`Spike.c':384
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':384
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 15:`Spike.c':384, 386
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':386
+Spike.gcno:  01000000:  70:FUNCTION ident=1303331671, lineno_checksum=0xe89ac4c7, cfg_checksum=0x668d1338, `XS_Spike__More_triple' Spike.c:349:1-349:1
+Spike.gcno:    01410000:   4:BLOCKS 17 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 14:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 15:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 16:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':349, 351
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':351, 352
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':353
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':355
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':355
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':355
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':355
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':355, 358
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':358
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':358
+Spike.gcno:    01450000:  81:LINES
+Spike.gcno:                  block 12:`Spike.c':358
+Spike.gcno:                  block 12:`./xs/more.xs':7
+Spike.gcno:                  block 12:`Spike.c':362, 363
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 13:`Spike.c':363
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':363
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 15:`Spike.c':363, 365
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':365
+Spike.gcno:  01000000:  63:FUNCTION ident=324465052, lineno_checksum=0xedcc2958, cfg_checksum=0x182dbbb6, `XS_Spike_guard' Spike.c:323:1-323:1
+Spike.gcno:    01410000:   4:BLOCKS 19 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 14:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 14: 15:0004(fall) 16:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 17:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 16: 17:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 18:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 18: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':323, 325
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':325, 326
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':327
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':329
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':329
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':329
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':329
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':329, 332
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':332
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':332
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 12:`Spike.c':332
+Spike.gcno:                  block 12:`Spike.xs':95
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 13:`Spike.xs':96
+Spike.gcno:    01450000:  57:LINES
+Spike.gcno:                  block 14:`Spike.xs':97
+Spike.gcno:                  block 14:`Spike.c':338, 339
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':339
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 16:`Spike.c':339
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 17:`Spike.c':339, 341
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 18:`Spike.c':341
+Spike.gcno:  01000000:  69:FUNCTION ident=369290566, lineno_checksum=0x185b8a5b, cfg_checksum=0x3b16b7e0, `XS_Spike_helper_kind' Spike.c:302:1-302:1
+Spike.gcno:    01410000:   4:BLOCKS 18 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0005(tree,fall) 15:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 16:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 17:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':302, 304
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':304, 305
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':306
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':308
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':308
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':308
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':308
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':308, 311
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':311
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':311
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 12:`Spike.c':311
+Spike.gcno:                  block 12:`Spike.xs':87
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 13:`Spike.c':315, 316
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':316
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':316
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 16:`Spike.c':316, 318
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 17:`Spike.c':318
+Spike.gcno:  01000000:  67:FUNCTION ident=1509258661, lineno_checksum=0x609190f4, cfg_checksum=0x3b16b7e0, `XS_Spike_inline_sq' Spike.c:281:1-281:1
+Spike.gcno:    01410000:   4:BLOCKS 18 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0005(tree,fall) 15:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 16:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 17:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':281, 283
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':283, 284
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':285
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':287
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':287
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':287
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':287
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':287, 290
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':290
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':290
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 12:`Spike.c':290
+Spike.gcno:                  block 12:`Spike.xs':79
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 13:`Spike.c':294, 295
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':295
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':295
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 16:`Spike.c':295, 297
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 17:`Spike.c':297
+Spike.gcno:  01000000:  67:FUNCTION ident=1145831313, lineno_checksum=0xa4ad60c4, cfg_checksum=0x3b16b7e0, `XS_Spike_twice_big' Spike.c:260:1-260:1
+Spike.gcno:    01410000:   4:BLOCKS 18 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 12: 13:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0005(tree,fall) 15:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 16:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 17:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':260, 262
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':262, 263
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':264
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':266
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':266
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':266
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':266
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':266, 269
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':269
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':269
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 12:`Spike.c':269
+Spike.gcno:                  block 12:`Spike.xs':71
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 13:`Spike.c':273, 274
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':274
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':274
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 16:`Spike.c':274, 276
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 17:`Spike.c':276
+Spike.gcno:  01000000:  62:FUNCTION ident=385679434, lineno_checksum=0x87bf8b50, cfg_checksum=0x2a460ce9, `XS_Spike_kind' Spike.c:222:1-222:1
+Spike.gcno:    01410000:   4:BLOCKS 23 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 12:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  44:ARCS 5 arcs
+Spike.gcno:                  block 12: 17:0000 13:0000 14:0000 15:0000
+Spike.gcno:                  block 12: 16:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 13: 18:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 18:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 15: 18:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 16: 18:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 18:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 18: 19:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 19: 20:0004(fall) 21:0001(tree)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 20: 21:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 21: 22:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 22: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':222, 224
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':224, 225
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':226
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':228
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':228
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':228
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':228
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':228, 231
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':231
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':231
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 12:`Spike.c':231
+Spike.gcno:                  block 12:`Spike.xs':47
+Spike.gcno:    01450000:  41:LINES
+Spike.gcno:                  block 13:`Spike.xs':48, 49, 50
+Spike.gcno:    01450000:  41:LINES
+Spike.gcno:                  block 14:`Spike.xs':51, 52, 53
+Spike.gcno:    01450000:  41:LINES
+Spike.gcno:                  block 15:`Spike.xs':54, 55, 56
+Spike.gcno:    01450000:  41:LINES
+Spike.gcno:                  block 16:`Spike.xs':57, 58, 59
+Spike.gcno:    01450000:  41:LINES
+Spike.gcno:                  block 17:`Spike.xs':60, 61, 62
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 18:`Spike.c':251
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 19:`Spike.c':252, 253
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 20:`Spike.c':253
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 21:`Spike.c':253, 255
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 22:`Spike.c':255
+Spike.gcno:  01000000:  62:FUNCTION ident=2053107048, lineno_checksum=0x7575cf50, cfg_checksum=0x40e28849, `XS_Spike_both' Spike.c:196:1-196:1
+Spike.gcno:    01410000:   4:BLOCKS 25 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 13:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 12: 13:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0004(fall) 15:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 16:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 16: 17:0004(fall) 19:0001(tree)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 17: 18:0004(fall) 19:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 18: 20:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 19: 20:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 20: 21:0004(fall) 22:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 21: 23:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 22: 23:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 23: 24:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 24: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':196, 198
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 3:`Spike.c':198, 199
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':200
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':202
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':202
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':202
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':202
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':202, 204
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':204
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':204
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 12:`Spike.c':204
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 13:`Spike.c':204, 207
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':207
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':207
+Spike.gcno:    01450000:  53:LINES
+Spike.gcno:                  block 16:`Spike.c':207
+Spike.gcno:                  block 16:`Spike.xs':36
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 17:`Spike.xs':36
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 18:`Spike.xs':37
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 19:`Spike.xs':39
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 20:`Spike.c':214, 215
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 21:`Spike.c':215
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 22:`Spike.c':215
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 23:`Spike.c':215, 217
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 24:`Spike.c':217
+Spike.gcno:  01000000:  61:FUNCTION ident=1995777579, lineno_checksum=0xb5c56dba, cfg_checksum=0xe2322f9c, `XS_Spike_add' Spike.c:171:1-171:1
+Spike.gcno:    01410000:   4:BLOCKS 21 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall) 5:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 5: 6:0004(fall) 7:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 6: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 7: 8:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 8: 9:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 9: 10:0004(fall) 11:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 10: 13:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 11: 12:0004(fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 12: 13:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 13: 14:0004(fall) 15:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 14: 16:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 15: 16:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 16: 17:0004(fall) 18:0000
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 17: 19:0005(tree,fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 18: 19:0005(tree,fall) 1:0003(tree,fake)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 19: 20:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 20: 1:0001(tree)
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 2:`Spike.c':171, 173
+Spike.gcno:    01450000:  40:LINES
+Spike.gcno:                  block 3:`Spike.c':173, 174, 175
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 4:`Spike.c':176
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 5:`Spike.c':178
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 6:`Spike.c':178
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 7:`Spike.c':178
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 8:`Spike.c':178
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 9:`Spike.c':178, 180
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 10:`Spike.c':180
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 11:`Spike.c':180
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 12:`Spike.c':180
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 13:`Spike.c':180, 183
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 14:`Spike.c':183
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 15:`Spike.c':183
+Spike.gcno:    01450000:  77:LINES
+Spike.gcno:                  block 16:`Spike.c':183
+Spike.gcno:                  block 16:`Spike.xs':27
+Spike.gcno:                  block 16:`Spike.c':188, 189
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 17:`Spike.c':189
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 18:`Spike.c':189
+Spike.gcno:    01450000:  36:LINES
+Spike.gcno:                  block 19:`Spike.c':189, 191
+Spike.gcno:    01450000:  32:LINES
+Spike.gcno:                  block 20:`Spike.c':191
+Spike.gcno:  01000000:  63:FUNCTION ident=479315344, lineno_checksum=0x0f468aed, cfg_checksum=0xc27ce21c, `only_from_one' Spike.xs:8:12-13:1
+Spike.gcno:    01410000:   4:BLOCKS 6 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 4:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 3: 5:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 5:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 5: 1:0001(tree)
+Spike.gcno:    01450000:  37:LINES
+Spike.gcno:                  block 2:`Spike.xs':8, 10
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 3:`Spike.xs':11
+Spike.gcno:    01450000:  33:LINES
+Spike.gcno:                  block 4:`Spike.xs':12
+Spike.gcno:  01000000:  69:FUNCTION ident=791494618, lineno_checksum=0xb3fcb49e, cfg_checksum=0x8b718591, `spike_square' include/spike.h:4:19-9:1
+Spike.gcno:    01410000:   4:BLOCKS 6 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  20:ARCS 2 arcs
+Spike.gcno:                  block 2: 3:0004(fall) 4:0001(tree)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 3: 4:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 4: 5:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 5: 1:0001(tree)
+Spike.gcno:    01450000:  44:LINES
+Spike.gcno:                  block 2:`include/spike.h':4, 6
+Spike.gcno:    01450000:  40:LINES
+Spike.gcno:                  block 3:`include/spike.h':7
+Spike.gcno:    01450000:  40:LINES
+Spike.gcno:                  block 4:`include/spike.h':8
+Spike.gcno:    01450000:  40:LINES
+Spike.gcno:                  block 5:`include/spike.h':8
+Spike.gcno:  01000000: 104:FUNCTION ident=1399758886, lineno_checksum=0x9fc6ceed, cfg_checksum=0xdb5de9e8, `Perl_POPMARK' /usr/lib/aarch64-linux-gnu/perl/5.36/CORE/inline.h:278:1-286:1
+Spike.gcno:    01410000:   4:BLOCKS 4 blocks
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 0: 2:0004(fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 2: 3:0005(tree,fall)
+Spike.gcno:    01430000:  12:ARCS 1 arcs
+Spike.gcno:                  block 3: 1:0001(tree)
+Spike.gcno:    01450000:  79:LINES
+Spike.gcno:                  block 2:`/usr/lib/aarch64-linux-gnu/perl/5.36/CORE/inline.h':278, 285
+Spike.gcno:    01450000:  75:LINES
+Spike.gcno:                  block 3:`/usr/lib/aarch64-linux-gnu/perl/5.36/CORE/inline.h':285
+Spike.gcda:data:magic `gcda':version `B34*'
+Spike.gcda:stamp 551160059
+Spike.gcda:checksum 2603887057
+Spike.gcda:  a1000000:   8:OBJECT_SUMMARY runs=5, sum_max=800020
+Spike.gcda:  01000000:  12:FUNCTION ident=1844904240, lineno_checksum=0xa04cc14a, cfg_checksum=0x1392a36b
+Spike.gcda:    01a10000: 120:COUNTERS arcs 15 counts
+Spike.gcda:                   0: 5 5 5 5 5 5 5 5 
+Spike.gcda:                   8: 5 5 5 5 5 5 5 
+Spike.gcda:  01000000:  12:FUNCTION ident=682891456, lineno_checksum=0x0287ca2a, cfg_checksum=0x668d1338
+Spike.gcda:    01a10000:  72:COUNTERS arcs 9 counts (all zero)
+Spike.gcda:                   0: 0 0 0 0 0 0 0 0 
+Spike.gcda:                   8: 0 
+Spike.gcda:  01000000:  12:FUNCTION ident=1032026632, lineno_checksum=0x634c9fca, cfg_checksum=0x668d1338
+Spike.gcda:    01a10000:  72:COUNTERS arcs 9 counts (all zero)
+Spike.gcda:                   0: 0 0 0 0 0 0 0 0 
+Spike.gcda:                   8: 0 
+Spike.gcda:  01000000:  12:FUNCTION ident=1380933238, lineno_checksum=0x689ce38b, cfg_checksum=0x668d1338
+Spike.gcda:    01a10000:  72:COUNTERS arcs 9 counts
+Spike.gcda:                   0: 1 1 1 0 0 1 0 1 
+Spike.gcda:                   8: 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=1303331671, lineno_checksum=0xe89ac4c7, cfg_checksum=0x668d1338
+Spike.gcda:    01a10000:  72:COUNTERS arcs 9 counts
+Spike.gcda:                   0: 1 1 1 0 0 1 0 1 
+Spike.gcda:                   8: 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=324465052, lineno_checksum=0xedcc2958, cfg_checksum=0x182dbbb6
+Spike.gcda:    01a10000:  80:COUNTERS arcs 10 counts
+Spike.gcda:                   0: 1 1 1 0 0 1 0 1 
+Spike.gcda:                   8: 0 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=369290566, lineno_checksum=0x185b8a5b, cfg_checksum=0x3b16b7e0
+Spike.gcda:    01a10000:  80:COUNTERS arcs 10 counts
+Spike.gcda:                   0: 3 3 3 0 0 3 0 3 
+Spike.gcda:                   8: 0 3 
+Spike.gcda:  01000000:  12:FUNCTION ident=1509258661, lineno_checksum=0x609190f4, cfg_checksum=0x3b16b7e0
+Spike.gcda:    01a10000:  80:COUNTERS arcs 10 counts
+Spike.gcda:                   0: 1 1 1 0 0 1 0 1 
+Spike.gcda:                   8: 0 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=1145831313, lineno_checksum=0xa4ad60c4, cfg_checksum=0x3b16b7e0
+Spike.gcda:    01a10000:  80:COUNTERS arcs 10 counts
+Spike.gcda:                   0: 2 2 2 0 0 2 0 2 
+Spike.gcda:                   8: 0 2 
+Spike.gcda:  01000000:  12:FUNCTION ident=385679434, lineno_checksum=0x87bf8b50, cfg_checksum=0x2a460ce9
+Spike.gcda:    01a10000: 112:COUNTERS arcs 14 counts
+Spike.gcda:                   0: 4 4 4 0 0 4 1 1 
+Spike.gcda:                   8: 1 0 1 4 0 4 
+Spike.gcda:  01000000:  12:FUNCTION ident=2053107048, lineno_checksum=0x7575cf50, cfg_checksum=0x40e28849
+Spike.gcda:    01a10000: 104:COUNTERS arcs 13 counts
+Spike.gcda:                   0: 3 3 3 0 0 3 0 3 
+Spike.gcda:                   8: 2 1 2 0 3 
+Spike.gcda:  01000000:  12:FUNCTION ident=1995777579, lineno_checksum=0xb5c56dba, cfg_checksum=0xe2322f9c
+Spike.gcda:    01a10000:  88:COUNTERS arcs 11 counts
+Spike.gcda:                   0: 800002 800002 800002 0 0 800002 0 800002 
+Spike.gcda:                   8: 799996 6 800002 
+Spike.gcda:  01000000:  12:FUNCTION ident=479315344, lineno_checksum=0x0f468aed, cfg_checksum=0xc27ce21c
+Spike.gcda:    01a10000:  16:COUNTERS arcs 2 counts
+Spike.gcda:                   0: 2 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=791494618, lineno_checksum=0xb3fcb49e, cfg_checksum=0x8b718591
+Spike.gcda:    01a10000:  16:COUNTERS arcs 2 counts
+Spike.gcda:                   0: 1 1 
+Spike.gcda:  01000000:  12:FUNCTION ident=1399758886, lineno_checksum=0x9fc6ceed, cfg_checksum=0xdb5de9e8
+Spike.gcda:    01a10000:   8:COUNTERS arcs 1 counts
+Spike.gcda:                   0: 800018 

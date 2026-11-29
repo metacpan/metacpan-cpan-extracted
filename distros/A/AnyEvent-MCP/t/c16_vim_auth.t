@@ -322,12 +322,13 @@ for (1 .. 1000) {
 ok $other_visible, "second mock editor connected for parallel state collection";
 
 sub permission_params {
-   my ($name, $args, $state, $answer) = @_;
+   my ($name, $args, $state, $answer, $staged) = @_;
    +{
       name => $name, arguments => $args,
       _meta => {
          "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
-         "io.modelcontextprotocol/clientCapabilities" => { elicitation => { form => {} } },
+         "io.modelcontextprotocol/clientCapabilities" => { elicitation => { form => {} },
+            ($staged ? () : (extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } })) },
       },
       (defined $state ? (
          requestState => $state, inputResponses => { permission => $answer },
@@ -377,7 +378,7 @@ ok $nul_patch->{result}{isError} && $nul_patch->{result}{content}[0]{text} =~ /N
 ok !IO::Select->new ($valid)->can_read (0.1), "NUL diff never reaches Vim's lossy JSON decoder";
 my $patch_challenge = rpc (806, "tools/call", permission_params ("apply-diff", $patch_args));
 
-is_deeply $patch_challenge->{result}{inputRequests}{permission}{params}{_meta}{"anyevent-mcp/permission"}{request}{details},
+is_deeply $patch_challenge->{result}{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}{details},
    { "View patch" => "Editor: secondary-vim\nBuffer: 1\n\n$patch_args->{diff}" },
    "Vim patch permission carries generic details with editor and buffer";
 like $patch_challenge->{result}{inputRequests}{permission}{params}{message}, qr/-old\n\+new\n/,
@@ -437,8 +438,8 @@ my $ex_challenge = rpc (850, "tools/call", permission_params ("ex", $ex_args));
 is $ex_challenge->{result}{resultType}, "input_required", "read and write grants do not authorize exec";
 like ($ex_challenge->{result}{inputRequests}{permission}{params}{message}, qr/\Q$ex_args->{command}\E/,
    "exec permission prompt includes the complete command");
-like $ex_challenge->{result}{inputRequests}{permission}{params}{_meta}{"anyevent-mcp/permission"}
-      {request}{dimensions}{subject}{choices}[0]{label},
+like $ex_challenge->{result}{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}
+      {dimensions}{subject}{choices}[0]{label},
    qr/This command: echo 'hello' \| echo 'world' let g:example = 1/,
    "exact Vim Ex scope displays the selected command in one line";
 ok !IO::Select->new ($valid)->can_read (0.1), "exec waits for permission before sending Vim a command";
@@ -474,20 +475,19 @@ rpc (857, "tools/call", permission_params (
    "ex", $ex_args, $ex_challenge->{result}{requestState}, { action => "decline" },
 ));
 
-$ex_challenge = rpc (861, "tools/call", permission_params ("ex", $ex_args));
+$ex_challenge = rpc (861, "tools/call", permission_params ("ex", $ex_args, undef, undef, 1));
 my $ex_rule = rpc (862, "tools/call", permission_params (
    "ex", $ex_args, $ex_challenge->{result}{requestState},
    { action => "accept", content => { decision => "allow-always" } },
 ));
-my $ex_scopes = $ex_rule->{result}{inputRequests}{permission}{params}{requestedSchema}{properties}{dim_subject}{enum};
+my $ex_scopes = [map $_->{const}, @{$ex_rule->{result}{inputRequests}{permission}{params}{requestedSchema}{properties}{dim_subject}{oneOf}}];
 is scalar @$ex_scopes, 3, "Ex offers exact command, editor-wide and global persistent scopes";
-is $ex_scopes->[0], 'ex:"secondary-vim":' . JSON::XS->new->allow_nonref->encode ($ex_args->{command}),
-   "exact scope encodes the complete command including newlines";
+is $ex_scopes->[0], "command", "exact command scope has a stable semantic ID";
 print {$in} JSON::XS::encode_json ({
    jsonrpc => "2.0", id => 863, method => "tools/call",
    params => permission_params ("ex", $ex_args, $ex_rule->{result}{requestState}, {
       action => "accept", content => {
-         decision => "allow-always", sandbox_grants => "", dim_subject => $ex_scopes->[0],
+         decision => "allow-always", dim_subject => $ex_scopes->[0],
       },
    }),
 }), "\n";
@@ -524,7 +524,7 @@ is $ex_challenge->{result}{resultType}, "input_required", "legacy literal target
 rpc (867, "tools/call", permission_params (
    "ex", $ex_args, $ex_challenge->{result}{requestState}, { action => "decline" },
 ));
-permission_rules (["allow", "read"], ["allow", "write"], ["allow", "exec", $ex_scopes->[1]]);
+permission_rules (["allow", "read"], ["allow", "write"], ["allow", "exec", "^" . quotemeta ('ex:"secondary-vim":')]);
 send_tool 858, "ex", { target => "secondary-vim", command => "NoSuchExCommand" };
 $ex_call = vim_call;
 vim_reply $ex_call, 0, "Vim:E492: Not an editor command";
@@ -633,7 +633,7 @@ permission_rules (["allow", "read"], ["allow", "write"], ["allow", "exec"]);
 my $save_args = { target => "secondary-vim", buffer => 1, expected_changedtick => 7 };
 my $save_challenge = rpc (1050, "tools/call", permission_params ("save", $save_args));
 is $save_challenge->{result}{resultType}, "input_required", "editing and exec grants do not imply save permission";
-is $save_challenge->{result}{inputRequests}{permission}{params}{_meta}{"anyevent-mcp/permission"}{request}{action},
+is $save_challenge->{result}{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}{action},
    "save", "save uses the separate save action";
 ok !IO::Select->new ($valid)->can_read (0.1), "unapproved save sends no Vim RPC";
 my $save_denied = rpc (1051, "tools/call", permission_params (
@@ -653,7 +653,7 @@ permission_rules (["allow", "read"], ["allow", "write"], ["allow", "save"], ["al
 my $open_args = { target => "secondary-vim", path => "/tmp/literal | % # [name]" };
 my $open_challenge = rpc (1100, "tools/call", permission_params ("open", $open_args));
 is $open_challenge->{result}{resultType}, "input_required", "read/edit/save/exec grants do not imply opening files";
-my $open_request = $open_challenge->{result}{inputRequests}{permission}{params}{_meta}{"anyevent-mcp/permission"}{request};
+my $open_request = $open_challenge->{result}{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
 is $open_request->{action}, "open", "opening files has a separate action";
 like $open_request->{reason}, qr/\Q$open_args->{path}\E/, "open permission displays the requested pathname";
 ok !IO::Select->new ($valid)->can_read (0.1), "unapproved open sends no Vim RPC";

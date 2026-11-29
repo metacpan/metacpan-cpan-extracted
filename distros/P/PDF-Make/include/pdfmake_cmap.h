@@ -48,9 +48,10 @@ pdfmake_cmap_t *pdfmake_cmap_parse(pdfmake_arena_t *arena,
  * Lookup
  *==========================================================================*/
 
-/* Maximum number of Unicode codepoints a single code can map to.
- * ToUnicode allows ligatures like "ffi" (3 codepoints) and surrogate pairs. */
-#define PDFMAKE_CMAP_MAX_UNI 4
+/* Maximum number of Unicode codepoints a single code can map to. A
+ * ligature is two or three, and the Adobe CJK collections spell some
+ * glyphs out in as many as eight. A longer mapping keeps its first eight. */
+#define PDFMAKE_CMAP_MAX_UNI 8
 
 /*
  * Look up a character code.

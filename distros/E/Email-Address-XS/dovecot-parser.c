@@ -247,7 +247,7 @@ unsigned char rfc822_atext_chars[256] = {
 #define CHAR_NEEDS_ESCAPE(c) ((c) == '"' || (c) == '\\' || (c) == '\0' || (c) == '\t' || (c) == '\n' || (c) == '\r')
 
 /* quote with "" and escape all needed characters */
-static void str_append_maybe_escape(string_t *str, const char *data, size_t len, bool quote_dot)
+static void str_append_maybe_escape(string_t *str, const char *data, size_t len, bool quote_dot, bool quote_space)
 {
 	const char *p;
 	const char *end;
@@ -265,7 +265,7 @@ static void str_append_maybe_escape(string_t *str, const char *data, size_t len,
 
 	/* see if we need to quote it */
 	for (p = data; p != end; p++) {
-		if (!IS_ATEXT(*p) && (quote_dot || *p != '.'))
+		if (!IS_ATEXT(*p) && (quote_dot || *p != '.') && (quote_space || *p != ' '))
 			break;
 	}
 
@@ -1348,21 +1348,58 @@ message_address_parse(const char *input, size_t input_len,
 	return ctx.first_addr;
 }
 
-static bool has_mime_word(const char *str, size_t len)
+static bool has_only_mime_with_unquoted_words(const char *data, size_t len)
 {
-	const char *ptr;
-	const char *end;
+	const char *p;
+	const char *end = data + len;
+	size_t qmarks = 0;
+	bool in_mime_word = false;
+	bool in_word = false;
+	bool has_mime_word = false;
 
-	ptr = str;
-	end = str+len;
-
-	while ((ptr = memchr(ptr, '=', end - ptr)) != NULL) {
-		ptr++;
-		if (*ptr == '?')
-			return true;
+	/* Do few simple checks:
+	 * - input contains only atext and spaces (valid for MIME)
+	 * - input does not contain '"' and '\\' (so no quoted words)
+	 * - input contains at least one MIME word
+	 * - every MIME word starts with "=?"
+	 * - every MIME word ends with "?="
+	 * - every MIME word has four '?'
+	 * - words are separated by spaces
+	 */
+	for (p = data; p != end; p++) {
+		if (!IS_ATEXT(*p) && *p != ' ')
+			return false;
+		if (*p == '"' || *p == '\\')
+			return false;
+		if (*p != ' ' && !in_word) {
+			in_word = true;
+			qmarks = 0;
+			if (p+1 < end && *p == '=' && *(p+1) == '?')
+				in_mime_word = true;
+		} else if (*p == ' ' && in_word) {
+			in_word = false;
+			if (in_mime_word) {
+				if (data > p-2 || *(p-2) != '?' || *(p-1) != '=')
+					return false;
+				if (qmarks != 4)
+					return false;
+				has_mime_word = true;
+				in_mime_word = false;
+			}
+		}
+		if (*p == '?')
+			qmarks++;
 	}
 
-	return false;
+	if (in_mime_word) {
+		if (len <= 2 || *(end-2) != '?' || *(end-1) != '=')
+			return false;
+		if (qmarks != 4)
+			return false;
+		has_mime_word = true;
+	}
+
+	return has_mime_word;
 }
 
 void message_address_write(char **output, size_t *output_len, const struct message_address *addr)
@@ -1400,14 +1437,13 @@ void message_address_write(char **output, size_t *output_len, const struct messa
 				/* beginning of group. mailbox is the group
 				   name, others are NULL. */
 				if (addr->mailbox != NULL && addr->mailbox_len != 0) {
-					/* check for MIME encoded-word */
-					if (has_mime_word(addr->mailbox, addr->mailbox_len))
-						/* MIME encoded-word MUST NOT appear within a 'quoted-string'
-						   so escaping and quoting of phrase is not possible, instead
-						   use obsolete RFC822 phrase syntax which allow spaces */
-						str_append_data(str, addr->mailbox, addr->mailbox_len);
-					else
-						str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, true);
+					/* check if the input has only MIME 'encoded-word's
+					   with possible additional unquoted words.
+					   MIME encoded-word MUST NOT appear within a 'quoted-string'
+					   so escaping and quoting of phrase is not possible,
+					   group name can contain more words separated by spaces */
+					bool quote_space = !has_only_mime_with_unquoted_words(addr->mailbox, addr->mailbox_len);
+					str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, true, quote_space);
 				} else {
 					/* empty group name needs to be quoted */
 					str_append(str, "\"\"");
@@ -1434,7 +1470,7 @@ void message_address_write(char **output, size_t *output_len, const struct messa
 			/* no name and no route. use only mailbox@domain */
 			i_assert(addr->mailbox != NULL);
 
-			str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, false);
+			str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, false, true);
 			str_append_c(str, '@');
 			str_append_data(str, addr->domain, addr->domain_len);
 
@@ -1448,14 +1484,13 @@ void message_address_write(char **output, size_t *output_len, const struct messa
 			i_assert(addr->mailbox != NULL);
 
 			if (addr->name != NULL && addr->name_len != 0) {
-				/* check for MIME encoded-word */
-				if (has_mime_word(addr->name, addr->name_len))
-					/* MIME encoded-word MUST NOT appear within a 'quoted-string'
-					   so escaping and quoting of phrase is not possible, instead
-					   use obsolete RFC822 phrase syntax which allow spaces */
-					str_append_data(str, addr->name, addr->name_len);
-				else
-					str_append_maybe_escape(str, addr->name, addr->name_len, true);
+				/* check if the input has only MIME 'encoded-word's
+				   with possible additional unquoted words.
+				   MIME encoded-word MUST NOT appear within a 'quoted-string'
+				   so escaping and quoting of phrase is not possible,
+				   display-name can contain more words separated by spaces */
+				bool quote_space = !has_only_mime_with_unquoted_words(addr->name, addr->name_len);
+				str_append_maybe_escape(str, addr->name, addr->name_len, true, quote_space);
 			}
 			if (addr->route != NULL ||
 			    addr->mailbox_len != 0 ||
@@ -1467,7 +1502,7 @@ void message_address_write(char **output, size_t *output_len, const struct messa
 					str_append_data(str, addr->route, addr->route_len);
 					str_append_c(str, ':');
 				}
-				str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, false);
+				str_append_maybe_escape(str, addr->mailbox, addr->mailbox_len, false, true);
 				if (addr->domain_len != 0) {
 					str_append_c(str, '@');
 					str_append_data(str, addr->domain, addr->domain_len);
@@ -1495,7 +1530,7 @@ void compose_address(char **output, size_t *output_len, const char *mailbox, siz
 
 	str = str_new(128);
 
-	str_append_maybe_escape(str, mailbox, mailbox_len, false);
+	str_append_maybe_escape(str, mailbox, mailbox_len, false, true);
 	str_append_c(str, '@');
 	str_append_data(str, domain, domain_len);
 

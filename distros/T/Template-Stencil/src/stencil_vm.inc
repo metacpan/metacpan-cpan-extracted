@@ -129,10 +129,10 @@ static int STENCIL_VM_NAME(pTHX_ stencil_rstate *r)
 
     VM_CASE(SOP_PUSH_LIT_NUM)
     {
-        double d;
-        memcpy(&d, code + pc, 8);
-        pc += 8;
-        r->stack[r->sp].sv    = newSVnv((NV)d);
+        NV d;
+        memcpy(&d, code + pc, sizeof d);
+        pc += sizeof d;
+        r->stack[r->sp].sv    = newSVnv(d);
         r->stack[r->sp].owned = 1;
         r->stack[r->sp].vflags = 0;
         r->sp++;
@@ -426,6 +426,27 @@ static int STENCIL_VM_NAME(pTHX_ stencil_rstate *r)
         uint32_t idx = vm_u32(code, &pc);
         if (STENCIL_UNLIKELY(!filter_apply(aTHX_ r, idx)))
             return rfail_here(r, at);
+    }
+    VM_NEXT;
+
+    VM_CASE(SOP_CASE_TABLE)
+    {
+        uint32_t id   = vm_u32(code, &pc);
+        uint32_t miss = vm_u32(code, &pc);
+        uint32_t hit  = case_table_lookup(aTHX_ r, id, r->stack[r->sp - 1].sv);
+        pc = hit ? hit : miss;
+    }
+    VM_NEXT;
+
+    VM_CASE(SOP_CASE)
+    {
+        uint32_t id   = vm_u32(code, &pc);
+        uint32_t miss = vm_u32(code, &pc);
+        int      m    = case_match(aTHX_ r, id, r->stack[r->sp - 1].sv);
+        if (STENCIL_UNLIKELY(m < 0))
+            return rfail_here(r, at);
+        if (!m)
+            pc = miss;
     }
     VM_NEXT;
 

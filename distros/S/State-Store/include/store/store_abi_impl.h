@@ -300,6 +300,30 @@ static int store_abi_checkpoint_walk(pTHX_ SV *st, state_store_name_fn fn, void 
          ? STATE_STORE_OK : STATE_STORE_STOPPED;
 }
 
+/* ---- version 2: the history as values ---------------------------------- */
+
+static SV *store_abi_past_value(pTHX_ SV *st, size_t index) {
+    store *s = store_try(aTHX_ st);
+    return s ? store_past_at(aTHX_ s, index) : NULL;
+}
+
+static SV *store_abi_future_value(pTHX_ SV *st, size_t index) {
+    store *s = store_try(aTHX_ st);
+    return s ? store_future_at(aTHX_ s, index) : NULL;
+}
+
+/* The store is made mortal and only kept once its history is in: running
+ * out of memory part way croaks and leaves nothing behind. */
+static SV *store_abi_new_with_history(pTHX_ SV *initial, SV *const *past, size_t npast,
+                                      SV *const *future, size_t nfuture) {
+    store *s;
+    SV *rv = store_new(aTHX_ gv_stashpvs("State::Store", GV_ADD),
+                       initial ? initial : &PL_sv_undef, &s);
+    store_fill_history(aTHX_ s, past, past ? npast : 0, future, future ? nfuture : 0,
+                       "State::Store store_new_with_history");
+    return SvREFCNT_inc_simple_NN(rv);
+}
+
 /* ---- the table --------------------------------------------------------- */
 
 static const state_store_abi STORE_ABI = {
@@ -336,7 +360,11 @@ static const state_store_abi STORE_ABI = {
     store_abi_checkpoint_value,
     store_abi_drop_checkpoint,
     store_abi_checkpoint_count,
-    store_abi_checkpoint_walk
+    store_abi_checkpoint_walk,
+
+    store_abi_past_value,
+    store_abi_future_value,
+    store_abi_new_with_history
 };
 
 #endif

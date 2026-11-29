@@ -33,6 +33,7 @@ t/12-mirror-tree.t
 t/13-cpangit-add.t
 t/14-dist-tree.t
 t/15-audit.t
+t/16-remote-branches.t
 t/20-server.t
 t/21-server-index-js.t
 t/author-pod-coverage.t

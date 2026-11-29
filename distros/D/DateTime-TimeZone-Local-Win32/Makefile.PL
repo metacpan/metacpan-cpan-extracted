@@ -26,31 +26,27 @@ my %WriteMakefileArgs = (
     "warnings" => 0
   },
   "TEST_REQUIRES" => {
+    "Exporter" => "5.57",
     "ExtUtils::MakeMaker" => 0,
-    "File::Basename" => 0,
     "File::Spec" => 0,
-    "Sys::Hostname" => 0,
     "Test::More" => "0.88",
     "constant" => 0,
-    "integer" => 0,
     "lib" => 0
   },
-  "VERSION" => "2.08",
+  "VERSION" => "2.10",
   "test" => {
     "TESTS" => "t/*.t"
   }
 );
 
 my %FallbackPrereqs = (
+  "Exporter" => "5.57",
   "ExtUtils::MakeMaker" => 0,
-  "File::Basename" => 0,
   "File::Spec" => 0,
-  "Sys::Hostname" => 0,
   "Test::More" => "0.88",
   "Try::Tiny" => 0,
   "Win32::TieRegistry" => "0.27",
   "constant" => 0,
-  "integer" => 0,
   "lib" => 0,
   "parent" => 0,
   "strict" => 0,

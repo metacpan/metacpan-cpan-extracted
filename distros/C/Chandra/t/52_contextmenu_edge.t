@@ -21,7 +21,7 @@ use Chandra::ContextMenu;
     my $cm = Chandra::ContextMenu->new(items => [$deep]);
     $cm->attach('#x');
     my $js = $cm->js_code;
-    like($js, qr/sub:/, 'nested submenus in JS');
+    like($js, qr/"submenu":\[/, 'nested submenus in JS');
     ok(length($js) > 100, 'JS code generated for deep nesting');
 }
 
@@ -129,7 +129,7 @@ use Chandra::ContextMenu;
     );
     $cm->attach('#x');
     my $js = $cm->js_code;
-    like($js, qr/sep:1/, 'separator-only menu JS ok');
+    like($js, qr/"type":"separator"/, 'separator-only menu JS ok');
 }
 
 # ---- Dispatch malformed JSON ----
@@ -174,7 +174,7 @@ use Chandra::ContextMenu;
     );
     $cm->attach('#x');
     my $js = $cm->js_code;
-    like($js, qr/dis:1/, 'disabled no-action item in JS');
+    like($js, qr/"disabled":1/, 'disabled no-action item in JS');
 }
 
 # ---- Action error handling ----
@@ -185,7 +185,7 @@ use Chandra::ContextMenu;
         ],
     );
     $cm->attach('#x');
-    my $id = $cm->items->[0]{_id};
+    my $id = $cm->items->[0]{id};
     my $warned = '';
     local $SIG{__WARN__} = sub { $warned = $_[0] };
     eval { $cm->_dispatch('{"type":"action","id":' . $id . '}') };
@@ -220,11 +220,11 @@ use Chandra::ContextMenu;
     );
     $cm->attach_global;
     my $js = $cm->js_code;
-    like($js, qr/ico:'/, 'icon in JS');
-    like($js, qr/sc:'Ctrl\+E'/, 'shortcut in JS');
-    like($js, qr/chk:1/, 'checkable in JS');
-    like($js, qr/sub:\[/, 'submenu in JS');
-    like($js, qr/dis:1/, 'disabled in JS');
+    like($js, qr/"icon":"\\u270f"/, 'icon in JS, escaped');
+    like($js, qr/"shortcut":"Ctrl\+E"/, 'shortcut in JS');
+    like($js, qr/"type":"checkbox"/, 'checkable in JS');
+    like($js, qr/"submenu":\[/, 'submenu in JS');
+    like($js, qr/"disabled":1/, 'disabled in JS');
     like($js, qr/isGlobal=1/, 'global flag in JS');
 }
 

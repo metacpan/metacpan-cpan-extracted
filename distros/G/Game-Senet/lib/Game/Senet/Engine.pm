@@ -11,7 +11,7 @@ use Scalar::Util ();
 
 use Game::Senet::Move;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 require XSLoader;
 XSLoader::load('Game::Senet', $VERSION);
@@ -357,7 +357,7 @@ Game::Senet::Engine - the board of Senet: thirty houses, two sides, the named ru
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

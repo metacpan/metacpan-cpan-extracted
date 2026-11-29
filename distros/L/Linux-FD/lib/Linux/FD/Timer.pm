@@ -1,5 +1,5 @@
 package Linux::FD::Timer;
-$Linux::FD::Timer::VERSION = '0.017';
+$Linux::FD::Timer::VERSION = '0.018';
 use 5.006;
 
 use strict;
@@ -22,7 +22,7 @@ Linux::FD::Timer - Timer filehandles for Linux
 
 =head1 VERSION
 
-version 0.017
+version 0.018
 
 =head1 SYNOPSIS
 
@@ -63,7 +63,7 @@ This returns a list of all known clocks usable in a timerfd. Do note that some c
 
 =head1 AUTHOR
 
-Leon Timmermans <leont@cpan.org>
+Leon Timmermans <fawaka@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

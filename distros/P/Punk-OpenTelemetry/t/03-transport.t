@@ -63,8 +63,10 @@ my $PAYLOAD = { resource_spans => [ { scope_spans => [ { spans => [
     ok(length($b1) < length($b2),
         'and protobuf is the smaller, which is why it is the default');
 
-    ok(!eval { Punk::OpenTelemetry::Exporter->new(protocol => 'grpc'); 1 },
-        'an unimplemented protocol is refused at construction');
+    ok(!eval { Punk::OpenTelemetry::Exporter->new(protocol => 'thrift'); 1 },
+        'an unknown protocol is refused at construction');
+    ok(eval { Punk::OpenTelemetry::Exporter->new(protocol => 'grpc'); 1 },
+        'grpc is a protocol (t/13-grpc-export.t has the rest)') or diag $@;
 }
 
 # ---- classification ---------------------------------------------------------
@@ -83,6 +85,23 @@ my $PAYLOAD = { resource_spans => [ { scope_spans => [ { spans => [
     }
     is(($e->_classify(undef, undef, undef))[0], 'retry',
         'a transport failure with no status at all is retryable');
+    is(($e->_classify(0, [], ''))[0], 'retry',
+        'so is status 0 - no response at all, not a collector saying no');
+
+    # _classify_response is what the plugin calls, with the agent's whole
+    # response, for either protocol. Over OTLP/HTTP it is _classify applied
+    # to the response's parts.
+    my $res = sub { my ($st, $h, $c) = @_; bless { status => $st, headers => $h || [], content => $c // '' }, 'Fetch::Response' };
+    is(($e->_classify_response($res->(200)))[0], 'ok', '_classify_response: 200 is ok');
+    is(($e->_classify_response($res->(500)))[0], 'permanent', '  500 is permanent');
+    is_deeply([ $e->_classify_response($res->(503, [ 'Retry-After' => 4 ])) ], [ 'retry', 4 ],
+              '  503 is a retry, with the Retry-After');
+    is(($e->_classify_response(undef))[0], 'retry',
+       '  and no response at all (the request failed) is a retry');
+    my $pb = "\x0a\x04\x08\x03\x12\x00";   # partial_success { rejected_spans: 3 }
+    my ($v, $d) = $e->_classify_response($res->(200, [], $pb));
+    is($v, 'partial', '  a partial success is seen through it too');
+    is($d && $d->{rejected}, 3, '  with its count');
 }
 
 # ---- Retry-After ------------------------------------------------------------
@@ -310,8 +329,9 @@ SKIP: {
         'metrics over OTLP/JSON say so rather than sending protobuf');
 
     $err = '';
-    eval { Punk::OpenTelemetry::Exporter->new(protocol => 'grpc') } or $err = $@;
-    like($err, qr/unknown protocol 'grpc'/, 'and so is an unknown protocol');
+    eval { Punk::OpenTelemetry::Exporter->new(protocol => 'thrift') } or $err = $@;
+    like($err, qr/unknown protocol 'thrift' \(http\/protobuf, http\/json or grpc\)/,
+         'and an unknown protocol is named, with the three that exist');
 }
 
 # ---- _sleep -----------------------------------------------------------------

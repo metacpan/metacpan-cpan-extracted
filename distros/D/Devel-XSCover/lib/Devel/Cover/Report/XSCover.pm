@@ -8,7 +8,7 @@ use File::Spec ();
 use Getopt::Long ();
 use POSIX ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our (%LABEL, %SHORT, %COLUMN, $THRESHOLD);
 

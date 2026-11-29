@@ -38,6 +38,33 @@ sub call {
    $result
 }
 
+sub workdirs_info {
+   my ($result) = @_;
+   my (%workdirs, %vcs, @mounts, $host);
+   my $json = JSON::XS->new->allow_nonref;
+
+   for (split /\n/, $result->{content}[0]{text}) {
+      my ($key, $value, $path) = split /\t/, $_, 3;
+
+      if ($key =~ /\A-?[1-9][0-9]*\z/) {
+         $path = $json->decode ($path);
+         $workdirs{$key} = $path;
+         $vcs{$path} = $value eq "-" ? [] : [split /,/, $value];
+      } elsif ($key eq "host") {
+         $host = $json->decode ($value);
+      } elsif ($key =~ /\Amount(?:-try)?\./) {
+         push @mounts, [$key, $value, $json->decode ($path)];
+      }
+   }
+
+   {
+      workdirs => \%workdirs,
+      vcs     => \%vcs,
+      mounts  => \@mounts,
+      host    => $host,
+   }
+}
+
 my $dir = Cwd::abs_path File::Temp::tempdir (CLEANUP => 1);
 mkdir "$dir/work" or die $!;
 mkdir "$dir/home" or die $!;
@@ -65,10 +92,22 @@ put "$dir/rsh", "#!$^X\n" . q{
    # An ssh-agent used locally for transport authentication is not forwarded
    # automatically. The mock must emulate a remote environment without it.
    delete $ENV{SSH_AUTH_SOCK};
+   $ENV{DISPLAY} = ":82.3";
+   $ENV{WAYLAND_DISPLAY} = "wayland-remote";
+   $ENV{XAUTHORITY} = "$ENV{FS_REMOTE_TARGET_DIR}/remote-auth";
+   $ENV{XDG_RUNTIME_DIR} = "$ENV{FS_REMOTE_TARGET_DIR}/remote-runtime";
+   $ENV{DBUS_SESSION_BUS_ADDRESS} = "unix:path=$ENV{FS_REMOTE_TARGET_DIR}/remote-session-bus";
+   $ENV{DBUS_SYSTEM_BUS_ADDRESS} = "unix:path=$ENV{FS_REMOTE_TARGET_DIR}/remote-system-bus";
    umask 027;
    open my $log, ">>", $ENV{FS_REMOTE_LOG} or die $!;
-   print {$log} "connect\n";
+   print {$log} $ARGV[0] =~ /remote kill:/ ? "kill\n" : "connect\n";
    close $log;
+   print "shell startup noise\n" if -e $ENV{FS_REMOTE_NOISY};
+   if (-e $ENV{FS_REMOTE_FORK}) {
+      my $pid = fork;
+      defined $pid or die "remote mock fork: $!\n";
+      if ($pid) { waitpid $pid, 0; exit $? >> 8 }
+   }
    exec "/bin/sh", "-c", $ARGV[0];
    die "remote shell: $!";
 };
@@ -120,11 +159,20 @@ chmod 0700, "$dir/bwrap" or die $!;
 my %env = (
    HOME => "$dir/home",
    XDG_CONFIG_HOME => "$dir/config",
+   DISPLAY => ":99.1",
+   WAYLAND_DISPLAY => "wayland-local",
+   XAUTHORITY => "$dir/home/local-auth",
+   XDG_RUNTIME_DIR => "$dir/home/local-runtime",
+   DBUS_SESSION_BUS_ADDRESS => "unix:path=$dir/home/local-session-bus",
+   DBUS_SYSTEM_BUS_ADDRESS => "unix:path=$dir/home/local-system-bus",
+   FS_REMOTE_TARGET_DIR => "$dir/work",
    PATH => $ENV{PATH},
    FS_REMOTE_LOG => "$dir/rsh.log",
    FS_REMOTE_PASSWD => "$dir/passwd",
    FS_REMOTE_MOUNT_LOG => "$dir/mounts.log",
    FS_REMOTE_RAW_ENV => "$dir/raw-env.log",
+   FS_REMOTE_NOISY => "$dir/noisy",
+   FS_REMOTE_FORK => "$dir/fork",
 );
 my @base = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--auto-allow", "*,*,*",
    "-h", "mock", "-e", "$dir/rsh", "--bwrap", "$dir/bwrap");
@@ -133,20 +181,20 @@ my $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@base, "$dir/work"], env => \%env,
 );
 my $r = call $client, workdirs => {};
-is $r->{structuredContent}{host}, "mock", "remote host exposed";
-is $r->{structuredContent}{rsh}, "$dir/rsh", "remote shell exposed";
-is $r->{structuredContent}{resolved_workdirs}{1}, "$dir/work", "remote workdir resolved at startup";
-is $r->{structuredContent}{umask}, "0027", "workdirs reports remote shell umask, not the local one";
-is_deeply $r->{structuredContent}{workdir_vcs}{"$dir/work"}, ["git"], "remote VCS marker discovered";
+is workdirs_info ($r)->{host}, "mock", "remote host exposed";
+ok !exists $r->{structuredContent} && $r->{content}[0]{text} =~ /\Ahost\t"mock"\nid\tvcs\tpath\n/,
+   "remote workdirs is a host-identified text table, without structured duplication";
+is workdirs_info ($r)->{workdirs}{1}, "$dir/work", "remote logical workdir exposed";
+is_deeply workdirs_info ($r)->{vcs}{"$dir/work"}, ["git"], "remote VCS marker discovered";
 is get ("$dir/rsh.log"), "connect\n", "startup uses one remote shell connection";
 ok !-e "$dir/optional-later"
-   && join (",", map $_->[0], @{$r->{structuredContent}{mounts}})
+   && join (",", map $_->[0], @{workdirs_info ($r)->{mounts}})
       eq "mount-try.missing,mount-try.present,mount.required",
    "remote startup retains optional missing mount without probing it";
 
 rmdir "$dir/work/.git" or die $!;
 $r = call $client, workdirs => {};
-is_deeply $r->{structuredContent}{workdir_vcs}{"$dir/work"}, ["git"], "remote markers remain static";
+is_deeply workdirs_info ($r)->{vcs}{"$dir/work"}, ["git"], "remote markers remain static";
 is get ("$dir/rsh.log"), "connect\n", "workdirs uses cached remote snapshot";
 
 $r = call $client, "file-read" => { path => "quote'file" };
@@ -211,6 +259,21 @@ SKIP: {
 
 $r = call $client, exec => { argv => [$^X, "-e", 'print "remote exec\n"'], reason => "Test command" };
 ok !$r->{isError} && $r->{structuredContent}{stdout} eq "remote exec\n", "remote command output preserved";
+$r = call $client, exec => {
+   argv => [$^X, "-e", 'print join "|", @ENV{qw(DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS DBUS_SYSTEM_BUS_ADDRESS WAYLAND_DISPLAY)}'],
+   sandbox_grants => [qw(host-x11 user-dbus host-dbus host-wayland)], reason => "Remote IPC must use remote host paths",
+};
+$mounts = get ("$dir/mounts.log");
+ok !$r->{isError}
+   && $r->{structuredContent}{stdout} eq ":82.3|/run/anyevent-mcp/Xauthority|unix:path=$dir/work/remote-session-bus|unix:path=$dir/work/remote-system-bus|/run/anyevent-mcp/wayland"
+   && index ($mounts, "--ro-bind-try\t/tmp/.X11-unix/X82\t/tmp/.X11-unix/X82\n") >= 0
+   && index ($mounts, "--ro-bind-try\t$dir/work/remote-session-bus\t$dir/work/remote-session-bus\n") >= 0
+   && index ($mounts, "--ro-bind-try\t$dir/work/remote-system-bus\t$dir/work/remote-system-bus\n") >= 0
+   && index ($mounts, "--ro-bind-try\t$dir/work/remote-auth\t/run/anyevent-mcp/Xauthority\n") >= 0
+   && index ($mounts, "--ro-bind-try\t$dir/work/remote-runtime/wayland-remote\t/run/anyevent-mcp/wayland\n") >= 0
+   && index ($mounts, "$dir/home/local-auth") < 0
+   && index ($mounts, "wayland-local") < 0,
+   "remote IPC grants use only target host display, Wayland, bus and cookie paths";
 for my $value ("a\x{e4}z", "a\x{e4}\x{1f431}z") {
    $r = call $client, exec => {
       argv => [$^X, "-e", 'binmode STDOUT; print $ARGV[0]', $value],
@@ -219,6 +282,45 @@ for my $value ("a\x{e4}z", "a\x{e4}\x{1f431}z") {
    ok !$r->{isError} && $r->{structuredContent}{stdout} eq $value,
       "remote exec encodes Unicode argv as UTF-8 bytes";
 }
+put "$dir/noisy", "1";
+$r = call $client, exec => { argv => [$^X, "-e", "print 1"], reason => "Noisy remote shell" };
+ok $r->{isError} && JSON::XS::encode_json ($r) =~ /unexpected first stdout line.*shell startup noise/,
+   "unexpected remote shell stdout fails the PID handshake clearly";
+unlink "$dir/noisy" or die $!;
+
+# Unlike ordinary mock rsh, this mode separates the local transport PID
+# from the remote worker, so killing the former cannot terminate the latter.
+put "$dir/fork", "1";
+my $cancel_cv = AE::cv;
+my $running = $client->call (exec => {
+   argv => [$^X, "-e", q{
+      open my $fh, ">", $ARGV[0] or die $!;
+      print {$fh} $$;
+      close $fh;
+      sleep 2;
+      open my $later, ">", $ARGV[1] or die $!;
+      print {$later} "survived\n";
+      close $later;
+   }, "$dir/work/remote-pid", "$dir/work/remote-survived"],
+   timeout => 30, reason => "Cancel a detached remote process",
+}, sub { $cancel_cv->send ([@_]) });
+my $ready = AE::cv;
+my $deadline = AE::timer 10, 0, sub { die "remote worker startup timeout\n" };
+my $poll = AE::timer 0, 0.01, sub { $ready->send if -s "$dir/work/remote-pid" };
+$ready->recv;
+undef $poll;
+undef $deadline;
+$client->cancel ($running);
+my $cancel = $cancel_cv->recv;
+ok !$cancel->[0] && $cancel->[1]{cancelled}, "remote request can be cancelled";
+$ready = AE::cv;
+$deadline = AE::timer 3, 0, sub { $ready->send };
+$ready->recv;
+undef $deadline;
+ok !-e "$dir/work/remote-survived", "remote worker is killed, not merely its local transport";
+like get ("$dir/rsh.log"), qr/^kill$/m, "cancellation uses a second remote-shell kill command";
+unlink "$dir/fork" or die $!;
+
 $r = call $client, exec => {
    argv => [$^X, "-e", 'binmode STDIN; local $/; print <STDIN>'],
    stdin => "stdin survives the launcher\n", reason => "Test remote stdin",
@@ -259,18 +361,18 @@ $shared->close;
 my @prompts;
 my $answer_prompt = sub {
       my ($client, $req) = @_;
-      my $request = $req->{params}{_meta}{"anyevent-mcp/permission"}{request};
+      my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
       push @prompts, $request;
       $req->reply ({
          action => "accept", content => {
-            decision => "allow-once", sandbox_grants => join ",", @{$request->{sandbox_grants}},
+            decision => "allow-once", sandbox_grants => $request->{sandbox_grants},
          },
       });
 };
 my $prompted = AnyEvent::MCP::Client::JSONL->new (
    command => [@base[0..3], "--ask", "mcp", "--name", "remote-prompt",
       @base[6..$#base], "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $answer_prompt,
 );
 $r = call $prompted, "file-read" => { path => "renamed" };
@@ -278,8 +380,8 @@ ok !$r->{isError} && @prompts == 1, "remote read requests permission";
 is $prompts[0]{dimensions}{host}{value}, "remote mock",
    "remote host permission identity excludes transport";
 is_deeply $prompts[0]{dimensions}{host}{choices}, [
-   { label => "This host: mock", match => "remote mock" },
-   { label => "All hosts", match => "^" },
+   { id => "exact", label => "This host: mock" },
+   { id => "any", label => "All hosts" },
 ], "host scope offers a specific host and an explicit all-hosts choice";
 is $prompts[0]{dimensions}{workdir}{value}, "$dir/work",
    "remote workdir is a plain logical path, independent of host";
@@ -290,7 +392,7 @@ $prompted->close;
 my $alternate_rsh = AnyEvent::MCP::Client::JSONL->new (
    command => [@base[0..3], "--ask", "mcp", "--name", "remote-prompt",
       "-h", "mock", "-e", "$dir/rsh -x", "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $answer_prompt,
 );
 $r = call $alternate_rsh, "file-read" => { path => "renamed" };
@@ -307,9 +409,9 @@ my $other = AnyEvent::MCP::Client::JSONL->new (
    env => \%env,
 );
 $r = call $other, workdirs => {};
-my ($other_id) = keys %{$r->{structuredContent}{resolved_workdirs}};
+my ($other_id) = keys %{workdirs_info ($r)->{workdirs}};
 is $other_id, 1, "same absolute workdir on a second host has the same compact ID";
-is $r->{structuredContent}{host}, "mock2", "host identity is reported independently of workdir ID";
+is workdirs_info ($r)->{host}, "mock2", "host identity is reported independently of workdir ID";
 $r = call $other, "file-read" => { path => "renamed" };
 ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "written\n",
    "remote-shell arguments are parsed without involving the local shell";
@@ -320,7 +422,7 @@ my $local = AnyEvent::MCP::Client::JSONL->new (
    env => \%env,
 );
 $r = call $local, workdirs => {};
-is_deeply $r->{structuredContent}{resolved_workdirs}, { 1 => "$dir/work" },
+is_deeply workdirs_info ($r)->{workdirs}, { 1 => "$dir/work" },
    "local and remote instances compress the same logical pathname to the same ID";
 $local->close;
 
@@ -335,15 +437,15 @@ $local_old_rule->close;
 my $local_prompt = AnyEvent::MCP::Client::JSONL->new (
    command => [@base[0..3], "--ask", "mcp", "--name", "remote-prompt",
       "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $answer_prompt,
 );
 $r = call $local_prompt, "file-read" => { path => "renamed" };
 ok !$r->{isError} && @prompts == 3, "new local approval requests a host dimension";
 is $prompts[2]{dimensions}{host}{value}, "local", "local host has its own permission identity";
 is_deeply $prompts[2]{dimensions}{host}{choices}, [
-   { label => "This host: local", match => "local" },
-   { label => "All hosts", match => "^" },
+   { id => "exact", label => "This host: local" },
+   { id => "any", label => "All hosts" },
 ], "new local rule defaults to this host but may cover all hosts";
 is $prompts[2]{dimensions}{workdir}{value}, "$dir/work", "local workdir uses the same plain path";
 $local_prompt->close;
@@ -353,16 +455,16 @@ my $aliased = AnyEvent::MCP::Client::JSONL->new (
    command => [@base, "$dir/alias"], env => \%env,
 );
 $r = call $aliased, workdirs => {};
-my ($alias_id) = keys %{$r->{structuredContent}{workdirs}};
-ok $alias_id != 1 && $r->{structuredContent}{resolved_workdirs}{$alias_id} eq "$dir/work"
-   && $r->{structuredContent}{workdirs}{$alias_id} eq "$dir/alias",
-   "remote workdir identity retains the logical symlink while mounts use its physical target";
+my ($alias_id) = keys %{workdirs_info ($r)->{workdirs}};
+ok $alias_id != 1 && workdirs_info ($r)->{workdirs}{$alias_id} eq "$dir/alias",
+   "remote workdir identity retains the logical symlink rather than its physical target";
 $r = call $aliased, "file-read" => { path => "renamed" };
 ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "written\n",
    "physically resolved remote workdir is usable for subsequent operations";
 $aliased->close;
 
 mkdir "$dir/alternate" or die $!;
+put "$dir/alternate/rebound", "rebound\n";
 unlink "$dir/alias" or die $!;
 symlink "$dir/alternate", "$dir/alias" or die $!;
 my $moved_alias = AnyEvent::MCP::Client::JSONL->new (
@@ -370,11 +472,33 @@ my $moved_alias = AnyEvent::MCP::Client::JSONL->new (
    env => \%env,
 );
 $r = call $moved_alias, workdirs => {};
-is $r->{structuredContent}{workdirs}{$alias_id}, "$dir/alias",
+is workdirs_info ($r)->{workdirs}{$alias_id}, "$dir/alias",
    "identical logical workdir gets the same ID even when its physical target differs between hosts";
-is $r->{structuredContent}{resolved_workdirs}{$alias_id}, "$dir/alternate",
-   "remote host independently resolves the physical workdir used for mounts";
+$r = call $moved_alias, "file-read" => { path => "rebound" };
+ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "rebound\n",
+   "remote host independently resolves changed symlink target for filesystem access";
 $moved_alias->close;
+
+my $dynamic_client = AnyEvent::MCP::Client::JSONL->new (
+   command => [@base, "--dynamic"], env => \%env,
+);
+mkdir "$dir/alternate/.hg" or die $!;
+$r = call $dynamic_client, "workdir-add" => { path => "$dir/alias" };
+my $dynamic_id = $r->{structuredContent}{id};
+ok $dynamic_id < 0 && $dynamic_id >= -99999, "remote temporary ID allocated without initial workdirs";
+$r = call $dynamic_client, workdirs => {};
+is workdirs_info ($r)->{workdirs}{$dynamic_id}, "$dir/alias", "temporary remote logical path retained";
+is_deeply workdirs_info ($r)->{vcs}{"$dir/alias"}, ["hg"], "remote temporary VCS markers probed";
+$r = call $dynamic_client, "file-read" => { workdir => $dynamic_id, path => "rebound" };
+ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "rebound\n",
+   "temporary remote workdir resolves symlink and supports file reads";
+$r = call $dynamic_client, "workdir-add" => { path => "$dir/missing" };
+ok $r->{isError}, "invalid remote temporary directory rejected";
+$r = call $dynamic_client, "workdir-remove" => { workdir => $dynamic_id };
+ok !$r->{isError}, "temporary remote workdir removed";
+$r = call $dynamic_client, "file-read" => { workdir => $dynamic_id, path => "rebound" };
+ok $r->{isError}, "removed remote ID no longer selects a workdir";
+$dynamic_client->close;
 
 my $direct = AnyEvent::MCP::Client::JSONL->new (
    command => [@base[0..5], "-h", "mock", "-e", "$dir/rsh", "--sandbox=none", "$dir/work"],
@@ -414,6 +538,7 @@ utf8::encode $_ for $raw_workdir, $raw_home, $raw_file;
 mkdir $raw_workdir or die $!;
 mkdir $raw_home or die $!;
 put "$raw_workdir/$raw_file", "unicode paths\n";
+put "$raw_home/.gitconfig", "[user]\nname = Remote Test\n";
 my $unicode_bin = "$dir/bin-\x{e4}\x{1f431}";
 my $raw_bin = $unicode_bin;
 utf8::encode $raw_bin;
@@ -431,22 +556,33 @@ my $unicode_client = AnyEvent::MCP::Client::JSONL->new (
    command => [@base, $raw_workdir], env => \%unicode_env,
 );
 $r = call $unicode_client, workdirs => {};
-ok (grep $_ eq $unicode_workdir, values %{$r->{structuredContent}{resolved_workdirs}}),
+ok (grep $_ eq $unicode_workdir, values %{workdirs_info ($r)->{workdirs}}),
    "remote startup probe decodes explicitly encoded Unicode workdir";
 $r = call $unicode_client, "file-read" => { path => $file };
 ok !$r->{isError} && MIME::Base64::decode_base64 ($r->{structuredContent}{data}) eq "unicode paths\n",
    "remote sandbox and worker accept Unicode workdir and filename";
-$r = call $unicode_client, "vcs-status" => { backend => "git", files => [$file] };
+my $before_vcs_mounts = length get ("$dir/mounts.log");
+$r = call $unicode_client, "vcs-read" => { operation => "status", backend => "git", files => [$file] };
 ok !$r->{isError} && $r->{structuredContent}{stdout} eq "raw git output",
    "remote VCS preserves discovered executable bytes and Unicode pathspec";
+my $vcs_mounts = substr (get ("$dir/mounts.log"), $before_vcs_mounts);
+ok index ($vcs_mounts, "--ro-bind-try\t$raw_home/.gitconfig\t$raw_home/.gitconfig\n") >= 0
+   && index ($vcs_mounts, "--ro-bind-try\t$raw_home/.config/git/config\t$raw_home/.config/git/config\n") >= 0,
+   "remote Git implicitly mounts its Unicode home config files read-only";
+ok index ($vcs_mounts, "$dir/home/.gitconfig") < 0 && index ($vcs_mounts, "/.hgrc") < 0,
+   "remote Git does not mount other home configuration";
 ok index (get ("$dir/mounts.log"), "--ro-bind-try\t$raw_bin\t$raw_bin\n") >= 0,
    "Unicode configured mount is transmitted as UTF-8 path bytes";
+my $before_exec_mounts = length get ("$dir/mounts.log");
 $r = call $unicode_client, exec => {
    argv => [$^X, "-e",
       'binmode STDOUT; print "$ENV{PATH}\n$ENV{MCP_TEST_UNICODE}\n", unpack "H*", $ENV{MCP_TEST_RAW}'],
    reason => "Configured Unicode and inherited raw environment",
 };
 my ($path_env, $unicode_env_value, $raw_env_value) = split /\n/, $r->{structuredContent}{stdout};
+my $exec_mounts = substr (get ("$dir/mounts.log"), $before_exec_mounts);
+ok $exec_mounts !~ m{/\.(?:gitconfig|hgrc|config/git/config)(?:\t|\n)},
+   "remote exec does not get implicit VCS config mounts";
 ok !$r->{isError} && index ($path_env, "$unicode_bin:") == 0,
    "configured Unicode prepend-path is encoded for sandbox environment";
 ok $unicode_env_value eq "value-\x{e4}\x{1f431}",
@@ -511,6 +647,28 @@ ok !$r->{isError} && $r->{structuredContent}{stdout} eq "remote sudo",
 my @sudo_log = split /\n/, get "$dir/sudo.log";
 ok @sudo_log >= 2 && !(grep $_ ne "mail", @sudo_log),
    "remote probe and workers run through sudo -u";
+
+put "$dir/fork", "1";
+my $before_sudo = @sudo_log;
+$r = call $sudo_remote, exec => {
+   argv => [$^X, "-e", q{
+      sleep 3;
+      open my $fh, ">", $ARGV[0] or die $!;
+      print {$fh} "survived\n";
+   }, "$dir/work/timeout-survived"],
+   timeout => 1, reason => "Remote timeout uses the configured sudo prefix to kill",
+};
+ok !$r->{isError} && $r->{structuredContent}{timed_out},
+   "remote timeout still reports the timed-out command";
+my $timeout_cv = AE::cv;
+my $timeout_wait = AE::timer 3.5, 0, sub { $timeout_cv->send };
+$timeout_cv->recv;
+undef $timeout_wait;
+@sudo_log = split /\n/, get "$dir/sudo.log";
+ok @sudo_log >= $before_sudo + 2 && !(grep $_ ne "mail", @sudo_log)
+   && !-e "$dir/work/timeout-survived",
+   "remote timeout kills the worker through the same sudo prefix";
+unlink "$dir/fork" or die $!;
 $sudo_remote->close;
 
 unlink "$dir/sudo.log";

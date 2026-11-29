@@ -4,7 +4,7 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 our $Eval = 1;
 
@@ -23,7 +23,7 @@ Struct::Codec - a Perl structure to bytes and back, with nothing lost
 
 =head1 VERSION
 
-Version 0.09
+Version 0.11
 
 =head1 SYNOPSIS
 
@@ -64,8 +64,9 @@ different strings.
 =item * On perl 5.36 and later a boolean comes back a boolean.
 
 =item * A blessed referent comes back blessed into the same class. Nothing is
-called on it: no C<FREEZE>, no C<THAW>, and no C<DESTROY> on anything half
-built.
+called on it, and no C<DESTROY> runs on anything half built - unless its class
+says how it is to be carried, with C<FREEZE> and C<THAW>: see L</FREEZE and
+THAW>.
 
 =item * References that were shared are shared again, a cycle is a cycle again,
 and two array elements that were one scalar are one scalar again. A change
@@ -90,6 +91,69 @@ structure saw anyway.
 
 =back
 
+=head2 FREEZE and THAW
+
+An object whose class has a C<FREEZE> method is not carried as its referent.
+It is carried as what C<FREEZE> returns, and comes back as what C<THAW> makes
+of that:
+
+    package My::Handle;
+
+    sub FREEZE {
+        my ($self, $serialiser) = @_;      # $serialiser is 'Struct::Codec'
+        return ($self->path, $self->mode); # any values, any number of them
+    }
+
+    sub THAW {
+        my ($class, $serialiser, @values) = @_;
+        return $class->open(@values);      # must return a reference
+    }
+
+This is the protocol L<Types::Serialiser> describes and L<CBOR::XS>,
+L<Sereal> and L<JSON::XS> follow, so a class written for any of them is
+carried here as it is, and one written for this is carried by them.
+
+It is the way to carry an object whose state lives outside perl. A handle
+from an XS module holds an address that means nothing in a copy (see
+L</What is refused>); given C<FREEZE> and C<THAW> it is carried anyway, because
+the class turns it into data and back and the address is never written. The
+same goes for an object that keeps its state in C magic on its referent: the
+codec cannot see that state at all, so without the two methods such an object
+comes back an empty shell that every method refuses. L<HAMT>'s containers
+have them from HAMT 0.05.
+
+=over 4
+
+=item * C<FREEZE> is called as a method, in list context, once for each object
+however many references there are to it. What it returns is encoded as any
+value is, so it may be a structure, a shared reference or another object
+with a C<FREEZE> of its own. It is looked up as C<can> would find it, through
+inheritance; a class with only an C<AUTOLOAD> is not asked. It comes before
+everything else the codec would decide about the object, including that it
+holds a pointer, so C<< strip_pointers => 1 >> leaves it alone.
+
+=item * C<THAW> is called on the class that was frozen, a subclass if that is
+what the object was, with C<'Struct::Codec'> and the values, and what it
+returns is what the structure holds. References that were shared are one
+object again: C<THAW> is called once and every reference is to its result.
+It must return a reference; anything else is an error naming the byte. So is
+a class that has no C<THAW> when the stream is decoded, including one that is
+not loaded: the decoder does not load it for you.
+
+=item * An exception from either method is passed on as it is, object and
+all, and leaves nothing behind.
+
+=item * The one shape that cannot be carried is a cycle through the object
+itself: C<FREEZE> values that refer back to the object they came from. C<THAW>
+runs only once those values exist, so there would be nothing for them to
+refer to, and the encoder refuses it by name:
+
+    Struct::Codec: cannot encode a My::Node object whose FREEZE values refer back to it: THAW could not rebuild the cycle
+
+A reference to the object from anywhere after its values is fine.
+
+=back
+
 =head2 What else comes back
 
 The kinds that are not data are carried too, each as what perl already knows
@@ -101,7 +165,8 @@ about it, and none of them is read through on the way in.
 and it comes back a C<Regexp>, or whatever class it was blessed into. Nothing
 is evaluated: a pattern with a C<(?{ })> block is refused by the regexp engine
 on decode, as one interpolated from a variable is, unless the code decoding
-has C<use re 'eval'> in force.
+has C<use re 'eval'> in force. A hash or a scalar that has only been blessed
+into C<Regexp> is not a regexp, and is carried as the object it is.
 
 =item * A B<tied> hash, array or scalar is the object behind the tie, and
 comes back tied to that object again. Its contents are not stored: they are
@@ -111,7 +176,14 @@ what L<Storable> does.
 
 =item * A B<named sub> is its fully-qualified name, and comes back as that
 very sub: C<\&main::foo> decodes to C<\&main::foo>, not a copy. A name that
-finds no sub is an error, and nothing is created for it.
+finds no sub is an error, and nothing is created for it. A sub whose package
+has since been deleted or undefined has no name left and is refused.
+
+=item * A B<lexical sub> has a name that nothing outside its scope finds, so
+it is carried as its source, as an anonymous sub is: a C<state sub> comes
+back as itself, and is never mistaken for a package sub of the same name.
+Perl clones every C<my sub> as its scope is entered, whether or not it
+captured anything, so one is refused as a closure is.
 
 =item * An B<anonymous sub> is its source, as L<B::Deparse> writes it, which
 is slow to encode and the only way there is. Decoding it means running code
@@ -150,7 +222,9 @@ else, because either is a bug that nobody finds until they read it back. A
 refusal leaves nothing behind; the next call is unaffected.
 
 Also refused is a B<pointer object>: a blessed scalar that holds nothing but
-an integer, in a class whose C<DESTROY> is an XSUB. That is what an XS module
+an integer, in a class whose C<DESTROY> is an XSUB. An integer that perl has
+also cached as a float - an address once divided, a C<2.0> once used as an
+index - is an integer here, because an integer is what would be written. That is what an XS module
 hands out for a handle to something outside perl, a L<Compress::Raw::Zlib>
 stream, an L<XML::LibXML> node: the integer is an address, and the C<DESTROY>
 frees it. A copy would come back as the same integer, and its C<DESTROY>
@@ -160,7 +234,9 @@ The error names the class,
     Struct::Codec: cannot encode a Compress::Raw::Zlib::inflateStream object that holds a pointer (strip_pointers => 1 drops it)
 
 and C<< strip_pointers => 1 >> on L</struct_encode> writes such an object as
-C<undef> instead, for a structure that carries one incidentally. A stream
+C<undef> instead, for a structure that carries one incidentally. A class that
+can say how its objects are to be carried gives them L</FREEZE and THAW>, and
+then they are neither refused nor stripped. A stream
 that already holds one, written before this refusal existed, is refused on
 decode with the byte it was found at, before the class's C<DESTROY> could see
 it. A blessed integer in a class with no C<DESTROY>, or with one written in
@@ -178,7 +254,9 @@ refused with it. Any string that spells something else is data.
 =head2 Trusted contents
 
 A class name in the stream is blessed into, and the package is created if it
-does not exist; a glob's name is created likewise. A tie object's class runs
+does not exist; a glob's name is created likewise. A class named by a frozen
+object has its C<THAW> called with values from the stream, which is that
+class's code running on them. A tie object's class runs
 when the tied value is first read, as any object's methods do. So decode only
 what your own program encoded, exactly as with L<Storable>. A sub by source
 is compiled on decode; a program that decodes bytes it did not write sets
@@ -251,7 +329,8 @@ follow the value as pairs, and an unknown one is an error:
 =item strip_pointers
 
 True writes a pointer object (see L</What is refused>) as C<undef> where it
-sits, and the rest of the structure as it is. False, the default, refuses the
+sits, and the rest of the structure as it is. One whose class has a
+C<FREEZE> is frozen instead, as it always is. False, the default, refuses the
 whole value.
 
 =item canonical
@@ -348,9 +427,12 @@ The three entries, every one taking C<pTHX_>:
 C<encode> and C<decode> return an SV you own. C<encode_to> writes into memory
 you supply: it returns the bytes written, or 0 with C<*need> set to what the
 value would have taken when C<cap> is too small, and on that path it writes
-nothing past C<cap> and allocates nothing at all. That is the entry a
-fixed-size store calls, with a buffer the size of the slot, so an oversized
-value is refused without a malloc. Call through the table with the member in
+nothing past C<cap> and allocates no output. That is the entry a fixed-size
+store calls, with a buffer the size of the slot, so an oversized value is
+refused without a buffer the size of the value. All three carry an object
+through L</FREEZE and THAW> as the Perl surface does, which means they can
+run that class's Perl code: a consumer holding a stack pointer across a call
+takes C<SPAGAIN> after it. Call through the table with the member in
 parentheses, C<(SC-E<gt>encode)(aTHX_ v)>, which keeps the call compiling on
 a perl whose F<XSUB.h> defines C-library names as macros.
 

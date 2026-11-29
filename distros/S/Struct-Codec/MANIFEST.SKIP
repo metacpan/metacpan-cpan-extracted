@@ -13,3 +13,8 @@
 \.tar\.gz$
 ^\.git
 ~$
+^\.xs_cover$
+^cover_db
+\.gcda$
+\.gcno$
+\.gcov$

@@ -26,6 +26,7 @@ t/08-day-members.t
 t/09-user-agent.t
 t/10-cache-options.t
 t/11-asn-type.t
+t/12-free-key-basics.t
 t/lib/VPNDetectionTest.pm
 t/lib/VPNDetectionTest/Origin.pm
 testdata/testdata.json

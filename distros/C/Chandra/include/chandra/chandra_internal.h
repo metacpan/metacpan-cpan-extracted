@@ -140,37 +140,26 @@ chandra_init_bind(pTHX_ SV *self_sv)
     SV *bind = get_sv("Chandra::_xs_bind", 0);
     int need_new = 1;
 
-    /*
-     # uncoverable branch true
-     # uncoverable condition left count:1
-     # uncoverable condition left count:2
-     # uncoverable condition right count:2
-     # uncoverable condition left count:3
+    /* A bind registry for this same window is reused: an app that binds
+       before run has one already (t/110_contextmenu_live.t). An undef one, or
+       another window's, is replaced (t/113_dispatch_lifetime.t initialises
+       several windows). One that is not a reference would need someone to
+       set $Chandra::_xs_bind to a plain value.
      # uncoverable condition right count:3 */
     if (bind && SvOK(bind) && SvROK(bind)) {
-        HV *bind_hv = (HV *)SvRV(bind); /* # uncoverable statement */
-        SV **app_svp = hv_fetchs(bind_hv, "app", 0); /* # uncoverable statement */
-        /*
-         # uncoverable statement
-         # uncoverable branch true
-         # uncoverable branch false
-         # uncoverable condition left count:1
+        HV *bind_hv = (HV *)SvRV(bind);
+        SV **app_svp = hv_fetchs(bind_hv, "app", 0);
+        /* the registry always has its window
          # uncoverable condition right count:1
-         # uncoverable condition left count:2
-         # uncoverable condition right count:2
-         # uncoverable condition left count:3
-         # uncoverable condition right count:3 */
+         # uncoverable condition right count:2 */
         if (app_svp && SvOK(*app_svp)
-            && SvRV(*app_svp) == SvRV(self_sv)) { /* # uncoverable statement */
+            && SvRV(*app_svp) == SvRV(self_sv)) {
             /* Same app object - reuse existing bind */
-            (void)hv_stores(bind_hv, "app", newSVsv(self_sv)); /* # uncoverable statement */
-            need_new = 0; /* # uncoverable statement */
+            (void)hv_stores(bind_hv, "app", newSVsv(self_sv));
+            need_new = 0;
         }
     }
 
-    /*
-     # uncoverable branch false
-     # uncoverable condition right count:1 */
     if (need_new) {
         /* Create Chandra::Bind hash directly in C */
         HV *bind_hv = newHV();
@@ -206,7 +195,7 @@ chandra_app_bind(pTHX_ SV *app_sv, const char *name, STRLEN nlen, SV *callback)
     SV *bind = get_sv("Chandra::_xs_bind", 0);
 
     /* Ensure bind exists */
-    if (!bind || !SvOK(bind)) { /* # uncoverable condition left count:2 */
+    if (!bind || !SvOK(bind)) {
         chandra_init_bind(aTHX_ app_sv);
     }
 
@@ -328,7 +317,7 @@ chandra_dispatch_eval_js(pTHX_ PerlChandra *pc, const char *js)
      # uncoverable condition left count:1
      # uncoverable condition left count:2 */
     if (!pc || !pc->initialized) return;
-    webview_dispatch(&pc->wv, deferred_eval_cb, strdup(js));
+    webview_dispatch_with_free(&pc->wv, deferred_eval_cb, strdup(js), free);
 }
 
 /* Wrapper for webview_dialog via PerlChandra */
@@ -401,6 +390,35 @@ chandra_app_dispatch_eval(pTHX_ SV *app_sv, const char *js)
     chandra_dispatch_eval_js(aTHX_ pc, js); /* # uncoverable statement */
 }
 
+/* Runs the handler given to on_close, with the app as its argument. run() calls
+ * this once its event loop has ended (the main window closed, Quit, terminate),
+ * and exit() does for an app driven by hand with init/loop/exit. A handler that
+ * dies is reported and the exit goes on. */
+static void
+chandra_app_fire_on_close(pTHX_ SV *app_sv)
+{
+    HV *hv = (HV *)SvRV(app_sv);
+    SV **cb_svp = hv_fetchs(hv, "_on_close", 0);
+
+    if (!cb_svp || !SvROK(*cb_svp) || SvTYPE(SvRV(*cb_svp)) != SVt_PVCV)
+        return;
+    {
+        dSP;
+        SV *cb;
+        ENTER; SAVETMPS;
+        /* a copy: the handler may replace itself while it runs */
+        cb = sv_2mortal(newSVsv(*cb_svp));
+        PUSHMARK(SP);
+        XPUSHs(app_sv);
+        PUTBACK;
+        call_sv(cb, G_DISCARD | G_EVAL);
+        /* SvTRUE tests its argument for NULL first, and ERRSV never is */
+        if (SvTRUE(ERRSV)) /* # uncoverable condition right count:1 */
+            warn("Chandra::App on_close handler died: %s", SvPV_nolen(ERRSV));
+        FREETMPS; LEAVE;
+    }
+}
+
 /* ============================================================================
  * DevTools Internal Operations
  * ============================================================================ */
@@ -428,75 +446,6 @@ static const char *
 chandra_devtools_js_code(void)
 {
     return Chandra__DevTools__js_code_str;
-}
-
-/* ============================================================================
- * Tray Internal Operations (replaces _sync, _menu_json)
- * ============================================================================ */
-
-/* Forward declaration for tray menu JSON builder */
-static SV *chandra_tray_build_menu_json(pTHX_ SV *tray_sv);
-
-/* Build menu JSON from tray _items array */
-static SV *
-chandra_tray_build_menu_json(pTHX_ SV *tray_sv)
-{
-    HV *hv;
-    SV **items_svp;
-    AV *items;
-    SSize_t len, i;
-    SV *result;
-
-    if (!SvROK(tray_sv) || SvTYPE(SvRV(tray_sv)) != SVt_PVHV) /* # uncoverable condition left count:2 */
-        return newSVpvs("[]");
-
-    hv = (HV *)SvRV(tray_sv);
-    items_svp = hv_fetchs(hv, "_items", 0);
-
-    /*
-     # uncoverable condition left count:1
-     # uncoverable condition left count:2
-     # uncoverable condition left count:4 */
-    if (!items_svp || !*items_svp || !SvROK(*items_svp) ||
-        SvTYPE(SvRV(*items_svp)) != SVt_PVAV)
-        return newSVpvs("[]");
-
-    items = (AV *)SvRV(*items_svp);
-    len = av_len(items) + 1;
-
-    if (len == 0) return newSVpvs("[]");
-
-    result = newSVpvs("[");
-    for (i = 0; i < len; i++) {
-        SV **elem = av_fetch(items, i, 0);
-        /*
-         # uncoverable condition right count:1
-         # uncoverable condition right count:2
-         # uncoverable condition right count:4 */
-        if (elem && *elem && SvROK(*elem) && SvTYPE(SvRV(*elem)) == SVt_PVHV) {
-            HV *item_hv = (HV *)SvRV(*elem);
-            SV **id_svp = hv_fetchs(item_hv, "id", 0);
-            SV **label_svp = hv_fetchs(item_hv, "label", 0);
-            SV **sep_svp = hv_fetchs(item_hv, "separator", 0);
-
-            if (i > 0) sv_catpvs(result, ",");
-
-            /*
-             # uncoverable condition right count:2
-             # uncoverable condition right count:3 */
-            if (sep_svp && *sep_svp && SvTRUE(*sep_svp)) {
-                sv_catpvs(result, "{\"separator\":true}");
-            } else {
-                IV id = (id_svp && *id_svp) ? SvIV(*id_svp) : 0; /* # uncoverable condition right count:2 */
-                const char *label = (label_svp && *label_svp)
-                    ? SvPV_nolen(*label_svp) : "";
-                sv_catpvf(result, "{\"id\":%ld,\"label\":\"%s\"}", (long)id, label);
-            }
-        }
-    }
-    sv_catpvs(result, "]");
-
-    return result;
 }
 
 /* ============================================================================

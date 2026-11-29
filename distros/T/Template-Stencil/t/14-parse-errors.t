@@ -70,6 +70,30 @@ err_like('{% v | upper(1) %}', qr/filter 'upper' takes no argument/,
 err_like('{% v | default %}', qr/filter 'default' needs an argument/,
          'arity: default');
 
+# switch / case / default. The full set of switch diagnostics, with their
+# columns, is in t/17-switch-parse.t; these are the ones that belong with
+# the rest of the block-structure errors.
+err_like('{% switch t %}', qr/<string>:1:1: unclosed 'switch' block/,
+         'unclosed switch names the opener');
+err_like('{% switch t %}{% end %}', qr/<string>:1:1: empty switch body/,
+         'empty switch');
+err_like('{% switch %}', qr/expected an expression/, 'switch without a topic');
+err_like('{% switch t %} text {% case 1 %}x{% end %}',
+         qr/only whitespace may come between 'switch' and its first 'case'/,
+         'text before the first case');
+err_like('{% switch t %}{% case 1 %}a{% else %}b{% end %}',
+         qr/'else' inside 'switch' block \(use 'default'\)/, 'else in a switch');
+err_like('{% switch t %}{% case 1 %}a{% elsif x %}b{% end %}',
+         qr/'elsif' inside 'switch' block/, 'elsif in a switch');
+err_like('{% switch t %}{% default %}a{% case 1 %}b{% end %}',
+         qr/'case' after 'default' is not allowed/, 'case after default');
+err_like('{% switch t %}{% default %}a{% default %}b{% end %}',
+         qr/multiple 'default' in one switch/, 'two defaults');
+err_like('{% switch t %}{% case 1 %}{% if a %}{% case 2 %}{% end %}{% end %}',
+         qr/'case' inside 'if' block/, 'a case inside a nested block');
+err_like('{% switch t %}{% case status %}x{% end %}',
+         qr/unexpected 'status' in case pattern/, 'a bareword case pattern');
+
 # Depth cap.
 {
     my $src = ('{% if a %}' x 65) . 'x' . ('{% end %}' x 65);

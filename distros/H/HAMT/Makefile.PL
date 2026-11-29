@@ -78,6 +78,11 @@ my %WriteMakefileArgs = (
         'HAMT.c'         => $xs_deps,
         'HAMT$(OBJ_EXT)' => $h_deps,
     },
+    # optional: each dist's tests use the other's when it is there
+    META_MERGE => {
+        'meta-spec' => { version => 2 },
+        prereqs => { test => { suggests => { 'Struct::Codec' => '0.11' } } },
+    },
     macro => { TARFLAGS => "--format=ustar -c -v -f" },
     dist  => { COMPRESS => 'gzip -9f', SUFFIX => 'gz', },
     clean => { FILES => 'HAMT-* Install/Files.pm' },

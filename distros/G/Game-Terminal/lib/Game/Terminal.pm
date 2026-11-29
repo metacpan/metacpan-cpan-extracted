@@ -6,8 +6,9 @@ use warnings;
 
 use Getopt::Long ();
 use Game::Terminal::Kit::Options ();
+use Game::Terminal::Kit::Save ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 our @ROSTER;
 my %BY_NAME;
@@ -391,6 +392,27 @@ sub options_for {
 	return ref $fields eq 'ARRAY' ? $fields : [];
 }
 
+sub saves {
+	my ($row, %seam) = @_;
+	return $row->{saves} ? 1 : 0 if exists $row->{saves};
+	my $loader = $seam{loader} || \&load;
+	my $class = eval { $loader->($row) };
+	return $class && $class->can('read_save') ? 1 : 0;
+}
+
+sub saved_games {
+	my ($row, $dir) = @_;
+	return Game::Terminal::Kit::Save::saves_in($dir, game => $row->{key});
+}
+
+sub read_save {
+	my ($row, $file, %seam) = @_;
+	my $loader = $seam{loader} || \&load;
+	my $class = eval { $loader->($row) };
+	return $class->read_save($file) if $class && $class->can('read_save');
+	return Game::Terminal::Kit::Save->read_game($file, $row->{key});
+}
+
 sub step_value {
 	return Game::Terminal::Kit::Options::step_value(@_);
 }
@@ -450,7 +472,7 @@ Game::Terminal - one game command to rule all terminal games
 
 =head1 VERSION
 
-Version 0.02
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -519,6 +541,16 @@ command line, and the menu's C<extra> line takes them.
 The launcher never repeats a game's defaults: a field nobody set sends
 nothing, so the game decides.
 
+=head2 Saved games
+
+A game built on L<Game::Terminal::Kit> 0.06 or later saves: C<S>, or the
+typed C<save>, writes it to a file, and C<--resume FILE> carries it on and
+C<--replay FILE> watches it again. The class of such a game has a
+C<read_save> class method, and L</saves> is how the launcher knows. The menu
+offers those games' saves on their options screen; see
+L<Game::Terminal::Menu/configure>. The name a save carries is the game's
+key in the roster, so L</saved_games> finds a game's saves by it.
+
 =head1 FUNCTIONS
 
 =head2 games
@@ -582,6 +614,31 @@ when a game's options are about to be shown and not while the games are
 listed. A game that is not installed, or whose class has no such method, has
 no fields. A row that carries its own C<options> list is believed without
 asking. C<loader> may be given as for L</launch>.
+
+=head2 saves
+
+    if (Game::Terminal::saves($row)) { ... }
+
+True when the row's game keeps saves: when its class has a C<read_save>
+method. The class is loaded to ask it. A row that carries its own C<saves>
+is believed without asking. C<loader> may be given as for L</launch>.
+
+=head2 saved_games
+
+    my @saves = Game::Terminal::saved_games($row, $dir);
+
+The saves of the row's game in a directory, as
+L<Game::Terminal::Kit::Save> objects, the one saved last first. See
+L<Game::Terminal::Kit::Save/saves_in>.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Terminal::read_save($row, $file);
+
+A file read as the row's game reads one: with its class's C<read_save>,
+which for a game that read older files as well reads those too, or else as
+a L<Game::Terminal::Kit::Save> of that game. Undef and a sentence saying why
+when it is not one.
 
 =head2 flags_for
 

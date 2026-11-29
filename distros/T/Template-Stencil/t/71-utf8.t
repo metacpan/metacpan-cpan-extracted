@@ -6,6 +6,10 @@ use utf8;
 use Test::More;
 use Template::Stencil;
 
+# Test names and diagnostics here carry non-ASCII text: send them as UTF-8.
+binmode(Test::More->builder->$_, ':encoding(UTF-8)')
+    for qw(output failure_output todo_output);
+
 # Dedicated multibyte coverage under the engine-owns-encoding rules:
 # output is always valid UTF-8 bytes by default; chars => 1 gives
 # flagged strings.
@@ -61,6 +65,38 @@ is(dec($bytes->render('{% v | uri %}', { v => 'café' })),
 # String comparisons follow perl semantics on flagged strings.
 is($chars->render(q[{% if v eq 'é' %}y{% else %}n{% end %}],
                   { v => 'é' }), 'y', 'multibyte eq');
+
+# switch compares by code point, whichever way perl happens to store the
+# topic: every case below runs with the latin-1 form and the UTF-8 form.
+{
+    my $t = '{% switch v %}{% case "café" %}str{% case /^.{3}é$/ %}rx'
+          . '{% case ["naïve", "☃"] %}list{% case ["a" .. "z"] %}az'
+          . '{% default %}other{% end %}';
+    # a string range compares like perl's ge/le: 'thé' is inside
+    # ["a" .. "z"] ('t' le 'z'); only something starting above 'z' is out
+    my %want = ('café' => 'str', 'thé' => 'az', 'cafè' => 'az',
+                'xyzé' => 'rx', 'naïve' => 'list', '☃' => 'list',
+                'm' => 'az', 'é' => 'other');
+    for my $v (sort keys %want) {
+        my $l1 = $v;
+        my @forms = (['UTF-8', do { my $u = $v; utf8::upgrade($u); $u }]);
+        push @forms, ['latin-1', $l1] if utf8::downgrade($l1, 1);
+        for my $f (@forms) {
+            is($chars->render($t, { v => $f->[1] }), $want{$v},
+               "switch on '$v' ($f->[0]): $want{$v}");
+        }
+    }
+}
+is($chars->render('{% switch v %}{% case /^.$/ %}one{% default %}more{% end %}',
+                  { v => '☃' }), 'one', 'a regex . is one character, not one byte');
+is($chars->render('{% switch v %}{% case /É/i %}y{% default %}n{% end %}',
+                  { v => 'é' }), 'n', '/i folds ASCII only (é is not É)');
+is($chars->render('{% switch v %}{% case /CAFÉ/i %}y{% default %}n{% end %}',
+                  { v => 'cafÉ' }), 'y', '... but still folds the ASCII letters around it');
+is($chars->render('{% switch v %}{% case =~ p %}y{% default %}n{% end %}',
+                  { v => 'le ☃ fond', p => qr/☃/ }), 'y', 'a multibyte data pattern');
+is(dec($bytes->render('{% switch v %}{% case "é" %}<é>{% end %}', { v => 'é' })),
+   '<é>', 'an arm\'s multibyte text comes out as UTF-8 bytes');
 
 # Content-Length correctness: byte length, not char length.
 {

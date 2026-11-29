@@ -7,7 +7,7 @@ use Chandra;
 use Chandra::Bridge;
 use Cpanel::JSON::XS ();
 
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 1;
 
@@ -187,6 +187,13 @@ flushing state (save files, preferences) on exit.  Returns C<$self>.
 
     $app->on_close(sub { $game->save });
 
+The handler runs once, with the app as its argument, when C<run>'s event loop
+ends: the window's close button, Quit on macOS (Cmd+Q, the menu or the Dock),
+or C<terminate>. An app driven by hand with C<init>, C<loop> and C<exit> gets
+it from C<exit>. By then the loop has ended, so the handler cannot keep the
+window open. A handler that dies is reported with a warning and the exit goes
+on.
+
 =head2 on_reload($coderef)
 
 Register a callback invoked when a hot reload occurs (see C<watch>).  Returns
@@ -323,11 +330,56 @@ Access the underlying C<Chandra> XS object.
 
 =head2 init() / loop($blocking) / exit()
 
-Low-level lifecycle methods for manual event loop control.
+Low-level lifecycle methods for manual event loop control. C<init> shows the
+app's menu bar, as C<run> does.
+
+=head2 menu()
+
+=head2 menu(\@items)
+
+=head2 menu($menu)
+
+=head2 menu(undef)
+
+The app's native menu bar, a L<Chandra::Menu>:
+
+    my $menu = $app->menu;                    # made on first use
+    $menu->add_menu(File => [ { label => 'Save', accel => 'mod+s', handler => \&save } ])
+         ->add_standard('edit');
+
+    $app->menu([ { role => 'fileMenu' }, { role => 'editMenu' } ]);   # a new one
+    $app->menu($other_menu);                  # another Chandra::Menu
+    $app->menu(undef);                        # no menu bar
+
+The menu shows from C<run> (or C<init>) on, and follows every change made to
+it. Each form returns the app's menu (undef for the last).
+
+=head1 MACOS MENU BAR
+
+On macOS the app gets a standard menu bar unless it has a main menu of its
+own (a L<Chandra::Menu> replaces it, and removing that brings it back):
+
+=over 4
+
+=item * the application menu: About, Hide (Cmd+H), Hide Others
+(Option+Cmd+H), Show All and Quit (Cmd+Q)
+
+=item * Edit: Undo (Cmd+Z), Redo (Shift+Cmd+Z), Cut (Cmd+X), Copy (Cmd+C),
+Paste (Cmd+V), Paste and Match Style (Option+Shift+Cmd+V), Delete and Select
+All (Cmd+A)
+
+=item * Window: Minimize (Cmd+M), Zoom, Close (Cmd+W) and Bring All to Front
+
+=back
+
+The Edit items act on whatever has focus in the webview, a text field for
+instance; without them macOS gives the webview no Cmd+C, Cmd+V or Cmd+A.
+Quit, whether from the menu, Cmd+Q or the Dock, ends the event loop the way
+closing the window does, so C<run> returns through its usual path.
 
 =head1 SEE ALSO
 
-L<Chandra>, L<Chandra::Element>, L<Chandra::Bind>, L<Chandra::DevTools>,
+L<Chandra>, L<Chandra::Menu>, L<Chandra::Element>, L<Chandra::Bind>, L<Chandra::DevTools>,
 L<Chandra::HotReload>, L<Chandra::Dialog>, L<Chandra::Protocol>,
 L<Chandra::DragDrop>, L<Chandra::Socket::Hub>, L<Chandra::Socket::Client>
 

@@ -285,17 +285,44 @@ C<incomplete> specifically means the scan budget was reached. For targeted
 whole-mailbox searches, use C<threads> with a selective filter.
 
 
-C<filter> combines its keys with AND. Text search keys are C<from>, C<to>,
-C<cc>, C<bcc>, C<subject>, C<body> and C<text> (headers and body).
-C<header> maps header names to search strings. Date keys are C<since>,
-C<before>, C<on>, C<sent_since>, C<sent_before> and C<sent_on>, with dates
-as C<D-Mon-YYYY>. C<since>/C<before>/C<on> use the IMAP internal date;
-C<sent_*> keys use the message's Date header. C<larger> and C<smaller>
-filter by message size. Boolean flags include C<seen>, C<unseen>,
-C<answered>, C<unanswered>, C<flagged>, C<unflagged>, C<deleted>,
-C<undeleted>, C<draft>, C<undraft>, C<recent>, C<old> and C<new>.
+C<filter> combines its keys with AND. The accepted filter fields are:
+
+=over
+
+=item C<from>, C<to>, C<cc>, C<bcc>, C<subject>, C<body>, C<text>
+
+Text searches; C<text> searches headers and body.
+
+=item C<header>
+
+Map header names to search strings.
+
+=item C<since>, C<before>, C<on>
+
+Dates in C<D-Mon-YYYY> format, matched against the IMAP internal date.
+
+=item C<sent_since>, C<sent_before>, C<sent_on>
+
+Dates in C<D-Mon-YYYY> format, matched against the message's Date header.
+
+=item C<larger>, C<smaller>
+
+Message size limits.
+
+=item Boolean flags
+
+C<seen>, C<unseen>, C<answered>, C<unanswered>, C<flagged>,
+C<unflagged>, C<deleted>, C<undeleted>, C<draft>, C<undraft>,
+C<recent>, C<old> and C<new>.
+
+=item C<all>, C<any>, C<not>
+
 C<all> and C<any> contain arrays of nested filters (AND and OR);
-C<not> contains one nested filter. For example:
+C<not> contains one nested filter.
+
+=back
+
+For example:
 
    {
      "mailbox": "INBOX",
@@ -430,11 +457,32 @@ atomic with IMAP DELETE.
 
 =head1 PERMISSIONS
 
-The independent profile is C<imap-NAME>, with C<read>, C<modify>,
-C<manage> and C<expunge> actions. Each tool checks permission before
-network activity. Mailbox-specific operations can be approved for one
-mailbox or all mailboxes; C<mailboxes> and C<lsub> list folders without
-selecting a mailbox. This worker is NOT filesystem- or network-sandboxed;
+The independent permission profile is C<imap-NAME>. Its actions are:
+
+=over
+
+=item C<read>
+
+Mailbox and message discovery, searches and message reading.
+
+=item C<modify>
+
+Changing message flags, copying, moving and appending messages.
+
+=item C<manage>
+
+Creating, renaming, deleting, subscribing to or unsubscribing from mailboxes.
+
+=item C<expunge>
+
+Permanently removing messages marked Deleted.
+
+=back
+
+Each tool checks permission before network activity. Mailbox-specific
+operations can be approved for one mailbox or all mailboxes; C<mailboxes>
+and C<lsub> list folders without selecting a mailbox.
+This worker is NOT filesystem- or network-sandboxed;
 permissions authorize operations, not OS-level confinement.
 
 =head1 OPTIONS
@@ -843,8 +891,8 @@ sub require_mail_permission {
             label   => "Mailbox",
             value   => "mailbox:$mailbox",
             choices => [
-               { label => "This mailbox: $mailbox", match => "mailbox:$mailbox" },
-               { label => "All mailboxes", match => "^mailbox:" },
+               { id => "exact", label => "This mailbox: $mailbox", match => "mailbox:$mailbox" },
+               { id => "any", label => "All mailboxes", match => "^mailbox:" },
             ],
          },
       }) : ()),
@@ -874,6 +922,7 @@ sub expose {
          additionalProperties => JSON::XS::false,
          properties           => $properties,
       },
+      readonly => 0 + ($action eq "read" && $cmd !~ /\Asort_(?:create|discard)\z/), nondestructive => 0 + ($cmd =~ /\A(?:copy|append)\z/), closedworld => 1,
       sub {
          my ($req, $args) = @_;
 

@@ -5,7 +5,7 @@ use warnings;
 
 use Exporter 'import';
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 our @EXPORT_OK = qw(count score_for bonus MAX_COUNT);
 
 use constant MAX_COUNT => 35;
@@ -48,7 +48,7 @@ Game::Dominoes::Scoring - the open end total, what it scores, and the domino bon
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

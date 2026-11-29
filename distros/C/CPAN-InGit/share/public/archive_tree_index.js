@@ -163,7 +163,7 @@
       const td = document.createElement('td');
       const link = document.createElement('a');
       link.textContent = row.path;
-      link.href = root.dataset.authorsUrl + row.path.split('/').map(encodeURIComponent).join('/');
+      link.href = root.dataset.authorsUrl + row.path.split('/').map(encodeURIComponent).join('/') + '/';
       td.append(link);
       tr.append(td);
       fragment.append(tr);

@@ -11,7 +11,7 @@ use Chess::Plisco qw(:all);
 use Chess::Plisco::Engine::Position;
 use Term::Chess::Error;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my $P = 'Chess::Plisco::Engine::Position';
 my $R = 'Term::Chess::Error';
@@ -338,7 +338,7 @@ Term::Chess::Game - a game of chess over a Chess::Plisco position
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

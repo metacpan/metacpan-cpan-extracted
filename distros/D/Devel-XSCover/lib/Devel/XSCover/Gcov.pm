@@ -13,7 +13,7 @@ use Symbol ();
 
 use Devel::XSCover::Flow ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 sub new {
     my ($class, %args) = @_;
@@ -28,6 +28,7 @@ sub new {
         save      => undef,
         conditions => 0,
         flow      => '',
+        dump      => undef,
         dry       => 0,
         silent    => 0,
     }, $class;
@@ -82,23 +83,25 @@ sub run_flow {
     my $kind = $self->{flow} or return '';
     (my $stem = $gcda) =~ s/\.gcda\z//;
     my $name = (File::Spec->splitpath($stem))[2];
-    my @cmd  = $kind eq 'llvm'
-        ? (@{ $self->{gcov} }, '--dump', '-n', '-o', $gcda, $name)
-        : (@{ $self->{gcov} }, '-abct', '--json-format', ($self->{conditions} ? '--conditions' : ()), '-o', $gcda, $name);
-    $self->_say("xs_cover: running @cmd");
+    my @dump = @{ $self->{dump} || ['gcov-dump'] };
+    my @cmds = $kind eq 'llvm' ? ([ @{ $self->{gcov} }, '--dump', '-n', '-o', $gcda, $name ])
+        : $kind eq 'dump' ? ([ @dump, '-l', "$stem.gcno" ], [ @dump, '-l', $gcda ])
+        : ([ @{ $self->{gcov} }, '-abct', '--json-format', ($self->{conditions} ? '--conditions' : ()), '-o', $gcda, $name ]);
+    $self->_say("xs_cover: running @$_") for @cmds;
     return '' if $self->{dry};
     my $here = Cwd::getcwd();
     chdir $self->{dir} or die "xs_cover: cannot chdir to $self->{dir}: $!\n";
-    my $text = $kind eq 'llvm' ? $self->_capture_stderr(@cmd) : $self->_capture(@cmd);
+    my @texts = map { $kind eq 'llvm' ? $self->_capture_stderr(@$_) : $self->_capture(@$_) } @cmds;
     chdir $here;
-    unless (defined $text && length $text) {
-        warn "xs_cover: @cmd produced no flow graph in $self->{dir}, branches come from gcov's blocks alone\n";
+    if (my ($failed) = grep { !defined $texts[$_] || !length $texts[$_] } 0 .. $#cmds) {
+        warn "xs_cover: @{ $cmds[$failed] } produced no flow graph in $self->{dir}, branches come from gcov's blocks alone\n";
         return '';
     }
+    my $text = join '', @texts;
     if ($self->{save}) {
         File::Path::make_path($self->{save});
         (my $flat = $stem) =~ s{[/\\]}{#}g;
-        my $path = File::Spec->catfile($self->{save}, "$flat.flow." . ($kind eq 'llvm' ? 'txt' : 'json'));
+        my $path = File::Spec->catfile($self->{save}, "$flat.flow." . ($kind eq 'gcc' ? 'json' : 'txt'));
         open my $fh, '>', $path or die "xs_cover: cannot write $path: $!\n";
         print $fh $text;
         close $fh;
@@ -110,7 +113,10 @@ sub attach_decisions {
     my ($self, $parsed, $text) = @_;
     return 0 unless defined $text && length $text;
     my $flow  = Devel::XSCover::Flow->new(dir => $self->{dir}, silent => $self->{silent});
-    my $graph = $self->{flow} eq 'llvm' ? $flow->parse_llvm($text, $parsed, $self->{xsubs}) : $flow->parse_gcc($text);
+    my $graph = $self->{flow} eq 'llvm' ? $flow->parse_llvm($text, $parsed, $self->{xsubs})
+        : $self->{flow} eq 'dump' ? $flow->parse_dump($text, $parsed)
+        : $flow->parse_gcc($text);
+    return 0 unless grep { %{ $_->{blocks} } } map { values %$_ } values %{ $graph->{files} };
     my $decisions = $flow->decisions($graph, $self->{inverse});
     my $n = 0;
     for my $file (keys %$decisions) {
@@ -304,8 +310,9 @@ each source are read from it too, through L<Devel::XSCover::Flow>.
     my $reader = Devel::XSCover::Gcov->new(%options);
 
 Options: C<dir>, C<gcov> (the tool as a list of words), C<conditions> (ask gcov for
-condition coverage, gcc 14 and later), C<flow> (C<llvm> or C<gcc> to ask the tool
-for the flow graph too, as L<Devel::XSCover::Build> detects it, or empty), C<ignore>
+condition coverage, gcc 14 and later), C<flow> (C<llvm>, C<gcc> or C<dump> to ask
+for the flow graph too, as L<Devel::XSCover::Build> detects it, or empty), C<dump>
+(the C<gcov-dump> tool as a list of words, for the C<dump> kind), C<ignore>
 (patterns on the relative path), C<generated> (the generated C files to keep aside), C<xsubs> (C wrapper name to the
 F<.xs> file of its body, for the llvm flow dump), C<inverse> (per XS file, the line gcov
 reports to the line written, for the decisions of a body with dropped comment lines),
@@ -329,10 +336,12 @@ the object was compiled in, so it must run there.
     my $graph = $reader->run_flow('src/helper.gcda');
 
 The flow graph of the same object as text: C<llvm-cov gcov --dump> for C<llvm>, which
-prints it on its error stream, and C<gcov --json-format> for C<gcc>. Nothing when
-C<flow> is empty, and a warning and nothing when the tool gives nothing, in which case
-the branches of that object come from gcov's blocks alone. Saved beside the gcov text
-as F<NAME.flow.txt> or F<NAME.flow.json>.
+prints it on its error stream, C<gcov --json-format> for C<gcc>, and for C<dump> what
+C<gcov-dump -l> prints for the notes file beside the counter file and then for the
+counter file. Nothing when C<flow> is empty, and a warning and nothing when a tool
+gives nothing, in which case the branches of that object come from gcov's blocks
+alone. Saved beside the gcov text as F<NAME.flow.json> for C<gcc> and F<NAME.flow.txt>
+for the others.
 
 =head2 attach_decisions
 
@@ -341,7 +350,8 @@ as F<NAME.flow.txt> or F<NAME.flow.json>.
 Reads the decisions of every source in the graph and puts them under C<decisions> in
 the parsed structure of that file, a list of C<{ line, arms }>. A file with that key
 gets its branches from it, with or without entries, and one without gets them from its
-blocks.
+blocks. A graph with no block on any line, as the JSON of a gcc before 14 gives, has
+nothing to say about any file, and none gets the key.
 
 =head2 parse
 

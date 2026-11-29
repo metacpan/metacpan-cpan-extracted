@@ -16,7 +16,7 @@ use Game::Reversi::Notation;
 use Game::Reversi::Scoring;
 use Game::Reversi::Result;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 has variant => (
 	is      => 'ro',
@@ -419,7 +419,7 @@ Game::Reversi - the board game of 1883, with its own opening
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

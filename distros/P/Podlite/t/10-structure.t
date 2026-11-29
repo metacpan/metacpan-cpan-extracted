@@ -126,6 +126,10 @@ fails( 'stray closer', "Podlite: =end nested without =begin at - line 2\n",
     'use Podlite;', '=end nested', 'print "alive\n";' );
 fails( 'mismatched closer', "Podlite: =end code at - line 4 does not close =begin nested at line 2\n",
     'use Podlite;', '=begin nested', 'body', '=end code', 'print "alive\n";' );
+fails( 'a closer after an indented line is a directive',
+    "Podlite: =end code at - line 4 does not close =begin pod at line 2\n",
+    'use Podlite;', '=begin pod', '    my $example = <<q(END_PERL);', '    =end code', '    END_PERL', '=end pod',
+    'print "alive\n";' );
 fails( 'two unclosed blocks',
     "Podlite: unclosed =begin nested at - line 3\nPodlite: unclosed =begin pod at - line 2\n",
     'use Podlite;', '=begin pod', '=begin nested', 'body', '', 'print "alive\n";' );
@@ -181,5 +185,46 @@ for my $shape (
     ( my $work = $run->{stdout} ) =~ s/\n\z//;
     cmp_ok( $work, '<=', 6 * $n + 64, "work stays within budget: $name" );
 }
+
+# Test blocks of specification 3.0: bodies of =fixture, =assert and =resource are not markup
+
+prints( 'an unclosed block in a fixture body is content', "alive\n",
+    'use Podlite;', '=begin test :id<y>', '=begin fixture', '=begin pod', '=head1 unclosed', '=end fixture',
+    '=for assert', 'head1', '=end test', 'print "alive\n";' );
+
+prints( 'a foreign closer in a resource body is content', "alive\n",
+    'use Podlite;', '=begin test :id<r>', '=begin resource :name<part.podlite>', '=end test', '=end resource',
+    '=end test', 'print "alive\n";' );
+
+prints( 'an opener in an assertion body is content', "alive\n",
+    'use Podlite;', '=begin test', '=begin assert', '=begin x', 'head1', '=end assert', '=end test', 'print "alive\n";' );
+
+prints( 'a closing line at another margin stays in the fixture', "alive\n",
+    'use Podlite;', '=begin test', '    =begin fixture', '=end fixture', '    =end fixture', '=assert test', '=end test',
+    'print "alive\n";' );
+
+prints( 'an indented assertion is a block', "alive\n", 'use Podlite;', 'my $v = 1;', '    =assert head1', '',
+    'print "alive\n";' );
+
+prints( 'an indented test is a block', "alive\n", 'use Podlite;', 'my $v = 1;', '    =test', '', 'print "alive\n";' );
+
+prints( 'an indented test name continuing a Perl statement is markup', "v=undef\n",
+    'use Podlite;', 'sub test () { 17 }', 'my $v', '    =test + 1', '', '; print "v=", $v // "undef", "\n";' );
+
+prints( 'a marker in a fixture body is content', "after\nnative\n",
+    'use Podlite;', '=begin fixture', '__END__', '=end fixture', 'print "after\n";', 'print scalar(<DATA>);', '__DATA__',
+    'native' );
+
+{
+    my $run = run_perl( program( 'use Podlite;', '=for fixture', '__END__', '', 'print "alive\n";' ) );
+    is( $run->{stdout} . $run->{stderr}, '', 'a marker ends a paragraph fixture' );
+    is( $run->{exit}, 0, 'a marker ends a paragraph fixture: exit code' );
+}
+
+prints( 'a marker inside a test is content of the fixture paragraph', "alive\n",
+    'use Podlite;', '=begin test', '=for fixture', '__END__', '', '=end test', 'print "alive\n";' );
+
+prints( 'a paragraph fixture ends at a blank line', "alive\n",
+    'use Podlite;', '=for fixture', '=head1 body', '', 'print "alive\n";' );
 
 done_testing();

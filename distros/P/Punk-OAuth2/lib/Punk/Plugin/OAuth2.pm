@@ -7,7 +7,7 @@ use Carp ();
 use Punk::OAuth2 ();            # XS core: the whole flow (_flow_begin,
 use Punk::OAuth2::Provider ();  # _flow_complete, provider object, ...)
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 my %STATE;
 
@@ -52,6 +52,7 @@ sub _install_keywords {
                 Carp::croak("plugin 'OAuth2' registered but no oauth2 "
                           . "providers or server were declared");
             }
+            _csrf_exempt($st, $app);
             return $inner;
         });
     }
@@ -159,11 +160,20 @@ sub _mount_server {
     my $cfg = $st->{server};
     (my $path = $cfg->{path}) =~ s{/\z}{};
 
-    # resolve authenticate/consent targets
-    for my $hook (qw(authenticate consent claims)) {
+    # resolve the hook targets
+    for my $hook (qw(authenticate consent claims userinfo logout)) {
         next unless defined $cfg->{$hook} && ref $cfg->{$hook} ne 'CODE';
         $cfg->{$hook} = $app->_resolve_target($cfg->{$hook},
                                               "oauth2_server $hook");
+    }
+    if (ref $cfg->{device} eq 'HASH') {
+        my %d = %{ $cfg->{device} };
+        for my $hook (qw(page rate_limit)) {
+            next unless defined $d{$hook} && ref $d{$hook} ne 'CODE';
+            $d{$hook} = $app->_resolve_target($d{$hook},
+                                              "oauth2_server device $hook");
+        }
+        $cfg->{device} = \%d;
     }
 
     # build the store from a dsn/hashref, or accept a ready store object
@@ -179,7 +189,9 @@ sub _mount_server {
         store  => $store,
         prefix => $path,
         (map { defined $cfg->{$_} ? ($_ => $cfg->{$_}) : () }
-             qw(alg at_ttl rt_ttl oidc authenticate consent claims key)),
+             qw(alg at_ttl rt_ttl oidc authenticate consent claims
+                userinfo logout key pairwise_salt max_age_leeway
+                acr_values_supported device)),
     );
     $st->{server_obj} = $server;
 
@@ -190,16 +202,69 @@ sub _mount_server {
     $app->route('POST', "$path/introspect"=> sub { $server->introspect($_[0]) });
     $app->route('GET',  "$path/jwks.json" => sub { $server->jwks($_[0]) });
     $app->route('POST', "$path/register"  => sub { $server->register($_[0]) });
+    # OIDC Core 5.3.1: the UserInfo endpoint answers GET and POST. Not mounted
+    # when OIDC is switched off (oidc => 0), so it is a 404 like any other
+    # route that is not there.
+    my $oidc = !defined $cfg->{oidc} || $cfg->{oidc};
+    if ($oidc) {
+        $app->route('GET',  "$path/userinfo" => sub { $server->userinfo($_[0]) });
+        $app->route('POST', "$path/userinfo" => sub { $server->userinfo($_[0]) });
+    }
+    # RP-Initiated Logout 1.0: GET and POST, and only with a hook to do the
+    # logging out - the server holds no session of its own to end. Not csrf
+    # exempt: a confirmation page posts back here, and an exemption would let
+    # another site submit that confirmation and log the user out.
+    if ($oidc && $cfg->{logout}) {
+        $app->route('GET',  "$path/logout" => sub { $server->logout($_[0]) });
+        $app->route('POST', "$path/logout" => sub { $server->logout($_[0]) });
+    }
+    # RFC 8628: the device's request (client-authenticated, so csrf exempt
+    # below) and the user's verification page (not exempt: its POST is the
+    # approval, and it carries the application's csrf token as well as the
+    # server's own signed confirmation).
+    if ($cfg->{device}) {
+        $app->route('POST', "$path/device_authorization"
+            => sub { $server->device_authorization($_[0]) });
+        $app->route('GET',  "$path/device" => sub { $server->device($_[0]) });
+        $app->route('POST', "$path/device" => sub { $server->device($_[0]) });
+    }
     $app->route('GET', '/.well-known/oauth-authorization-server'
         => sub { $server->metadata($_[0]) });
     $app->route('GET', '/.well-known/openid-configuration'
         => sub { $server->metadata($_[0]) });
 
-    # client-authenticated token endpoints carry no cookies -> csrf exempt
-    if ($app->can('csrf') && $app->{csrf}) {
-        eval { $app->csrf(exempt => ["$path/token", "$path/revoke",
-                                     "$path/introspect", "$path/register"]) };
-    }
+    # client-authenticated token endpoints carry no cookies -> csrf exempt.
+    # userinfo is bearer-authenticated and reads no cookie either. Applied at
+    # to_app by _csrf_exempt, once every keyword has run.
+    #
+    # authorize is deliberately NOT exempt: its POST is also where a consent
+    # page posts back, and exempting it would let another site submit the
+    # approval for the user. With csrf on, a POST to it needs the token.
+    $st->{csrf_exempt} = ["$path/token", "$path/revoke", "$path/introspect",
+                          "$path/register", ($oidc ? "$path/userinfo" : ()),
+                          ($cfg->{device} ? "$path/device_authorization" : ())];
+    return;
+}
+
+# Add the server's client-authenticated endpoints to the app's csrf exemptions.
+#
+# Done at to_app rather than when oauth2_server is declared, for two reasons.
+# The `csrf` keyword may come after oauth2_server, and an exemption computed
+# before it exists is no exemption: /token then answered 403 to every client.
+# And `csrf(...)` replaces the whole config rather than adding to it, so
+# calling it from here to add paths reset the application's own field, keep,
+# on_error and exempt settings. Punk reads the config from the app on every
+# request, so adding to its exempt list in place is all this needs.
+sub _csrf_exempt {
+    my ($st, $app) = @_;
+    my $paths = $st->{csrf_exempt} or return;
+    my $cfg = $app->{csrf};
+    return unless ref $cfg eq 'HASH';
+    my $list = ref $cfg->{exempt} eq 'ARRAY' ? $cfg->{exempt}
+             : defined $cfg->{exempt} ? [ $cfg->{exempt} ] : [];
+    my %have = map { $_ => 1 } @$list;
+    push @$list, grep { !$have{$_} } @$paths;
+    $cfg->{exempt} = $list;
     return;
 }
 
@@ -336,7 +401,7 @@ Punk::Plugin::OAuth2 - social login for Punk applications
 
 =head1 VERSION
 
-Version 0.05
+Version 0.09
 
 =head1 SYNOPSIS
 
@@ -394,8 +459,8 @@ JWKS, and normalized identities across providers.
 
 =item *
 
-C<oauth2_server> - a full B<authorization server> (see
-L<Punk::OAuth2::Server>).
+C<oauth2_server> - a full B<authorization server> and OpenID Provider
+(see L<Punk::OAuth2::Server>).
 
 =back
 
@@ -490,12 +555,22 @@ Details go to the log, never the browser.
 =head2 oauth2_server PATH => \%options
 
 Mounts an OAuth2 / OpenID Connect authorization server at C<PATH>: the
-C<authorize>, C<token>, C<revoke>, C<introspect>, and C<jwks.json>
-endpoints, plus the RFC 8414 metadata at
+C<authorize> (GET and POST), C<token>, C<revoke>, C<introspect>,
+C<register>, C<userinfo> (GET and POST), C<logout> (GET and POST, with a
+C<logout> hook), C<device_authorization> and C<device> (with the C<device>
+option) and C<jwks.json> endpoints, plus
+the RFC 8414 metadata at
 C<< /.well-known/oauth-authorization-server >> and
 C<< /.well-known/openid-configuration >> (registered at the app root).
-The C<token>, C<revoke>, and C<introspect> POSTs are client-authenticated
-and are mounted CSRF-exempt.
+The C<token>, C<revoke>, C<introspect>, C<register> and
+C<device_authorization> POSTs and C<userinfo> read no cookies and are
+exempted from the application's
+C<csrf>, whichever order C<csrf> and C<oauth2_server> are declared in;
+the exemptions are added to the application's own list, whose other
+settings are left alone. C<authorize>, C<logout> and C<device> are
+B<not> exempt: with C<csrf> on, a C<POST> to any of them needs the token,
+because they are where the user approves a client, confirms a logout, and
+approves a device. See L<Punk::OAuth2::Server/authorize>.
 
 	oauth2_server '/oauth' => {
 		issuer       => 'https://idp.example.com',
@@ -505,9 +580,11 @@ and are mounted CSRF-exempt.
 	};
 
 Grants: authorization code with PKCE (S256 only), C<refresh_token> (with
-rotation and family revocation on reuse), and C<client_credentials>.
-Access tokens are ES256 JWTs. See L<Punk::OAuth2::Server> for the full
-behaviour. Options:
+rotation and family revocation on reuse), C<client_credentials>, and the
+device authorization grant with the C<device> option. Access tokens are
+ES256 JWTs by default; a code issued for C<openid> also yields an
+C<id_token>. See L<Punk::OAuth2::Server> for the full behaviour.
+Options:
 
 =over 4
 
@@ -524,9 +601,13 @@ L<Punk::OAuth2::Server::Store/"CREATING YOUR OWN STORE">.
 
 =item authenticate (required)
 
-Coderef or C<'Controller#method'>, called with the context; returns the
-authenticated user id, or a reference (a login redirect) that
-short-circuits the authorization request.
+Coderef or C<'Controller#method'>, called as C<< ($c, \%request) >>;
+returns the authenticated user id (or
+C<< Punk::OAuth2::Server->authenticated($id, auth_time => ..., acr => ...) >>),
+or a reference (a login redirect) that short-circuits the authorization
+request. C<\%request> carries the client's C<prompt>, C<max_age>,
+C<auth_after>, C<acr_values> and C<login_hint>; see
+L<Punk::OAuth2::Server/authenticate>.
 
 	sub require_user {
 		my ($c) = @_;
@@ -536,9 +617,59 @@ short-circuits the authorization request.
 
 =item consent
 
-Optional. Called as C<< ($c, $client, \@scopes) >>; returns 1 (approve),
-0 (deny), or a reference (render a consent page). Approvals are
-persisted so returning users skip consent.
+Optional. Called as C<< ($c, $client, \@scopes, \@granted) >>; returns 1
+(approve), 0 (deny), or a reference (render a consent page). Consent is
+by scope: approvals are recorded, and the hook is asked again only when a
+request reaches past what the user approved before (C<\@granted>).
+
+=item userinfo
+
+Optional. Coderef or C<'Controller#method'>, called as
+C<< ($c, $client, $user_id, \@scopes) >>; returns a hashref of OpenID
+Connect claims about the user for the C<id_token> and C</userinfo>.
+Standard claims are released only for their scope (C<email> needs the
+C<email> scope, and so on). See L<Punk::OAuth2::Server/userinfo>.
+
+	sub userinfo {
+		my ($c, $client, $user_id, $scopes) = @_;
+		my $u = MyApp::User->find($user_id) or return;
+		return { name => $u->name, email => $u->email,
+		         email_verified => $u->verified };
+	}
+
+=item oidc
+
+OpenID Connect is on by default: a code issued for the C<openid> scope
+is also redeemed for an C<id_token>, and C</userinfo> is mounted.
+C<< oidc => 0 >> turns both off.
+
+=item logout
+
+Optional. Coderef or C<'Controller#method'>, called as
+C<< ($c, $request) >> when a relying party sends the user to log out of
+this server too (OpenID Connect RP-initiated logout). Log the user out and
+return true, return false to leave them logged in, or return a reference -
+a "log out here too?" page - which the specification requires unless
+C<< $request->hint_matches($current_user) >>. Mounts C</logout> and
+advertises the C<end_session_endpoint>. See
+L<Punk::OAuth2::Server/"RP-INITIATED LOGOUT">.
+
+=item device
+
+The device authorization grant (RFC 8628), for devices with no browser:
+C<< device => 1 >>, or C<< device => { page => 'Device#page', ... } >>.
+User-code attempts are limited by Punk's rate limiter, which needs
+Hyperman; elsewhere the verification page refuses codes unless you give
+C<< rate_limit => sub { ... } >>. C<page> and C<rate_limit> may be
+C<'Controller#method'>. See
+L<Punk::OAuth2::Server/"DEVICE AUTHORIZATION">.
+
+=item pairwise_salt, max_age_leeway, acr_values_supported
+
+OpenID Connect's pairwise subject key (16 bytes or more), the grace on
+C<max_age> and C<prompt=login> (default 60 seconds), and the C<acr>
+values to advertise. See
+L<Punk::OAuth2::Server/"OPENID CONNECT AUTHENTICATION">.
 
 =item alg, at_ttl, rt_ttl, key
 

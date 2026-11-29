@@ -219,8 +219,8 @@ subtest 'the keys' => sub {
     is($t->pick, 'route', 'R asks for the route');
     ($t) = keyed(['u']);
     is($t->pick, 'undo', 'u asks to take back');
-    my ($line) = grep { /take back/ } @{ $t->screen('pick') };
-    like($line, qr/u take back  r play again  R route/, 'the legend names all three');
+    my $legend = join "\n", grep { /take back|route/ } @{ $t->screen('pick') };
+    like($legend, qr/u take back  r play again\n.*R route/, 'the legend names all three');
     like(join("\n", @{ $t->help_lines }), qr/^  r +play a turn taken back again$/m, 'and so does the help');
     like(join("\n", @{ $t->help_lines }), qr/^  R +show or hide the route$/m, 'the route among them');
 };

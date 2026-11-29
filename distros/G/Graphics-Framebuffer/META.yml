@@ -7,6 +7,7 @@ build_requires:
   Term::ANSIColor: '4.00'
   Test::More: '1.00'
 configure_requires:
+  ExtUtils::Liblist: '6.30'
   ExtUtils::MakeMaker: '6.52'
   Inline: '0.53'
   Inline::C: '0.53'
@@ -35,5 +36,5 @@ requires:
   Math::Gradient: '0.03'
   Term::ReadKey: '2.04'
   perl: '5.020000'
-version: '8.00'
+version: '8.03'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

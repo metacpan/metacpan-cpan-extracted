@@ -88,6 +88,13 @@ WriteMakefile(
     CCFLAGS           => join(' ', $Config{ccflags}, @extra_ccflags),
     LDDLFLAGS         => join(' ', $Config{lddlflags}, @extra_ldflags),
     LIBS              => [join(' ', @extra_libs)],
+
+    # Chandra.xs INCLUDEs the xs/ fragments and pulls in the headers and the
+    # bundled webview sources: a change to any of them rebuilds
+    depend            => {
+        'Chandra.c'    => join(' ', sort glob('xs/*.xs')),
+        '$(OBJECT)'    => join(' ', sort glob('include/*.h include/*.c include/chandra/*.h')),
+    },
     
     PREREQ_PM         => {
         'Cpanel::JSON::XS' => 0,

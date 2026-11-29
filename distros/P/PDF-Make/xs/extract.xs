@@ -185,6 +185,7 @@ _extract_structured(class, reader_sv, page_index, ...)
                         hv_stores(word_hv, "y0", newSVnv(word->y0));
                         hv_stores(word_hv, "x1", newSVnv(word->x1));
                         hv_stores(word_hv, "y1", newSVnv(word->y1));
+                        hv_stores(word_hv, "baseline", newSVnv(word->baseline));
 
                         /* Build word text from glyphs */
                         pdfmake_buf_t wbuf;

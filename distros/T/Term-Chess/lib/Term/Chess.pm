@@ -14,11 +14,13 @@ use Term::Chess::Bot;
 use Getopt::Long ();
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my %OUTLINE = (
     CP_KING()   => "\x{2654}", CP_QUEEN()  => "\x{2655}", CP_ROOK() => "\x{2656}",
@@ -90,6 +92,8 @@ has _size => (is => 'rw', isa => Any, init_arg => 'size');
 
 has history => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 sub BUILD {
     my ($self) = @_;
 
@@ -110,11 +114,20 @@ sub BUILD {
                 :                                            1,
     ));
     $self->screen->utf8;
-    $self->history(Game::Terminal::Kit::History->new(
-        save => sub { $_[0]->to_text },
-        load => sub { Term::Chess::Game->from_text($_[0]) },
-    )) unless $self->history;
+    $self->history(_new_history()) unless $self->history;
+    $self->history->name('chess') unless defined $self->history->name;
+    $self->history->version($VERSION);
+    $self->history->file($self->save_file) if defined $self->save_file;
     return;
+}
+
+sub _new_history {
+    return Game::Terminal::Kit::History->new(
+        name    => 'chess',
+        version => $VERSION,
+        save    => sub { $_[0]->to_text },
+        load    => sub { Term::Chess::Game->from_text($_[0]) },
+    );
 }
 
 sub in {
@@ -449,7 +462,7 @@ sub pick_move {
                      :                 $self->piece_line($pos, $from->[$at], $flip));
         push @lines, ' ' . ($asking ? 'escape to choose another square'
                      : defined $held ? 'arrows to choose, enter or space to play, escape to pick another'
-                     :                 'arrows to choose a piece, enter or space to take it, ? for the keys');
+                     :                 'arrows to choose a piece, enter or space to take it, S to save, ? for the keys');
 
         my $screen = $self->screen;
         $screen->interactive($self->rewind);
@@ -471,7 +484,7 @@ sub pick_move {
             return $held . $to->[$toat] . $letter;
         }
 
-        my $word = $self->history->game_keys->{$key};
+        my $word = $self->history->game_keys->{$key} // Game::Terminal::Kit::Save::game_keys()->{$key};
         return $word if defined $word;
 
         if ($key eq 'enter' || $key eq ' ') {
@@ -511,6 +524,7 @@ sub _keys {
         'l f g   every move you have, the FEN, the moves so far',
         'u       take back your last move and the bot\'s reply',
         'r       play again what u took back',
+        'S       save the game, to carry on with --resume or watch with --replay',
         'q       give up and leave';
     return $self;
 }
@@ -561,6 +575,7 @@ sub start {
             last if !defined $chosen || $chosen eq 'quit';
             if ($chosen eq 'undo') { $notice = undef if $self->take_back;  next }
             if ($chosen eq 'redo') { $notice = undef if $self->play_again; next }
+            if ($chosen eq 'save') { $self->_ask_save; next }
             my $refusal = $g->play($chosen);
             $self->_say('no: ' . $refusal->message . ' (' . $refusal->code . ')')
                 if $refusal;
@@ -580,6 +595,10 @@ sub start {
         $self->_hint($g, $seat),   next  if $line eq 'hint';
         $self->take_back,          next  if $line eq 'undo';
         $self->play_again,         next  if $line eq 'redo';
+        if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+            $self->_say($self->save($file));
+            next;
+        }
         if ($line eq 'resign') { $g->resign($seat); last }
 
         my $refusal = $g->play($line);
@@ -658,6 +677,7 @@ sub _help {
         'hint    the strongest move this engine can find',
         'undo    take back your last move and the bot\'s reply',
         'redo    play again what undo took back',
+        'save    save the game, to carry on with --resume; save FILE to that file',
         'resign  give up the game',
         'quit    leave without finishing';
     return $self;
@@ -696,6 +716,63 @@ sub _verdict {
     return 1;
 }
 
+sub _ask_save {
+    my ($self) = @_;
+    my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->screen,
+        default => $self->save_default,
+        head    => [ $self->board_lines(flip => $self->_flip), '' ]);
+    $self->_say($self->save($file)) if defined $file;
+    return $self;
+}
+
+sub settings {
+    my ($self) = @_;
+    return {
+        seat => $self->seat,
+        (defined $self->_size ? (size  => $self->_size) : ()),
+        (defined $self->level ? (level => $self->level) : ()),
+    };
+}
+
+sub save_default {
+    my ($self) = @_;
+    my $file = $self->history->file;
+    return defined $file ? $file : Game::Terminal::Kit::Save::default_file('chess');
+}
+
+sub save {
+    my ($self, $file) = @_;
+    $file = $self->save_default unless defined $file && length $file;
+    my $history = $self->history;
+    $history->settings($self->settings);
+    $history->version($VERSION);
+    my $path = eval { $history->saved($self->game)->write_file($file) };
+    return 'not saved: ' . Game::Terminal::Kit::Save::why($@) unless $path;
+    $history->file($path);
+    return "saved to $path";
+}
+
+sub read_save {
+    my ($class, $file) = @_;
+    return Game::Terminal::Kit::Save->read_game($file, 'chess');
+}
+
+sub replay_lines {
+    my ($self, $game) = @_;
+    my $was = $self->game;
+    $self->game($game);
+    my @lines = eval {
+        my @moves = @{ $game->log };
+        ($self->board_lines(flip => $self->_flip),
+            ' ' . (@moves ? scalar(@moves) . ' moves, the last ' . $moves[-1] : 'no moves yet')
+                . ($game->status eq 'active' ? '' : ', and the game is over'));
+    };
+    my $died = $@;
+    $self->game($was);
+    die $died unless @lines;
+    return @lines;
+}
+
 sub _usage {
     return <<'USAGE';
 chess - chess on a terminal, against a bot
@@ -712,6 +789,10 @@ usage: chess [options]
   --ascii        the FEN letters instead of the pieces
   --ansi         colour; --no-ansi turns it off (NO_COLOR beats both)
   --pick         choose a move with the arrow keys; --no-pick to type it
+  --save FILE    where S, or "save", writes the game: FILE, else the file it
+                 was resumed from, else chess.save
+  --resume FILE  carry on a saved game, with its undo and redo
+  --replay FILE  watch a saved game a turn at a time; enter plays on
   --help         this
 
 exit status:
@@ -741,17 +822,35 @@ sub options {
 
 sub run {
     my ($class, @argv) = @_;
-    my %opt = (seat => 'p1', white => 'p1');
+    my %opt;
 
     my $ok = eval {
         local $SIG{__WARN__} = sub { print STDERR "chess: $_[0]" };
         Getopt::Long::GetOptionsFromArray(\@argv, \%opt,
             'level=i', 'white=s', 'seat=s', 'seed=s', 'fen=s', 'moves=s',
-            'size=i', 'ascii', 'ansi!', 'pick!', 'help');
+            'size=i', 'ascii', 'ansi!', 'pick!', 'help',
+            Game::Terminal::Kit::Save::flags());
     };
     if (!$ok) { print STDERR _usage(); return 2 }
     if ($opt{help}) { print _usage(); return 0 }
     if (@argv)      { print STDERR "chess: not an option: $argv[0]\n", _usage(); return 2 }
+    if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { print STDERR "chess: $why.\n"; return 2 }
+
+    my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+    my $save;
+    if (defined $from) {
+        for my $new (grep { defined $opt{$_} } qw(fen moves seed white)) {
+            print STDERR "chess: --$new begins a new game, and --"
+                . (defined $opt{resume} ? 'resume' : 'replay') . " starts from a saved one.\n";
+            return 2;
+        }
+        ($save, my $why) = $class->read_save($from);
+        unless ($save) { print STDERR "chess: $why.\n"; return 2 }
+        my $settings = $save->settings;
+        defined $opt{$_} or $opt{$_} = $settings->{$_} for grep { defined $settings->{$_} } qw(level seat size);
+    }
+    $opt{seat}  = 'p1' unless defined $opt{seat};
+    $opt{white} = 'p1' unless defined $opt{white};
 
     for my $k (qw(white seat)) {
         next if $opt{$k} eq 'p1' || $opt{$k} eq 'p2';
@@ -785,29 +884,57 @@ sub run {
         picking => $opt{pick},
         level   => $level,
         seat    => $opt{seat},
+        (defined $opt{save} ? (save_file => $opt{save}) : ()),
     );
 
-    my $seed = defined $opt{seed} ? $opt{seed} : 'chess-terminal-default-seed32';
-    $seed = substr($seed . ('.' x 32), 0, 32);
-
-    my %new = (seed => $seed, white => $opt{white});
-    $new{position} = $opt{fen} if defined $opt{fen};
-
-    my $game = eval { Term::Chess::Game->new(%new) };
-    if (!$game) {
-        my $why = $@;
-        $why =~ s/\s+at \S+ line \d+\.?\s*\z//;
-        $why =~ s/\ATerm::Chess::Game: //;
-        print STDERR "chess: could not start a game: $why\n";
-        return 2;
+    if (defined $opt{replay}) {
+        my $replay = Game::Terminal::Kit::Replay->new(
+            save   => $save,
+            load   => sub { Term::Chess::Game->from_text($_[0]) },
+            draw   => sub { $terminal->replay_lines($_[0]) },
+            head   => [ 'chess, a replay of ' . $save->file
+                . (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+            screen => $terminal->screen,
+        );
+        my ($event, $step) = Game::Terminal::Kit::Run::guard(
+            sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+        return 0 unless $event eq 'chosen';
+        $save = $save->from_step($step);
     }
 
-    if (defined $opt{moves}) {
-        for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
-            my $refusal = $game->play($mv);
-            next unless $refusal;
-            print STDERR "chess: --moves refused at '$mv': ", $refusal->code, "\n";
+    my $game;
+    if ($save) {
+        $game = eval { $terminal->history->resume($save) };
+        unless ($game) {
+            print STDERR "chess: '" . $save->file . "' cannot be carried on: "
+                . Game::Terminal::Kit::Save::why($@) . ".\n";
             return 2;
+        }
+        $terminal->history->file($opt{save}) if defined $opt{save};
+    }
+    else {
+        my $seed = defined $opt{seed} ? $opt{seed} : 'chess-terminal-default-seed32';
+        $seed = substr($seed . ('.' x 32), 0, 32);
+
+        my %new = (seed => $seed, white => $opt{white});
+        $new{position} = $opt{fen} if defined $opt{fen};
+
+        $game = eval { Term::Chess::Game->new(%new) };
+        if (!$game) {
+            my $why = $@;
+            $why =~ s/\s+at \S+ line \d+\.?\s*\z//;
+            $why =~ s/\ATerm::Chess::Game: //;
+            print STDERR "chess: could not start a game: $why\n";
+            return 2;
+        }
+
+        if (defined $opt{moves}) {
+            for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
+                my $refusal = $game->play($mv);
+                next unless $refusal;
+                print STDERR "chess: --moves refused at '$mv': ", $refusal->code, "\n";
+                return 2;
+            }
         }
     }
 
@@ -831,7 +958,7 @@ Term::Chess - chess on the terminal against a bot
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 
@@ -959,6 +1086,25 @@ move in SAN with the coordinates beside it, what it took, and whether it
 checks or mates, all read from Plisco. A move the bot
 offers and the game refuses ends the game with the code rather than asking the
 same deterministic bot the same question for ever.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and your seat, the level and the size of the squares it is played
+with. On the keys it asks where, with the file already typed. The colours, the seed, the position it started from and every move are in the game itself; C<--fen>, C<--moves>, C<--seed> and C<--white> begin a new game and are refused with C<--resume> and C<--replay>. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<chess.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<chess --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<chess --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
 
 =head1 METHODS
 
@@ -1237,5 +1383,42 @@ C<raw> is read-only: C<enter_raw> and C<leave_raw> change it.
 
 One named key: C<'up'>, C<'enter'>, C<'escape'> and so on, or the character
 itself. An escape sequence that is no key the picker knows is C<'unknown'>.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<chess.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of your seat, the level and the size of the squares.
+
+=head2 read_save
+
+    my ($save, $why) = Term::Chess->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of chess from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =cut

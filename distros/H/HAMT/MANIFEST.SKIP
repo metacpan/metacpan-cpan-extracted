@@ -17,3 +17,6 @@
 
 # Avoid Devel::Cover databases
 \bcover_db\b
+\.gcda$
+\.gcno$
+\.gcov$

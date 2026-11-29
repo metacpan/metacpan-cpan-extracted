@@ -458,6 +458,48 @@ call assert_equal (caller, bufnr ('%'))
 augroup MCP_TEST_OPEN
   autocmd!
 augroup END
+
+" The temporary patch files and stdin are UTF-8 even with a Latin-1 Vim.
+let Patch = function ('<SNR>' . sid . '_rpc_call_apply_patch')
+let old_encoding = &encoding
+set encoding=latin1
+enew!
+let old = 'h' . nr2char (0xe4) . 'llo'
+let new = 'h' . nr2char (0xf6) . 'llo'
+call setline (1, [old, 'keep' . "\n" . 'NUL'])
+let tick = b:changedtick
+let result = Patch (bufnr ('%'), "@@ -1 +1 @@\n-" . old . "\n+" . new . "\n", [0], tick)
+call assert_equal ([new, 'keep' . "\n" . 'NUL'], getline (1, '$'))
+call assert_equal (1, result.hunks)
+call assert_equal (1, &modified)
+
+" Simulate an external patch returning a UTF-8 character outside Latin-1.
+" The conversion must fail without modifying the live buffer.
+let fake_dir = tempname ()
+call mkdir (fake_dir)
+call writefile ([
+      \ '#!/bin/sh',
+      \ 'while [ "$1" != "-o" ]; do shift; done',
+      \ 'printf "\360\237\230\200\n" > "$2"',
+      \ ], fake_dir . '/patch')
+call setfperm (fake_dir . '/patch', 'rwx------')
+let old_path = $PATH
+let $PATH = fake_dir . ':' . old_path
+let tick = b:changedtick
+let error = ''
+try
+  call Patch (bufnr ('%'), "@@ -1 +1 @@\n-" . new . "\n+changed\n", [0], tick)
+catch
+  let error = v:exception
+finally
+  let $PATH = old_path
+  call delete (fake_dir, 'rf')
+endtry
+call assert_match ('rpc/patch_encoding_failed', error)
+call assert_equal ([new, 'keep' . "\n" . 'NUL'], getline (1, '$'))
+call assert_equal (tick, b:changedtick)
+let &encoding = old_encoding
+
 execute 'lcd ' . fnameescape (old_cwd)
 call delete (open_dir, 'rf')
 call delete (update_file)

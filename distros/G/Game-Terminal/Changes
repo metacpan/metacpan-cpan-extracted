@@ -1,5 +1,16 @@
 Revision history for Game-Terminal
 
+0.05    2026-11-28
+	- The menu carries on and watches saved games: a game that keeps saves
+	  has Resume a saved game and Replay a saved game under Play, which list
+	  its saves in the current directory, the last saved first, or take the
+	  name of another file, and start it with --resume or --replay
+	- Add saves, saved_games and read_save; the menu's save_dir,
+	  choose_save and save_items
+	- Requires Game::Terminal::Kit 0.06, and the versions of the ten games
+	  that save
+	- The POD versions say the version
+
 0.04    2026-10-18
 	- Add senet
 

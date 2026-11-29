@@ -4,18 +4,23 @@
 
 MODULE = HAMT    PACKAGE = HAMT::Vector
 
+# THAW is the serialisers' name for it: (klass, serialiser, values...).
 void
 new(klass, ...)
         SV *klass
+    ALIAS:
+        THAW = 1
     PREINIT:
         hamt_vec *v;
         SV *obj;
         I32 i;
+        static const char *const name[2] = { "HAMT::Vector::new", "HAMT::Vector::THAW" };
     CODE:
+        if (items < 1 + ix) croak_xs_usage(cv, "klass, serialiser, ...");
         obj = hamt_vec_handle_new(aTHX_ hamt_class_stash(aTHX_ klass), NULL, &v,
-                                  "HAMT::Vector::new");
-        for (i = 1; i < items; i++)
-            hamt_xs_vec_push(aTHX_ v, ST(i), "HAMT::Vector::new");
+                                  name[ix]);
+        for (i = 1 + ix; i < items; i++)
+            hamt_xs_vec_push(aTHX_ v, ST(i), name[ix]);
         ST(0) = obj;
         XSRETURN(1);
 
@@ -120,18 +125,22 @@ count(self)
         XSRETURN(1);
 
 # Every value, in order: the stored scalars themselves. In scalar context,
-# how many.
+# how many. FREEZE is the serialisers' name for it.
 void
-list(self)
+list(self, ...)
         SV *self
+    ALIAS:
+        FREEZE = 1
     PREINIT:
         hamt_vec *v;
         hamt_vec_iter it;
         void *const *run;
         size_t start;
         uint32_t n, i;
+        static const char *const name[2] = { "HAMT::Vector::list", "HAMT::Vector::FREEZE" };
     PPCODE:
-        v = hamt_vec_handle(aTHX_ self, "HAMT::Vector::list");
+        if (items != 1 + ix) croak_xs_usage(cv, ix ? "self, serialiser" : "self");
+        v = hamt_vec_handle(aTHX_ self, name[ix]);
         if (GIMME_V == G_VOID) XSRETURN_EMPTY;
         if (GIMME_V == G_SCALAR) {
             PUSHs(sv_2mortal(newSVuv((UV)v->count)));
@@ -140,7 +149,7 @@ list(self)
         # uncoverable branch true
         # uncoverable condition left count:1
         if (v->count > ((size_t)-1 >> 2))
-            croak("HAMT::Vector::list: too many elements for one list"); /* # uncoverable statement */
+            croak("%s: too many elements for one list", name[ix]); /* # uncoverable statement */
         EXTEND(SP, (SSize_t)v->count);
         hamt_vec_iter_init(&it, v);
         while ((run = hamt_vec_iter_next(&it, &start, &n)))

@@ -6,7 +6,7 @@ use warnings;
 
 use HAMT ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 1;
 
@@ -18,7 +18,7 @@ HAMT::Vector - a persistent vector
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -232,6 +232,21 @@ parts where they differ, not in full.
 A L<HAMT::Vector::Transient> that starts out holding what this vector holds,
 for a batch of updates made in place. The vector it was opened from never
 changes.
+
+=head1 SERIALISING
+
+=head2 FREEZE
+
+    my @values = $v->FREEZE($serialiser);
+
+The vector as a serialiser carries it: its values, in order. See
+L<HAMT/Serialising>.
+
+=head2 THAW
+
+    my $v = HAMT::Vector->THAW($serialiser, @values);
+
+A vector of the class it is called on, holding the values in order.
 
 =head1 FUNCTIONS
 

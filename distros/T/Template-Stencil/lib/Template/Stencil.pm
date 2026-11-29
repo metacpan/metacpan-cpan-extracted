@@ -4,7 +4,7 @@ use 5.010001;
 use strict;
 use warnings;
 
-our $VERSION = '0.13';
+our $VERSION = '0.15';
 
 require XSLoader;
 XSLoader::load('Template::Stencil', $VERSION);
@@ -39,6 +39,12 @@ Template::Stencil - a fast template engine
     # {% for item in items %}<li>{% item.name %}</li>
     # {% end %}
     # </ul>
+    # {% switch status %}
+    # {% case 200 %}ok
+    # {% case [400 .. 499] %}client error
+    # {% case /^5/ %}server error
+    # {% default %}other
+    # {% end %}
 
 =head1 DESCRIPTION
 
@@ -58,6 +64,10 @@ hash in a bounded LRU.
 =item * Zero per-render heap allocation and zero per-render system
 calls at steady state (hash-key iteration is the one documented
 exception - one small vector per hash loop).
+
+=item * A C<switch>/C<case> block (a port of L<Switch::Declare>) whose
+regular expressions are matched by an engine that cannot backtrack, so
+no pattern - from a template or from the data - can stall a render.
 
 =item * One engine per process/worker; nothing is shared, so nothing
 is locked. Construct after fork (or just construct lazily - a
@@ -135,6 +145,10 @@ not the fast path: an application through a coderef is ~100ns of
 call-boundary before the body runs, where a built-in is free. If the
 coderef is only C<sprintf>, use C<fmt>.
 
+A registered filter can also decide a C<{% switch %}> arm, as a predicate:
+C<{% case \&is_weekend %}> calls it with the topic and matches on a
+true result (see L</Switch>).
+
 =head2 Conditionals
 
     {% if expr %} ... {% elsif expr %} ... {% else %} ... {% end %}
@@ -152,11 +166,157 @@ The expression grammar (no arithmetic or concatenation):
 C<&&> and C<||> short-circuit and yield the deciding operand, exactly
 like Perl. C<not> binds looser than comparisons, C<&&> tighter than
 C<||>. Comparison operators are typed at compile time from their
-spelling - C<==> compares numerically, C<eq> compares strings.
+spelling - C<==> compares numerically, C<eq> compares strings. A number
+literal is exactly the number Perl gives the same digits, so
+C<{% if v == 0.01 %}> is true for C<< v => 0.01 >>.
 
 Truthiness follows Perl - C<undef>, C<0>, C<''> and C<'0'> are false -
 with one deliberate extension: an unblessed B<empty> arrayref or
 hashref is also false, so C<{% if items %}> guards a loop naturally.
+
+=head2 Switch
+
+    {% switch status %}
+    {% case 200 %}            ok
+    {% case "GET" %}          a string, compared with eq
+    {% case /^\d+$/i %}       a regex (flags i m s x)
+    {% case [400 .. 499] %}   an inclusive range
+    {% case [1, 2, 3] %}      membership
+    {% case == limit %}       numeric compare with a value in the data
+    {% case eq page.name %}   string compare with a value in the data
+    {% case =~ rules.slug %}  a pattern from the data (a qr// or a string)
+    {% case \&is_weekend %}   a registered filter, as a predicate
+    {% case ref(ARRAY) %}     a reference type; also ref, reftype(HASH),
+                              isa(My::Class)
+    {% case undef %}          the topic is undef or a missing path
+    {% default %}             none of the above
+    {% end %}
+
+A port of L<Switch::Declare> into the template grammar, with its
+semantics. The expression after C<switch> - any expression from the
+grammar above - is the B<topic>. It is evaluated exactly once (a tied
+value is FETCHed once, however many cases run), and each C<case> tests
+it in turn: the first that matches runs its arm, and there is no
+fallthrough. C<default>, if present, runs when nothing matched; with no
+C<default>, a miss renders nothing. Only whitespace and C<{%# comments
+%}> may come between C<{% switch %}> and the first arm, and they are not
+rendered, so a switch can be laid out one arm per line.
+
+The patterns:
+
+=over 4
+
+=item * B<A number> (C<200>, C<-5>, C<+5>, C<3.14>, C<.5>, C<1e3>)
+compares with C<==>, and only against a topic that looks like a number
+(Perl's C<looks_like_number>): C<"one"> never matches C<case 0>, and
+C<" 42 "> matches C<case 42>. Integers compare exactly, so
+C<9007199254740993> is not C<9007199254740992> even though a double
+cannot tell them apart.
+
+=item * B<A quoted string> compares with C<eq>, by character, whichever
+way Perl happens to store the topic. It follows the expression grammar's
+string rules: C<\'>, C<\"> and C<\\> are the only escapes.
+
+=item * B<C</regex/flags>> matches with the engine described in
+L</Regex> below.
+
+=item * B<C<[LO .. HI]>> is an inclusive range. Each bound is typed by
+its own spelling: C<[1 .. 9]> is numeric, C<["a" .. "m"]> compares
+strings, and C<[1 .. "z"]> does one of each. A reversed range never
+matches.
+
+=item * B<C<[a, b, c]>> matches any member, each compared by its own
+spelling, so a list can mix numbers and strings. A trailing comma is
+fine; the commas are required.
+
+=item * B<C<== path>> and B<C<eq path>> compare with a value in the
+data - a data path, a loop variable, a C<set> binding, C<loop.index>.
+C<==> needs both sides to look like numbers; C<eq> needs the value to be
+defined; a missing value is a miss. The operand is always a path; for a
+literal, write C<case 5>.
+
+=item * B<C<=~ path>> matches against a pattern taken from the data: a
+C<qr//> object, whose C<i m s x> flags are honoured (its charset
+modifiers, C</n> and C</p> change nothing here, and C</xx> is refused),
+or a plain string used as a pattern. It is compiled by the same engine
+as a template's patterns, under the same limits, and kept in a small
+per-engine cache. An undef value is a miss; another kind of reference,
+or a pattern the engine refuses, is a render error naming the path.
+
+=item * B<C<\&name>> calls the filter registered as C<name> (see
+L</Filters>) with the topic, and matches if it returns a Perl-true value.
+An unregistered name is a compile-time error, like an unknown filter,
+and a built-in filter cannot be a predicate. A C<die> becomes a render
+error carrying the predicate's name and the template location. Like any
+user filter, it costs a Perl call.
+
+=item * B<C<ref>> matches any reference; B<C<ref(TYPE)>> matches when
+Perl's C<ref> of the topic is TYPE - C<ARRAY>, C<HASH>, C<CODE>,
+C<Regexp>, ..., or exactly the class of an object. B<C<reftype(TYPE)>>
+is the underlying type, seeing through blessing. B<C<isa(Class)>>
+matches a blessed object derived from Class - an C<@ISA> walk that calls
+no method, and never matches a class-name string or an unblessed
+reference. TYPE and Class are barewords (C<My::Class>) or quoted strings.
+
+=item * B<C<undef>> matches an undef topic or a missing path.
+
+=back
+
+B<Undef and types.> An undef topic matches only C<case undef>: never
+C<0>, C<"">, C</^$/>, a range or a list, and a predicate is not even
+called. Nothing in a switch warns. Under C<< strict => 1 >> a missing
+topic or operand is not an error - a switch is a condition, like C<if> -
+though printing an undef value inside an arm still is.
+
+B<Scoping and keywords.> Each arm is a scope for C<set>, like an C<if>
+branch. Arms can contain anything, other switches included, and a switch
+counts toward the nesting limit. C<case> and C<default> are keywords only
+directly inside a switch; anywhere else they are ordinary names, so a
+data key called C<default> still prints with C<{% default %}> (inside an
+arm, write C<{% raw default %}>). A C<case> or C<default> inside another
+block within a switch is a compile-time error naming that block, as are
+C<else> and C<elsif> directly inside a switch (write C<default>).
+
+B<Cost.> A switch allocates nothing per render. A run of six or more
+consecutive string cases is compiled into a sorted table and found by
+binary search, so a 50-way lookup costs about what a 5-way one does;
+other cases are tested in turn, each typed at compile time. Either way a
+switch is faster than the equivalent C<if>/C<elsif> chain - several times
+for numbers and ranges, tens of times for long string lookups (see
+F<bench/switch.pl>).
+
+=head3 Regex
+
+Patterns - C<{% case /.../ %}> in a template and C<{% case =~ path %}>
+from the data - are matched by Template::Stencil's own engine, not
+Perl's. It takes a whitelist of Perl's syntax, with Perl's meaning:
+
+    literals     escaped punctuation (\. \/ \\ ...), \t \n \r \f \e \a,
+                 \0 \0oo \xHH \x{HHHH}
+    classes      .  [...]  [^...]  \d \D \w \W \s \S (also in brackets)
+    anchors      ^ $ \A \z \Z \b \B, with Perl's /m rules and its
+                 "or before a final newline" rule for $ and \Z
+    groups       ( ) (?: ) (?<name> ) - none capture;  a|b;  (?#...)
+    quantifiers  * + ? {n} {n,} {n,m} {,m}, and their lazy forms
+    flags        i m s x, after the closing slash
+
+Write C<\/> for a slash inside a template pattern. Two deliberate
+differences from Perl: C<\d \w \s> and C<\b> are ASCII-only (as under
+Perl's C</a>), and C</i> folds ASCII letters only (C<é> does not match
+C<É>). Everything else is refused when the pattern compiles, with a
+message saying what and where: backreferences, lookaround, atomic groups,
+possessive quantifiers, recursion, embedded code, conditionals, inline
+modifiers such as C<(?i)> (put flags after the pattern), backtracking
+verbs, C<\p{...}>, C<\G>, C<\K>, POSIX C<[[:alpha:]]>, a C<{> that is not
+a quantifier, and a quantifier on an anchor.
+
+The engine never backtracks. It runs every possible match at once, so a
+match costs time proportional to the length of the subject for every
+pattern - at most about a microsecond per character at the limits below -
+and no pattern can send it exponential (see L</UNTRUSTED TEMPLATES>).
+The limits are compile-time errors, never slow matches: a pattern of at
+most 512 bytes, 256 states after C<{n,m}> is expanded, counts up to 255,
+groups nested 32 deep, and 64 character classes.
 
 =head2 Loops
 
@@ -199,7 +359,8 @@ the template. Bindings shadow data without modifying it.
     {% include header.tmpl %}
     {% include header %}        # .tmpl appended when the name has no dot
 
-The name is static, resolved against C<template_dir>. The included
+The name is static, resolved against C<template_dir> and then the
+working directory, with C<.tmpl> inferred as for L</render>. The included
 template shares the current scope - it sees loop variables, C<set>
 bindings and the root data exactly as the include site does. Includes
 are compiled once, linked, and revalidate independently: editing an
@@ -294,6 +455,14 @@ for raw hash order. Default 1.
 Return an SvUTF8-flagged character string instead of the default
 wire-ready UTF-8 bytes. See L</ENCODING>. Default 0.
 
+=item files => 1
+
+Set 0 for an engine that never reads a file: for templates a visitor
+writes. A source is then always source, never a file's name, and
+C<{% include %}>, C<{% content %}> and a wrapper are refused at compile
+with the tag's line and column. C<template_dir> and C<wrapper> cannot
+be given with it. See L</UNTRUSTED TEMPLATES>. Default 1.
+
 =item pretty => 0
 
 Post-format the rendered HTML: whitespace-only lines are removed, then
@@ -313,7 +482,8 @@ C<$template> is either template source or a file name: an argument
 with no newline and no C<{%> that resolves to a file (under
 C<template_dir>, or cwd-relative, with C<.tmpl> inference) renders the
 file; anything else is treated as source. Rendering equal content from
-string and file produces byte-identical output.
+string and file produces byte-identical output. With C<< files => 0 >>
+every argument is source.
 
 C<\%data> is the root scope hashref (optional; missing or undef means
 empty). Anything else croaks. The data is never modified.
@@ -340,8 +510,11 @@ values pass through, unflagged (latin-1 repped) values and template
 strings containing high bytes are upgraded automatically, and the
 C<uri> filter percent-encodes UTF-8 bytes. C<length($out)> is
 therefore the correct Content-Length. Template files are expected to
-be UTF-8 (or ASCII) on disk. For non-web use, C<< chars => 1 >>
-returns a flagged character string instead.
+be UTF-8 (or ASCII) on disk: a file with non-ASCII text means exactly
+what the same text means passed as a string, in its output and in its
+comparisons (a file that is not valid UTF-8 is used byte for byte, as it
+always was). For non-web use, C<< chars => 1 >> returns a flagged
+character string instead.
 
 =head1 ERRORS
 
@@ -390,6 +563,43 @@ The returned SV belongs to the caller. Do not assign it to a plain
 lexical and return that - perl may steal the buffer; store it where it
 is going directly.
 
+=head1 UNTRUSTED TEMPLATES
+
+A template cannot run Perl: no method calls, no arithmetic, loops only
+over the data, nesting bounded. But by default it can read files. A
+one-line argument with no C<{%> that names a file renders that file, and
+C<{% include name %}> reads C<name> from C<template_dir> or the working
+directory, so a template a visitor wrote could print the application's
+own source:
+
+    $stencil->render('{% include lib/MyApp.pm %}', {});
+
+Absolute paths and C<..> segments are refused, which keeps a template
+inside the working directory, not out of it. For a template from
+outside, build an engine with C<< files => 0 >>:
+
+    my $sandbox = Template::Stencil->new(files => 0);
+    $sandbox->render($visitor_source, $visitor_data);   # include refused
+
+Patterns are the other thing to think about with a template from
+outside: a C<{% case /.../ %}> is written by whoever wrote the template,
+a C<{% case =~ path %}> comes from the data, and the string either is
+matched against often comes from a request. A backtracking engine - Perl's
+included - can be sent into exponential time by a pattern a few bytes long:
+C<^(a+)+\1$> runs for longer than anyone will wait against a hundred
+C<a>s, and a running Perl match cannot be interrupted. While this was being
+built, Perl 5.38's own engine was also found to panic, to give a wrong
+answer, and to loop forever, each on a string of a few characters with a
+pattern of twenty bytes or less. Template::Stencil
+never hands a pattern to Perl's engine. Its own (see L</Regex>) has no
+backtracking to exploit: a match costs time linear in the subject for
+every pattern, the size of a pattern is capped when it compiles, and the
+constructs that need backtracking are refused. A visitor's pattern
+against a visitor's string is bounded work.
+
+Bound the source's length and the data's size yourself: the engine
+bounds neither.
+
 =head1 CAVEATS
 
 =over 4
@@ -403,8 +613,10 @@ documented extension to Perl truthiness.
 =item * Hash-loop key order is sorted bytewise by default.
 
 =item * Reserved words (C<if unless elsif else end for set include raw
-content in>) cannot be used in the first position of a tag or as
+content in switch>) cannot be used in the first position of a tag or as
 C<for>/C<set> binding names, though they work fine as data keys.
+C<case> and C<default> are keywords only directly inside a switch, and
+ordinary names everywhere else.
 
 =item * Dynamic include names, wrapper chains, arithmetic in
 expressions, context-aware (attribute/JS/URL) escaping, i18n and
@@ -414,7 +626,7 @@ streaming render are reserved hook points for later releases.
 
 =head1 SEE ALSO
 
-L<Hyperman>, L<Template::Stencil::PSGI>, L<Eshu>.
+L<Hyperman>, L<Template::Stencil::PSGI>, L<Eshu>, L<Switch::Declare>.
 
 =head1 AUTHOR
 

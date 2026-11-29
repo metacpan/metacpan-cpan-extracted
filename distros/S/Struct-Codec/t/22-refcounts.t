@@ -7,13 +7,9 @@ use B ();
 use Scalar::Util qw(refaddr);
 use Struct::Codec qw(struct_encode struct_decode);
 
-# REFERENCE COUNTS, EXACTLY.
-#
-# t/16 watches resident size, which catches a leak only once it is megabytes
-# wide. This asks the interpreter directly: a decoded structure holds exactly
-# the references the original did, no more (a leak) and no fewer (a use after
-# free waiting to happen), and every object built is destroyed exactly once,
-# including the ones that were finished before a croak.
+# REFERENCE COUNTS, EXACTLY: a decoded structure holds exactly the references
+# the original did, and every object is destroyed once, including those
+# finished before a croak. (t/16 only sees megabyte leaks.)
 
 sub rc { B::svref_2object($_[0])->REFCNT }      # the referent's count, for a reference
 
@@ -80,11 +76,8 @@ sub rt { struct_decode(struct_encode($_[0])) }
     undef $one;
     $count = 0;
 
-    # A stream cut at the start of the seventh object: the six that were
-    # finished are real objects and are destroyed on the croak; the seventh
-    # was never blessed and the rest were never built. The prefix of the
-    # ten-object stream is byte-identical to the six-object stream up to that
-    # point, because the count is one byte either way.
+    # Cut at the start of the seventh object: the six finished ones are destroyed
+    # by the croak, and the seventh was never blessed.
     my @objs = map { bless { n => $_ }, 'Counted' } 1 .. 10;
     my $ten = struct_encode(\@objs);
     my $six = struct_encode([ @objs[0 .. 5] ]);

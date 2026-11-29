@@ -19,7 +19,7 @@ use Game::Dominoes::Notation;
 use Game::Dominoes::Error;
 use Game::Dominoes::Result;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 our %HAND_SIZE = (2 => 9, 3 => 7, 4 => 5);
 
@@ -523,7 +523,7 @@ Game::Dominoes - draw dominoes with All Fives scoring, as a reusable engine
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

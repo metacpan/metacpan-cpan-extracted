@@ -40,6 +40,22 @@ static HV *pox_flows(pTHX_ SV *c) {
   return (HV *)SvRV(*slot);
 }
 
+/* One more than the highest number a flow in the table holds. Flows are
+ * stamped to the second, so this is what orders those begun in one second. */
+static IV pox_flow_next(pTHX_ HV *flows) {
+  HE *he;
+  IV top = 0;
+  hv_iterinit(flows);
+  while ((he = hv_iternext(flows))) {
+    SV *rec = HeVAL(he);
+    if (SvROK(rec) && SvTYPE(SvRV(rec)) == SVt_PVHV) {
+      SV **ip = hv_fetchs((HV *)SvRV(rec), "i", 0);
+      if (ip && *ip && SvIV(*ip) > top) top = SvIV(*ip);
+    }
+  }
+  return top + 1;
+}
+
 /* Drop expired flows and, if at the cap, the oldest. */
 static void pox_purge_flows(pTHX_ HV *flows) {
   IV now = (IV)time(NULL);
@@ -74,22 +90,27 @@ static void pox_purge_flows(pTHX_ HV *flows) {
   while (HvUSEDKEYS(flows) >= POX_FLOW_MAX) {
     char *oldest = NULL;
     STRLEN oldest_len = 0;
-    IV oldest_t = 0;
+    IV oldest_t = 0, oldest_seq = 0;
     int first = 1;
     hv_iterinit(flows);
     while ((he = hv_iternext(flows))) {
       SV *rec = HeVAL(he);
-      IV t = 0;
+      IV t = 0, seq = 0;
       if (SvROK(rec) && SvTYPE(SvRV(rec)) == SVt_PVHV) {
         SV **tp = hv_fetchs((HV *)SvRV(rec), "t", 0);
+        SV **ip = hv_fetchs((HV *)SvRV(rec), "i", 0);
         if (tp && *tp) t = SvIV(*tp);
+        if (ip && *ip) seq = SvIV(*ip);
       }
       key = HePV(he, PL_na);
       klen = HeKLEN(he);
-      if (first || t < oldest_t) {
+      /* in one second, the flow begun first (a session from before the
+       * number has none, and goes before those that have) */
+      if (first || t < oldest_t || (t == oldest_t && seq < oldest_seq)) {
         oldest = key;
         oldest_len = klen < 0 ? strlen(key) : (STRLEN)klen;
         oldest_t = t;
+        oldest_seq = seq;
         first = 0;
       }
     }
@@ -149,6 +170,7 @@ static SV *pox_flow_begin(pTHX_ SV *c, SV *provider, SV *login,
   (void)hv_stores(rec, "v", newSVsv(verifier));
   (void)hv_stores(rec, "n", newSVsv(nonce));
   (void)hv_stores(rec, "t", newSViv((IV)time(NULL)));
+  (void)hv_stores(rec, "i", newSViv(pox_flow_next(aTHX_ flows)));
   if (return_to && SvOK(return_to))
     (void)hv_stores(rec, "r", newSVsv(return_to));
   {

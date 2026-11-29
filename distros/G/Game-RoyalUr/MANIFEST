@@ -52,6 +52,7 @@ t/27-synopsis.t
 t/28-options.t
 t/29-round-trip.t
 t/30-history.t
+t/31-save.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

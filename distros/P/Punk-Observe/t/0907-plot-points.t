@@ -183,10 +183,12 @@ sub trace_of {
     my $store = Punk::Observe::Store->new(dir => $dir);
     my $now = Punk::Observe::now_ns();
 
-    # Ten seconds of traffic, five seconds ago. One bucket of an hour.
+    # Ten records at one instant, five seconds ago: one bucket of an hour.
+    # One instant and not a spread, because a spread crosses a bucket edge on
+    # about one run in sixty and puts the traffic on two points.
     my @recs;
     for my $i (0 .. 9) {
-        my $t = Punk::Observe::Store::nsub($now, 5_000_000_000 - $i * 100_000_000);
+        my $t = Punk::Observe::Store::nsub($now, 5_000_000_000);
         push @recs,
             { t => $t, kind => 2, body => "l$i", severity => 9,
               attrs => { 'service.name' => 'api' } },

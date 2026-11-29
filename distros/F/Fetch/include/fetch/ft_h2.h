@@ -86,12 +86,49 @@ static int ft_h2_data_cb(nghttp2_session *s, uint8_t flags, int32_t stream_id,
     return 0;
 }
 
+/* Notes the END_STREAM flag on a HEADERS or DATA frame of the request's
+ * stream: the server has finished its response, whether that was a
+ * body-less reply, the last DATA frame, or a trailing HEADERS frame. */
+static int ft_h2_on_frame(nghttp2_session *s, const nghttp2_frame *frame,
+                          void *user) {
+    ft_conn *c = (ft_conn *)user;
+    (void)s;
+    if (frame->hd.stream_id > 0
+        && (frame->hd.type == NGHTTP2_DATA || frame->hd.type == NGHTTP2_HEADERS)
+        && (frame->hd.flags & NGHTTP2_FLAG_END_STREAM))
+        c->h2_ended = 1;
+    return 0;
+}
+
+/* A stream closing is not a response arriving. RST_STREAM closes it too, at
+ * any point from before the headers to half way through the body, and so
+ * does a GOAWAY that refuses it. Treating every close as a response turned
+ * those into a status-0 response or into a short body under a genuine 200,
+ * which is a success report for a failure. The code is kept for
+ * ft_h2_stream_over to judge by. */
 static int ft_h2_stream_close_cb(nghttp2_session *s, int32_t stream_id,
                                 uint32_t error_code, void *user) {
     ft_conn *c = (ft_conn *)user;
-    (void)s; (void)stream_id; (void)error_code;
+    (void)s; (void)stream_id;
     c->h2_done = 1;
+    c->h2_close_code = error_code;
     return 0;
+}
+
+/* The stream has closed. If END_STREAM was seen the response is complete
+ * and the close code does not matter: RFC 9113 8.1 lets a server finish its
+ * response and then RST_STREAM(NO_ERROR) to stop a request body it has no
+ * use for. Without END_STREAM the request fails and the message carries the
+ * code, because what arrived was not the response: before the headers there
+ * is no status, and after them the body stops early. */
+static void ft_h2_stream_over(pTHX_ ft_conn *c) {
+    char msg[160];
+    if (c->h2_ended) { ft_conn_finish(aTHX_ c); return; }
+    snprintf(msg, sizeof msg, "http/2 stream reset by the server before the "
+             "response was complete (%s)",
+             c->h2_close_code ? nghttp2_http2_strerror(c->h2_close_code)
+                              : "closed without END_STREAM");
+    ft_conn_fail(aTHX_ c, msg);
 }
 
 /* request-body data provider for POST/PUT over h2 */
@@ -137,6 +174,7 @@ static int ft_h2_init(pTHX_ ft_conn *c) {
     nghttp2_session_callbacks_set_on_header_callback(cbs, ft_h2_header_cb);
     nghttp2_session_callbacks_set_on_data_chunk_recv_callback(cbs, ft_h2_data_cb);
     nghttp2_session_callbacks_set_on_stream_close_callback(cbs, ft_h2_stream_close_cb);
+    nghttp2_session_callbacks_set_on_frame_recv_callback(cbs, ft_h2_on_frame);
     rv = nghttp2_session_client_new(&sess, cbs, c);
     nghttp2_session_callbacks_del(cbs);
     if (rv != 0) return -1;
@@ -216,11 +254,11 @@ static void ft_h2_step(pTHX_ ft_conn *c) {
                                                   buf, (size_t)n);
             if (rd < 0) { ft_conn_fail(aTHX_ c, "http/2 protocol error"); return; }
             if (ft_h2_flush(aTHX_ c) < 0) { ft_conn_fail(aTHX_ c, "http/2 send failed"); return; }
-            if (c->h2_done) { ft_conn_finish(aTHX_ c); return; }
+            if (c->h2_done) { ft_h2_stream_over(aTHX_ c); return; }
             continue;
         }
         if (n == 0) {
-            if (c->h2_done) ft_conn_finish(aTHX_ c);
+            if (c->h2_done) ft_h2_stream_over(aTHX_ c);
             else ft_conn_fail(aTHX_ c, "connection closed before the h2 stream completed");
             return;
         }

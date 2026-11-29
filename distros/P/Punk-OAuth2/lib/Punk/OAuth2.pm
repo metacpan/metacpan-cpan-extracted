@@ -7,7 +7,7 @@ use File::Raw::JSON;
 use Crypt::JWS;
 use MIME::Base64 ();   # the XS calls MIME::Base64::{en,de}code_base64 by name
 
-our $VERSION = '0.08';
+our $VERSION = '0.09';
 
 require XSLoader;
 XSLoader::load('Punk::OAuth2', $VERSION);
@@ -22,7 +22,7 @@ Punk::OAuth2 - OAuth2 and OpenID Connect for Punk applications
 
 =head1 VERSION
 
-Version 0.05
+Version 0.09
 
 =head1 SYNOPSIS
 
@@ -50,17 +50,42 @@ Version 0.05
 
 =head1 DESCRIPTION
 
-Punk::OAuth2 gives a L<Punk> application the client side of OAuth2 and
-OpenID Connect: "Log in with ..." against Google, GitHub, or any OIDC
-provider, using the authorization code flow with PKCE, signed state,
-and id_token verification through L<Crypt::JWS>.
+Punk::OAuth2 gives a L<Punk> application both sides of OAuth2 and
+OpenID Connect:
 
-The behaviour lives in L<Punk::Plugin::OAuth2>; this module is the
-distribution's version anchor and documentation front door.
+=over 4
+
+=item *
+
+the B<client>: "Log in with ..." against Google, GitHub, or any OIDC
+provider, using the authorization code flow with PKCE, signed state, and
+id_token verification through L<Crypt::JWS>;
+
+=item *
+
+an B<authorization server and OpenID Provider>
+(L<Punk::OAuth2::Server>): authorization code with PKCE, refresh,
+client credentials and device authorization grants; id_tokens, UserInfo,
+RP-initiated logout, C<prompt>/C<max_age>/C<acr>, pairwise subjects and
+dynamic registration;
+
+=item *
+
+the B<resource server> side (L<Punk::OAuth2::Checker>): validating the
+Bearer tokens either issues.
+
+=back
+
+The behaviour lives in L<Punk::Plugin::OAuth2> and the modules above; this
+module is the distribution's version anchor and documentation front door.
 
 =head1 SEE ALSO
 
 L<Punk::Plugin::OAuth2> - the plugin, keywords, and flow reference
+
+L<Punk::OAuth2::Server> - the authorization server
+
+L<Punk::OAuth2::Checker> - resource-server token checkers
 
 L<Crypt::JWS> - the signature engine
 

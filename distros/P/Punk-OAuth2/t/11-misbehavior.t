@@ -32,28 +32,38 @@ my @logins;
 }
 my $app = MisbehaveApp->to_app;
 
-# Every mode the IdP can misbehave in must end in a 400 - never a login.
+# Every mode the IdP can misbehave in must end in a 400 - never a login -
+# and be logged as what it was.
+my $state    = 'login expired or state mismatch';
+my $id_token = 'oauth2 idp: id_token verification failed';
+my $refused  = 'oauth2 idp: token endpoint refused';
 my %modes = (
-    wrong_state    => 'authorize returns a different state',
-    iss_param_wrong => 'authorize returns a wrong iss parameter',
-    expired_code   => 'authorization code expired',
-    bad_iss        => 'id_token carries the wrong issuer',
-    wrong_nonce    => 'id_token echoes the wrong nonce',
-    tamper_sig     => 'id_token signature tampered',
-    no_id_token    => 'token response missing the id_token',
-    non_json_token => 'token endpoint returns non-JSON',
-    refuse_token   => 'token endpoint refuses the grant',
+    wrong_state     => ['authorize returns a different state', $state],
+    iss_param_wrong => ['authorize returns a wrong iss parameter',
+                        'issuer mismatch'],
+    expired_code    => ['authorization code expired',
+                        "$refused (400: invalid_grant)"],
+    bad_iss         => ['id_token carries the wrong issuer', $id_token],
+    wrong_nonce     => ['id_token echoes the wrong nonce', $id_token],
+    tamper_sig      => ['id_token signature tampered', $id_token],
+    no_id_token     => ['token response missing the id_token', $id_token],
+    non_json_token  => ['token endpoint returns non-JSON',
+                        "$refused (200: invalid response)"],
+    refuse_token    => ['token endpoint refuses the grant',
+                        "$refused (400: access_denied)"],
 );
 
 for my $mode (sort keys %modes) {
+    my ($what, $logged) = @{ $modes{$mode} };
     MockIdP::reset_state();
     $MockIdP::MODE{$mode} = 1;
     @logins = ();
     my %jar;
     my ($status, undef, $body) = run_login($app, $idp_app,
                                            cookies => \%jar);
-    is $status, 400, "$modes{$mode} -> 400";
+    is $status, 400, "$what -> 400";
     is scalar @logins, 0, "$mode: on_login never called";
+    is_deeply [login_log()], [$logged], "$mode: logged as \"$logged\"";
 }
 
 # the provider sending error= short-circuits before any exchange
@@ -67,6 +77,8 @@ for my $mode (sort keys %modes) {
         cookies => \%jar);
     is $sr, 400, 'provider error param -> 400';
     unlike $b, qr/access_denied/, 'provider detail not echoed to browser';
+    is_deeply [login_log()], ['provider returned an error'],
+        'and logged as the provider\'s error';
 }
 
 # a callback whose flow belongs to a DIFFERENT provider is rejected

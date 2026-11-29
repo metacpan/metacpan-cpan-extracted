@@ -1,0 +1,16 @@
+Revision history for Pono
+
+0.02  2026-11-29
+    - Rename Pono::TestResponse to Pono::Response
+    - Path parameters are decoded as UTF-8, like query parameters
+    - A value returned from middleware is used as the response only when it
+      is a PSGI response, not any array reference
+    - $c->header adds to the response when it is already built
+    - text, html and json do not add a second Content-Type when one is given
+    - $c->not_found uses the handler set with $app->not_found
+    - The request body is read with read(), as PSGI requires
+    - request() accepts a body with wide characters and an escaped path
+    - Remove the repository links from the metadata
+
+0.01  2026-11-29
+    - First release

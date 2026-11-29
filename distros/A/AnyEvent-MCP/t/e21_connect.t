@@ -19,6 +19,7 @@ use AnyEvent::MCP::Server::Toolset ();
 use File::Temp ();
 use File::Path ();
 use JSON::XS ();
+use Socket ();
 use Errno qw(ECONNREFUSED EHOSTUNREACH);
 
 sub wait_for {
@@ -179,6 +180,9 @@ sub wait_alias {
 }
 
 wait_alias "remote";
+my ($reverse_handle) = values %{$downstream->{connections}};
+my $ka = getsockopt ($reverse_handle->fh, Socket::SOL_SOCKET (), Socket::SO_KEEPALIVE ());
+ok defined $ka && unpack ("i", $ka), "reverse connection enables kernel TCP keepalive";
 ($success, $result) = wait_for (sub { $upstream->call ("remote.echo", { value => 42 }, $_[0]) });
 ok $success && $result->{structuredContent}{value} == 42, "reverse server is discovered and callable";
 ($success, $result) = wait_for (sub { $upstream->call ("remote.form", {}, $_[0]) });
@@ -226,6 +230,9 @@ ok rejected (["mcp-connect", "cookie", "remote"]), "occupied alias is rejected";
 ($success, $result) = wait_for (sub { $upstream->call ("remote.disconnect", {}, $_[0]) });
 ok !$success || $result->{isError}, "disconnect fails the outstanding call";
 wait_alias "remote";
+($reverse_handle) = values %{$downstream->{connections}};
+$ka = getsockopt ($reverse_handle->fh, Socket::SOL_SOCKET (), Socket::SO_KEEPALIVE ());
+ok defined $ka && unpack ("i", $ka), "reconnected reverse socket also enables keepalive";
 ($success, $result) = wait_for (sub { $upstream->call ("remote.echo", { value => 43 }, $_[0]) });
 ok $success && $result->{structuredContent}{value} == 43, "reverse server reconnects under the same alias";
 is $slow_calls, 1, "disconnected operations are never replayed";
@@ -238,11 +245,51 @@ my $child = AnyEvent::Util::run_cmd (
 );
 wait_alias "files";
 ($success, $result) = wait_for (sub { $upstream->call ("files.workdirs", {}, $_[0]) });
-ok $success && grep ($_ eq "$dir/work", values %{$result->{structuredContent}{workdirs}}),
+ok $success && !exists $result->{structuredContent}
+   && index ($result->{content}[0]{text}, "\t\"$dir/work\"\n") >= 0,
    "mcp-fs --connect works through shared startup";
 kill TERM => $pid;
 $child->recv;
 is $stdout, "", "reverse server does not emit protocol on stdout";
+
+for my $listen (0, 1) {
+   my $alias = $listen ? "all-transports" : "stdio-reverse";
+   my $listen_port;
+   if ($listen) {
+      my $reserved = AnyEvent::Socket::tcp_server "127.0.0.1", 0, sub {}, sub { $listen_port = $_[2]; () };
+   }
+
+   my ($parent, $stream) = AnyEvent::Util::portable_socketpair;
+   my $child = AnyEvent::Util::run_cmd (
+      [$^X, "-Ilib", "bin/mcp-multibroker", "--stdio", "--connect", "$url/$alias",
+         $listen ? ("--listen", "--bind", "127.0.0.1:$listen_port", "--token", "cookie") : ()],
+      "<" => $stream, ">" => $stream, "2>" => \$stderr, close_all => 1,
+   );
+   close $stream;
+   my $stdio = AnyEvent::MCP::Client::JSONL->new;
+   $stdio->attach ($parent);
+   undef $parent;
+
+   ($success, $result) = wait_for (sub { $stdio->tools ($_[0]) });
+   ok $success && @$result == 5, "$alias serves stdio";
+   wait_alias $alias;
+   ($success, $result) = wait_for (sub { $upstream->call ("$alias.list-tools", {}, $_[0]) });
+   ok $success && !$result->{isError}, "$alias serves reverse connection";
+
+   if ($listen) {
+      my $http = AnyEvent::MCP::Client::HTTP->new (url => "http://127.0.0.1:$listen_port/cookie/");
+      ($success, $result) = wait_for (sub { $http->tools ($_[0]) });
+      ok $success && @$result == 5, "$alias serves HTTP too";
+      $http->close;
+   }
+
+   $stdio->close;
+   my ($status) = wait_for (sub {
+      my ($done) = @_;
+      $child->cb (sub { $done->($_[0]->recv) });
+   });
+   is $status, 0, "$alias exits on stdio EOF with reverse still connected";
+}
 
 File::Path::mkpath ("$dir/config/anyevent-mcp/rules", 0, 0700);
 SKIP: {

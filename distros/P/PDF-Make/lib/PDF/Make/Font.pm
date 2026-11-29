@@ -2,7 +2,7 @@ package PDF::Make::Font;
 use strict;
 use warnings;
 
-our $VERSION = '0.15';
+our $VERSION = '0.16';
 
 # Load the XS via PDF::Make
 require PDF::Make;

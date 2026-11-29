@@ -3,7 +3,7 @@ package Game::Reversi::Board;
 use strict;
 use warnings;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 use constant SIZE  => 8;
 use constant CELLS => 64;
@@ -121,7 +121,7 @@ Game::Reversi::Board - the 64 squares, the eight rays, and what outflanks what
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

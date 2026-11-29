@@ -73,6 +73,12 @@ typedef struct {
  * Parser context — internal state during parsing
  *==========================================================================*/
 
+struct pdfmake_objstm_cache_entry {
+    uint32_t  num;
+    uint8_t  *data;
+    size_t    len;
+};
+
 typedef struct pdfmake_parser {
     /* Input buffer (not owned) */
     const uint8_t        *buf;
@@ -114,7 +120,17 @@ typedef struct pdfmake_parser {
     uint64_t             *prev_offsets;
     size_t                prev_count;
     size_t                prev_cap;
+
+    /* 1 once pdfmake_parser_run has built the document. */
+    uint8_t               ran;
+
+    /* Object streams already decoded, so that each is inflated once and
+     * not once for every object read out of it. The bytes are the arena's. */
+    struct pdfmake_objstm_cache_entry *objstm_cache;
+    size_t                objstm_count;
+    size_t                objstm_cap;
 } pdfmake_parser_t;
+
 
 /*============================================================================
  * Parser API

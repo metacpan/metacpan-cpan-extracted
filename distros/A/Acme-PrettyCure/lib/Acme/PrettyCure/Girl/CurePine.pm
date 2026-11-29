@@ -1,14 +1,5 @@
-package Acme::PrettyCure::Girl::CurePine;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::Fresh/;
-
-sub human_name   {'山吹祈里'}
-sub precure_name {'キュアパイン'}
-sub age          {14}
-sub challenge { qw(イエローハートは祈りの印 とれたてフレッシュ、キュアパイン!) }
-sub color { 214 }
-sub image_url { 'http://www.toei-anim.co.jp/tv/fresh_precure/character/img/main/curepain_l.jpg' }
-
-1;
+class Acme::PrettyCure::Girl::CurePine :isa(Acme::PrettyCure::Girl);

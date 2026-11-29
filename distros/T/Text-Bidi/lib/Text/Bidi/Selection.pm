@@ -4,7 +4,7 @@ use warnings;
 
 package Text::Bidi::Selection;
 # ABSTRACT: Map visual selections to original logical text
-$Text::Bidi::Selection::VERSION = '3.03';
+$Text::Bidi::Selection::VERSION = '3.04';
 use Carp qw(croak);
 
 
@@ -81,7 +81,7 @@ Text::Bidi::Selection - Map visual selections to original logical text
 
 =head1 VERSION
 
-version 3.03
+version 3.04
 
 =head1 SYNOPSIS
 
@@ -184,7 +184,7 @@ L<Text::Bidi>, L<Text::Bidi::Paragraph>
 
 =head1 AUTHOR
 
-Moshe Kamensky <kamensky@cpan.org>
+Moshe Kamensky <moshe.kamensky@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

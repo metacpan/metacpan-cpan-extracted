@@ -203,6 +203,7 @@ sub new {
       $toolset->tool (meta_instructions =>
          "Server instructions. Call for full text if truncated.\n\n$full",
          { type => "object", properties => {} },
+         readonly => 1, closedworld => 1,
          sub { $_[0]->reply ({ content => [{ type => "text", text => $full }] }) },
       );
       $self->{toolsets} = [@{$self->{toolsets}}, $toolset];

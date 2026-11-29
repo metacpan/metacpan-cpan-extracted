@@ -121,15 +121,26 @@ static const char *POX_SCHEMA[] = {
     "client_id TEXT PRIMARY KEY, secret_digest TEXT, name TEXT, "
     "redirect_uris TEXT, grant_types TEXT, scopes TEXT, "
     "auth_method TEXT, is_public INTEGER DEFAULT 0, created INTEGER, "
-    "resources TEXT)",
+    "resources TEXT, subject_type TEXT, sector_identifier TEXT, "
+    "post_logout_redirect_uris TEXT)",
   "CREATE TABLE IF NOT EXISTS oauth2_codes ("
     "code_digest TEXT PRIMARY KEY, client_id TEXT, user_id TEXT, "
     "redirect_uri TEXT, scope TEXT, nonce TEXT, code_challenge TEXT, "
-    "resource TEXT, claims TEXT, expires INTEGER)",
+    "resource TEXT, claims TEXT, auth_time INTEGER, acr TEXT, "
+    "expires INTEGER)",
   "CREATE TABLE IF NOT EXISTS oauth2_refresh ("
     "token_digest TEXT PRIMARY KEY, family_id TEXT, client_id TEXT, "
     "user_id TEXT, scope TEXT, resource TEXT, claims TEXT, "
     "expires INTEGER, rotated_to TEXT, revoked INTEGER DEFAULT 0)",
+  /* RFC 8628: a device authorization, from the device's request until
+   * its tokens are issued. Keyed by the digest of the device_code; the
+   * user_code is looked up by its digest too, and must be unique among the
+   * live ones, since it is what the user types. */
+  "CREATE TABLE IF NOT EXISTS oauth2_devices ("
+    "device_digest TEXT PRIMARY KEY, user_code_digest TEXT UNIQUE, "
+    "client_id TEXT, scope TEXT, resource TEXT, status TEXT, user_id TEXT, "
+    "auth_time INTEGER, acr TEXT, claims TEXT, poll_interval INTEGER, "
+    "last_poll INTEGER, expires INTEGER)",
   "CREATE TABLE IF NOT EXISTS oauth2_consents ("
     "user_id TEXT, client_id TEXT, scopes TEXT, created INTEGER, "
     "PRIMARY KEY (user_id, client_id))",
@@ -149,6 +160,13 @@ static const char *POX_MIGRATE[] = {
   "ALTER TABLE oauth2_refresh ADD COLUMN resource TEXT",
   "ALTER TABLE oauth2_codes ADD COLUMN claims TEXT",
   "ALTER TABLE oauth2_refresh ADD COLUMN claims TEXT",
+  /* OpenID Connect: pairwise subjects, and when and how a user logged in */
+  "ALTER TABLE oauth2_clients ADD COLUMN subject_type TEXT",
+  "ALTER TABLE oauth2_clients ADD COLUMN sector_identifier TEXT",
+  "ALTER TABLE oauth2_codes ADD COLUMN auth_time INTEGER",
+  "ALTER TABLE oauth2_codes ADD COLUMN acr TEXT",
+  /* RP-Initiated Logout */
+  "ALTER TABLE oauth2_clients ADD COLUMN post_logout_redirect_uris TEXT",
   NULL
 };
 

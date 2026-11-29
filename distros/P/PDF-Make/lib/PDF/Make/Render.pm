@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Carp qw(croak);
 
-our $VERSION = '0.15';
+our $VERSION = '0.16';
 
 # Load the XS module
 require PDF::Make;

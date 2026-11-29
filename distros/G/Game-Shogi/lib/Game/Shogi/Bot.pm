@@ -7,7 +7,7 @@ use warnings;
 use Digest::SHA ();
 use Game::Shogi::Engine ();
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 our @LADDER = (400, 6_000, 60_000, 300_000);
 

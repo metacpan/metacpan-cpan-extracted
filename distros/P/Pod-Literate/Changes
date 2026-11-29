@@ -1,5 +1,8 @@
 Revision history for Pod::Literate
 
+0.0.6 - 2026-11-28
+	- Indexing
+
 0.0.5 - 2026-11-18
 	- Inline declarations
 

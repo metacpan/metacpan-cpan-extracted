@@ -11,6 +11,7 @@ my ($exits, $catching);
 BEGIN { *CORE::GLOBAL::exit = sub { $exits++; die "exit was called\n" if $catching; CORE::exit(@_) } }
 
 use Game::Senet::Terminal;
+use Game::Terminal::Kit::Save;
 
 # EVERY FLAG OF THE senet PROGRAM, RUN, plan_game_senet/08. Sibling dists have
 # shipped flags that parsed and did nothing, because their tests checked that
@@ -50,7 +51,7 @@ subtest '--version and --help' => sub {
     ($said, undef, $status) = run(['--help']);
     is($status, 0, '--help: exit 0');
     like($said, qr/--$_\b/, "names --$_")
-        for qw(mode rules pieces level side first seed pace record replay ascii unicode no-colour no-pick version help);
+        for qw(mode rules pieces level side first seed pace save resume replay record ascii unicode no-colour no-pick version help);
     like($said, qr/\Asenet - /, 'the usage names senet, never $0');
     unlike($said, qr/threw/, 'and no game was started');
 };
@@ -173,25 +174,134 @@ subtest '--no-pick and --pace' => sub {
     is($status, 2, 'and a negative one is not');
 };
 
-subtest '--record and --replay' => sub {
+sub slurp { my ($file) = @_; open my $fh, '<', $file or die "cannot read $file: $!"; local $/; return scalar <$fh> }
+
+# two plies, typed, each the first move on the list
+my $TWO = "1\n1\n";
+
+subtest '--save, and save' => sub {
     my $dir = tempdir(CLEANUP => 1);
-    my $file = "$dir/game.txt";
-    my (undef, undef, $status) = run([ @FIXED, '--mode', 'hotseat', '--record', $file ], "1\n1\nquit\n");
+    my $file = "$dir/game.save";
+    my ($said, $complained, $status) = run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "${TWO}quit\n");
     is($status, 0, 'a game is played and left');
-    ok(-s $file, '--record: the file is written on leaving');
-    open my $fh, '<', $file or die "cannot read $file: $!";
-    my $record = do { local $/; <$fh> };
-    close $fh;
-    like($record, qr/\A\[variant kendall pieces=5 blockade=3 protect=run backward=1 reach26=exact throw_on_26=0\]\n\[first light\]\n\[seed [0-9a-f]+\]\n1\. l \d [01]{4}: \d+-\d+\n2\. [ld] \d [01]{4}: /,
-        'and it is the game: the variant, the seed, every ply with its sticks');
-    my ($carried) = run([ '--mode', 'hotseat', '--replay', $file ], "moves\nquit\n");
+    ok(!-e $file, 'with nothing written: a game is saved when it is asked to be');
+
+    ($said, $complained, $status) = run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "${TWO}save\nquit\n");
+    is($status, 0, 'played, saved and left');
+    like($said, qr/The game is saved to \Q$file\E\./, 'save says where');
+    my $text = slurp($file);
+    like($text, qr/\Agame-terminal-kit save 1\ngame senet\nversion \d+\.\d+\n/, 'the file is a saved game of senet');
+    like($text, qr/^setting mode hotseat$/m, 'with the settings it was played with');
+    like($text, qr/^setting pieces 5$/m, 'the pieces among them');
+    like($text, qr/^current\n\| \[variant kendall pieces=5 blockade=3 protect=run backward=1 reach26=exact throw_on_26=0\]\n\| \[first light\]\n\| \[seed [0-9a-f]+\]\n\| 1\. l \d [01]{4}: \d+-\d+\n/m,
+        'and the game as it stood: the variant, the seed, every ply with its sticks');
+    like($text, qr/^past\n/m, 'and the plies before it, to take back');
+
+    my $named = "$dir/named.save";
+    run([ @FIXED, '--mode', 'hotseat' ], "${TWO}save $named\nquit\n");
+    ok(-s $named, 'save FILE writes that file');
+};
+
+subtest '--resume' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/game.save";
+    run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "${TWO}save\nquit\n");
+
+    my ($carried, $complained, $status) = run([ '--resume', $file ], "moves\nquit\n");
+    is($status, 0, 'carried on, and left');
     my @moves = $carried =~ /^     \d: \S+/mg;
-    cmp_ok(scalar @moves, '>=', 2, '--replay: the plies are there to list');
+    cmp_ok(scalar @moves, '>=', 2, 'the plies are there to list');
+    like($carried, qr/Senet   kendall, two players/, 'and played as it was: two people, with no --mode given');
+
+    my ($undone) = run([ '--resume', $file ], "undo\nquit\n");
+    like($undone, qr/Taken back\./, 'a turn played before the save can be taken back');
+
+    my ($told) = run([ '--resume', $file, '--mode', 'bot', '--side', 'dark', '--level', '2' ], "quit\n");
+    like($told, qr/you are dark, against level 2/, 'the command line overrules what was saved');
+
+    my $elsewhere = "$dir/elsewhere.save";
+    run([ '--resume', $file, '--save', $elsewhere ], "save\nquit\n");
+    ok(-s $elsewhere, '--save with --resume: save writes there');
+    my ($again) = run([ '--resume', $file ], "save\nquit\n");
+    like($again, qr/The game is saved to \Q$file\E\./, 'and without it, back to the file it came from');
+};
+
+subtest '--replay' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/game.save";
+    run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "${TWO}undo\nsave\nquit\n");
+    my ($said, $complained, $status) = run([ '--replay', $file ], '');
+    is($status, 0, 'watched, off a terminal, to the end');
+    is($complained, '', 'with nothing on STDERR');
+    like($said, qr/A replay of \Q$file\E, saved \d{4}-\d\d-\d\dT/, 'it says what it is a replay of');
+    my @steps = $said =~ /^(step \d+ of \d+.*)$/mg;
+    cmp_ok(scalar @steps, '>=', 3, 'every step written out in turn: ' . scalar @steps);
+    like($steps[0], qr/\Astep 1 of /, 'from the first');
+    like(join("\n", @steps), qr/where it was saved\n.*undone before it was saved\z/s, 'to the one saved at, and the one undone after it');
+    like($said, qr/Light played /, 'with the plies said');
+};
+
+subtest 'a record from before saves were kept' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/game.save";
+    run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "${TWO}1\nsave\nquit\n");
+    my $record = "$dir/game.txt";
+    open my $fh, '>', $record or die;
+    print {$fh} Game::Terminal::Kit::Save->read_file($file)->current;
+    close $fh;
+    like(slurp($record), qr/\A\[variant /, 'a record, as --record wrote one');
+
+    my ($carried, undef, $status) = run([ '--mode', 'hotseat', '--resume', $record ], "moves\nquit\n");
+    is($status, 0, '--resume carries it on');
+    my @moves = $carried =~ /^     \d: \S+/mg;
+    cmp_ok(scalar @moves, '>=', 3, 'the plies are there to list');
+
+    my ($watched) = run([ '--replay', $record ], '');
+    my @steps = $watched =~ /^(step \d+ of \d+.*)$/mg;
+    cmp_ok(scalar @steps, '>=', 2, '--replay shows it ply by ply: ' . scalar @steps . ' steps');
+    like($steps[-1], qr/where it was saved\z/, 'up to where it ends');
+};
+
+subtest '--record, the old name for --save' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/game.save";
+    my ($said, $complained, $status) = run([ @FIXED, '--mode', 'hotseat', '--record', $file ], "${TWO}quit\n");
+    is($status, 0, 'it is still taken');
+    like($complained, qr/\Asenet: --record is now --save, and the game is written when you save it: S, or save\.\n\z/, 'saying what it is now');
+    ok(!-e $file, 'and nothing is written on leaving');
+    run([ @FIXED, '--mode', 'hotseat', '--record', $file ], "${TWO}save\nquit\n");
+    ok(-s $file, 'save writes its file');
+};
+
+subtest 'what --resume and --replay refuse' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/game.save";
+    run([ @FIXED, '--mode', 'hotseat', '--save', $file ], "save\nquit\n");
+
+    for my $case ([ [ '--resume', $file, '--replay', $file ], qr/give one of them/ ],
+                  [ [ '--replay', $file, '--save', "$dir/x.save" ], qr/--replay writes nothing/ ],
+                  [ [ '--resume', "$dir/none.save" ], qr/there is no file/ ],
+                  [ [ '--resume', $dir ], qr/is a directory/ ]) {
+        my ($args, $like) = @$case;
+        my ($said, $why, $code) = run($args);
+        is($code, 2, "@$args: exit 2");
+        like($why, qr/\Asenet: .+\.\n\z/, 'one sentence');
+        like($why, $like, 'saying why');
+        is($said, '', 'and no game');
+    }
+
+    my $other = "$dir/royalur.save";
+    open my $fh, '>', $other or die;
+    print {$fh} "game-terminal-kit save 1\ngame royalur\ncurrent\n| x\nend\n";
+    close $fh;
+    my (undef, $why, $code) = run([ '--resume', $other ]);
+    is($code, 2, 'a save of another game: exit 2');
+    like($why, qr/is a saved game of royalur, not of senet/, 'saying whose');
 
     open my $bad, '>', "$dir/bad.txt" or die;
     print {$bad} "[variant kendall pieces=5 blockade=3 protect=run backward=1 reach26=exact throw_on_26=0]\n[first light]\n1. l 4: 1-5\n";
     close $bad;
-    my (undef, $why, $code) = run([ '--replay', "$dir/bad.txt" ]);
+    (undef, $why, $code) = run([ '--replay', "$dir/bad.txt" ]);
     is($code, 2, 'a record that is not a game: exit 2');
     like($why, qr/is not a game I can replay: .*\(ply 1\)\./, 'saying which ply');
 };

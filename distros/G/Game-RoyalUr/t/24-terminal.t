@@ -6,6 +6,7 @@ use File::Temp qw(tempdir);
 
 use Game::RoyalUr;
 use Game::RoyalUr::Terminal;
+use Game::Terminal::Kit::Save;
 my $T = 'Game::RoyalUr::Terminal';
 
 # THE TERMINAL, PLAYED BY TYPING. Lines go in on one handle and everything it
@@ -233,24 +234,28 @@ subtest 'the route' => sub {
 subtest 'the commands' => sub {
     my $dir = tempdir(CLEANUP => 1);
     my $file = "$dir/game.txt";
+    my $default = "$dir/default.save";
     my ($said, $t) = sitting([ 'hand-c1', 'moves', 'undo', 'undo', "record $file", 'record', 'level 2', 'level 9',
-                               'help', 'new', 'quit' ], mode => 'hotseat');
+                               'help', 'new', 'quit' ], mode => 'hotseat', save_file => $default);
     like($said, qr/^    2: hand-c1\n    0: -\n    0: -$/m, 'moves lists what has been played, lost turns and all');
     like($said, qr/Taken back\./, 'undo takes a move back');
     like($said, qr/There is nothing to take back\./, 'and says so when there is none');
-    ok(-s $file, 'record writes a file');
-    like($said, qr/The game is written to \Q$file\E\./, 'and says so');
-    like($said, qr/record wants the name of a file\./, 'and wants a name');
+    ok(-s $file, 'record, the old name for save, writes a file');
+    like($said, qr/The game is saved to \Q$file\E\./, 'and says so');
+    unlike($said, qr/was not saved/, 'and with no name it saves again');
+    ok(!-e $default, 'to the file it last saved to, not the one it was given to begin with');
+
+    my ($first) = sitting([ 'save', 'quit' ], mode => 'hotseat', save_file => $default);
+    like($first, qr/The game is saved to \Q$default\E\./, 'before it has saved, save with no name writes the file it was given');
+    ok(-s $default, 'which is there');
     like($said, qr/The program now plays at level 2\./, 'level sets the level');
     like($said, qr/A level is a number from 1 to 4\./, 'within the ladder');
     like($said, qr/arrows, tab     walk the pieces that can move/, 'help lists the keys');
     is($t->game->ply, 0, 'and new is a new game');
     isnt($t->seed, 'facade 46', 'with a new seed');
 
-    open my $fh, '<', $file or die "cannot read $file: $!";
-    my $record = do { local $/; <$fh> };
-    close $fh;
-    like($record, qr/\A\[rules finkel\]\n\[first light\]\n\[seed [0-9a-f]+\]\n\z/, 'the file is a record of the game as it stood');
+    my $save = Game::Terminal::Kit::Save->read_file($file, game => 'royalur');
+    like($save->current, qr/\A\[rules finkel\]\n\[first light\]\n\[seed [0-9a-f]+\]\n\z/, 'the file is a save of the game as it stood');
 };
 
 subtest 'who starts, when the dice decide' => sub {

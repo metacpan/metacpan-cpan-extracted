@@ -79,22 +79,39 @@ Hidden servers are listed, with instructions on how to discover their tools.
 
 =item search-tools
 
-Search complete tool definitions from all reachable downstream servers,
-including hidden ones, but not the broker's own tools. Uses BM25 keyword
-relevance, searching names, descriptions and argument names and
-descriptions. Returns up to 25 full tool definitions, ranked by relevance.
-For example, search for C<edit lines in vim buffer> to find an editor
-operation without knowing its broker. Call a returned C<PREFIX.TOOL>
-via C<call-tool>.
+Search full tool definitions from visible downstream servers, or one
+explicitly selected server (including hidden ones), but not the broker's
+own tools. BM25 ranks matches using names, descriptions, and argument names
+and descriptions. Returns up to 25 compact text entries, ordered by relevance;
+if more match, reports how many were omitted. Search for C<edit lines in vim
+buffer> without knowing its broker, then call C<PREFIX.TOOL> via C<call-tool>.
 
 =item list-tools
 
-Queries downstream servers for their tool definitions and refreshes the
-combined list. An optional C<broker> argument selects one exact downstream
-prefix, including hidden servers and excluding the multibroker's own tools.
+Queries downstream tool definitions and returns compact text entries. The
+optional C<broker> selects one downstream, including hidden servers and
+excluding local tools. C<name> additionally selects a single tool and
+returns its full description and exact C<inputSchema> as JSON text.
+This is not the MCP protocol C<tools/list>: the latter forwards complete
+tool definitions, including annotations and other fields.
+
+Compact entries have one qualified name line, indented argument lines
+(C<!> means required, C<=> indicates a default). Numeric, string and array
+bounds and enum values appear beside their types. Objects show all nested
+properties recursively; C<{string: string, ...}> means arbitrarily many
+string-valued properties, and C<...> alone means unrestricted additional
+properties. C<--> separates a field's inline description or starts the
+tool's indented multiline description. Within one response, identical
+parameter schemas by name become C<name: E<lt>as beforeE<gt>>; repeated
+descriptions are omitted even when other constraints change. The most recent
+occurrence of that name supplies the omitted information; each request
+starts fresh. No schema content is truncated;
+unknown JSON Schema keywords are shown verbatim. Blank lines separate tools.
+Use C<broker> and C<name> to retrieve the original JSON Schema if needed.
+Discovery results contain only MCP text content, no C<structuredContent>.
 Without C<broker>, hidden servers are omitted. Unknown broker names or
-arguments are errors. Unreachable servers are omitted from tool listings
-but reported by C<discover-brokers>.
+arguments are errors. Unreachable servers are omitted but reported by
+C<discover-brokers>.
 
 =item call-tool
 
@@ -152,14 +169,19 @@ prefix. Options inside an argv list belong exclusively to the child.
 C<--hidden> after a server keeps its tools out of normal MCP C<tools/list>
 and unfiltered C<list-tools> results. This reduces the initial tool list
 for large or rarely used servers. C<discover-brokers> still lists it;
-C<list-tools broker=PREFIX>
-returns its definitions; C<search-tools> includes hidden tools, and
+C<list-tools broker=PREFIX> or C<search-tools broker=PREFIX>
+returns its definitions; unqualified searches omit hidden tools, and
 C<call-tool> still works. Hiding affects advertisement, not permissions.
 C<--disable> after a server excludes it entirely: no child is started,
 no HTTP connection is made, and its tools cannot be discovered or called.
 The prefix stays reserved so a reverse connection cannot take its place.
 This takes precedence over C<--eager> and C<--required>; remove the flag
 to re-enable the server.
+
+C<--guard> after a configured server requires multibroker permission
+before forwarding any tool call to it. One shared rule file covers all
+guarded servers, with independent broker and tool scopes. Reverse-connected
+servers are not guarded.
 
 C<--eager> after either stdio form starts that child at
 multibroker startup rather than waiting for its first MCP use. This is useful
@@ -202,6 +224,8 @@ Other TCP setup failures and TLS verification failures log an error and stop;
 there is no automatic downgrade to plaintext. No interrupted operation is
 replayed. Plain HTTP endpoint URLs do not provide transport encryption;
 use a trusted connection or tunnel as needed.
+Both ends of reverse connections enable TCP keepalive, using the operating
+system's default probe timings.
 
 =head2 Process lifetime
 
@@ -214,21 +238,43 @@ disconnects are logged, not proactively restarted. A later use reconnects.
 
 =head1 PERMISSION PROMPTS
 
-C<--ask helper> (the default) answers downstream form challenges locally.
-Ordinary forms use C<anyevent-mcp-form-elicitation>; permission requests keep their
-specialised permission dialogs. C<--ask mcp> forwards modern challenges to
-the upstream client. C<--ask auto> uses upstream form support when advertised,
-otherwise the local helper. Both modes deliberately trust the upstream
-client's user assertion when permission authority has been delegated to it.
+The broker offers these C<--ask> modes:
+
+=over
+
+=item C<helper> (default)
+
+Answer downstream form challenges locally. Ordinary forms use
+C<anyevent-mcp-form-elicitation>; permission requests keep their
+specialised permission dialogs.
+
+=item C<mcp>
+
+Forward modern challenges to the upstream client.
+
+=item C<auto>
+
+Use upstream form support when advertised, otherwise the local helper.
+
+=item C<tty>, C<yad>
+
+Use only the built-in terminal or YAD interface, respectively, for ordinary
+forms and permission dialogs. These modes ignore custom helper variables
+and do not fall back to another interface.
+
+=item C<none>
+
+Decline requests requiring human input without displaying a prompt.
+
+=back
+
+C<mcp> and C<auto> deliberately trust the upstream client's user assertion
+when permission authority has been delegated to it.
 The multibroker forwards the original authenticated user with every tool call,
 even when a downstream saved permission rule resolves that request without
 another prompt. A decline or cancel is never retried through another
 interface. If a client advertises forms but silently declines them,
 select C<helper> explicitly.
-
-C<--ask tty> and C<--ask yad> select only the built-in terminal or YAD
-interface for both ordinary forms and permission dialogs. These modes
-ignore custom helper variables and do not fall back to another interface.
 
 The broker advertises its local form support to downstream calls when it
 will handle their forms itself. In C<mcp> mode it forwards the upstream
@@ -248,6 +294,9 @@ connecting client, including a multibroker.
 Local permission and question dialogs share one queue. Set
 C<PERL_ANYEVENT_MCP_ELICITATION_HELPER> to replace the form helper and
 C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> to replace the permission helper.
+See L<AnyEvent::MCP::Permissions::Helper> for the helper protocol and
+integration examples, and L<anyevent-mcp-form-elicitation> for ordinary
+form helpers.
 Cancelling a tool call cancels its downstream operation and pending local
 prompt.
 Downstream C<notifications/progress> are forwarded to the corresponding
@@ -309,12 +358,25 @@ Authenticate the preceding HTTP(S) child with a bearer token, not
 the broker's upstream listener. Supply after the child URL;
 invalid for stdio children.
 
+=item --force-protocol DATE
+
+Force the negotiated MCP protocol version of the preceding downstream
+server. Use only for a server that advertises an incorrect version.
+DATE must be a supported MCP revision. Applies to HTTP and stdio children.
+
 =item --hidden
 
 Omit the preceding child's tools from ordinary tool discovery,
 including unfiltered C<list-tools>. Discover its definitions with
 C<list-tools> specifying its C<broker> prefix. Its tools remain
 callable by name. Applies to HTTP and stdio children.
+
+=item --guard
+
+Require multibroker permission to call any tool of the preceding server.
+Prompts offer this/all guarded brokers, this/all tools and, when known,
+this/all users. Saved rules share C<multibroker-NAME.ini>, with the
+usual one-time and expiring permissions. Applies to HTTP and stdio children.
 
 =item --disable
 
@@ -372,6 +434,7 @@ use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP::Permissions::Ask ();
 use AnyEvent::MCP::Helper ();
 use AnyEvent::MCP::Config ();
+use AnyEvent::MCP::Server::Permissions ();
 use AnyEvent::MCP::Server::Toolset ();
 
 use AnyEvent::MCP::Server::Simple;
@@ -394,7 +457,9 @@ my $server_options = mcp_getoptions
          ["--eager", "Start the preceding stdio child at broker startup"],
          ["--required", "Require stdio child; implies --eager, exit on failure"],
          ["--bearer TOKEN", "Authenticate to the preceding HTTP child"],
+         ["--force-protocol DATE", "Override preceding child's broken MCP version negotiation"],
          ["--hidden", "Hide child's tools from default discovery; explicit list-tools and calls still work"],
+         ["--guard", "Ask permission before forwarding tool calls to this child"],
          ["--disable", "Exclude the preceding child entirely, keeping its prefix reserved"],
       ],
       examples    => "  $0 --ask auto files 'stdio:mcp-fs /home/alice/src/project'\n"
@@ -415,7 +480,7 @@ $ask_mode //= $ENV{PERL_ANYEVENT_MCP_PERMISSION_ASK} || "helper";
 $ask_mode =~ /\A(?:helper|tty|yad|auto|mcp|none)\z/
    or die "--ask must be helper, tty, yad, auto, mcp, or none\n";
 
-my (%broker, %disabled, %stdio, %eager, %required, %hidden, %progress);
+my (%broker, %disabled, %stdio, %eager, %required, %hidden, %guarded, %progress);
 my $shutting_down;
 my @prompts;
 my $prompt;
@@ -483,8 +548,9 @@ sub on_input {
       unless $req->{method} eq "elicitation/create";
    return $req->reply ({ action => "decline" }) if $ask_mode eq "none";
 
-   my $meta = $req->{params}{_meta}{"anyevent-mcp/permission"};
-   unless (defined $meta) {
+   my $offer = eval { AnyEvent::MCP::Permissions::Ask::permission_offer $req };
+   return $req->error (-32602, "$@") if $@;
+   unless ($offer) {
       return $req->error (-32602, "Only form elicitation is supported locally")
          if defined $req->{params}{mode} && $req->{params}{mode} ne "form";
       defined $req->{params}{message} && !ref $req->{params}{message}
@@ -507,45 +573,13 @@ sub on_input {
       }, 1;
       return;
    }
-   return $req->error (-32601, "Invalid permission elicitation")
-      unless ref $meta eq "HASH" && $meta->{version} == 1 && ref $meta->{request} eq "HASH";
+   ask_prompt $req, $offer, sub {
+      my ($success, $answer) = @_;
 
-   my $stage = $meta->{stage};
-
-   ask_prompt $req, {
-      %{$meta->{request}},
-      _permission_stage     => $stage,
-      _permission_selection => $meta->{selection} || {},
-   }, sub {
-      my ($success, $decision) = @_;
-
-      return $req->error (-32603, $decision) unless $success;
-      my $valid = eval {
-         AnyEvent::MCP::Permissions::Ask::build ($meta->{request}, {
-            %$decision,
-            (ref $decision->{rule} eq "HASH"
-               ? (map { $_ => $decision->{rule}{$_} } qw(path)) : ()),
-            (ref $decision->{rule} eq "HASH"
-               ? (map { (my $key = $_) =~ s/^match\./dim_/; $key => $decision->{rule}{$_} }
-                  grep /^match\./, keys %{$decision->{rule}}) : ()),
-         }, $stage, $meta->{selection})
-      };
+      return $req->error (-32603, $answer) unless $success;
+      my $response = eval { AnyEvent::MCP::Permissions::Ask::response ($offer, $answer) };
       return $req->error (-32603, "Invalid permission helper decision: $@") if $@;
-      $req->reply ({
-         action  => "accept",
-         content => {
-            decision => $valid->{decision},
-            (exists $valid->{sandbox_grants}
-               ? (sandbox_grants => join ",", @{$valid->{sandbox_grants}}) : ()),
-            (defined $valid->{message} ? (message => $valid->{message}) : ()),
-            (exists $valid->{lifetime} ? (lifetime => $valid->{lifetime}) : ()),
-            (ref $valid->{rule} eq "HASH" && defined $valid->{rule}{path}
-               ? (path => $valid->{rule}{path}) : ()),
-            (ref $valid->{rule} eq "HASH"
-               ? (map { (my $key = $_) =~ s/^match\./dim_/; $key => $valid->{rule}{$_} }
-                  grep /^match\./, keys %{$valid->{rule}}) : ()),
-         },
-      });
+      $req->reply ($response);
    };
 }
 
@@ -634,6 +668,7 @@ sub accept_extension {
    my $prefix = $hello->[2];
    !exists $broker{$prefix} && !$disabled{$prefix} or die "Broker alias '$prefix' is occupied\n";
 
+   $handle->keepalive (1);
    my $client = AnyEvent::MCP::Client::JSONL->new (
       broker_config ($prefix),
       on_close => sub {
@@ -676,10 +711,11 @@ while (@ARGV) {
    }
 
    my %config = broker_config $prefix;
-   my ($hide, $disable, $eager, $require);
+   my ($hide, $guard, $disable, $eager, $require);
    Getopt::Long::GetOptionsFromArray (\@ARGV,
       "eager" => sub { $eager = 1 },
       "hidden" => sub { $hide = 1 },
+      "guard" => sub { $guard = 1 },
       "disable" => sub { $disable = 1 },
       "required" => sub { $eager = $require = 1 },
       "bearer=s" => sub {
@@ -687,6 +723,7 @@ while (@ARGV) {
          length $_[1] or die "Missing bearer token for '$prefix'\n";
          $config{bearer} = $_[1];
       },
+      "force-protocol=s" => sub { $config{force_protocol} = $_[1] },
    ) or die $usage;
 
    defined $command || $url =~ m{\Ahttps?://} or die "Invalid broker URL '$url'\n";
@@ -698,6 +735,7 @@ while (@ARGV) {
    defined $command || !$require or die "--required requires a stdio broker ('$prefix')\n";
    defined $command || !$eager or die "--eager requires a stdio broker ('$prefix')\n";
    $hidden{$prefix} = 1 if $hide;
+   $guarded{$prefix} = 1 if $guard;
    $eager{$prefix} = 1 if $eager;
    $required{$prefix} = 1 if $require;
 
@@ -825,31 +863,145 @@ sub search_tools {
    }
    @scored = sort { $b->[0] <=> $a->[0] || $a->[1]{name} cmp $b->[1]{name} } @scored;
    my @ranked = map $_->[1], @scored[0 .. ($#scored < 24 ? $#scored : 24)];
-   my (@found, @sizes);
-   # Reserve room for all ranked summaries first, then upgrade to complete
-   # definitions in relevance order while the 64 KiB budget permits.
-   for my $tool (@ranked) {
-      my ($broker, $name) = $tool->{name} =~ /\A([^.]+)\.(.+)\z/;
-      my $description = $tool->{description} // "";
-      $description = substr ($description, 0, 1024) . "..."
-         if length $description > 1024;
-      my $summary = {
-         name => $tool->{name},
-         description => $description,
-         schema_omitted => JSON::XS::true,
-         retrieve => { tool => "list-tools", arguments => { broker => $broker, name => $name } },
-      };
-      push @found, $summary;
-      push @sizes, length JSON::XS::encode_json ($summary);
+   (\@ranked, scalar @scored)
+}
+
+# Render complete schemas in compact notation, not lossy summaries.
+sub schema_json {
+   JSON::XS->new->canonical->allow_nonref->encode ($_[0])
+}
+
+sub schema_type {
+   my ($schema, $indent, $top, $seen, $field) = @_;
+
+   return schema_json ($schema) unless ref $schema eq "HASH";
+
+   my %used = map { $_ => 1 } qw(type properties required additionalProperties patternProperties
+      items minimum maximum minLength maxLength minItems maxItems minProperties maxProperties
+      enum const anyOf oneOf allOf default description);
+
+   my $object = sub {
+      my ($schema, $indent) = @_;
+      my $properties = $schema->{properties} || {};
+      my %required = map { $_ => 1 } @{$schema->{required} || []};
+      my @fields = map {
+         my $name = /\A[A-Za-z_][A-Za-z0-9_.-]*\z/ ? $_ : schema_json ($_);
+         my $signature = ($required{$_} ? "!" : "") . schema_json ($properties->{$_});
+         my $type = exists $seen->{$_}{schema} && $seen->{$_}{schema} eq $signature
+            ? "<as before>"
+            : schema_type ($properties->{$_}, $indent + 2, undef, $seen, $_);
+         $seen->{$_}{schema} = $signature;
+         "  " . (" " x $indent) . $name . ($required{$_} ? "!" : "")
+            . ": " . $type
+      } sort { !!$required{$b} <=> !!$required{$a} || $a cmp $b } keys %$properties;
+
+      push @fields, map {
+         "  " . (" " x $indent) . "pattern(" . schema_json ($_) . "): "
+            . schema_type ($schema->{patternProperties}{$_}, $indent + 2, undef, $seen)
+      } sort keys %{$schema->{patternProperties} || {}};
+
+      if (!exists $schema->{additionalProperties} || $schema->{additionalProperties}) {
+         push @fields, "  " . (" " x $indent)
+            . (ref $schema->{additionalProperties} eq "HASH"
+               ? "string: " . schema_type ($schema->{additionalProperties}, $indent + 2, undef, $seen) . ", ..."
+               : "...");
+      }
+
+      return "{}" unless @fields;
+      return "{" . substr ($fields[0], $indent + 2) . "}" if !$top && @fields == 1
+         && $fields[0] !~ /\n/;
+      "{\n" . join ("\n", @fields) . "\n" . (" " x $indent) . "}"
+   };
+
+   my $types = $schema->{type};
+   my @types = ref $types eq "ARRAY" ? @$types : defined $types ? ($types) : ();
+   @types = ("object") if !@types && (exists $schema->{properties}
+      || exists $schema->{additionalProperties} || exists $schema->{patternProperties});
+   @types = ("array") if !@types && exists $schema->{items};
+   @types = ("any") unless @types;
+
+   my $result = join "|", map {
+      $_ eq "object" ? $object->($schema, $indent)
+        : $_ eq "array" ? (exists $schema->{items}
+             ? do {
+                  my $item = schema_type ($schema->{items}, $indent, undef, $seen);
+                  ($item =~ /[ \n#]/ ? "($item)" : $item) . "[]"
+               } : "array")
+        : $_
+   } @types;
+
+   for my $key (qw(anyOf oneOf allOf)) {
+      if (ref $schema->{$key} eq "ARRAY") {
+         my $choice = "$key(" . join (" | ", map schema_type ($_, $indent, undef, $seen), @{$schema->{$key}}) . ")";
+         $result = $result eq "any" ? $choice : "$result & $choice";
+      }
    }
-   my $bytes = length JSON::XS::encode_json ({ tools => \@found, total_matches => scalar @scored });
-   for my $i (0 .. $#ranked) {
-      my $size = length JSON::XS::encode_json ($ranked[$i]);
-      next if $size > 8192 || $bytes + $size - $sizes[$i] > 65536;
-      $bytes += $size - $sizes[$i];
-      $found[$i] = $ranked[$i];
+
+   $result .= " enum(" . join (" | ", map schema_json ($_), @{$schema->{enum}}) . ")"
+      if ref $schema->{enum} eq "ARRAY";
+   $result .= " const=" . schema_json ($schema->{const}) if exists $schema->{const};
+
+   my @ranges = (
+      [minimum => "maximum", ""],
+      [minLength => "maxLength", "len"],
+      [minItems => "maxItems", "items"],
+      [minProperties => "maxProperties", "keys"],
+   );
+   for my $range (@ranges) {
+      my ($min, $max, $label) = @$range;
+      next unless exists $schema->{$min} || exists $schema->{$max};
+      $result .= " " . $label
+         . (exists $schema->{$min} && exists $schema->{$max}
+            ? ($label ? "=" : "") . "$schema->{$min}..$schema->{$max}"
+            : exists $schema->{$min} ? ">=$schema->{$min}" : "<=$schema->{$max}");
    }
-   (\@found, scalar @scored)
+
+   my $properties = $schema->{properties} || {};
+   my @unbound = grep !exists $properties->{$_}, @{$schema->{required} || []};
+   $result .= " required=" . schema_json (\@unbound) if @unbound;
+
+   # Unknown JSON Schema keywords remain verbatim instead of disappearing.
+   $result .= " $_=" . schema_json ($schema->{$_})
+      for sort grep !$used{$_}, keys %$schema;
+   $result .= " = " . schema_json ($schema->{default}) if exists $schema->{default};
+   if (exists $schema->{description}) {
+      my $description = $schema->{description};
+      $description =~ s/\s+/ /g;
+      $description =~ s/\A | \z//g;
+      if (!defined $field || !exists $seen->{$field}{description}
+         || $seen->{$field}{description} ne $description) {
+         $result .= " -- $description";
+         $seen->{$field}{description} = $description if defined $field;
+      }
+   } elsif (defined $field) {
+      delete $seen->{$field}{description};
+   }
+   $result
+}
+
+sub tool_summary {
+   my ($tool, $seen) = @_;
+   my $schema = $tool->{inputSchema} || {};
+   my $signature = schema_type ($schema, 0, 1, $seen);
+   $signature =~ s/^\{\n//;
+   $signature =~ s/\n\}\z//;
+   $signature = "  $signature" unless $signature =~ /^  /;
+   my $description = $tool->{description} // "";
+   $description =~ s/\r\n?/\n/g;
+   $description =~ s/^/  /mg;
+
+   join "\n", $tool->{name}, $signature, "  --", $description
+}
+
+sub tool_detail {
+   my ($tool) = @_;
+   join "\n", $tool->{name}, $tool->{description} // "", "inputSchema:",
+      JSON::XS->new->canonical->pretty->encode ($tool->{inputSchema} || {})
+}
+
+sub tool_text {
+   my ($req, $text) = @_;
+   $req->reply ({ content => [{ type => "text", text => $text }] })
 }
 
 sub call_tool {
@@ -866,6 +1018,34 @@ sub call_tool {
    $prefix = broker_alias $prefix if defined $prefix;
    my $client = $broker{$prefix};
    return $req->error ("Unknown tool '$name'") unless $client;
+
+   if ($guarded{$prefix}) {
+      local $req->{tool} = "$prefix.$tool";
+      $req->require_permission ({
+         action          => "call",
+         reason          => "Call $prefix.$tool",
+         sandbox_grants  => [],
+         dimension_order => ["broker", "tool"],
+         dimensions      => {
+            broker => {
+               label   => "Broker",
+               value   => $prefix,
+               choices => [
+                  { id => "exact", label => "This broker: $prefix", match => $prefix },
+                  { id => "any", label => "All brokers", match => "^" },
+               ],
+            },
+            tool => {
+               label   => "Tool",
+               value   => $tool,
+               choices => [
+                  { id => "exact", label => "This tool: $tool", match => "^" . (quotemeta $tool) . "\\z" },
+                  { id => "any", label => "All tools", match => "^" },
+               ],
+            },
+         },
+      });
+   }
 
    AE::log trace => "multibroker $name";
    my %params = (%{$req->{params}}, name => $tool, arguments => $args);
@@ -886,6 +1066,13 @@ sub call_tool {
       %{ref $caps->{extensions} eq "HASH" ? $caps->{extensions} : {}},
       "anyevent-mcp/multibroker" => { version => 1 },
    };
+   if ($local_forms) {
+      if ($ask_mode eq "none") {
+         delete $caps->{extensions}{$AnyEvent::MCP::Permissions::Ask::extension};
+      } else {
+         $caps->{extensions}{$AnyEvent::MCP::Permissions::Ask::extension} = { version => 1 };
+      }
+   }
    $params{_meta}{"io.modelcontextprotocol/clientCapabilities"} = $caps;
    my $token = $params{_meta}{progressToken};
    $progress{$prefix}{$token} = $req if defined $token && !ref $token;
@@ -914,6 +1101,7 @@ sub call_tool {
 $toolset->tool (discover_brokers =>
    "Get instructions from all brokers by name: string; null if reachable but none; {error: MESSAGE} if unreachable.",
    { type => "object", properties => {} },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req) = @_;
 
@@ -952,31 +1140,41 @@ $toolset->tool (discover_brokers =>
    },
 );
 $toolset->tool (search_tools =>
-   "Search all brokers by BM25 relevance; returns up to 25 ranked tools within 64 KiB. Large schemas are summarized; fetch one using list-tools broker=NAME name=TOOL, then invoke with call-tool.",
+   "BM25 search full tool definitions; return up to 25 compact text signatures with nested arguments, constraints and descriptions. broker selects one, including hidden.",
    {
       type => "object",
       required => ["query"],
       properties => {
          query => { type => "string", description => "Keywords describing the desired operation" },
+         broker => { type => "string", description => "Search one broker, including hidden; omit for visible brokers only." },
       },
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
       for (keys %$args) {
-         $_ eq "query" or return $req->error ("Unknown search-tools argument '$_'");
+         $_ eq "query" || $_ eq "broker" or return $req->error ("Unknown search-tools argument '$_'");
       }
       defined $args->{query} && !ref $args->{query} && $args->{query} =~ /[[:alnum:]]/
          or return $req->error ("search-tools requires a nonempty keyword query");
+      my $name = $args->{broker};
+      $name = broker_alias $name if defined $name && !ref $name;
+      return $req->error ("Unknown broker '$name'") if defined $name && (ref $name || !exists $broker{$name});
 
       all_tools $req, sub {
          my ($tools, $matches) = search_tools $_[0], $args->{query};
-         $req->result ({ tools => $tools, total_matches => $matches });
-      }, undef, 1;
+         my %seen;
+         my $text = join "\n\n", map tool_summary ($_, \%seen), @$tools;
+         $text = "No matching tools." unless @$tools;
+         $text .= "\n\n" . ($matches - @$tools) . " more matching tools; refine query."
+            if $matches > @$tools;
+         tool_text $req, $text;
+      }, $name;
    },
 );
 $toolset->tool (list_tools =>
-   "List tools; broker selects one downstream, including hidden ones; name selects one tool in that broker. Omit both for local + visible brokers.",
+   "List complete compact text tool signatures; broker selects one downstream (including hidden). broker+name returns original JSON inputSchema. Native tools/list unchanged.",
    {
       type => "object",
       properties => {
@@ -985,6 +1183,7 @@ $toolset->tool (list_tools =>
       },
       additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1002,7 +1201,11 @@ $toolset->tool (list_tools =>
       all_tools $req, sub {
          my $tools = $_[0];
          $tools = [grep $_->{name} eq "$name.$tool", @$tools] if defined $tool;
-         $req->result ({ tools => $tools });
+         my %seen;
+         my $text = join "\n\n", map {
+            defined $tool ? tool_detail ($_) : tool_summary ($_, \%seen)
+         } @$tools;
+         tool_text $req, length $text ? $text : "No tools.";
       }, $name;
    },
 );
@@ -1033,16 +1236,21 @@ sub log_request {
    mcp_log_request $server, $req;
 }
 
-mcp_permissions undef; # downstream permission elicitation is handled by the broker
+mcp_permissions (keys %guarded
+   ? AnyEvent::MCP::Server::Permissions->new (
+      name => "multibroker-$server_options->{name}",
+      ask  => $ask_mode,
+   )
+   : undef);
 
 mcp_config
    server_name    => "mcp-multibroker",
    server_version => $AnyEvent::MCP::VERSION,
    on_request => \&log_request,
    on_error => sub { AE::log error => "MCP dispatch $_[1]{method}: $_[2]" },
-   short_instructions => "MCP tool router. search-tools ranks visible and hidden tools; large schemas are summarized. list-tools broker=NAME name=TOOL retrieves one complete definition. call-tool invokes a match.",
+   short_instructions => "MCP tool router. search-tools ranks visible tools; broker=NAME includes hidden. Discovery returns compact text with complete parameter constraints. call-tool invokes a match.",
    instructions => <<'EOF';
-Proxy MCP servers as PREFIX.TOOL. search-tools ranks tools across all brokers, including hidden ones, returning up to 25 definitions within 64 KiB; oversized schemas are summarized with retrieval instructions. list-tools broker=NAME name=TOOL retrieves one complete definition; omit name to retrieve all tools for a broker. call-tool invokes a returned prefixed tool name. discover-brokers lists servers. Tools may change.
+Proxy MCP servers as PREFIX.TOOL. search-tools ranks full definitions from visible brokers, or one broker (including hidden), and returns up to 25 compact text signatures. list-tools returns compact signatures with complete nested arguments, bounds, defaults and descriptions, without truncation; broker=NAME name=TOOL retrieves the original inputSchema. '!' marks required arguments; '...' means arbitrary additional object properties; '--' introduces an inline argument description or the final multiline tool description. Repeated parameter descriptions may be omitted. 'name: <as before>' means the entire parameter schema matches its previous occurrence by name in this response. Discovery omits MCP annotations. call-tool invokes a prefixed tool name. discover-brokers lists all servers, including hidden ones. Tools may change.
 EOF
 
 # start selected stdio children now, before the upstream event loop starts.

@@ -60,21 +60,10 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.1.0 (2026-11-27)
+Changes for version v0.1.2 (2026-11-28)
 
-- Enhancements
-    - Added an options hash reference to the verify method.
-    - Changed the verify method to check expiration and creation times by default.
-    - Added support for verifying responses.
-    - The signature\_agent attribute will coerce a URI.
-    - Added alias request and response constructor attributes.
-    - Added option to verify public keys when they are retrieved from the signatures-directory.
 - Bug Fixes
-    - Bumped minimum version of HTTP::libsfparse to a non-broken version.
-- Documentation
-    - Amended Changes.
-- Tests
-    - Report versions of additional prereqs of HTTP::libsfparse.
+    - Fixed checks of created and expires paramaters, GH#2.
 
 See the `Changes` file for more details.
 
@@ -85,7 +74,7 @@ This module lists the following modules as runtime dependencies:
 - [Carp](https://metacpan.org/pod/Carp)
 - [Crypt::PK::Ed25519](https://metacpan.org/pod/Crypt%3A%3APK%3A%3AEd25519)
 - [Crypt::PK::RSA](https://metacpan.org/pod/Crypt%3A%3APK%3A%3ARSA)
-- [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage)
+- [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage) version 6.41 or later
 - [HTTP::Request](https://metacpan.org/pod/HTTP%3A%3ARequest)
 - [HTTP::StructuredField](https://metacpan.org/pod/HTTP%3A%3AStructuredField) version v0.0.5 or later
 - [Hash::Ordered](https://metacpan.org/pod/Hash%3A%3AOrdered)
@@ -146,6 +135,14 @@ For more information, see [How to install CPAN modules](https://www.cpan.org/mod
 ## Trusted Agents
 
 Your application should use an allowed list of trusted agents, rather than attempt to verify arbitrary requests.
+
+Even when only using keys provided by trusted agents, there are security settings to limit the processing of bad keys:
+
+- The ["user\_agent"](#user_agent) has a hardcoded `max_size` and `timeout` when downloading public keys.
+If you want to change these, you should pass a configured [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent) object.
+- ["max\_public\_keys\_json\_size"](#max_public_keys_json_size) is used to limit the decompressed size of downloaded public keys.
+- ["max\_keys"](#max_keys) is used to limit the number of keys in the decoded ["public\_keys"](#public_keys).
+- ["verify\_public\_keys"](#verify_public_keys) can be used to enable signature checks when downloading public keys.
 
 # SUPPORT
 

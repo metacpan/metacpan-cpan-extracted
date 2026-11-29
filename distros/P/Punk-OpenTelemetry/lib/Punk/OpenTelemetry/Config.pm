@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Punk::OpenTelemetry ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 # All of it is C (include/otel_config.h + xs/config.xs).
 
@@ -136,6 +136,13 @@ The general endpoint has the signal path B<appended>; a per-signal endpoint is
 used B<exactly> as given. That asymmetry is the spec's, and it is the most
 common thing to get wrong - see L<Punk::OpenTelemetry::Exporter/Endpoints>.
 
+C<OTEL_EXPORTER_OTLP_PROTOCOL> is C<http/protobuf> (the default),
+C<http/json> or C<grpc>. Under C<grpc> every endpoint has to be
+C<https://host:port>, because gRPC is HTTP/2 and HTTP/2 is negotiated only
+over TLS. An endpoint of any other shape is refused at boot with the reason.
+No path is configured, since the path belongs to the gRPC service. See
+L<Punk::OpenTelemetry::Exporter/gRPC>.
+
 =head2 Batching
 
     OTEL_BSP_SCHEDULE_DELAY               5000      ms
@@ -218,9 +225,21 @@ built.
 
 =head2 diagnostic($config)
 
-The boot line: enabled or disabled, service, protocol, endpoint, sampler and
-its argument, propagators, and the header count. Almost every OpenTelemetry
-support question is answered by those facts, and almost no SDK prints them.
+The boot line: enabled or disabled, service, protocol, endpoint, sampler
+with its argument, and how many headers are configured (never what they
+hold). Those facts settle almost every OpenTelemetry support question, and
+almost no SDK prints them. The propagators are left out on purpose. The
+automatic instrumentation uses W3C C<traceparent> whatever
+C<OTEL_PROPAGATORS> says, and printing the setting would suggest otherwise.
+
+The line ends with a warning when the protocol and the endpoint's port do
+not belong together, C<grpc> on 4318 or OTLP/HTTP on 4317. That is the OTLP
+mistake made most often, and without the warning it shows up only as a
+connection speaking the wrong protocol:
+
+    OpenTelemetry enabled service=checkout protocol=grpc endpoint=https://c:4318
+        sampler=parentbased_always_on - WARNING: grpc to port 4318, the
+        OTLP/HTTP port (gRPC is 4317)
 
 =head1 SEE ALSO
 

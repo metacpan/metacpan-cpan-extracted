@@ -38,7 +38,7 @@ ok(-f File::Spec->catfile($dir, 'cover_db', 'gcov', 'Spike.gcov.txt'), 'the gcov
 ok(-f File::Spec->catfile($dir, 'cover_db', 'gcov', 'src#helper.gcov.txt'), 'with the path flattened');
 SKIP: {
     skip 'this gcov has no flow graph', 4 unless $build->flow_kind;
-    ok(-f File::Spec->catfile($dir, 'cover_db', 'gcov', $build->flow_kind eq 'llvm' ? 'Spike.flow.txt' : 'Spike.flow.json'), 'the flow graph saved too');
+    ok(-f File::Spec->catfile($dir, 'cover_db', 'gcov', $build->flow_kind eq 'gcc' ? 'Spike.flow.json' : 'Spike.flow.txt'), 'the flow graph saved too');
     my %at = map { $_->{line} => $_->{arms} } @{ $spike->{files}{'Spike.xs'}{decisions} || [] };
     is(scalar @{ $at{36} || [] }, 2, 'the && if is a decision of two arms');
     is(scalar @{ $at{47} || [] }, 5, 'the switch one of five');

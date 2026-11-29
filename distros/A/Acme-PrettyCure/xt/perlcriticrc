@@ -3,12 +3,6 @@
 [TestingAndDebugging::ProhibitNoStrict]
 allow=refs
 
-[TestingAndDebugging::RequireUseStrict]
-equivalent_modules = Moo Moo::Role
-
-[TestingAndDebugging::RequireUseWarnings]
-equivalent_modules = Moo Moo::Role
-
 # PPI, which Perl::Critic parses with, does not know `use feature 'class'`: `class`, `field`,
 # `method` and `ADJUST` are plain words to it. These policies are off, as they are wrong on that
 # code at any severity:
@@ -22,3 +16,7 @@ equivalent_modules = Moo Moo::Role
 [-Modules::RequireExplicitPackage]
 [-Modules::RequireEndWithOne]
 [-ValuesAndExpressions::ProhibitVersionStrings]
+
+# PPI reads the signatures of `use v5.44` as prototypes in a file that also has `use experimental`
+# (`use experimental qw(class)`, say). The code has signatures everywhere and no prototype.
+[-Subroutines::ProhibitSubroutinePrototypes]

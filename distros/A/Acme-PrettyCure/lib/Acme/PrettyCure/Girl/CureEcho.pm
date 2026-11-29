@@ -1,12 +1,5 @@
-package Acme::PrettyCure::Girl::CureEcho;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with 'Acme::PrettyCure::Girl::Role';
-
-sub human_name   {'坂上あゆみ'}
-sub precure_name {'キュアエコー'}
-sub challenge { "想いよ届け! キュアエコー!" }
-sub image_url { '' }
-
-1;
+class Acme::PrettyCure::Girl::CureEcho :isa(Acme::PrettyCure::Girl);

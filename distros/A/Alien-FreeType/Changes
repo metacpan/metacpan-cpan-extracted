@@ -1,0 +1,6 @@
+Revision history for Alien-FreeType
+
+0.01  2026-11-28
+    - Find system FreeType through pkg-config or build FreeType 2.15.0.
+    - Preserve upstream optional dependency detection and license notices.
+    - Test native XS interoperability and relocated installation.

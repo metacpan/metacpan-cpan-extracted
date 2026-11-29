@@ -26,16 +26,17 @@ prompt. Without YAD or a terminal the helper fails rather than inventing
 an answer.
 
 Forms contain at most 32 fields. Supported field types are strings,
-single-select string enums (C<enum> or titled C<oneOf> values), booleans,
-numbers and integers. Titles, descriptions, defaults, required fields,
-string length limits and numeric bounds are supported. Unsupported schema
-features, including string formats, nested objects, multi-select arrays and
-URL elicitation, produce an error.
+single-select string enums (C<enum> or titled C<oneOf> values), multi-select
+string enums (arrays with C<items.enum> or C<items.anyOf>), booleans, numbers
+and integers. Titles, descriptions, defaults, required fields, length and
+selection bounds are supported. Unsupported schema features, including string
+formats, nested objects and URL elicitation, produce an error.
 
 Text fields accept multiline answers. Optional unselected choices,
 booleans and blank numbers are omitted; empty text is returned as an empty
 string. In a terminal, enter C<<< << >>> to start multiline text, ending
-with a line containing only C<.>. C<:cancel> and C<:decline> leave the form;
+with a line containing only C<.>. Multi-select fields accept space-separated
+choice numbers, or C<-> for an empty array. C<:cancel> and C<:decline> leave the form;
 C<:omit> omits an optional field. Prefix a literal colon command with another
 colon. A final confirmation lets you submit or edit the entered answers.
 
@@ -106,6 +107,14 @@ sub value {
    my $name = $field->{name};
    if ($field->{type} eq "boolean") {
       JSON::XS::is_bool ($value) or die "$name: expected a boolean\n";
+   } elsif ($field->{type} eq "array") {
+      ref $value eq "ARRAY" or die "$name: expected an array\n";
+      @$value >= ($field->{minItems} || 0) or die "$name: too few selections\n";
+      !defined $field->{maxItems} || @$value <= $field->{maxItems} or die "$name: too many selections\n";
+      my %choices = map { $_->{value} => 1 } @{$field->{choices}};
+      my %seen;
+      !grep { !defined || ref || !$choices{$_} || $seen{$_}++ } @$value
+         or die "$name: unknown or duplicate choice\n";
    } elsif ($field->{type} eq "string") {
       defined $value && !ref $value or die "$name: expected text\n";
       length $value >= ($field->{minLength} || 0) or die "$name: text is too short\n";
@@ -150,25 +159,36 @@ sub fields {
    my @fields;
    for my $name (sort keys %{$schema->{properties}}) {
       my $field = $schema->{properties}{$name};
-      ref $field eq "HASH" && $field->{type} =~ /\A(?:string|number|integer|boolean)\z/
+      ref $field eq "HASH" && $field->{type} =~ /\A(?:string|number|integer|boolean|array)\z/
          or die "Unsupported field type for $name\n";
       my %allowed = map { $_ => 1 } qw(type title description default);
       $allowed{$_} = 1 for $field->{type} eq "string" ? qw(minLength maxLength enum oneOf) :
-         $field->{type} eq "boolean" ? () : qw(minimum maximum);
+         $field->{type} eq "boolean" ? () : $field->{type} eq "array" ? qw(items minItems maxItems) : qw(minimum maximum);
       !grep !$allowed{$_}, keys %$field or die "Unsupported schema keyword for $name\n";
       for (qw(title description)) {
          !exists $field->{$_} || defined $field->{$_} && !ref $field->{$_}
             or die "Invalid $_ for $name\n";
       }
       my $copy = { %$field, name => $name, required => $required{$name} };
-      if (exists $field->{enum} || exists $field->{oneOf}) {
-         !(exists $field->{enum} && exists $field->{oneOf}) or die "Conflicting enums for $name\n";
-         my $items = $field->{enum} || $field->{oneOf};
+      my $enum = $field;
+      my $titled = exists $field->{oneOf};
+      if ($field->{type} eq "array") {
+         $enum = $field->{items};
+         ref $enum eq "HASH" or die "Invalid array items for $name\n";
+         $titled = exists $enum->{anyOf};
+         ($titled ? keys %$enum == 1
+            : keys %$enum == 2 && $enum->{type} eq "string" && exists $enum->{enum})
+            or die "Only multi-select string enums supported for $name\n";
+      }
+
+      if ($field->{type} eq "array" || exists $enum->{enum} || $titled) {
+         !(exists $enum->{enum} && $titled) or die "Conflicting enums for $name\n";
+         my $items = $titled ? ($field->{type} eq "array" ? $enum->{anyOf} : $enum->{oneOf}) : $enum->{enum};
          ref $items eq "ARRAY" && @$items && @$items <= 256 or die "Invalid enum for $name\n";
          my %seen;
          $copy->{choices} = [map {
             my ($v, $label);
-            if (exists $field->{oneOf}) {
+            if ($titled) {
                ref $_ eq "HASH" && !grep !/\A(?:const|title)\z/, keys %$_
                   or die "Invalid titled enum for $name\n";
                ($v, $label) = ($_->{const}, $_->{title} // $_->{const});
@@ -180,7 +200,7 @@ sub fields {
             +{ value => $v, label => $label }
          } @$items];
       }
-      for (qw(minLength maxLength)) {
+      for (qw(minLength maxLength minItems maxItems)) {
          !exists $field->{$_} || defined $field->{$_} && !ref $field->{$_}
             && $field->{$_} =~ /\A[0-9]+\z/ or die "Invalid $_ for $name\n";
       }
@@ -191,6 +211,8 @@ sub fields {
       }
       !defined $field->{minLength} || !defined $field->{maxLength}
          || $field->{minLength} <= $field->{maxLength} or die "Invalid length bounds for $name\n";
+      !defined $field->{minItems} || !defined $field->{maxItems}
+         || $field->{minItems} <= $field->{maxItems} or die "Invalid selection bounds for $name\n";
       !defined $field->{minimum} || !defined $field->{maximum}
          || $field->{minimum} <= $field->{maximum} or die "Invalid numeric bounds for $name\n";
       value ($copy, $field->{default}) if exists $field->{default};
@@ -282,6 +304,11 @@ for my $field (@$fields) {
 sub initial {
    my ($field) = @_;
 
+   if ($field->{type} eq "array") {
+      return $field->{required} ? "" : undef unless exists $field->{default};
+      my %selected = map { $_ => 1 } @{$field->{default}};
+      return join " ", map $_ + 1, grep $selected{$field->{choices}[$_]{value}}, 0 .. $#{$field->{choices}};
+   }
    return $field->{choices} ? 1 : "" unless exists $field->{default};
    if ($field->{choices}) {
       my $default = $json->encode ($field->{default});
@@ -299,7 +326,13 @@ sub contents {
    for my $i (0 .. $#$fields) {
       my $field = $fields->[$i];
       my $value = $raw->[$i];
-      if ($field->{choices}) {
+      if ($field->{type} eq "array") {
+         next unless defined $value;
+         my @indices = split " ", $value;
+         !grep { !/\A[1-9][0-9]*\z/ || $_ > @{$field->{choices}} } @indices
+            or die "$field->{name}: invalid selection\n";
+         $value = [map $field->{choices}[$_ - 1]{value}, @indices];
+      } elsif ($field->{choices}) {
          defined $value && $value =~ /\A[0-9]+\z/ && $value <= @{$field->{choices}} + 1
             or die "$field->{name}: invalid selection\n";
          next if $value < 2;
@@ -322,7 +355,18 @@ sub graphical {
          my $title = label ($field->{title} // $field->{name});
          $title .= " *" if $field->{required};
          my $value = $raw[$i];
-         if ($field->{choices}) {
+         if ($field->{type} eq "array") {
+            my %selected = map { $_ => 1 } split " ", $value;
+            unless ($field->{required}) {
+               push @options, "--field=" . yad_text ("Include $title") . ":CHK";
+               push @values, defined $value ? "TRUE" : "FALSE";
+            }
+            for my $index (0 .. $#{$field->{choices}}) {
+               push @options, "--field=" . yad_text ($title . " - " . label ($field->{choices}[$index]{label})) . ":CHK";
+               push @values, $selected{$index + 1} ? "TRUE" : "FALSE";
+            }
+            next
+         } elsif ($field->{choices}) {
             my @items = ("(no selection)", map label ($_->{label}), @{$field->{choices}});
             my $selected = length $value ? $value - 1 : 0;
             $items[$selected] = "^$items[$selected]";
@@ -348,8 +392,21 @@ sub graphical {
       return unless defined $status;
       return { action => "decline" } if $status == 4;
       return { action => "cancel" } unless $status == 2;
-      @raw = Text::ParseWords::shellwords $output;
-      @raw == @$fields or die "Invalid YAD form output\n";
+      my @values = Text::ParseWords::shellwords $output;
+      @values == @options or die "Invalid YAD form output\n";
+      @raw = map {
+         my $field = $_;
+         if ($field->{type} eq "array") {
+            my $include = $field->{required} ? "TRUE" : shift @values;
+            my @selected = splice @values, 0, scalar @{$field->{choices}};
+            !grep !/\A(?:TRUE|FALSE)\z/i, $include, @selected
+               or die "Invalid YAD multi-select output\n";
+            lc $include eq "true"
+               ? join (" ", map $_ + 1, grep lc $selected[$_] eq "true", 0 .. $#selected) : undef
+         } else {
+            shift @values
+         }
+      } @$fields;
 
       # YAD TXT output escapes backslashes, tabs and newlines inside the shell quoting.
       for my $i (0 .. $#$fields) {
@@ -384,17 +441,21 @@ sub terminal {
          print {$tty} "\n", visible ($field->{title} // $field->{name}),
             ($field->{required} ? " (required)" : ""), "\n";
          print {$tty} visible ($field->{description}), "\n" if length $field->{description};
-         if ($field->{choices}) {
+         if ($field->{type} eq "array") {
+            print {$tty} "  Enter space-separated choice numbers, - for none.\n";
+            print {$tty} "  ", $_ + 1, ": ", visible ($field->{choices}[$_]{label}), "\n"
+               for 0 .. $#{$field->{choices}};
+         } elsif ($field->{choices}) {
             print {$tty} "  1: (no selection)\n";
             print {$tty} "  ", $_ + 2, ": ", visible ($field->{choices}[$_]{label}), "\n"
                for 0 .. $#{$field->{choices}};
          }
-         print {$tty} "[", visible ($raw[$i]), "] > ";
+         print {$tty} "[", defined $raw[$i] ? visible ($raw[$i]) : "(omit)", "] > ";
          my $line = $read->();
          return { action => "cancel" } if !defined $line || $line eq ":cancel";
          return { action => "decline" } if $line eq ":decline";
          if ($line eq ":omit") {
-            $raw[$i] = $field->{choices} ? "1" : "";
+            $raw[$i] = $field->{type} eq "array" ? undef : $field->{choices} ? "1" : "";
          } elsif ($line eq "<<" && $field->{type} eq "string" && !$field->{choices}) {
             my @lines;
             while (1) {
@@ -404,6 +465,8 @@ sub terminal {
                push @lines, $line;
             }
             $raw[$i] = join "\n", @lines;
+         } elsif ($field->{type} eq "array" && $line eq "-") {
+            $raw[$i] = "";
          } elsif (length $line) {
             $line =~ s/\A::/:/;
             $raw[$i] = $line;

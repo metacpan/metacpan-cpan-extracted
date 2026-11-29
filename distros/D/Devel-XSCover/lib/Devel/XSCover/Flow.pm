@@ -6,12 +6,14 @@ use warnings;
 
 use File::Spec ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
-our ($DECISION, $DIRECTIVE);
+our ($DECISION, $DIRECTIVE, $ON_TREE, $FAKE);
 
 BEGIN {
     $DECISION  = qr/\b(?:if|while|for|switch)\s*\(/;
+    $ON_TREE   = 1;
+    $FAKE      = 2;
     $DIRECTIVE = qr/^\s*#\s*(?:if|ifdef|ifndef|elif|else|endif|define|undef|include|line|pragma|error|warning)\b/;
 }
 
@@ -143,6 +145,108 @@ sub parse_gcc {
         }
     }
     return \%flow;
+}
+
+sub parse_dump {
+    my ($self, $text, $files) = @_;
+    my (@functions, %known, $fn, $counting);
+    for my $line (split /\n/, $text) {
+        if ($line =~ /:FUNCTION ident=(\d+)/) {
+            $counting = 0;
+            unless ($fn = $known{$1}) {
+                $fn = $known{$1} = { blocks => 0, arcs => [], lines => {}, counts => [] };
+                push @functions, $fn;
+            }
+            next;
+        }
+        next unless $fn;
+        if ($line =~ /:BLOCKS (\d+) blocks/) {
+            $fn->{blocks} = $1;
+        }
+        elsif ($line =~ /:COUNTERS (\S+) \d+ counts/) {
+            $counting = $1 eq 'arcs';
+        }
+        elsif ($line =~ /\bblock (\d+):((?: \d+:[0-9a-f]{4}(?:\([a-z,]+\))?)+)\s*\z/) {
+            my ($from, $list) = ($1, $2);
+            push @{ $fn->{arcs} }, { from => $from + 0, to => $1 + 0, flags => hex $2 } while $list =~ /(\d+):([0-9a-f]{4})/g;
+        }
+        elsif ($line =~ /\bblock (\d+):`(.*)'(?::([\d, ]+))?\s*\z/) {
+            push @{ $fn->{lines}{$1} }, [ $2, [ split /, /, $3 // '' ] ];
+        }
+        elsif ($counting && $line =~ /:\s+\d+:((?: -?\d+)+)\s*\z/) {
+            push @{ $fn->{counts} }, split ' ', $1;
+        }
+    }
+    my %flow = (complete => 0, files => {});
+    for my $f (@functions) {
+        $self->_solve($f);
+        my %out;
+        for my $arc (@{ $f->{arcs} }) {
+            next if $arc->{flags} & $FAKE;
+            push @{ $out{ $arc->{from} } }, $arc;
+        }
+        for my $block (sort { $a <=> $b } keys %{ $f->{lines} }) {
+            for my $place (@{ $f->{lines}{$block} }) {
+                my ($name, $numbers) = @$place;
+                my $file = $self->_dump_file($name, $files);
+                my $entry;
+                for my $n (sort { $a <=> $b } @$numbers) {
+                    $entry = $flow{files}{$file}{$n} //= { blocks => {}, arcs => [], count => $files->{$file} && $files->{$file}{lines}{$n} };
+                }
+                next if !$entry || !$block || $block + 1 == $f->{blocks};
+                $entry->{blocks}{$block} = 1;
+                my @arcs = @{ $out{$block} || [] };
+                push @{ $entry->{arcs} }, map { [ $block, $_->{to}, $_->{count} ] } @arcs if @arcs > 1;
+            }
+        }
+    }
+    return \%flow;
+}
+
+sub _solve {
+    my ($self, $f) = @_;
+    my (%in, %out, %count);
+    my @counts = @{ $f->{counts} };
+    for my $arc (@{ $f->{arcs} }) {
+        $arc->{count} = (shift @counts) // 0 unless $arc->{flags} & $ON_TREE;
+        push @{ $out{ $arc->{from} } }, $arc;
+        push @{ $in{ $arc->{to} } }, $arc;
+    }
+    my @queue = sort { $a <=> $b } keys %{ { map { $_ => 1 } keys %in, keys %out } };
+    while (defined(my $block = shift @queue)) {
+        for my $side (grep { $_->{$block} } \%in, \%out) {
+            my @arcs    = @{ $side->{$block} };
+            my @unknown = grep { !defined $_->{count} } @arcs;
+            my $sum     = 0;
+            $sum += $_->{count} // 0 for @arcs;
+            if (!@unknown && !defined $count{$block}) {
+                $count{$block} = $sum;
+                push @queue, $block;
+            }
+            elsif (@unknown == 1 && defined $count{$block}) {
+                my $arc = $unknown[0];
+                $arc->{count} = $count{$block} > $sum ? $count{$block} - $sum : 0;
+                push @queue, $arc->{from}, $arc->{to};
+            }
+        }
+    }
+    $_->{count} //= 0 for @{ $f->{arcs} };
+    return $f;
+}
+
+sub _dump_file {
+    my ($self, $name, $files) = @_;
+    return $name if $files->{$name};
+    my @parts;
+    for my $part (split m{/}, $name) {
+        next if $part eq '.' || (!length $part && @parts);
+        if ($part eq '..' && @parts && length $parts[-1] && $parts[-1] ne '..') {
+            pop @parts;
+            next;
+        }
+        push @parts, $part;
+    }
+    return join '/', @parts;
 }
 
 sub decisions {
@@ -372,14 +476,29 @@ many XS files of similar shape the table is what tells them apart.
 
     my $graph = $flow->parse_gcc($json);
 
-Reads what C<gcov --json-format> writes on gcc 9 and later: for every line of every
+Reads what C<gcov --json-format> writes on gcc 14 and later: for every line of every
 file, the blocks on it and the arcs leaving its conditional blocks, with their
 destinations and counts. The arcs of a block with one successor are not in it, so
-the graph is marked incomplete.
+the graph is marked incomplete. An older gcc's JSON names neither the blocks nor
+where an arc goes, and gives a graph with no blocks in it.
 
-Both return the same structure: C<complete>, and under C<files>, for every line of
+=head2 parse_dump
+
+    my $graph = $flow->parse_dump($text, $files);
+
+Reads what C<gcov-dump -l> prints for the notes file and then the counter file of
+an object, which is how a gcc before 14 gives the graph: every function with its
+blocks, the arcs of each block with their flags, the lines of each block by file,
+and the counts of the arcs the compiler put a counter on. The other arcs are worked
+out from those, since what enters a block leaves it. The graph is then laid out as
+gcc 14's JSON has it, so both read alike: a block is on the highest of its lines in a
+file, with its arcs when it has more than one way on that is not an exceptional
+exit, and the first and the last block of a function are on no line. A line's count
+is taken from C<$files>, the gcov text as L<Devel::XSCover::Gcov> parsed it.
+
+All three return the same structure: C<complete>, and under C<files>, for every line of
 every file, C<blocks> (the blocks on the line), C<arcs> (C<[from, to, count]> for
-the arcs leaving them) and C<count> (the line's count, from the JSON only).
+the arcs leaving them) and C<count> (the line's count, not in the llvm dump).
 
 =head2 decisions
 
@@ -390,7 +509,7 @@ C<for> and C<switch>, with the arcs that leave the lines its parentheses span, o
 arm per destination in the order the compiler laid the destinations out, which puts
 the arm into the body first. A statement on the same line as the closing parenthesis
 is a body of its own: with a complete graph its arm is the arcs into it, and with
-gcc's the line's count less the arms that are seen. A block on the decision's lines
+gcc's, from either source, the line's count less the arms that are seen. A block on the decision's lines
 with one way out, as clang places the C<if> statement's merge block and a macro's
 arms, stands for where its chain of such blocks ends: the arcs into it count towards
 that destination, its own arc not again. Returns a hash of file to a list

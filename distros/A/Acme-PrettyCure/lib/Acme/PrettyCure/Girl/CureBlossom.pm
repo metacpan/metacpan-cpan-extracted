@@ -1,14 +1,5 @@
-package Acme::PrettyCure::Girl::CureBlossom;
-use utf8;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-with qw/Acme::PrettyCure::Girl::Role Acme::PrettyCure::Girl::Role::HeartCatch/;
-
-sub human_name   {'花咲つぼみ'}
-sub precure_name {'キュアブロッサム'}
-sub age          {14}
-sub challenge { qw(大地に咲く一輪の花、キュアブロッサム!) }
-sub color { 207 }
-sub image_url {'http://www.toei-anim.co.jp/tv/hc_precure/images/chara/chara01.jpg'}
-
-1;
+class Acme::PrettyCure::Girl::CureBlossom :isa(Acme::PrettyCure::Girl);

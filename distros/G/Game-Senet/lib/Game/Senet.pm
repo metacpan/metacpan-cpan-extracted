@@ -16,7 +16,7 @@ use Game::Senet::Notation ();
 use Game::Senet::Error;
 use Game::Senet::Result;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 my $E = 'Game::Senet::Engine';
 my $X = 'Game::Senet::Error';
@@ -532,7 +532,7 @@ Game::Senet - Senet, the Egyptian game of passing
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

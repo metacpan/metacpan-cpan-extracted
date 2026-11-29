@@ -1,5 +1,5 @@
 package CPAN::InGit::Server;
-our $VERSION = '0.007'; # VERSION
+our $VERSION = '0.008'; # VERSION
 # ABSTRACT: A Mojolicious::Controller that serves the ArchiveTrees from a git repo
 
 
@@ -14,6 +14,7 @@ use CPAN::InGit::DistTree;
 use File::ShareDir ();
 use Mojo::File 'path';
 use Mojo::Util 'url_escape';
+use Mojo::Date;
 use Mojolicious::Static;
 use Mojo::Base 'Mojolicious::Controller';
 use version ();
@@ -30,7 +31,7 @@ sub _tree_object($class, $repo, $tree_name, $branch_head_only=0) {
    return undef if $branch_head_only && $kind ne 'branch';
    $name =~ tr{~}{/};
    return eval {
-      $kind eq 'branch'? Git::Raw::Branch->lookup($repo->git_repo, $name, 1)
+      $kind eq 'branch'? $repo->lookup_branch($name)
       : $kind eq 'tag'? Git::Raw::Reference->lookup("refs/tags/$name", $repo->git_repo)
       : $name =~ /\A[0-9a-fA-F]{40}\z/? Git::Raw::Commit->lookup($repo->git_repo, $name)
       : undef;
@@ -203,11 +204,12 @@ sub serve_repo_index($c) {
    my @branches;
    my $index_branches= $c->index_branches // 0;
    if ($index_branches) {
-      for my $branch (sort { $a->shorthand cmp $b->shorthand } $c->cpan_repo->git_repo->branches('local')) {
+      # includes branches which so far exist only on a remote
+      for my $name ($c->cpan_repo->branch_names) {
+         my $branch= eval { $c->cpan_repo->lookup_branch($name) } or next;
          my $tree= $branch->peel('tree');
          next unless $tree->entry_bypath('cpan_ingit.json')
             && $tree->entry_bypath('modules/02packages.details.txt');
-         my $name= $branch->shorthand;
          push @branches, { name => $name, url => $c->_branch_index_url($name) };
       }
    }
@@ -337,28 +339,66 @@ sub serve_index($c) {
    my $index= $c->_module_index($c->archive_tree)
       or return $c->render(status => 404, text => 'No package index in this tree');
    my $atree= $c->archive_tree;
-   my $origin= $atree->branch;
-   $origin //= $c->tree_name? $c->_tree_object($c->cpan_repo, $c->tree_name) : undef;
-   (undef, $origin)= $c->cpan_repo->lookup_tree($atree->name) unless $origin;
-   $origin= $origin->target while $origin && $origin->isa('Git::Raw::Tag');
-   my $commit= !$origin? undef
-      : $origin->isa('Git::Raw::Commit')? $origin : $origin->peel('commit');
+   my ($commit, $is_branch)= $c->_tree_commit($atree, $c->tree_name? $c->_tree_object($c->cpan_repo, $c->tree_name) : undef);
+   # The page of a branch links to the branch, and anything else links to its commit
+   my $web_url= !$commit? undef
+      : $is_branch && length($atree->branch_web_url // '')? $atree->branch_web_url
+      : $atree->commit_web_url($commit->id);
    my $route_ns= $c->stash('cpan_ingit_route_ns');
    my $sources= $c->_import_sources;
    my $module_page= $c->_module_page($index, $sources);
    for my $source (@$sources) {
       my $url= $c->tree_name? $c->_branch_index_url($source->{name}) : $source->{tree}->canonical_url;
       $source->{url}= $url if defined $url && "$url" =~ m{\A(?:/(?!/)|https?://)}i;
+      my $source_commit= $c->_tree_commit($source->{tree});
+      $source->{commit_date}= _date_view($source_commit->time) if $source_commit;
+      $source->{index_updated}= _date_view(($source->{index} // {})->{updated});
    }
+   my ($summary, $author)= !$commit? () : map { utf8::decode(my $s= $_ // ''); $s }
+      $commit->summary, $commit->author->name;
    $c->render(inline => $c->_share_dir->child('archive_tree_index.html.ep')->slurp('UTF-8'), handler => 'ep', format => 'html',
-      module_page => $module_page, index_updated => $index->{updated}, sources => $sources,
+      module_page => $module_page, index_updated => _date_view($index->{updated}), sources => $sources,
+      commit_summary => $summary, commit_author => $author,
+      commit_id => $commit? substr($commit->id, 0, 8) : undef,
+      commit_url => ($web_url // '') =~ m{\A(https?://.*)\z}is? $1 : undef,
       show_source_versions => !!@{ $atree->default_import_sources // [] },
-      commit_date => $commit? gmtime($commit->time)->strftime('%a, %d %b %Y %H:%M:%S GMT') : undef,
+      commit_date => $commit? _date_view($commit->time) : undef,
       tree_label => $atree->name,
       json_url => $c->url_for("$route_ns.modules")->path->trailing_slash(1),
       script_url => $c->url_for("$route_ns.assets", asset => 'archive_tree_index.js'),
       cve_script_url => $c->url_for("$route_ns.assets", asset => 'cpan_cves.js'),
       authors_url => $c->url_for("$route_ns.authors", author_path => ''));
+}
+
+# The commit which a tree was loaded from, if it can be determined.  In list context, also
+# returns whether it was loaded from a branch.  $selected is the object the request asked for.
+sub _tree_commit($c, $atree, $selected=undef) {
+   my $is_branch;
+   my $commit= eval {
+      my $origin= $selected // $atree->branch;
+      (undef, $origin)= $c->cpan_repo->lookup_tree($atree->name) unless $origin;
+      $is_branch= $origin && $origin->isa('Git::Raw::Reference')
+         && ($origin->is_branch || $origin->is_remote);
+      $origin= $origin->target while $origin && $origin->isa('Git::Raw::Tag');
+      !$origin? undef : $origin->isa('Git::Raw::Commit')? $origin : $origin->peel('commit');
+   };
+   return wantarray? ($commit, $commit && $is_branch) : $commit;
+}
+
+# Describe a date for the page header: { short => 'Mon. Jan 05', iso => '2026-01-05 10:20:30' }
+# where the short form names the year instead of the weekday for dates more than about 6 months
+# from now.  The date is an epoch number or the text of a date as found in the header of
+# 02packages.  Returns { text => $date } for text that isn't a date, and undef for no date.
+sub _date_view($date) {
+   return undef unless defined $date && length $date;
+   my $epoch= $date =~ /\A\d+\z/? $date : Mojo::Date->new($date)->epoch;
+   return { text => $date } unless defined $epoch;
+   my $t= gmtime($epoch);
+   return {
+      short    => $t->strftime(abs(time - $epoch) > 183*86400? '%Y %b %d' : '%a. %b %d'),
+      iso      => $t->strftime('%Y-%m-%d %H:%M:%S'),
+      datetime => $t->strftime('%Y-%m-%dT%H:%M:%SZ'),
+   };
 }
 
 sub _author_url($base, $path) {
@@ -861,7 +901,7 @@ URLs are more convenient.
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 AUTHOR
 

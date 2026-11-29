@@ -109,6 +109,7 @@ void pdfmake_parser_free(pdfmake_parser_t *parser) {
     if (!parser) return;
     free(parser->xref);
     free(parser->prev_offsets);
+    free(parser->objstm_cache);
     /* Note: does NOT free doc - caller owns it */
     free(parser);
 }
@@ -1154,8 +1155,10 @@ pdfmake_err_t pdfmake_parse_xref_stream(pdfmake_parser_t *p, uint64_t offset) {
         return PDFMAKE_EXREF;
     }
     
-    /* Position tokenizer at xref stream object */
-    pdfmake_tokenizer_init(&p->tok, p->buf + offset, p->buf_len - offset);
+    /* Tokenize the whole file from the stream object: the stream body
+     * offset the tokenizer reports is then a file offset. */
+    pdfmake_tokenizer_init(&p->tok, p->buf, p->buf_len);
+    p->tok.pos = (size_t)offset;
     
     /* Parse as indirect object */
     num_tok = pdfmake_tok_next_significant(&p->tok);
@@ -1423,7 +1426,43 @@ pdfmake_err_t pdfmake_repair_xref(pdfmake_parser_t *p) {
  * Object resolution
  *==========================================================================*/
 
+/* The decoded bytes of object stream `num`, from the cache or decoded now
+ * and remembered. A stream that cannot be remembered is still returned. */
+static pdfmake_err_t objstm_decoded(pdfmake_parser_t *p, uint32_t num,
+                                    pdfmake_stream_t *stream,
+                                    uint8_t **out_data, size_t *out_len)
+{
+    size_t i;
+    pdfmake_err_t err;
+
+    for (i = 0; i < p->objstm_count; i++) {
+        if (p->objstm_cache[i].num == num) {
+            *out_data = p->objstm_cache[i].data;
+            *out_len = p->objstm_cache[i].len;
+            return PDFMAKE_OK;
+        }
+    }
+
+    err = pdfmake_decode_stream(p, stream, out_data, out_len);
+    if (err != PDFMAKE_OK) return err;
+
+    if (p->objstm_count >= p->objstm_cap) {
+        size_t cap = p->objstm_cap ? p->objstm_cap * 2 : 16;
+        struct pdfmake_objstm_cache_entry *grown =
+            realloc(p->objstm_cache, cap * sizeof(*grown));
+        if (!grown) return PDFMAKE_OK;
+        p->objstm_cache = grown;
+        p->objstm_cap = cap;
+    }
+    p->objstm_cache[p->objstm_count].num = num;
+    p->objstm_cache[p->objstm_count].data = *out_data;
+    p->objstm_cache[p->objstm_count].len = *out_len;
+    p->objstm_count++;
+    return PDFMAKE_OK;
+}
+
 pdfmake_obj_t *pdfmake_parser_resolve(pdfmake_parser_t *p, pdfmake_ref_t ref) {
+
     pdfmake_xref_entry_t *entry;
     
     if (ref.num >= p->xref_size) return NULL;
@@ -1488,8 +1527,9 @@ pdfmake_obj_t *pdfmake_parser_resolve(pdfmake_parser_t *p, pdfmake_ref_t ref) {
         
         if (!stm_obj || stm_obj->kind != PDFMAKE_STREAM) return NULL;
         
-        /* Decode stream */
-        if (pdfmake_decode_stream(p, stm_obj->as.stream, &decoded, &decoded_len) != PDFMAKE_OK) {
+        /* Decode the stream, once for all the objects in it */
+        if (objstm_decoded(p, stm_ref.num, stm_obj->as.stream,
+                           &decoded, &decoded_len) != PDFMAKE_OK) {
             return NULL;
         }
         
@@ -1592,7 +1632,15 @@ pdfmake_err_t pdfmake_parser_run(pdfmake_parser_t *p, pdfmake_doc_t **out_doc) {
     uint64_t xref_offset;
     pdfmake_tok_t first;
     pdfmake_obj_t trailer;
-    
+
+    /* The reader runs the parser its caller has usually run already. A
+     * second pass would walk the /Prev chain again and take its own first
+     * visit for a cycle, so it returns the document that is already built. */
+    if (p->ran) {
+        *out_doc = p->doc;
+        return PDFMAKE_OK;
+    }
+
     /* Check header */
     err = pdfmake_check_header(p, &major, &minor);
     if (err != PDFMAKE_OK) return err;
@@ -1659,7 +1707,8 @@ pdfmake_err_t pdfmake_parser_run(pdfmake_parser_t *p, pdfmake_doc_t **out_doc) {
     if (p->info_num > 0) {
         pdfmake_doc_set_info(p->doc, p->info_num, p->info_gen);
     }
-    
+
+    p->ran = 1;
     *out_doc = p->doc;
     return PDFMAKE_OK;
 }

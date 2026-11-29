@@ -30,9 +30,10 @@
 #  define MAX(a,b) ((a) > (b) ? (a) : (b))
 #endif
 
+/* Kept in step with $Template::Stencil::VERSION (t/00-load.t checks). */
 #define STENCIL_VERSION_MAJOR 0
-#define STENCIL_VERSION_MINOR 1
-#define STENCIL_VERSION_STRING "0.01"
+#define STENCIL_VERSION_MINOR 15
+#define STENCIL_VERSION_STRING "0.15"
 
 #ifdef STENCIL_HAVE_BUILTIN_EXPECT
 #  define STENCIL_LIKELY(x)   __builtin_expect(!!(x), 1)
@@ -46,6 +47,16 @@
 #  define STENCIL_INLINE static __inline
 #else
 #  define STENCIL_INLINE static inline
+#endif
+
+/* The VM function recurses for includes, so a helper with a big stack
+ * frame (a regex work area) must not be inlined into it. */
+#if defined(__GNUC__) || defined(__clang__)
+#  define STENCIL_NOINLINE __attribute__((noinline))
+#elif defined(_MSC_VER)
+#  define STENCIL_NOINLINE __declspec(noinline)
+#else
+#  define STENCIL_NOINLINE
 #endif
 
 /* sv_eq_flags/sv_cmp_flags arrived in 5.13.6 and ppport.h does not
@@ -70,6 +81,7 @@
 #include "stencil_arena.h"
 #include "stencil_buf.h"
 #include "stencil_escape.h"
+#include "stencil_regex.h"
 #include "stencil_compile.h"
 #include "stencil_render.h"
 #include "stencil_engine.h"

@@ -33,6 +33,23 @@ is(strict_r('{% if defined(v) %}D{% else %}U{% end %}', {}), 'U',
 is(strict_r('x{% for i in l %}!{% end %}y', {}), 'xy',
    'missing iterable fine under strict');
 
+# A switch is a condition: under strict, its topic and its == / eq / =~
+# operands may be missing without croaking - a missing topic is undef and
+# matches case undef, a missing operand is a miss. Printing undef inside an
+# arm still croaks, with the arm's line.
+is(strict_r('{% switch gone %}{% case undef %}U{% default %}D{% end %}', {}), 'U',
+   'switch on a missing topic is fine under strict');
+is(strict_r('{% switch a.b.c %}{% case 1 %}one{% default %}D{% end %}', {}), 'D',
+   'a missing nested topic falls to default under strict');
+is(strict_r('{% switch t %}{% case == gone %}n{% case eq gone %}s'
+          . '{% case =~ gone %}r{% default %}D{% end %}', { t => 1 }), 'D',
+   'missing ==, eq and =~ operands are misses under strict');
+eval { strict_r("{% switch t %}\n{% case 1 %}\n[{% gone %}]{% end %}", { t => 1 }) };
+like($@, qr/<string>:3: undef value for 'gone'/,
+     'undef output inside an arm still croaks, with its line');
+is(strict_r('{% switch t %}{% case 1 %}[{% gone %}]{% default %}ok{% end %}',
+            { t => 2 }), 'ok', 'an arm that does not run cannot croak');
+
 # Non-strict renders empty (contrast).
 is(r('x{% page.header %}y', {}), 'xy', 'non-strict renders empty');
 

@@ -9,11 +9,12 @@ use Game::Terminal;
 use Game::Terminal::Kit::Form;
 use Game::Terminal::Kit::Keys;
 use Game::Terminal::Kit::Log;
+use Game::Terminal::Kit::Picker;
 use Game::Terminal::Kit::Run;
 use Game::Terminal::Kit::Screen;
 use Text::ParseWords ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my %WORD = (0 => 'won or drew', 1 => 'lost', 2 => 'bad option');
 
@@ -111,6 +112,17 @@ has values => (
 	is => 'rw',
 	isa => HashRef,
 	default => {}
+);
+
+has save_dir => (
+	is => 'rw',
+	isa => Str,
+	default => '.'
+);
+
+my @SAVE_ACTIONS = (
+	{ name => 'resume', label => 'Resume a saved game' },
+	{ name => 'replay', label => 'Replay a saved game' },
 );
 
 sub BUILD {
@@ -401,7 +413,71 @@ sub form {
 		legend => [],
 		log => Game::Terminal::Kit::Log->new,
 		screen => $self->screen,
+		actions => (Game::Terminal::saves($row) ? [ @SAVE_ACTIONS ] : []),
 	);
+}
+
+sub _when {
+	my ($stamp) = @_;
+	return $stamp unless defined $stamp && $stamp =~ m/\A(\d{4}-\d\d-\d\d)T(\d\d:\d\d)/;
+	return "$1 $2 UTC";
+}
+
+sub save_items {
+	my ($self, $row) = @_;
+	my @items = map {
+		my $save = $_;
+		my $count = $save->count;
+		(my $name = $save->file) =~ s{\A.*[/\\]}{};
+		+{
+			label => $name,
+			about => join(', ', (defined $save->saved_at ? 'saved ' . _when($save->saved_at) : ()),
+				$count . ($count == 1 ? ' turn' : ' turns')),
+			value => $save->file,
+		};
+	} Game::Terminal::saved_games($row, $self->save_dir);
+	push @items, { label => 'another file', about => 'type where it is', value => '' };
+	return \@items;
+}
+
+sub choose_save {
+	my ($self, $row, $how) = @_;
+	my $items = $self->save_items($row);
+	my $found = @{$items} - 1;
+	my $dir = $self->save_dir eq '.' ? 'here' : 'in ' . $self->save_dir;
+	my $picker = Game::Terminal::Kit::Picker->new(
+		items => $items,
+		window => $self->rows ? ($self->rows > 12 ? $self->rows - 10 : 2) : 0,
+		head => [
+			$self->paint($row->{key}, $INK{title}) . ': ' . ($how eq 'resume' ? 'carry on a saved game' : 'watch a saved game'),
+			'',
+			$found ? "$found saved " . ($found == 1 ? 'game' : 'games') . " of $row->{key} $dir, the last saved first:"
+				: "no saved games of $row->{key} $dir:",
+			'',
+		],
+		legend => [ '', $self->paint('up and down to choose, enter to ' . ($how eq 'resume' ? 'carry it on' : 'watch it')
+			. ', escape goes back', $INK{legend}) ],
+		screen => $self->screen,
+	);
+	$self->note('');
+	while (1) {
+		$self->clear;
+		$self->say($_) for $picker->lines;
+		$self->say($_) for length $self->status ? ('', $self->status_line) : ();
+		my $key = $self->read_key;
+		return undef unless defined $key;
+		my ($event, $value) = $picker->step($key);
+		return undef if $event eq 'back' || $event eq 'quit';
+		next unless $event eq 'chosen';
+		my $file = length $value ? $value : $self->read_line('the saved game: ');
+		next unless defined $file && length $file;
+		my ($save, $why) = Game::Terminal::read_save($row, $file);
+		if ($save) {
+			$self->note('');
+			return $file;
+		}
+		$self->note(ucfirst($why) . '.', 'warn');
+	}
 }
 
 sub configure {
@@ -420,6 +496,11 @@ sub configure {
 		my ($event, $value) = $form->step($key);
 		return undef if $event eq 'back' || $event eq 'quit';
 		return [ $form->argv ] if $event eq 'chosen';
+		if ($event eq 'key' && ($value eq 'resume' || $value eq 'replay')) {
+			my $file = $self->choose_save($row, $value);
+			return [ "--$value", $file ] if defined $file;
+			next;
+		}
 		if ($event eq 'edit') {
 			my $line = $self->read_line("$value->{name}: ");
 			$form->set($value->{name}, $line) if defined $line;
@@ -432,7 +513,8 @@ sub configure {
 
 sub ask_options {
 	my ($self, $row) = @_;
-	my $line = $self->read_line("Options for $row->{key}, as on the command line (blank for none): ");
+	my $line = $self->read_line("Options for $row->{key}, as on the command line (blank for none"
+		. (Game::Terminal::saves($row) ? '; --resume FILE or --replay FILE for a saved game' : '') . '): ');
 	return [] unless defined $line && length $line;
 	return [ Text::ParseWords::shellwords($line) ];
 }
@@ -497,7 +579,7 @@ Game::Terminal::Menu - the menu the game command draws
 
 =head1 VERSION
 
-Version 0.02
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -658,6 +740,11 @@ The terminal's height, from C<Term::ReadKey::GetTerminalSize> when there is
 a terminal, and 0 when it is not known; 0 means the list is never windowed.
 
 
+=head2 save_dir
+
+Where the menu looks for saved games: the current directory by default,
+which is where a game saves when it is not told otherwise.
+
 =head2 values
 
 What the player has set on each game's options screen this session, a hash
@@ -708,6 +795,45 @@ line; backspace puts a field back to the game's own; C<p>, or enter on
 Play, returns the argument list the values make; escape or C<q> returns
 undef and nothing runs. A field left alone sends nothing.
 
+For a game that keeps saves (L<Game::Terminal/saves>) two more rows follow
+Play:
+
+     > Play
+       Resume a saved game
+       Replay a saved game
+
+Enter on either lists the saves of that game in L</save_dir>
+(L</choose_save>), and the one chosen is the argument list:
+C<--resume FILE> or C<--replay FILE>, with none of the fields, since a
+saved game is played with the settings it was saved with.
+
+=head2 choose_save
+
+    my $file = $menu->choose_save($row, 'resume');
+
+The third screen: the saves of the row's game in L</save_dir>, the last
+saved first, each with when it was saved and how many turns it holds, and
+a last row to type the name of another file.
+
+    reversi: carry on a saved game
+
+    2 saved games of reversi here, the last saved first:
+
+     >  1. reversi.save  saved 2026-11-13 09:30 UTC, 12 turns
+        2. friday.save   saved 2026-11-06 18:02 UTC, 40 turns
+        3. another file  type where it is
+
+    up and down to choose, enter to carry it on, escape goes back
+
+Enter on a save returns its file. A typed file is read as the game reads
+one (L<Game::Terminal/read_save>), and one that is not a save of that game
+is refused with a line saying why. Escape or C<q> returns undef, back to the
+options.
+
+=head2 save_items
+
+The rows L</choose_save> lists, as items for a L<Game::Terminal::Kit::Picker>.
+
 =head2 form
 
     my $form = $menu->form($row);
@@ -725,7 +851,9 @@ and goes back to cbreak mode. Undef at end of input.
 =head2 ask_options
 
 The prompt's stand-in for the form when there are no keys: one line of
-options as on the command line, split like a shell, or none for blank.
+options as on the command line, split like a shell, or none for blank. For a
+game that keeps saves the prompt says that C<--resume FILE> and C<--replay
+FILE> go there.
 
 =head2 prompt
 

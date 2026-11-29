@@ -62,7 +62,7 @@ my %WriteMakefileArgs = (
     },
     PREREQ_PM => {
         'Digest::SHA'          => 0,
-        'Game::Terminal::Kit'  => '0.05',
+        'Game::Terminal::Kit'  => '0.06',
         'Object::Proto::Sugar' => '0.06',
     },
     META_MERGE => {

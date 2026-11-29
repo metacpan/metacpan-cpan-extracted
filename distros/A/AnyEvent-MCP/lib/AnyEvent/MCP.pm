@@ -97,9 +97,13 @@ Reverse MCP connection from a server into a multibroker.
 
 Action authorization and sandbox-grant handling for MCP servers.
 
+=item L<AnyEvent::MCP::Permissions::Helper>
+
+Tutorial, protocol reference and integration guide for permission helper implementors.
+
 =item L<AnyEvent::MCP::Permissions::Ask>
 
-External permission dialog handling and form conversion for clients.
+Perl interface for invoking permission helpers and converting elicitation forms.
 
 =item L<AnyEvent::MCP::Config>
 
@@ -172,7 +176,11 @@ value. Later occurrences of a key replace earlier ones in the same section.
 Section names are unrestricted. Application-specific sections, including
 exports, utility paths and user settings, are documented by their applications.
 
-C<[global]> holds C<secret>, a 64-byte master key encoded as 128 hexadecimal
+=over
+
+=item C<[global]>
+
+Holds C<secret>, a 64-byte master key encoded as 128 hexadecimal
 digits. The file must be owned by the current user, with no group or other
 permissions. A missing secret is generated automatically on first configuration
 access and saved when possible. Existing secrets are never replaced implicitly.
@@ -187,8 +195,10 @@ then remain stable only for that process; other processes cannot derive the
 same credentials. If randomness is unavailable, supply a securely generated
 secret in the file.
 
+=item C<[program PROGRAM]>, C<[instance NAME]>
+
 C<[program PROGRAM]> supplies settings for the invoked program basename;
-C<[instance NAME]> overrides them for a named instance.
+C<[instance NAME]> overrides these for a named instance.
 HTTP-capable executables use C<--name NAME> to select these settings, with
 C<default> as the default instance name. Names start with an ASCII letter,
 digit or underscore and may then contain letters, digits, C<_>, C<->,
@@ -203,7 +213,9 @@ URL-safe strings. Repeated C<--token TOKEN> options override this list.
 Automatic permission defaults use C<auto-rule.SUFFIX = allow|deny
 TOOL[,ACTION[,CAPABILITY]]> in program/instance sections, sorted by suffix.
 Instance entries override matching keys or suppress them with empty values.
-Command-line automatic rules are evaluated before configured defaults.
+Capabilities may be combined with C<+>; an explicitly empty capability
+field represents the empty grant set. Command-line automatic rules are
+evaluated before configured defaults.
 All accepted tokens work in the URL path or Authorization bearer header.
 Without configured tokens, enabled users in C<[global]>,
 C<[program PROGRAM]> and C<[instance NAME]> each have derived credentials,
@@ -226,23 +238,45 @@ Applications can still load it for their own settings; C<mcp-fs>, for
 example, reads trusted mount and executable settings even in stdio mode.
 Browser origins are permitted by default, but must still pass MCP authentication.
 
-C<[client NAME]> supplies HTTP client defaults: C<url>, C<bearer> and
+=item C<[client NAME]>
+
+Supplies HTTP client defaults: C<url>, C<bearer> and
 C<timeout>. Clients consult it only when explicitly given a C<name>.
 An unnamed HTTP client and the low-level HTTP server do not read global
 configuration. C<mcp_start> resolves a default name and does read it.
 Explicit constructor arguments take precedence over named defaults.
 
+=back
+
 =head1 ENVIRONMENT
 
 Project-specific environment variables use the C<PERL_ANYEVENT_MCP_> prefix.
-C<PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL=stdio> selects stdio in Simple.
-C<PERL_ANYEVENT_MCP_MULTIBROKER_ALIAS> names a multibroker routing prefix;
-it does not change the service-instance name.
-C<PERL_ANYEVENT_MCP_PERMISSION_HELPER> selects the external asking executable.
-C<PERL_ANYEVENT_MCP_PERMISSION_ASK> selects the permission engine's
-asking default: C<helper>, C<tty>, C<yad>, C<auto>, C<mcp> or C<none>. See
+
+=over
+
+=item C<PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL=stdio>
+
+Selects stdio in Simple.
+
+=item C<PERL_ANYEVENT_MCP_MULTIBROKER_ALIAS>
+
+Names a multibroker routing prefix; it does not change the service-instance
+name.
+
+=item C<PERL_ANYEVENT_MCP_PERMISSION_HELPER>
+
+Selects the external permission helper executable. See
+L<AnyEvent::MCP::Permissions::Helper> for writing and configuring a helper.
+
+=item C<PERL_ANYEVENT_MCP_PERMISSION_ASK>
+
+Selects the permission engine's asking default: C<helper>, C<tty>,
+C<yad>, C<auto>, C<mcp> or C<none>. See
 L<AnyEvent::MCP::Intro/Choose where to ask> for the behavior and client
 requirements.
+
+=back
+
 Standard C<HOME> and C<XDG_CONFIG_HOME> keep their standard names.
 
 =head1 FUNCTIONS
@@ -488,7 +522,7 @@ package AnyEvent::MCP;
 
 use common::sense;
 
-our $VERSION = 0.91;
+our $VERSION = 0.92;
 
 sub json_class {
    our $JSON_CLASS ||= eval { require JSON::XS; "JSON::XS" }

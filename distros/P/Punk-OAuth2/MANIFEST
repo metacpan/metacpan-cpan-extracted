@@ -50,6 +50,11 @@ t/47-resource.t
 t/48-register.t
 t/49-claims.t
 t/50-hook-refs.t
+t/51-oidc.t
+t/52-oidc-auth.t
+t/53-logout.t
+t/54-device.t
+t/55-device-wire.t
 t/lib/MemStore.pm
 t/lib/MockIdP.pm
 t/lib/POSpawn.pm

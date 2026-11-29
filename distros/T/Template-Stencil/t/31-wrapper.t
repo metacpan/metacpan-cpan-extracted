@@ -101,4 +101,27 @@ put('jsw.tmpl',
     Template::Stencil::_engine_free($e);
 }
 
+# switch and the wrapper. A wrapper can pick its layout with a switch, with
+# {% content %} inside an arm: the page renders where the chosen arm puts it,
+# and not at all if the chosen arm has no content. A page's own switch
+# renders the same under a wrapper.
+put('wrap-sw.tmpl', '{% switch layout %}{% case "wide" %}<wide>{% content %}</wide>'
+  . '{% case "bare" %}{% content %}{% case "none" %}(no page)'
+  . '{% default %}<std>{% content %}</std>{% end %}');
+put('page-sw.tmpl', '{% switch title %}{% case /^T/ %}P:{% title %}{% default %}?{% end %}');
+{
+    my $e = engine('wrap-sw.tmpl');
+    is(Template::Stencil::_engine_render($e, 'page-sw.tmpl', { %$data, layout => 'wide' }),
+       '<wide>P:T</wide>', 'the wrapper\'s switch places the page');
+    is(Template::Stencil::_engine_render($e, 'page-sw.tmpl', { %$data, layout => 'bare' }),
+       'P:T', 'another arm, another placement');
+    is(Template::Stencil::_engine_render($e, 'page-sw.tmpl', { %$data, layout => 'odd' }),
+       '<std>P:T</std>', 'the default arm');
+    is(Template::Stencil::_engine_render($e, 'page-sw.tmpl', { %$data, layout => 'none' }),
+       '(no page)', 'an arm without content leaves the page out, without error');
+    is(Template::Stencil::_engine_render($e, 'page-sw.tmpl', { title => 'x', layout => 'wide' }),
+       '<wide>?</wide>', 'the page\'s own switch runs under the wrapper');
+    Template::Stencil::_engine_free($e);
+}
+
 done_testing;

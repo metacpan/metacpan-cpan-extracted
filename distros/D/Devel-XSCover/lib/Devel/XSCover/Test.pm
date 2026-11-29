@@ -8,7 +8,7 @@ use Cwd ();
 use File::Path ();
 use File::Spec ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 sub new {
     my ($class, %args) = @_;
@@ -39,7 +39,8 @@ sub db_path {
 sub switches {
     my ($self) = @_;
     my $db = $self->db_path;
-    my $dir = File::Spec->rel2abs($self->{dir});
+    my $dir = eval { Cwd::abs_path($self->{dir}) };
+    $dir = File::Spec->rel2abs($self->{dir}) unless defined $dir;
     for ($db, $dir) {
         s/\\/\\\\/g if $^O eq 'MSWin32';
         s/ /\\ /g;
@@ -199,7 +200,8 @@ Runs a distribution's tests once, under Devel::Cover for the Perl side and on th
 instrumented objects for the C side, so both land in one coverage database from
 one run. The environment is the one C<cover -test> sets: C<HARNESS_PERL_SWITCHES>
 and C<PERL5OPT> both carry C<-MDevel::Cover=-db,DIR>, after anything in
-C<DEVEL_COVER_TEST_OPTS>, plus C<-dir> naming the distribution directory, so a
+C<DEVEL_COVER_TEST_OPTS>, plus C<-dir> naming the distribution directory with every symbolic link in it
+followed, as Devel::Cover names the files it records, so a
 child perl a test starts in some other directory (a generated application under
 a temporary directory, say) still records the distribution's own modules under
 the names the main run uses, and the two merge, plus an ignore of every absolute path: C<PERL5OPT> covers

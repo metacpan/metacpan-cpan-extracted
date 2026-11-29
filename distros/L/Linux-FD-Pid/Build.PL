@@ -11,6 +11,7 @@ if ($^O ne 'linux') {
 my $builder = Module::Build->new(
 	module_name         => 'Linux::FD::Pid',
 	  'build_requires' => {
+    'ExtUtils::ParseXS' => '3.01',
     'IO::Select' => '0',
     'Module::Build' => '0.28',
     'POSIX' => '0',
@@ -20,7 +21,9 @@ my $builder = Module::Build->new(
     'Module::Build' => '0.28'
   },
   'requires' => {
+    'IO::Handle' => '0',
     'XSLoader' => '0',
+    'parent' => '0',
     'strict' => '0',
     'warnings' => '0'
   },

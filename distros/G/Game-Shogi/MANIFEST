@@ -45,6 +45,7 @@ t/20-usi.t
 t/21-bin.t
 t/lib/Game/Shogi/Test/Handle.pm
 t/18-search.t
+t/22-save.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

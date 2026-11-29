@@ -46,15 +46,17 @@ cmp_ok($idx{'HEADER'}, '<', $idx{'Left1A'}, 'header before body');
 
 SKIP: {
     my $f = 't/fixtures/placement.pdf';
-    skip "$f not found", 2 unless -f $f;
+    skip "$f not found", 4 unless -f $f;
 
     my $pr = $b->extract_structured($f, page => 1);
     my @pw = $pr->text_positions;
 
-    # Count how many left-column words appear before the first right-column word
+    # The right column starts at x = 307.8. The left column's longest lines
+    # run to about x = 300, so a word is in the right column from x = 305.
+    my $right_edge = 305;
     my $first_right = -1;
     for my $i (0 .. $#pw) {
-        if ($pw[$i]{x} > 250) { $first_right = $i; last; }
+        if ($pw[$i]{x} > $right_edge) { $first_right = $i; last; }
     }
     cmp_ok($first_right, '>', 20,
            "at least 20 left-column words precede the first right-column word");
@@ -63,11 +65,17 @@ SKIP: {
     my $leakage = 0;
     if ($first_right >= 0) {
         for my $i ($first_right .. $#pw) {
-            $leakage++ if $pw[$i]{x} < 250;
+            $leakage++ if $pw[$i]{x} < $right_edge;
         }
     }
-    cmp_ok($leakage, '<=', 15,
-           "few stray left-column words after right-column starts (got $leakage)");
+    is($leakage, 0, 'no left-column word is read after the right column starts');
+
+    # A left-column line that runs up to the gutter stays one line: its
+    # last words are read with it, and none is cut at the column boundary.
+    my %at = map { $pw[$_]{text} => $_ } 0 .. $#pw;
+    ok(exists $at{'type.'}, 'the word at the column boundary is whole');
+    cmp_ok($at{'type.'} // 1e9, '<', $first_right,
+           'the end of a long left-column line is read in the left column');
 }
 
 # ── Single-column PDFs unaffected ───────────────────────

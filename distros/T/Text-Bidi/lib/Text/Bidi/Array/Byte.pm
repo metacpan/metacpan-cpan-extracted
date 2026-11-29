@@ -8,7 +8,7 @@ use strict;
 
 package Text::Bidi::Array::Byte;
 # ABSTRACT: Dual-life byte arrays
-$Text::Bidi::Array::Byte::VERSION = '3.03';
+$Text::Bidi::Array::Byte::VERSION = '3.04';
 
 use Carp;
 
@@ -55,7 +55,7 @@ Text::Bidi::Array::Byte - Dual-life byte arrays
 
 =head1 VERSION
 
-version 3.03
+version 3.04
 
 =head1 SYNOPSIS
 
@@ -74,7 +74,7 @@ representation, at the same location.
 
 =head1 AUTHOR
 
-Moshe Kamensky <kamensky@cpan.org>
+Moshe Kamensky <moshe.kamensky@gmail.com>
 
 =head1 COPYRIGHT AND LICENSE
 

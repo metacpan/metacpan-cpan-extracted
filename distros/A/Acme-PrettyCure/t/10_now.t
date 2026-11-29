@@ -1,14 +1,14 @@
-use strict;
-use warnings;
+use v5.44;
 use utf8;
-use Test::More;
+use Test2::V0;
+use lib 't/lib';
+use Test::PrettyCure;
 
 use Acme::PrettyCure;
 
-my @now = Acme::PrettyCure->now;
-my @dokidoki = Acme::PrettyCure->girls('DokiDoki');
+my @now      = map { ref } Acme::PrettyCure->now;
+my @dokidoki = map { ref } Acme::PrettyCure->girls('DokiDoki');
 
-is_deeply \@now, \@dokidoki, 'now "DokiDoki! Precure"';
+is \@now, \@dokidoki, 'now "DokiDoki! Precure"';
 
 done_testing;
-

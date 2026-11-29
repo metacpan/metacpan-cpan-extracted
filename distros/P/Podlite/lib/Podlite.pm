@@ -1,6 +1,6 @@
 package Podlite;
 
-our $VERSION = '2.00';
+our $VERSION = '3.00';
 use warnings;
 use strict;
 
@@ -26,7 +26,7 @@ my $MARKER = qr{ \A [ \t]* (?: __(?:DATA|END)__ | no [ \t]+ Podlite [ \t]* ; ) [
 my %DIRECTIVE = map { $_ => 1 } qw( config set alias include boundary );
 
 my %VERBATIM = map { $_ => 1 }
-    qw( code input output formula markdown data data-table picture toc );
+    qw( code input output formula markdown data data-table picture toc fixture assert resource );
 
 # Only words of the specification may start an indented directive...
 
@@ -39,7 +39,7 @@ my @SEMANTIC = qw(
 my %INDENTED = map { $_ => 1 } (
     qw( begin config set end for alias include boundary
         pod para code input output comment defn nested table row cell
-        data data-table toc picture formula markdown item ),
+        data data-table toc picture formula markdown item test fixture assert resource ),
     @SEMANTIC,
     map { _plurals($_) } @SEMANTIC,
 );
@@ -153,6 +153,11 @@ sub _feed {
     my $blank = $chars =~ /\A\h*\z/;
 
     if ( $top && $top->{verbatim} ) {
+        # Lines of = and a space or tab on the margin continue the configuration...
+        if ( $top->{opening} ) {
+            return $eol if $chars =~ /\A([ \t]*)=[ \t]/ && _columns($1) == $top->{margin};
+            $top->{opening} = 0;
+        }
         my $dir = _directive( $chars, 1e9 );
         if (   $dir
             && $dir->{word} eq 'end'
@@ -177,13 +182,6 @@ sub _feed {
             _end_para($scan);
             return $eol;
         }
-        if ( $para->{kind} eq 'code' ) {
-            my ($space) = $chars =~ /\A([ \t]*)/;
-            return $eol if _columns($space) > $margin;
-            $scan->{para} = undef;
-            $scan->{line}--;
-            return _feed( $scan, $line );
-        }
         if (   ( $para->{kind} eq 'config' || $para->{opening} )
             && $chars =~ /\A([ \t]*)=(?:\h|\z)/
             && _columns($1) == $para->{col} )
@@ -206,10 +204,11 @@ sub _feed {
     return $top ? $eol : $line if $blank;
 
     my $dir = _directive( $chars, $margin );
+
+    # Text and implicit code alike end at a blank line or a directive...
     if ( !$dir ) {
         return $line unless $top;
-        my ($space) = $chars =~ /\A([ \t]*)/;
-        $scan->{para} = { kind => _columns($space) > $margin ? 'code' : 'text' };
+        $scan->{para} = { kind => 'text' };
         return $eol;
     }
 
@@ -221,6 +220,7 @@ sub _feed {
             margin   => $dir->{col},
             line     => $lineno,
             verbatim => $VERBATIM{$name},
+            opening  => 1,
             body     => '',
         };
     }
@@ -385,8 +385,8 @@ Podlite - Use Podlite markup language in Perl programs
 
 =head1 VERSION
 
-This document describes Podlite version 2.00, which follows the Podlite
-specification 2.0
+This document describes Podlite version 3.00, which follows the Podlite
+specification 3.0
 
 =head1 SYNOPSIS
 
@@ -511,8 +511,10 @@ These variables and the filehandle belong to the package that uses the module
 and to every package declared in the filtered code. In the program itself they
 also appear in C<main>. A module that uses Podlite keeps its data in its own
 packages and does not touch the program's C<main::DATA>. A C<=data> block inside
-a verbatim block, such as a code example, is not collected. A C<=data-table>
-block is not collected either.
+a verbatim block, such as a code example or the body of a C<=fixture>,
+C<=assert> or C<=resource> in a test, is not collected. A C<=data-table> block
+is not collected either. Lines that continue the configuration of a
+C<=begin data> line are configuration, not data.
 
 Markup that cannot be parsed is a compile-time error naming the file and the
 line: an unclosed C<=begin>, an C<=end> without its C<=begin> or closing another
@@ -529,9 +531,14 @@ a line.
 Inside Perl code the filter recognizes an indented directive only when its word
 is defined by the specification: the directives themselves (C<=begin>,
 C<=end>, C<=for>, C<=config>, C<=set>, C<=alias>, C<=include>, C<=boundary>),
-the standard block names such as C<=head2>, C<=item> or C<=code>, and the
-semantic block names such as C<=SYNOPSIS>. An indented line such as C<=Foo>
-stays Perl.
+the standard block names such as C<=head2>, C<=item>, C<=code> or the test
+blocks C<=test>, C<=fixture>, C<=assert> and C<=resource>, and the semantic
+block names such as C<=SYNOPSIS>. An indented line such as C<=Foo> stays Perl.
+
+An indented directive sets the virtual margin of its block: the column of its
+C<=> is the first column of the block's contents until the block ends, and then
+the margin of the enclosing block applies again. A line that starts left of the
+margin is read as if it started at the margin.
 
 A block name is followed by one or more whitespace characters or by the end of
 the line. A line such as C<=head1(x)> or C<< =Foo::Bar->new >> is not Podlite
@@ -644,14 +651,16 @@ or:
 
 Besides C<=begin>, C<=end> and C<=for>, the specification defines directives
 that are not blocks. Each takes the rest of its line and any following lines
-that start with C<=> and whitespace.
+that start with C<=> and whitespace. A value in parentheses or braces may go on
+over such lines; a value in angle brackets or quotation marks ends with its
+line.
 
 C<=config> sets attributes for every block of a type:
 
     =config head2 :numbered
 
 C<=set> sets attributes for the next block only. Its values may span several
-lines and contain markup codes:
+lines. Markup codes in a string value are read only when C<=set> assigns it:
 
     =set :caption('Product comparison') :id<table-1>
     =begin table
@@ -663,18 +672,30 @@ C<=alias> defines a macro used with AE<lt>E<gt>:
 
     =alias PROGNAME Podlite
 
-C<=include> inserts content from other sources. Since 2.0 it is a directive:
+C<=include> brings in blocks from other sources, which take its place. It is a
+directive, not a block, and the C<=config>, C<=alias> and C<=set> directives of
+the source act within their own scopes:
 
     =include file:./includes/chapter01.podlite
 
-C<=boundary> marks a transition between major sections, such as chapters:
+C<=boundary> marks a transition between major sections, such as chapters. Of
+the standard options it accepts only C<:caption>:
 
     =boundary :caption<Part Two>
 
 =head2 Standard configuration options
 
 Podlite predefines a small number of standard configuration options that can
-be applied uniformly to built-in block types. These include:
+be applied uniformly to built-in block types.
+
+How a value is written decides its type. A value in angle brackets that holds
+whitespace is a list, so C<< :key<a b> >> has two words, while
+C<< :key<a,b> >> is the one string C<a,b>. Quotation marks make one string, as in
+C<:caption('Two words')>. A boolean is C<:key> or C<:!key>, also written
+C<:key(True)> or C<:key(False)>. An empty string is C<:key('')>, and
+C<< :key<> >> is an empty list.
+
+The standard options include:
 
 =head3 :caption
 
@@ -758,6 +779,9 @@ Specifies programming language for code blocks (for syntax highlighting).
 Common values: C<cpp>, C<css>, C<html>, C<java>, C<javascript>, C<python>,
 C<raku>, C<perl>
 
+Without C<:lang>, the language follows the extension or MIME type of the file
+in which the block is written.
+
 =head3 :allow
 
 Lists markup codes recognized within VE<lt>E<gt> codes (typically in code blocks).
@@ -792,11 +816,11 @@ Podlite supports many block types including:
 
 =item Data blocks (C<=data>) - Binary or text data sections
 
-=item Data tables (C<=data-table>) - CSV and TSV data rendered as a table, from the block body, a file (C<:src>) or a C<=data> block, with C<:columns> and C<:rename> to pick and rename columns
+=item Data tables (C<=data-table>) - CSV and TSV data rendered as a table, from the block body, a file (C<:src>) or a C<=data> block, with C<:columns> and C<:rename> to pick and rename columns; with a C<data:> source the format comes from that block unless C<:mime-type> on C<=data-table> overrides it
 
 =item Table of contents (C<=toc>) - Auto-generated TOC
 
-=item Pictures (C<=picture>) - Image insertion
+=item Pictures (C<=picture>) - Image insertion; the source is given in C<:src>, and the content of the block is its caption
 
 =item Formulas (C<=formula>) - Mathematical formulas
 
@@ -806,10 +830,22 @@ Podlite supports many block types including:
 
 =item Semantic blocks (C<=SYNOPSIS>, C<=AUTHOR>, etc.) - Uppercase names
 
+=item Test blocks (C<=test>, holding C<=fixture>, C<=assert> and C<=resource>) - Statements that must hold of a piece of source; the body of a C<=fixture> is a document of its own
+
+=item Groups (a C<=pod> block inside another) - Blocks grouped under their own margin and scope, with no formatting added
+
 =back
 
 C<=include> is no longer a block: since 2.0 it is a directive (see
 L</Directives>).
+
+Indented text inside C<=pod>, C<=nested>, delimited C<=item> and C<=defn>, and
+semantic blocks is an implicit code block. It ends at a blank line or at the
+next directive, indented or not. In the paragraph and abbreviated forms of
+C<=item> and C<=defn>, indented text is ordinary text.
+
+The C<header> parameter of a CSV or TSV C<:mime-type> is C<present> when it is
+omitted, so the first row names the columns unless C<header=absent> is written.
 
 =head2 Markup codes
 
@@ -871,9 +907,45 @@ Link attributes follow the link, after a space:
 
     L<API Reference|https://api.example.com :new :title('Official documentation')>
 
-=head2 Version 2.0 Features
+A relative link resolves against the file in which it is written, not the
+document that includes it. QE<lt>E<gt> and YE<lt>E<gt> are reserved and are not
+written in documents.
 
-Specification 2.0 adds:
+=head2 Version 3.0 Features
+
+Specification 3.0 adds:
+
+=over
+
+=item B<Selector predicates> - Conditions on attributes, as in C<< para[ :id<x> ] >> and C<< *[ :!?draft ] >>, membership with C<< ~<> >>, and operations in parentheses such as C<in>
+
+=item B<Universal pattern> - C<*> selects blocks of any name
+
+=item B<Internal addresses> - In selectors and links; a column of a C<data:> source is addressed by its heading
+
+=item B<Test blocks> - C<=test> with C<=fixture>, C<=assert> (a selector expression, also with C<:absent>) and C<=resource>
+
+=item B<Groups> - A C<=pod> block nested in another groups its blocks
+
+=item B<Tests of the specification> - Files under C<t/>, placed beside the rules they check and listed at the end; details of rules moved into paragraphs of the tests
+
+=back
+
+Specification 3.0 also changes how attribute values are read and which
+configuration takes precedence, the scope of C<=alias>, the default language of
+a code block, relative paths in sources, pictures and links, the syntax of blocks
+and markup codes, and the virtual margin, which now ends with its block. An
+C<=include> of a whole source brings its blocks, a C<=picture> takes its source
+from C<:src> and reads its content as the caption ahead of C<:caption>, C<:mime-type> on a
+C<=data-table> may override the format of a C<data:> source, and the C<header>
+parameter of CSV and TSV defaults to C<present>. It also changes how documents
+are named for C<doc:> links, the summary row of ME<lt>E<gt>, and how tests and
+their fixtures run; the notification examples use C<:notice>, corrected in 2.0.1.
+Rules that change how existing documents are read concern C<=config> across
+C<=include>, C<=boundary>, markup in string values, tables, CSV and TSV, and the
+source of a picture.
+
+=head3 Introduced in 2.0
 
 =over
 
@@ -1023,6 +1095,26 @@ None. You C<use> the module and it takes care of everything.
     my ($header, @rows) = <DATA>;
     print "rows: ", scalar(@rows), "\n";
 
+=head2 Test Block
+
+The body of a C<=fixture> is a document of its own, so its C<=data> block does not
+reach the program:
+
+    use Podlite;
+
+    =begin test :id<heading-level>
+    =begin fixture
+    =head2 Overview
+    =data sample
+    =end fixture
+    =for assert :caption('a second-level heading')
+    head2
+    =end test
+
+    =data real
+
+    print while <DATA>;
+
 =head1 DIAGNOSTICS
 
 =over
@@ -1086,9 +1178,10 @@ C<@DATA>, and the global C<*DATA> filehandle, rather than in a special
 C<$?DATA> object. They are accessible from the package that uses the module,
 from C<main> in the program itself, and from every package declared with
 C<package NAME> in the filtered code. The filter does not find packages declared
-before C<use Podlite> unless one is current at that line, nor a C<package>
-statement with a comment between C<package> and the name. A C<package> statement inside a Perl string
-is found.
+before C<use Podlite> unless one is current at that line; that one gets the
+data even with a comment between C<package> and its name. In the filtered code
+after C<use Podlite>, a C<package> statement with a comment between C<package>
+and the name is not found. A C<package> statement inside a Perl string is found.
 
 =item *
 
@@ -1120,7 +1213,16 @@ of its own POD and skips everything up to C<=cut> or the end of the file.
 
 With indentation, an abbreviated block with a user-defined name is not
 recognized, and neither is an upper-case name outside the semantic block list.
-Without indentation both are recognized.
+Without indentation both are recognized. An indented line that starts with a
+standard block name is markup even when it continues a Perl statement, as in
+C<    =test + 1>.
+
+=item *
+
+The filter does not run or check test blocks. It only skips the bodies of
+C<=fixture>, C<=assert> and C<=resource>. A line C<=end fixture> on the block's
+own margin closes the block even inside its body, so a fixture that shows
+another fixture indents it.
 
 =item *
 
@@ -1144,9 +1246,9 @@ Please report any bugs  L<https://github.com/zag/p5-Podlite/issues>
 
 =over
 
-=item L<Podlite Specification 2.0|https://podlite.org/v2.0/specification> - Official specification in HTML
+=item L<Podlite Specification 3.0|https://podlite.org/v3.0/specification> - Official specification in HTML
 
-=item L<Podlite Specification 2.0 Source|https://github.com/podlite/podlite-specs/blob/v2.0.1/Specification.pod6> - Specification source code
+=item L<Podlite Specification 3.0 Source|https://github.com/podlite/podlite-specs/blob/v3.0/Specification.pod6> - Specification source code
 
 =item L<Podlite Implementation|https://github.com/podlite/podlite> - Main Podlite implementation
 

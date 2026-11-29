@@ -38,20 +38,38 @@ extern "C" {
 #include <stdlib.h>
 #include <string.h>
 
+/* ---- Menus and the system tray: the types, shared with the backends ---- */
+#include "webview-menu.h"
+
 #if defined(WEBVIEW_GTK)
 #include <JavaScriptCore/JavaScript.h>
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
+
+/* A window with a menu bar: the main window's (in webview_priv) or a child
+ * window's (chandra_window.h). webview-gtk-menu.c works on these. */
+struct webview_menubar_host {
+  GtkWidget *window;            /* NULL once the window is gone */
+  GtkWidget *vbox;              /* the window's child: the menu bar, then the page */
+  GtkWidget *webview;           /* the WebKitWebView the roles act on */
+  int resizable;
+  int width, height;            /* the page's size, for a window of a fixed size */
+  struct webview_menubar menubar;
+  GtkWidget *menubar_widget;    /* the GtkMenuBar, NULL for none */
+  GtkAccelGroup *accel_group;   /* its accelerators, on the window */
+  struct webview *main;         /* whose loop Quit ends; NULL: the webview initialised last */
+};
 
 struct webview_priv {
   GtkWidget *window;
   GtkWidget *scroller;
   GtkWidget *webview;
   GtkWidget *inspector_window;
-  GAsyncQueue *queue;
   int ready;
   int js_busy;
   int should_exit;
+  WebKitUserContentManager *content_manager;   /* ours, to disconnect in webview_forget */
+  struct webview_menubar_host host;            /* the window's menu bar */
 };
 #elif defined(WEBVIEW_WINAPI)
 #define CINTERFACE
@@ -67,6 +85,25 @@ struct webview_priv {
 
 typedef struct webview2_struct webview2;
 
+/* A window with a menu bar: the main window's (in webview_priv) or a child
+ * window's (chandra_window.h). webview-win32-menu.c works on these. */
+struct webview_menubar_host {
+  HWND hwnd;
+  struct webview *view;         /* the main window's webview (WebView2 or MSHTML), NULL for a child */
+  IOleObject *browser;          /* a child window's MSHTML browser */
+  struct webview *main;         /* whose loop Quit ends; NULL: the webview initialised last */
+  struct webview_menubar menubar;
+  HMENU menubar_handle;         /* the window's menu, NULL for none */
+  HACCEL menubar_accel;         /* its accelerators, for TranslateAccelerator */
+  ACCEL *menubar_keys;          /* the same, for WebView2's AcceleratorKeyPressed */
+  int menubar_key_count;
+  int zoom_percent;             /* MSHTML's optical zoom, 0 for 100 */
+  BOOL is_fullscreen;           /* a child window's full screen */
+  DWORD saved_style, saved_ex_style;
+  RECT saved_rect;
+  struct webview_menubar_host *next;   /* the hosts with accelerators, for webview_loop */
+};
+
 struct webview_priv {
   HWND hwnd;
   IOleObject *browser;
@@ -75,11 +112,24 @@ struct webview_priv {
   DWORD saved_ex_style;
   RECT saved_rect;
   webview2 *webview2;
+  struct webview_menubar_host host;   /* the window's menu bar */
 };
 #elif defined(WEBVIEW_COCOA)
 #include <objc/objc-runtime.h>
 #include <CoreGraphics/CoreGraphics.h>
 #include <limits.h>
+
+/* A window with a menu bar: the main window's (in webview_priv) or a child
+ * window's (chandra_window.h). On macOS the key window's bar is NSApp's main
+ * menu. webview-cocoa-menu.c works on these. */
+struct webview_menubar_host {
+  id window;
+  id webview;                   /* the WKWebView the zoom roles act on */
+  int is_main;                  /* the main window's: the bar of the app */
+  struct webview_menubar menubar;
+  id menubar_menu;              /* the NSMenu, retained; nil for none */
+  id menubar_delegate;          /* the target of its items, retained */
+};
 
 struct webview_priv {
   id pool;
@@ -87,6 +137,7 @@ struct webview_priv {
   id webview;
   id windowDelegate;
   int should_exit;
+  struct webview_menubar_host host;   /* the window's menu bar */
 };
 #else
 #error "Define one of: WEBVIEW_GTK, WEBVIEW_COCOA or WEBVIEW_WINAPI"
@@ -107,6 +158,7 @@ struct webview {
   webview_external_invoke_cb_t external_invoke_cb;
   struct webview_priv priv;
   void *userdata;
+  int dispatch_open;   /* the event loop has turned: webview_dispatch posts at once */
 };
 
 enum webview_dialog_type {
@@ -129,10 +181,19 @@ typedef void (*webview_dispatch_fn)(struct webview *w, void *arg);
 
 typedef struct webview_dispatch_arg webview_dispatch_arg;
 
+/* A call waiting for the event loop (webview_dispatch). It is kept in a
+ * registry, and the event loop is handed its id, never the pointer: a call
+ * whose webview went away (webview_dispatch_cancel) is simply not found. */
 struct webview_dispatch_arg {
-  webview_dispatch_fn fn;
+  webview_dispatch_fn fn;        /* fn(w, arg) (webview_dispatch), or NULL */
   struct webview *w;
   void *arg;
+  void (*free_arg)(void *arg);   /* frees arg of a call that never runs, or NULL */
+  void (*call)(void *arg);       /* call(arg) (webview_call_later), or NULL */
+  const void *owner;             /* what cancels it: w, or webview_call_later's owner */
+  uintptr_t id;
+  int posted;                    /* handed to the event loop */
+  struct webview_dispatch_arg *next;
 };
 
 WEBVIEW_API int webview_run(const char *title, const char *url, int width,
@@ -151,42 +212,38 @@ WEBVIEW_API void webview_dialog(struct webview *w,
                                 enum webview_dialog_type dlgtype, int flags,
                                 const char *title, const char *arg,
                                 char *result, size_t resultsz);
+/* Calls fn(w, arg) on the event loop's thread at a turn of the loop: a call
+ * made before webview_init, or before the loop first turns, waits for that. */
 WEBVIEW_API void webview_dispatch(struct webview *w, webview_dispatch_fn fn,
                                   void *arg);
+/* The same; free_arg(arg) is called instead of fn if the call is cancelled */
+WEBVIEW_API void webview_dispatch_with_free(struct webview *w, webview_dispatch_fn fn,
+                                            void *arg, void (*free_arg)(void *arg));
+/* Drops the calls waiting for w, freeing their args: call it before the
+ * struct webview's memory goes, so that no waiting call reaches it */
+WEBVIEW_API void webview_dispatch_cancel(struct webview *w);
+/* How many calls wait: for w (or any owner below), or for all with NULL */
+WEBVIEW_API int webview_dispatch_pending(const void *owner);
+/* fn(arg) at the event loop's next turn, not tied to a webview: owner is any
+ * pointer webview_call_cancel(owner) drops it by (a menu bar's state, say) */
+WEBVIEW_API void webview_call_later(const void *owner, void (*fn)(void *arg), void *arg,
+                                    void (*free_arg)(void *arg));
+WEBVIEW_API void webview_call_cancel(const void *owner);
+/* The struct webview is about to be freed: its waiting calls are dropped, the
+ * native side stops calling into it, and its window (if it is still there)
+ * is destroyed. Harmless on a webview that was never initialised. */
+WEBVIEW_API void webview_forget(struct webview *w);
 WEBVIEW_API void webview_terminate(struct webview *w);
 WEBVIEW_API void webview_exit(struct webview *w);
 WEBVIEW_API void webview_debug(const char *format, ...);
 WEBVIEW_API void webview_print_log(const char *s);
 
-/* ---- System Tray API ---- */
-
-#define WEBVIEW_TRAY_MAX_ITEMS 64
-
-typedef void (*webview_tray_cb)(struct webview *w, int item_id);
-
-struct webview_tray_item {
-  int id;
-  const char *label;
-  int is_separator;
-  int is_disabled;
-  int is_checked;
-  int submenu_count;
-  struct webview_tray_item *submenu;
-};
-
-struct webview_tray {
-  struct webview *w;
-  const char *icon_path;
-  const char *tooltip;
-  webview_tray_cb menu_cb;
-  int item_count;
-  struct webview_tray_item items[WEBVIEW_TRAY_MAX_ITEMS];
-  void *_priv;   /* platform-specific tray handle */
-};
+/* ---- Menus and the system tray ---- */
 
 WEBVIEW_API int webview_tray_create(struct webview_tray *t);
 WEBVIEW_API void webview_tray_update(struct webview_tray *t);
 WEBVIEW_API void webview_tray_destroy(struct webview_tray *t);
+
 
 #ifdef WEBVIEW_IMPLEMENTATION
 #undef WEBVIEW_IMPLEMENTATION
@@ -279,6 +336,213 @@ WEBVIEW_API int webview_inject_css(struct webview *w, const char *css) {
   return r;
 }
 
+/* ---- Calls waiting for the event loop ----
+ * Every backend hands the event loop an id (an idle source's data on GTK, a
+ * WM_APP message's lParam on Windows, a GCD context on macOS). When it comes
+ * back the id is looked up here; a call that was cancelled because its webview
+ * went away is not found, so nothing reads the freed struct webview. Each
+ * backend provides webview_dispatch_ready() (the webview is initialised) and
+ * webview_dispatch_post() (hand an id to the loop, whichever window's loop
+ * turns), and calls webview_dispatch_open() when its loop turns. */
+
+#if defined(WEBVIEW_GTK)
+static GMutex webview_dispatch_mutex;
+#define WEBVIEW_DISPATCH_LOCK()   g_mutex_lock(&webview_dispatch_mutex)
+#define WEBVIEW_DISPATCH_UNLOCK() g_mutex_unlock(&webview_dispatch_mutex)
+#elif defined(WEBVIEW_WINAPI)
+static SRWLOCK webview_dispatch_mutex = SRWLOCK_INIT;
+#define WEBVIEW_DISPATCH_LOCK()   AcquireSRWLockExclusive(&webview_dispatch_mutex)
+#define WEBVIEW_DISPATCH_UNLOCK() ReleaseSRWLockExclusive(&webview_dispatch_mutex)
+#else
+#include <pthread.h>
+static pthread_mutex_t webview_dispatch_mutex = PTHREAD_MUTEX_INITIALIZER;
+#define WEBVIEW_DISPATCH_LOCK()   pthread_mutex_lock(&webview_dispatch_mutex)
+#define WEBVIEW_DISPATCH_UNLOCK() pthread_mutex_unlock(&webview_dispatch_mutex)
+#endif
+
+static struct webview_dispatch_arg *webview_dispatch_head = NULL;
+static uintptr_t webview_dispatch_last_id = 0;
+
+static int webview_dispatch_ready(struct webview *w);
+static void webview_dispatch_post(uintptr_t id);
+
+/* Registers a call; it goes to the event loop at once unless wait */
+static void webview_dispatch_add(const void *owner, struct webview *w, webview_dispatch_fn fn,
+                                 void (*call)(void *), void *arg,
+                                 void (*free_arg)(void *), int wait) {
+  struct webview_dispatch_arg *ctx =
+      (struct webview_dispatch_arg *)calloc(1, sizeof(struct webview_dispatch_arg));
+  struct webview_dispatch_arg **tail;
+  uintptr_t id;
+  if (ctx == NULL) {
+    if (free_arg) free_arg(arg);
+    return;
+  }
+  ctx->fn = fn;
+  ctx->call = call;
+  ctx->w = w;
+  ctx->owner = owner;
+  ctx->arg = arg;
+  ctx->free_arg = free_arg;
+  ctx->posted = !wait;
+  WEBVIEW_DISPATCH_LOCK();
+  id = ctx->id = ++webview_dispatch_last_id;
+  /* in order: a call made first runs first */
+  for (tail = &webview_dispatch_head; *tail; tail = &(*tail)->next) {
+  }
+  *tail = ctx;
+  WEBVIEW_DISPATCH_UNLOCK();
+  if (!wait) webview_dispatch_post(id);
+}
+
+WEBVIEW_API void webview_dispatch_with_free(struct webview *w, webview_dispatch_fn fn,
+                                            void *arg, void (*free_arg)(void *arg)) {
+  webview_dispatch_add(w, w, fn, NULL, arg, free_arg, !w->dispatch_open);
+}
+
+WEBVIEW_API void webview_dispatch(struct webview *w, webview_dispatch_fn fn,
+                                  void *arg) {
+  webview_dispatch_with_free(w, fn, arg, NULL);
+}
+
+WEBVIEW_API void webview_call_later(const void *owner, void (*fn)(void *arg), void *arg,
+                                    void (*free_arg)(void *arg)) {
+  webview_dispatch_add(owner, NULL, NULL, fn, arg, free_arg, 0);
+}
+
+/* The event loop gives an id back: the call runs, unless it was cancelled */
+static void webview_dispatch_run(uintptr_t id) {
+  struct webview_dispatch_arg **link, *ctx = NULL;
+  WEBVIEW_DISPATCH_LOCK();
+  for (link = &webview_dispatch_head; *link; link = &(*link)->next) {
+    if ((*link)->id == id) {
+      ctx = *link;
+      *link = ctx->next;
+      break;
+    }
+  }
+  WEBVIEW_DISPATCH_UNLOCK();
+  if (ctx == NULL) return;
+  if (ctx->call) ctx->call(ctx->arg);
+  else ctx->fn(ctx->w, ctx->arg);
+  free(ctx);
+}
+
+/* Hands the calls made for w so far to the event loop, in order */
+static void webview_dispatch_flush(struct webview *w) {
+  for (;;) {
+    struct webview_dispatch_arg *ctx;
+    uintptr_t id = 0;
+    WEBVIEW_DISPATCH_LOCK();
+    for (ctx = webview_dispatch_head; ctx; ctx = ctx->next) {
+      if (ctx->w == w && !ctx->posted) {
+        ctx->posted = 1;
+        id = ctx->id;
+        break;
+      }
+    }
+    WEBVIEW_DISPATCH_UNLOCK();
+    if (id == 0) return;
+    webview_dispatch_post(id);
+  }
+}
+
+/* The event loop's first turn (each backend's webview_loop): the calls made
+ * before it, before webview_init too, go to the loop now, so they run as the
+ * loop turns and not inside the waits of webview_init or webview_eval (GTK's
+ * webview_eval turns the main context until the page is ready) */
+static void webview_dispatch_open(struct webview *w) {
+  if (w->dispatch_open || !webview_dispatch_ready(w)) return;
+  w->dispatch_open = 1;
+  webview_dispatch_flush(w);
+}
+
+WEBVIEW_API void webview_call_cancel(const void *owner) {
+  struct webview_dispatch_arg **link, *dropped = NULL;
+  WEBVIEW_DISPATCH_LOCK();
+  link = &webview_dispatch_head;
+  while (*link) {
+    struct webview_dispatch_arg *ctx = *link;
+    if (ctx->owner == owner) {
+      *link = ctx->next;
+      ctx->next = dropped;
+      dropped = ctx;
+    } else {
+      link = &ctx->next;
+    }
+  }
+  WEBVIEW_DISPATCH_UNLOCK();
+  /* outside the lock: freeing an arg may dispatch again */
+  while (dropped) {
+    struct webview_dispatch_arg *ctx = dropped;
+    dropped = ctx->next;
+    if (ctx->free_arg) ctx->free_arg(ctx->arg);
+    free(ctx);
+  }
+}
+
+WEBVIEW_API void webview_dispatch_cancel(struct webview *w) {
+  webview_call_cancel(w);
+}
+
+WEBVIEW_API int webview_dispatch_pending(const void *owner) {
+  struct webview_dispatch_arg *ctx;
+  int n = 0;
+  WEBVIEW_DISPATCH_LOCK();
+  for (ctx = webview_dispatch_head; ctx; ctx = ctx->next)
+    if (owner == NULL || ctx->owner == owner) n++;
+  WEBVIEW_DISPATCH_UNLOCK();
+  return n;
+}
+
+/* ---- Webviews that exist ----
+ * A callback the native side makes later (a WebView2 completion handler, a
+ * child window's Quit) asks here whether its webview is still there before
+ * touching it; webview_forget takes a webview out. Pointers are compared,
+ * never followed. */
+
+#define WEBVIEW_LIVE_MAX 64
+static struct webview *webview_live[WEBVIEW_LIVE_MAX];
+/* The webview initialised last: the one Quit ends from another window */
+static struct webview *webview_last_init = NULL;
+
+static void webview_live_add(struct webview *w) {
+  int i;
+  webview_last_init = w;
+  for (i = 0; i < WEBVIEW_LIVE_MAX; i++) if (webview_live[i] == w) return;
+  for (i = 0; i < WEBVIEW_LIVE_MAX; i++) {
+    if (!webview_live[i]) {
+      webview_live[i] = w;
+      return;
+    }
+  }
+}
+
+static int webview_is_live(const struct webview *w) {
+  int i;
+  if (!w) return 0;
+  for (i = 0; i < WEBVIEW_LIVE_MAX; i++) if (webview_live[i] == w) return 1;
+  return 0;
+}
+
+/* Each backend's part of webview_forget */
+static void webview_forget_native(struct webview *w);
+
+WEBVIEW_API void webview_forget(struct webview *w) {
+  int i;
+  webview_dispatch_cancel(w);
+  for (i = 0; i < WEBVIEW_LIVE_MAX; i++) if (webview_live[i] == w) webview_live[i] = NULL;
+  if (webview_last_init == w) webview_last_init = NULL;
+  webview_forget_native(w);
+}
+
+/* The default macOS menu bar, as data: built by webview-cocoa-menu.c, and
+ * readable everywhere (Chandra::_xs_test_default_menu) */
+#include "webview-default-menu.h"
+
+/* The standard items (roles) and choosing an item, for every backend */
+#include "webview-menu-common.h"
+
 #if defined(WEBVIEW_GTK)
 
 #include "webview-gtk.c"
@@ -291,6 +555,14 @@ WEBVIEW_API int webview_inject_css(struct webview *w, const char *css) {
 
 #include "webview-cocoa.c"
 
+#endif
+
+/* ---- Native menus from struct webview_menu_item trees ----
+ * (on macOS in webview-cocoa-menu.c, which webview-cocoa.c includes) */
+#if defined(WEBVIEW_GTK)
+#include "webview-gtk-menu.c"
+#elif defined(WEBVIEW_WINAPI)
+#include "webview-win32-menu.c"
 #endif
 
 /* ---- System Tray platform implementations ---- */

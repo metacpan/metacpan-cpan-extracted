@@ -136,4 +136,33 @@ for my $case (
        'each render returns its own buffer');
 }
 
+# ---- switch through the table ------------------------------------------------
+# A switch renders through the ABI byte-for-byte as through the method, and a
+# switch's render errors - a data pattern the safe engine refuses, a dying
+# predicate - come back as the failure pair, not as a croak.
+{
+    my $with_boom = Template::Stencil->new(filters => { boom => sub { die "kaboom\n" } });
+    my $t   = '{% for i in l %}{% switch i %}{% case /^\d+$/ %}n{% case =~ p %}p'
+            . "{% case [\"caf\x{e9}\", 7] %}l{% default %}[{% i %}]{% end %}{% end %}";
+    my %d   = (l => [ '42', 'xy', "caf\x{e9}", 7, '<b>' ], p => qr/^x/);
+    my $via_abi = Template::Stencil::_abi_selftest($with_boom, $t, \%d);
+    is($via_abi, $with_boom->render($t, \%d),
+       'a switch renders through the table exactly as through the method');
+    is($via_abi, "npl" . "n[&lt;b&gt;]",
+       '... every arm as expected (7 is digits, so the regex arm wins), escaping too');
+    for my $case (
+        [ '{% switch v %}{% case =~ p %}y{% end %}', { v => 'a', p => '(a' },
+          qr/case =~ p: regex: unmatched '\('/, 'a refused data pattern' ],
+        [ '{% switch v %}{% case \&boom %}y{% end %}', { v => 1 },
+          qr/case predicate 'boom' died: kaboom/, 'a dying predicate' ],
+    ) {
+        my ($tmpl, $data, $re, $what) = @$case;
+        my @r = eval { Template::Stencil::_abi_selftest($with_boom, $tmpl, $data) };
+        ok(!$@, "$what does not croak through the ABI") or diag $@;
+        is(scalar @r, 2, "$what: the failure pair");
+        ok(!defined $r[0], "$what: no output");
+        like($r[1], $re, "$what: the message comes back");
+    }
+}
+
 done_testing();

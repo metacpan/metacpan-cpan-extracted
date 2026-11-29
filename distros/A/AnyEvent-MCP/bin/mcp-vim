@@ -58,10 +58,30 @@ until the separate C<save> tool or a writing Ex command is used.
 
 =head1 TOOLS
 
-C<targets> lists connected Vim sessions, and C<state> reports their buffers
-and current cursor. C<read-lines> and C<grep> operate on live Vim buffers,
-B<not> saved disk files. C<apply-diff> and C<substitute> edit buffers;
-C<set-cursor> deliberately changes the visible editor position.
+=over
+
+=item C<targets>
+
+List connected Vim sessions.
+
+=item C<state>
+
+Report their buffers and current cursor.
+
+=item C<read-lines>, C<grep>
+
+Read and search live Vim buffers, B<not> saved disk files.
+
+=item C<apply-diff>, C<substitute>
+
+Edit live buffer contents.
+
+=item C<set-cursor>
+
+Change the visible editor position.
+
+=back
+
 Use C<targets> first, then C<state> to obtain buffer IDs and changedticks.
 A target identifies one connected editor; a buffer ID is local to that editor.
 
@@ -75,10 +95,11 @@ does not save the file to disk; the user remains in control of that step.
 =head2 Patch text and buffer lines
 
 C<apply-diff> accepts Unicode text. The private JSON protocol decodes it
-into a Vim String; the plugin writes buffer lines in Vim's internal
-C<&encoding> and sends the patch String to GNU patch. C<&fileencoding>
-and C<&fileformat> govern saving the buffer, not these temporary files.
-The UTF-8 path has been checked with non-ASCII text.
+into a Vim String. The plugin converts the buffer lines and patch input from
+Vim's C<&encoding> to UTF-8 before invoking GNU patch on temporary files,
+then converts the result back to C<&encoding> before editing the live buffer.
+Lossy conversions are rejected without changing the buffer. C<&fileencoding>
+and C<&fileformat> govern ordinary saving, not these temporary files.
 
 Patching operates on complete logical lines, with a final newline,
 independently of C<&endofline>. Nonempty output without that final newline
@@ -258,12 +279,33 @@ independent of the master secret.
 =head1 PERMISSIONS
 
 MCP tool calls require permission independently of connection authentication.
-C<read> covers C<targets>, C<state>, C<read-lines> and C<grep>.
-C<write> covers C<apply-diff>, C<substitute>, C<undo>, C<redo> and C<set-cursor>, including
-changes to the visible editor position. C<save> authorizes the C<save> tool and is
-independent of C<read> and C<write>. C<open> independently authorizes loading
-files by pathname. C<exec> authorizes the unrestricted
-C<ex> tool. Neither C<read> nor C<write> implies C<exec>, or each other.
+
+=over
+
+=item C<read>
+
+C<targets>, C<state>, C<read-lines> and C<grep>.
+
+=item C<write>
+
+C<apply-diff>, C<substitute>, C<undo>, C<redo> and C<set-cursor>, including
+changes to the visible editor position.
+
+=item C<save>
+
+The C<save> tool, independently of C<read> and C<write>.
+
+=item C<open>
+
+Loading files by pathname.
+
+=item C<exec>
+
+The unrestricted C<ex> tool.
+
+=back
+
+Neither C<read> nor C<write> implies C<exec>, or each other.
 Explicit all-action rules also match C<exec>. Dedicated
 editing tools leave buffers unsaved; C<save> saves explicitly, and Ex
 commands can save files or perform other arbitrary work.
@@ -947,8 +989,8 @@ sub vim_permission {
    my $subject = defined $name ? "target:$name" : "targets";
    my $label = defined $name ? "editor '$name' (all buffers)" : "the list of connected editors";
    my @subjects = (
-      { label => $label, match => $subject },
-      { label => "all Vim editors, including future connections", match => "^" },
+      { id => "editor", label => $label, match => $subject },
+      { id => "any-editor", label => "all Vim editors, including future connections", match => "^" },
    );
 
    if (defined $command) {
@@ -958,9 +1000,9 @@ sub vim_permission {
       (my $preview = $command) =~ s/\s+/ /g;
       $preview = substr ($preview, 0, 87) . "..." if length $preview > 90;
       @subjects = (
-         { label => "This command: $preview (editor '$name', all buffers)", match => $subject },
-         { label => "any Ex command in editor '$name' (all buffers)", match => "^" . (quotemeta $editor) },
-         { label => "any Ex command in any Vim editor, including future connections", match => "^" },
+         { id => "command", label => "This command: $preview (editor '$name', all buffers)", match => $subject },
+         { id => "editor-command", label => "any Ex command in editor '$name' (all buffers)", match => "^" . (quotemeta $editor) },
+         { id => "any-command", label => "any Ex command in any Vim editor, including future connections", match => "^" },
       );
    }
 
@@ -1014,6 +1056,7 @@ $toolset->tool (targets =>
       type       => "object",
       properties => {},
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1047,6 +1090,7 @@ $toolset->tool (state =>
       },
       required => [],
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1113,6 +1157,7 @@ $toolset->tool (read_lines =>
       },
       required => ["target", "buffer", "ranges"],
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1195,6 +1240,7 @@ $toolset->tool (grep =>
       },
       required => ["target", "buffers", "pattern", "mode", "max_results"],
    },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1356,6 +1402,7 @@ $toolset->tool (apply_diff =>
       },
       required => ["target", "buffer", "diff", "expected_changedtick"],
    },
+   closedworld => 1,
    sub {
       my ($req, $args) = @_;
 
@@ -1483,6 +1530,7 @@ for my $operation (qw(undo redo update)) {
          required             => ["target", "buffer", "expected_changedtick"],
          additionalProperties => JSON::XS::false,
       },
+      closedworld => 1,
       sub {
          my ($req, $args) = @_;
 
@@ -1537,6 +1585,7 @@ $toolset->tool (set_cursor =>
       },
       required => ["target", "buffer", "line", "column"],
    },
+   nondestructive => 1, idempotent => 1, closedworld => 1,
    sub {
       my ($req, $args) = @_;
 

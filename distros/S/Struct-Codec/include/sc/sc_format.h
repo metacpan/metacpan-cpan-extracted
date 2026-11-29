@@ -1,95 +1,33 @@
 #ifndef SC_FORMAT_H
 #define SC_FORMAT_H
 
-/* sc_format.h - what the bytes mean. Normative: the plan records what was
- * decided, this file records why.
+/* sc_format.h - what the bytes mean.
  *
- * ---- one tag byte per value, and nothing cleverer ---------------------------
+ * Header: 'S', the format version as a digit, and 8 (floats are IEEE doubles,
+ * little-endian). Then one value. Each value is one tag byte, with small
+ * integers and short strings folded into the tag; a hash key has no tag, just
+ * a varint of (length << 1 | utf8) and the bytes. Integers and offsets are
+ * LEB128 varints, so nothing depends on the machine that wrote the stream.
  *
- * The value being encoded is small, and every byte of framing is a byte the
- * decoder has to branch on. One tag with the common cases folded into it - a
- * small integer, a short string - means a hash of short strings costs one tag
- * per key and one per value and nothing else. A hash KEY takes no tag at all:
- * it is one varint of (length << 1 | utf8) and the bytes, which is most of the
- * difference between this and Storable on the values a cache holds.
+ * A float a double cannot hold exactly (long double and quadmath perls) is
+ * written as decimal digits under SC_T_NV_STR; see sc_codec.h.
  *
- * ---- the header --------------------------------------------------------------
+ * TRACK (0x80) on a tag means it is referenced again later. The encoder sets
+ * it after the fact, which is why it buffers the whole stream. REFP names a
+ * tracked tag as a NEW reference to the same referent; ALIAS names it as the
+ * SAME SV in another slot, and may only name a scalar.
  *
- * Three bytes: 'S', the format version as a DIGIT so a hex dump reads, and the
- * float encoding, which is always 8: every NV is written as an IEEE-754 double
- * in little-endian byte order whatever the machine. The decoder refuses a
- * version or a float encoding it does not know before it reads anything else.
+ * Regexps, ties, subs, globs, formats and handles are referents: they follow
+ * a REF or OBJECT tag. A tied scalar and a glob may also sit in a slot.
  *
- * ---- the bytes are portable ------------------------------------------------------
+ * FROZEN is an object written by its class's FREEZE: the class, a count and
+ * FREEZE's values. Decoding calls THAW with them (the Types::Serialiser
+ * protocol). A reference back to the object from inside its own values is
+ * refused on both sides, since THAW runs only after they exist.
  *
- * Nothing in the stream depends on the machine that wrote it. Integers are
- * LEB128 varints, strings are bytes with a flag, offsets are varints, and a
- * float is byte-swapped into little-endian on a big-endian host. So a stream
- * can be written to disk or sent to another machine and read there, with one
- * caveat of Storable's nfreeze left: a 32-bit perl refuses an integer wider
- * than 32 bits rather than truncating it.
- *
- * The other nfreeze caveat is not taken. A perl built -Duselongdouble or
- * -Dusequadmath has more mantissa than a double, and narrowing to the 8-byte
- * form would hand back a number that is not the one that went in. Those are the
- * perls where it matters most: Shared::Arena returns a structure to the same
- * process that stored it, so an NV that changed in transit is a bug and not a
- * documented trade. A value a double cannot hold exactly is written as its
- * DECIMAL DIGITS instead, under SC_T_NV_STR - see sc_codec.h for why decimal
- * and not the native bytes, and for which formatter and which parser are the
- * correct ones, neither being the obvious one. Those digits use '.' for a radix
- * whatever the locale says. A perl whose NV is a double never writes that tag,
- * so its streams are byte-for-byte what they always were.
- *
- * ---- TRACK ---------------------------------------------------------------------
- *
- * Bit 0x80 on any tag says the value is referenced again later, so the decoder
- * must remember where this tag was. The encoder does not know that when it
- * writes the tag - it finds out when the second reference turns up - so it
- * remembers the offset and ORs the bit in afterwards. That is why the encoder
- * keeps the whole stream in a buffer until it is finished.
- *
- * Only a value that CAN be referenced twice is ever tracked: one whose
- * refcount is above one. A plain tree carries no TRACK bits and the decoder's
- * offset table stays empty.
- *
- * ---- REFP and ALIAS are two different things -----------------------------------
- *
- * Two references to one hash are REF the first time and REFP the second: a new
- * reference to the same referent. Two array slots holding the SAME scalar are
- * an ALIAS: the same SV in two places, which perl allows and which a decoder
- * must reproduce with the same SV or a write through one slot stops showing
- * through the other. An ALIAS may only name a scalar, because an HV or an AV
- * in a slot that expects an SV corrupts the interpreter silently; the decoder
- * checks the kind and refuses.
- *
- * ---- the kinds that are not data ---------------------------------------------------
- *
- * A regexp is its pattern and its flag letters, and is compiled again on the
- * way out. A tied hash, array or scalar is the OBJECT behind the tie and nothing
- * else: the contents are whatever that object answers, as they were before. A
- * named sub, a glob and a format are their fully-qualified NAME, looked up on
- * the way out and refused if nothing is there; an anonymous sub is its source
- * as B::Deparse writes it, and building one from that runs code out of the
- * stream, which $Struct::Codec::Eval = 0 refuses (it is 1 by default). A
- * filehandle with no name is its file descriptor and mode, reopened by dup on
- * the way out, which means something in the process that wrote it or a child
- * that inherited the descriptor and nothing anywhere else.
- *
- * Every one of these is a REFERENT: it follows a REF or OBJECT tag, is tracked
- * under that tag when shared, and is refused where a value belongs. The two
- * exceptions are a tied scalar and a glob, which perl can put in a slot
- * directly, so those two tags are legal in either position.
- *
- * ---- what is NOT in the format --------------------------------------------------
- *
- * No compression: a cache entry is small by
- * construction. No weak references: they come back strong. No dualvars: the
- * string wins. No closures: a sub that captured a lexical is refused, because
- * its source without the lexical is a different sub that would run without
- * complaint. No wire compatibility with Sereal or CBOR: this exists to be
- * fast to build Perl data from, not to be read by another language. Each of
- * those is a decision in plan_struct_codec/00-overview.md, not an oversight.
+ * Not in the format: compression, weak references (they come back strong),
+ * dualvars (the string wins), closures (refused), or compatibility with any
+ * other serialiser.
  */
 
 #define SC_MAGIC      'S'
@@ -134,12 +72,11 @@
 #define SC_T_FD_IO       0x36u   /* the same, coming back as the IO alone        */
 #define SC_T_FORMAT      0x37u   /* the format's glob name as a key              */
 #define SC_T_NV_STR      0x38u   /* varint length, decimal digits: an NV no double holds */
-/* 0x39..0x3F reserved and refused */
+#define SC_T_FROZEN      0x39u   /* class as a key, varint count, then count values: FREEZE's */
+/* 0x3A..0x3F reserved and refused */
 
-/* The longest decimal a wide NV produces is binary128's 36 significant digits
- * plus a sign, a point, 'e', an exponent sign and four exponent digits. Sixty
- * three leaves room and keeps the decoder's stack buffer small; a longer one on
- * the wire is corrupt input and is refused rather than truncated. */
+/* binary128's 36 digits plus sign, point and exponent fit easily; a longer
+ * one on the wire is corrupt input and refused. */
 #define SC_NV_STR_MAX    63
 
 /* short strings: the length is in the low five bits */
@@ -148,12 +85,10 @@
 #define SC_SHORT_MAX     31
 #define SC_SHORT_LEN(t)  ((STRLEN)((t) & 0x1Fu))
 
-/* LEB128, unsigned. Ten bytes carry 70 bits, which is more than a UV; an
- * eleventh byte, or a tenth with bits past the 64th, is corrupt input. */
+/* ten 7-bit groups cover a 64-bit UV; more is corrupt input */
 #define SC_VARINT_MAX    10
 
-/* Deeper than this is a cycle the seen table somehow missed, or a caller's
- * bug; either way it is a croak and not a C stack overflow. Both sides. */
+/* a croak, not a C stack overflow, on either side */
 #define SC_DEPTH_MAX     4096
 
 #endif /* SC_FORMAT_H */

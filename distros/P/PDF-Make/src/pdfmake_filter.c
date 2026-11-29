@@ -60,9 +60,35 @@ pdfmake_err_t pdfmake_flate_params_from_dict(pdfmake_flate_params_t *params,
                                              const pdfmake_obj_t *dict)
 {
     pdfmake_flate_params_init(params);
-    /* Dict-based params parsing deferred - requires arena for name interning.
-     * For now we use default params. Full implementation in later phase. */
     (void)dict;
+    return PDFMAKE_OK;
+}
+
+/* Read one integer entry of a /DecodeParms dict into *slot. */
+static void flate_param_int(pdfmake_arena_t *arena, const pdfmake_obj_t *dict,
+                            const char *key, int *slot)
+{
+    uint32_t id = pdfmake_arena_intern_name(arena, key, strlen(key));
+    pdfmake_obj_t *value = id ? pdfmake_dict_get((pdfmake_obj_t *)dict, id) : NULL;
+    if (!value) return;
+    if (value->kind == PDFMAKE_INT) *slot = (int)value->as.i;
+    else if (value->kind == PDFMAKE_REAL) *slot = (int)value->as.r;
+}
+
+pdfmake_err_t pdfmake_flate_params_from_dict_arena(pdfmake_flate_params_t *params,
+                                                   pdfmake_arena_t *arena,
+                                                   const pdfmake_obj_t *dict)
+{
+    pdfmake_flate_params_init(params);
+    if (!arena || !dict || dict->kind != PDFMAKE_DICT) return PDFMAKE_OK;
+    flate_param_int(arena, dict, "Predictor", &params->predictor);
+    flate_param_int(arena, dict, "Colors", &params->colors);
+    flate_param_int(arena, dict, "BitsPerComponent", &params->bits_per_comp);
+    flate_param_int(arena, dict, "Columns", &params->columns);
+    flate_param_int(arena, dict, "EarlyChange", &params->early_change);
+    if (params->colors < 1) params->colors = 1;
+    if (params->columns < 1) params->columns = 1;
+    if (params->bits_per_comp < 1) params->bits_per_comp = 8;
     return PDFMAKE_OK;
 }
 
@@ -1290,17 +1316,37 @@ pdfmake_err_t pdfmake_filter_encode(const char *name,
     return PDFMAKE_EUNSUPPORTED;
 }
 
+static pdfmake_err_t filter_decode_in(pdfmake_arena_t *arena, const char *name,
+                                      const uint8_t *in, size_t in_len,
+                                      const pdfmake_obj_t *params,
+                                      pdfmake_buf_t *out);
+
 pdfmake_err_t pdfmake_filter_decode(const char *name,
                                     const uint8_t *in, size_t in_len,
                                     const pdfmake_obj_t *params,
                                     pdfmake_buf_t *out)
 {
+    return filter_decode_in(NULL, name, in, in_len, params, out);
+}
+
+/* Decode one filter. The arena is what makes /DecodeParms readable: without
+ * it the keys cannot be looked up and the defaults apply. */
+static pdfmake_err_t filter_decode_in(pdfmake_arena_t *arena, const char *name,
+                                      const uint8_t *in, size_t in_len,
+                                      const pdfmake_obj_t *params,
+                                      pdfmake_buf_t *out)
+{
     if (!name || !out) return PDFMAKE_EINVAL;
 
     if (strcmp(name, "FlateDecode") == 0 || strcmp(name, "Fl") == 0) {
         pdfmake_flate_params_t fp;
-        pdfmake_flate_params_from_dict(&fp, params);
+        pdfmake_flate_params_from_dict_arena(&fp, arena, params);
         return pdfmake_flate_decode(in, in_len, &fp, out);
+    }
+
+    /* The security handler has already decrypted the bytes. */
+    if (strcmp(name, "Crypt") == 0) {
+        return pdfmake_buf_append(out, in, in_len);
     }
 
     if (strcmp(name, "ASCIIHexDecode") == 0 || strcmp(name, "AHx") == 0) {
@@ -1313,7 +1359,7 @@ pdfmake_err_t pdfmake_filter_decode(const char *name,
 
     if (strcmp(name, "LZWDecode") == 0 || strcmp(name, "LZW") == 0) {
         pdfmake_flate_params_t fp;
-        pdfmake_flate_params_from_dict(&fp, params);  /* Reuses same params structure */
+        pdfmake_flate_params_from_dict_arena(&fp, arena, params);
         return pdfmake_lzw_decode(in, in_len, &fp, out);
     }
 
@@ -1354,7 +1400,9 @@ pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
     if (filters->kind == PDFMAKE_NAME) {
         const char *name = (const char *)pdfmake_arena_name_bytes(
             arena, filters->as.name.id);
-        return pdfmake_filter_decode(name, in, in_len, params, out);
+        if (params && params->kind == PDFMAKE_ARRAY)
+            params = pdfmake_array_get((pdfmake_obj_t *)params, 0);
+        return filter_decode_in(arena, name, in, in_len, params, out);
     }
 
     /* Array of filters */
@@ -1365,7 +1413,7 @@ pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
         return pdfmake_buf_append(out, in, in_len);
     }
 
-    /* Apply filters in reverse order (last filter first for decoding) */
+    /* §7.4.1: the array lists the filters in the order they decode. */
     if (pdfmake_buf_init(&tmp1) != PDFMAKE_OK) return PDFMAKE_ENOMEM;
     if (pdfmake_buf_init(&tmp2) != PDFMAKE_OK) {
         pdfmake_buf_free(&tmp1);
@@ -1376,10 +1424,10 @@ pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
     current_len = in_len;
     current_out = &tmp1;
 
-    for (i = n; i > 0; i--) {
+    for (i = 0; i < n; i++) {
         const char *name;
         const pdfmake_obj_t *filter_params;
-        pdfmake_obj_t *filter = pdfmake_array_get((pdfmake_obj_t *)filters, i - 1);
+        pdfmake_obj_t *filter = pdfmake_array_get((pdfmake_obj_t *)filters, i);
         if (!filter || filter->kind != PDFMAKE_NAME) {
             pdfmake_buf_free(&tmp1);
             pdfmake_buf_free(&tmp2);
@@ -1392,14 +1440,14 @@ pdfmake_err_t pdfmake_filter_chain_decode(pdfmake_arena_t *arena,
         /* Get params for this filter if array */
         filter_params = NULL;
         if (params && params->kind == PDFMAKE_ARRAY) {
-            filter_params = pdfmake_array_get((pdfmake_obj_t *)params, i - 1);
+            filter_params = pdfmake_array_get((pdfmake_obj_t *)params, i);
         } else if (params && n == 1) {
             filter_params = params;
         }
 
         pdfmake_buf_clear(current_out);
-        err = pdfmake_filter_decode(name, current_in, current_len,
-                                    filter_params, current_out);
+        err = filter_decode_in(arena, name, current_in, current_len,
+                               filter_params, current_out);
         if (err != PDFMAKE_OK) {
             pdfmake_buf_free(&tmp1);
             pdfmake_buf_free(&tmp2);
@@ -1450,7 +1498,7 @@ pdfmake_err_t pdfmake_filter_chain_encode(pdfmake_arena_t *arena,
         return pdfmake_buf_append(out, in, in_len);
     }
 
-    /* Apply filters in order (first filter first for encoding) */
+    /* Encode last to first, so the result decodes in array order. */
     if (pdfmake_buf_init(&tmp1) != PDFMAKE_OK) return PDFMAKE_ENOMEM;
     if (pdfmake_buf_init(&tmp2) != PDFMAKE_OK) {
         pdfmake_buf_free(&tmp1);
@@ -1461,10 +1509,10 @@ pdfmake_err_t pdfmake_filter_chain_encode(pdfmake_arena_t *arena,
     current_len = in_len;
     current_out = &tmp1;
 
-    for (i = 0; i < n; i++) {
+    for (i = n; i > 0; i--) {
         const char *name;
         const pdfmake_obj_t *filter_params;
-        pdfmake_obj_t *filter = pdfmake_array_get((pdfmake_obj_t *)filters, i);
+        pdfmake_obj_t *filter = pdfmake_array_get((pdfmake_obj_t *)filters, i - 1);
         if (!filter || filter->kind != PDFMAKE_NAME) {
             pdfmake_buf_free(&tmp1);
             pdfmake_buf_free(&tmp2);
@@ -1477,7 +1525,7 @@ pdfmake_err_t pdfmake_filter_chain_encode(pdfmake_arena_t *arena,
         /* Get params for this filter if array */
         filter_params = NULL;
         if (params && params->kind == PDFMAKE_ARRAY) {
-            filter_params = pdfmake_array_get((pdfmake_obj_t *)params, i);
+            filter_params = pdfmake_array_get((pdfmake_obj_t *)params, i - 1);
         } else if (params && n == 1) {
             filter_params = params;
         }

@@ -1,7 +1,6 @@
-#ifndef _GNU_SOURCE
-#	define _GNU_SOURCE
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200112L
 #endif
-#define GNU_STRERROR_R
 
 #include <math.h>
 #include <string.h>
@@ -9,6 +8,7 @@
 #include <sys/epoll.h>
 
 #define PERL_NO_GET_CONTEXT
+#define PERL_REENTR_API 1
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
@@ -36,28 +36,7 @@ static int S_get_fd(pTHX_ SV* fh) {
 }
 #define get_fd(fh) S_get_fd(aTHX_ fh)
 
-static void get_sys_error(char* buffer, size_t buffer_size) {
-#if _POSIX_VERSION >= 200112L
-#	ifdef GNU_STRERROR_R
-	const char* message = strerror_r(errno, buffer, buffer_size);
-	if (message != buffer)
-		memcpy(buffer, message, buffer_size);
-#	else
-	strerror_r(errno, buffer, buffer_size);
-#	endif
-#else
-	const char* message = strerror(errno);
-	strncpy(buffer, message, buffer_size - 1);
-	buffer[buffer_size - 1] = '\0';
-#endif
-}
-
-static void S_die_sys(pTHX_ const char* format) {
-	char buffer[128];
-	get_sys_error(buffer, sizeof buffer);
-	Perl_croak(aTHX_ format, buffer);
-}
-#define die_sys(format) S_die_sys(aTHX_ format)
+#define die_sys(format) Perl_croak(aTHX_ format, strerror(errno))
 
 typedef struct { const char* key; size_t keylen; uint32_t value; } entry;
 typedef entry map[];

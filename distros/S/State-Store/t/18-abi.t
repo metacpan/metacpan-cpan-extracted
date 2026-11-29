@@ -13,7 +13,7 @@ my $p = State::Store::_abi_ptr();
 ok($p, '_abi_ptr returns a non-zero address');
 is($p, State::Store::_abi_ptr(), 'and the same one every call');
 like($p, qr/^\d+$/, 'and an unsigned integer');
-is(State::Store::_abi_version(), 1, 'the table is version 1');
+is(State::Store::_abi_version(), 2, 'the table is version 2');
 
 my $blocks = State::Store::_live_blocks();
 my $hamt   = HAMT::_live_blocks();

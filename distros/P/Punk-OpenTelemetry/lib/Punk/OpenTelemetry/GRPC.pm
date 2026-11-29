@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Punk::OpenTelemetry ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 # The protocol half is C (include/otel_grpc.h + xs/grpc.xs). This file is
 # documentation.
@@ -18,7 +18,21 @@ __END__
 
 Punk::OpenTelemetry::GRPC - OTLP over gRPC
 
+=head1 SYNOPSIS
+
+    # an application uses the exporter, with protocol => 'grpc'
+    my $exp = Punk::OpenTelemetry::Exporter->new(
+        protocol => 'grpc',
+        endpoint => 'https://collector:4317',
+    );
+
+    # or sets OTEL_EXPORTER_OTLP_PROTOCOL=grpc for Punk::Plugin::OpenTelemetry
+
 =head1 DESCRIPTION
+
+The OTLP/gRPC protocol in pieces: what L<Punk::OpenTelemetry::Exporter>
+assembles under C<< protocol => 'grpc' >>, each piece a function of its own
+so each can be tested alone.
 
 gRPC is not a framework here and is not a dependency. OTLP/gRPC is a narrow,
 fixed use of HTTP/2:
@@ -96,17 +110,41 @@ status on exactly the responses that failed fastest.
 
 L<classify|/"classify($res)">
 looks in the trailers first and then the headers, so a trailer wins over a
-stale header of the same name.
+stale header of the same name. Names are matched without regard to case.
+HTTP/2 lowercases them, but an HTTP/1.1 trailer section arrives in the case
+the server chose.
+
+=head2 No grpc-status: a proxy answering
+
+A proxy or load balancer in front of the collector answers in plain HTTP,
+with no C<grpc-status> at all: a 401 from an auth gateway, a 503 from a
+balancer with nothing healthy behind it. Reading each of those as "no status,
+retry" would retry the 401 for ever. So a reply with no C<grpc-status> and
+an HTTP status other than 200 is mapped the way the gRPC spec says:
+
+    400 INTERNAL            401 UNAUTHENTICATED     403 PERMISSION_DENIED
+    404 UNIMPLEMENTED       429, 502, 503, 504 UNAVAILABLE
+    anything else UNKNOWN
+
+A C<grpc-status>, when there is one, always takes precedence. HTTP 200 with
+no status, and status 0 meaning no response at all, remain "no status":
+retryable, never success.
 
 =head1 REQUIREMENTS
 
-L<Fetch> B<0.15 or newer>, which captures HTTP/2 trailers. Before it, Fetch's
-header callback filtered to C<NGHTTP2_HCAT_RESPONSE> and discarded them, so
-there was no C<grpc-status> to read and a client could only ever report
-success.
+L<Fetch> B<0.30 or newer>. Fetch began delivering HTTP/2 trailers in 0.15.
+Before that its header callback discarded them, there was no C<grpc-status>
+to read, and a client could report nothing but success. 0.30 adds the rest
+of what gRPC leans on: C<te: trailers> sent exactly, connection-specific
+headers that no longer break an HTTP/2 request, and a stream the server
+resets reported as a failed request rather than a short response.
 
-Fetch's HTTP/2 is compiled only when C<libnghttp2> is present; without it
-there is no HTTP/2 for gRPC to sit on.
+B<HTTP/2 over TLS, which means C<https://> endpoints only.> gRPC is HTTP/2,
+Fetch negotiates HTTP/2 only through ALPN in the TLS handshake, and a plain
+C<http://> connection speaks HTTP/1.1, which a gRPC server turns away. The
+exporter therefore refuses an C<http://> endpoint for C<grpc> when it is
+built. Fetch compiles its HTTP/2 and TLS only where C<libnghttp2> and
+OpenSSL are present, and without them there is no HTTP/2 for gRPC to use.
 
 Streaming request bodies are deliberately not needed: OTLP uses unary calls,
 so one frame goes out and one comes back, which removes the hardest part of a
@@ -165,20 +203,29 @@ L</THE STATUS IS IN THE TRAILERS> is where the status lives.
 
 =head2 classify($res)
 
-C<($verdict, $code, $message, $retry_after)> from a L<Fetch::Response>. See
-L</WHERE THE STATUS IS FOUND>.
+C<($verdict, $code, $message, $retry_after)> from a L<Fetch::Response>, a
+hash with C<status>, C<headers>, and C<trailers> when any were sent. See
+L</WHERE THE STATUS IS FOUND> and L</"No grpc-status: a proxy answering">.
+For a mapped HTTP status C<$code> is the gRPC code it maps to and
+C<$message> names the HTTP status. C<$code> is C<-1> when there was no
+status of either kind. The exporter reads its responses through this same
+function, so the two cannot disagree.
 
 =head2 send($ua, $endpoint, $signal, $bytes, $timeout)
 
 Frame the payload and POST it to the signal's service path, returning the
-agent's future. C<$endpoint> is a scheme, host and port with B<no path> - the
-path is protocol, not configuration.
+agent's future. C<$endpoint> is a scheme, host and port with B<no path>,
+since the path belongs to the protocol.
+
+This is the bare form, with no compression, no metadata, no deadline and no
+check of the endpoint. The exporter under C<< protocol => 'grpc' >> adds all
+of those and is what an application should use.
 
 =head1 SEE ALSO
 
-L<Punk::OpenTelemetry::Exporter>, the same job over HTTP, and
-L<Punk::OpenTelemetry::Config> for the C<OTEL_EXPORTER_OTLP_PROTOCOL> setting
-that chooses between them.
+L<Punk::OpenTelemetry::Exporter>, which exports over gRPC through these
+functions and over HTTP without them, and L<Punk::OpenTelemetry::Config> for
+the C<OTEL_EXPORTER_OTLP_PROTOCOL> setting that picks between the two.
 
 =head1 AUTHOR
 

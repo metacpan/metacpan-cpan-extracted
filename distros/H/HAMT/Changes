@@ -1,5 +1,15 @@
 Revision history for HAMT
 
+0.05    2026-11-28
+        - FREEZE and THAW on maps, sets and vectors, XSUBs aliased to to_hash and
+          from_hash, members, list and new, for the protocol Struct::Codec,
+          CBOR::XS, Sereal and JSON::XS share: a map is carried as a hash of its
+          pairs, a set as its members, a vector as its values, and each comes
+          back a working container of its own class. Before, a serialiser wrote
+          a container as an empty object that every method refused
+        - A transient's FREEZE refuses, naming persistent, so a serialiser
+          errors rather than writing it empty
+
 0.04    2026-11-04
         - Fix the ABI selftest, which let go of a struct the object owned when a store
           into a borrowed transient failed, and read a copy that had not been made

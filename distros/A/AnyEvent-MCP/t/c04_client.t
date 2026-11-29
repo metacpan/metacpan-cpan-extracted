@@ -15,7 +15,7 @@ use File::Temp ();
 use Socket;
 use Scalar::Util qw(weaken);
 
-print "1..71\n";
+print "1..94\n";
 
 my $test;
 sub ok($$) {
@@ -165,6 +165,182 @@ ok $discoveries == 1 && $client->{protocol_version} eq "2025-11-25", "fallback n
 $client->close;
 $server->close;
 
+# A modern discovery probe can receive an empty HTTP 400 from a 2025
+# Streamable HTTP server. Distinguish this from modern protocol errors.
+my ($probe, $legacy_reply) = ("", "2025-06-18");
+my %seen;
+my ($tool_version, $init_version, $tool_meta);
+$server = AnyEvent::MCP::Server::HTTP->new (
+   auth => "none",
+   on_http_request => sub {
+      my ($server, $request, $reply) = @_;
+      my $message = JSON::XS::decode_json $request->{body};
+      ++$seen{$message->{method}};
+
+      my ($status, $body) = ("200 OK", undef);
+      if ($message->{method} eq "server/discover") {
+         $status = $probe eq "auth" ? "401 Unauthorized"
+            : $probe eq "unavailable" ? "503 Service Unavailable"
+            : $probe eq "method404" ? "404 Not Found"
+            : $probe eq "method200" ? "200 OK" : "400 Bad Request";
+         if ($probe eq "text") {
+            $body = "Bad protocol version";
+         } elsif ($probe eq "unknown") {
+            $body = JSON::XS::encode_json ({
+               jsonrpc => "2.0", id => $message->{id},
+               error => { code => -32603, message => "Unknown request" },
+            });
+         } elsif ($probe =~ /\A(-3202[012])(?:-only)?\z/) {
+            my $code = $1;
+            $body = JSON::XS::encode_json ({
+               jsonrpc => "2.0", id => $message->{id},
+               error => {
+                  code => 0 + $code, message => "Modern protocol error",
+                  ($code eq "-32022"
+                     ? (data => { supported => [$probe =~ /only/ ? "2026-07-28" : "2025-06-18"] }) : ()),
+               },
+            });
+         } elsif ($probe =~ /\Amethod(?:200|404)\z/) {
+            $body = JSON::XS::encode_json ({
+               jsonrpc => "2.0", id => $message->{id},
+               error => { code => -32601, message => "Method not found" },
+            });
+         } elsif ($probe eq "auth") {
+            $body = JSON::XS::encode_json ({
+               jsonrpc => "2.0", id => $message->{id},
+               error => { code => -32603, message => "Unauthorized" },
+            });
+         }
+      } elsif ($message->{method} eq "initialize") {
+         $init_version = $message->{params}{protocolVersion};
+         $body = JSON::XS::encode_json ({
+            jsonrpc => "2.0", id => $message->{id},
+            result => {
+               protocolVersion => $legacy_reply,
+               serverInfo => { name => "legacy-test", version => "1" }, capabilities => {},
+            },
+         });
+      } elsif ($message->{method} eq "notifications/initialized") {
+         $status = "202 Accepted";
+      } elsif ($message->{method} eq "tools/list") {
+         $body = JSON::XS::encode_json ({
+            jsonrpc => "2.0", id => $message->{id},
+            result => { tools => [{ name => "echo", inputSchema => { type => "object" } }] },
+         });
+      } elsif ($message->{method} eq "tools/call") {
+         $tool_version = $request->{"mcp-protocol-version"};
+         $tool_meta = $message->{params}{_meta};
+         $body = JSON::XS::encode_json ({
+            jsonrpc => "2.0", id => $message->{id},
+            result => { content => [], structuredContent => $message->{params}{arguments} },
+         });
+      } else {
+         die "Unexpected method $message->{method}\n";
+      }
+      my ($code, $reason) = split / /, $status, 2;
+      $reply->($code, $reason, { "Content-Type" => "application/json" }, $body // "");
+      1;
+   },
+);
+$server->listen;
+for my $case (qw(empty text unknown)) {
+   %seen = ();
+   $probe = $case;
+   $client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+   ($success, $result) = wait_for (sub { $client->tools ($_[0]) });
+   ok $success && @$result == 1 && $result->[0]{name} eq "echo"
+      && $seen{"server/discover"} == 1 && $seen{initialize} == 1
+      && $seen{"notifications/initialized"} == 1 && $seen{"tools/list"} == 1,
+      "HTTP 400 $case falls back through complete legacy initialization";
+   $client->close;
+}
+for my $code (-32020, -32021) {
+   %seen = ();
+   $probe = $code;
+   $client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+   ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+   ok !$success && $result->{code} == $code && !$seen{initialize},
+      "recognized modern error $code does not downgrade";
+   $client->close;
+}
+%seen = ();
+$probe = "-32022";
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+ok $success && $client->{protocol_version} eq "2025-06-18"
+   && $seen{initialize} == 1, "modern unsupported-version error selects advertised compatible legacy version";
+$client->close;
+%seen = ();
+$probe = "-32022-only";
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+ok !$success && $result->{code} == -32022 && !$seen{initialize},
+   "modern unsupported-version error without common legacy protocol is reported";
+$client->close;
+for my $case (qw(method200 method404)) {
+   %seen = ();
+   $probe = $case;
+   $client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+   ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+   ok $case eq "method200"
+      ? $success && $seen{initialize} == 1
+      : !$success && $result->{http_status} == 404 && !$seen{initialize},
+      "HTTP $case method-not-found response has appropriate discovery behavior";
+   $client->close;
+}
+for my $case (qw(auth unavailable)) {
+   %seen = ();
+   $probe = $case;
+   $client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+   ($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+   ok !$success && !$seen{initialize}
+      && $result->{http_status} == ($case eq "auth" ? 401 : 503),
+      "HTTP $case is not mistaken for a legacy server";
+   $client->close;
+}
+%seen = ();
+$probe = "empty";
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url, versions => ["2026-07-28"]);
+($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+ok !$success && !$seen{initialize} && $result->{http_status} == 400,
+   "HTTP 400 cannot downgrade when legacy support is disabled";
+$client->close;
+$legacy_reply = "2024-11-05";
+%seen = ();
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url, force_protocol => "2025-11-25");
+($success, $result) = wait_for (sub {
+   $client->call ("echo", { forced => 1 }, $_[0], _meta => {
+      progressToken => "retained",
+      "io.modelcontextprotocol/protocolVersion" => "2026-07-28",
+      "io.modelcontextprotocol/clientCapabilities" => {},
+   });
+});
+ok $success && $result->{structuredContent}{forced}
+   && $client->{protocol_version} eq "2025-11-25"
+   && $tool_meta->{progressToken} eq "retained"
+   && !grep (m{\Aio\.modelcontextprotocol/}, keys %$tool_meta)
+   && $tool_version eq "2025-11-25" && !$seen{"server/discover"} && $seen{initialize} == 1,
+   "force_protocol overrides bogus negotiated version and subsequent request headers";
+$client->close;
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url, force_protocol => "2025-06-18");
+($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+ok $success && $init_version eq "2025-06-18"
+   && $client->{protocol_version} eq "2025-06-18",
+   "forced legacy revision also controls the initial version offer";
+$client->close;
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url, versions => ["2025-11-25"]);
+($success, $result) = wait_for (sub { $client->connect ($_[0]) });
+ok !$success && $result->{message} =~ /Unsupported negotiated protocol version/,
+   "without override bogus legacy version still rejected";
+$client->close;
+eval { AnyEvent::MCP::Client::HTTP->new (url => $server->url, force_protocol => "2024-11-05") };
+ok $@ =~ /Unsupported forced protocol version/, "force_protocol refuses unsupported local revision";
+eval { AnyEvent::MCP::Client::HTTP->new (
+   url => $server->url, versions => ["2025-06-18"], force_protocol => "2025-11-25",
+) };
+ok $@ =~ /excluded by versions/, "force_protocol respects caller's supported-version restriction";
+$server->close;
+
 my $calls = 0;
 my @input;
 $server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_call => sub {
@@ -203,6 +379,69 @@ ok $success && $result->{resultType} eq "input_required" && @input == 1, "raw RP
 $client->close;
 $server->close;
 @input = ();
+
+# State-only continuations are retries without elicitation or inputResponses.
+my $state_calls = 0;
+my $state_ok = 1;
+my @state_times;
+$server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_call => sub {
+   my ($server, $req, $args) = @_;
+   $state_ok &&= $state_calls
+      ? ($req->{params}{requestState} // "") eq "state-$state_calls"
+         && !exists $req->{params}{inputResponses}
+      : !exists $req->{params}{requestState};
+   push @state_times, AE::now;
+   ++$state_calls;
+   if ($state_calls <= 3) {
+      $req->reply ({ resultType => "input_required", requestState => "state-$state_calls" });
+   } else {
+      $req->result ({ count => $state_calls, original => $args->{original} });
+   }
+});
+$server->listen;
+$client = AnyEvent::MCP::Client::HTTP->new (url => $server->url);
+($success, $result) = wait_for (sub {
+   $client->call (progress => { original => "untouched" }, $_[0]);
+});
+ok $success && $result->{structuredContent}{count} == 4
+   && $result->{structuredContent}{original} eq "untouched" && $state_ok,
+   "state-only continuation preserves opaque state and original arguments without a handler";
+ok @state_times == 4 && $state_times[2] - $state_times[1] >= .18
+   && $state_times[3] - $state_times[2] >= .42,
+   "state-only retries start immediately, then back off by 250ms per round";
+$state_calls = 0;
+($success, $result) = wait_for (sub {
+   $client->rpc ("tools/call", { name => "progress", arguments => {} }, $_[0]);
+});
+ok $success && $result->{resultType} eq "input_required" && $state_calls == 1,
+   "raw RPC does not retry state-only challenges";
+$server->{on_tools_call} = sub {
+   $_[1]->reply ({ resultType => "input_required" });
+};
+($success, $result) = wait_for (sub { $client->call (progress => {}, $_[0]) });
+ok !$success && $result->{message} =~ /Invalid input-required/,
+   "state-only challenge without requestState is rejected";
+$state_calls = 0;
+$server->{on_tools_call} = sub {
+   ++$state_calls;
+   $_[1]->reply ({ resultType => "input_required", requestState => "again" });
+};
+($success, $result) = wait_for (sub { $client->call (progress => {}, $_[0]) });
+ok !$success && $result->{message} =~ /Too many state-only retries/ && $state_calls == 11,
+   "state-only retries stop after ten retries";
+$state_calls = 0;
+my $state_cancel;
+my $state_id = $client->call (progress => {}, sub { $state_cancel = $_[1] });
+my $cancel_timer = AnyEvent->timer (after => .1, cb => sub { $client->cancel ($state_id) });
+my $cancel_cv = AnyEvent->condvar;
+my $check_timer = AnyEvent->timer (after => .65, cb => sub { $cancel_cv->send });
+$cancel_cv->recv;
+ok $state_cancel->{cancelled} && $state_calls == 2,
+   "cancellation prevents pending state-only retry";
+undef $cancel_timer;
+undef $check_timer;
+$client->close;
+$server->close;
 
 my $page = 0;
 $server = AnyEvent::MCP::Server::HTTP->new (auth => "none", on_tools_list => sub {

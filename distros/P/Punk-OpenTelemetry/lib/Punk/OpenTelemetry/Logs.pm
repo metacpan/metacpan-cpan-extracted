@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Punk::OpenTelemetry ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 # All of it is C (include/otel_log.h + xs/logger.xs). This file is
 # documentation.

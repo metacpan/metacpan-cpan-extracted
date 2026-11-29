@@ -231,15 +231,41 @@ guards, timeout and result-size options as C<execute>.
 
 The default rule file is C<~/.config/anyevent-mcp/rules/webbrowser-default.ini>,
 under C<$XDG_CONFIG_HOME> when set. C<--name NAME> replaces C<default>.
-C<read> covers tab and operation discovery; C<exec> covers arbitrary JavaScript
-and tab-operation calls. A userscript or extension may apply additional
-permissions for individual operations.
+
+=over
+
+=item C<read>
+
+Tab and operation discovery.
+
+=item C<exec>
+
+Arbitrary JavaScript and tab-operation calls.
+
+=back
+
+A userscript or extension may apply additional permissions for individual operations.
 
 Persistent C<exec> permission prompts select three independent restrictions:
-Tab (this tab or any opted-in tab), JavaScript (this exact code or any
-JavaScript), and Site (this origin, this host and scheme on any port, or
-any origin). Browser operations offer their own exact/any operation choices
-instead of JavaScript choices. All restrictions must match.
+
+=over
+
+=item Tab
+
+This tab or any opted-in tab.
+
+=item JavaScript or operation
+
+This exact code or any JavaScript. Browser operations instead offer this
+exact operation or any operation.
+
+=item Site
+
+This origin, this host and scheme on any port, or any origin.
+
+=back
+
+All restrictions must match.
 The defaults for JavaScript execution are this tab, any JavaScript, and
 this origin. Tab-specific grants apply across navigations within that tab
 until it is retired; they do not grant access to other opted-in tabs.
@@ -499,8 +525,8 @@ sub permission {
          label   => "Tab",
          value   => $id,
          choices => [
-            { label => "This tab: $label", match => $id },
-            { label => "Any opted-in tab, including future tabs", match => "^" },
+            { id => "exact", label => "This tab: $label", match => $id },
+            { id => "any", label => "Any opted-in tab, including future tabs", match => "^" },
          ],
          default => $id,
       };
@@ -508,9 +534,9 @@ sub permission {
          label   => $operation ? "Operation" : "JavaScript",
          value   => $command,
          choices => [
-            { label => ($operation ? "This exact operation: " : "This exact code: ") . $preview,
+            { id => $operation ? "exact-operation" : "exact-code", label => ($operation ? "This exact operation: " : "This exact code: ") . $preview,
               match => $command },
-            { label => $operation ? "Any operation" : "Any JavaScript", match => "^$prefix" },
+            { id => $operation ? "any-operation" : "any-code", label => $operation ? "Any operation" : "Any JavaScript", match => "^$prefix" },
          ],
          default => $operation ? $command : "^$prefix",
       };
@@ -519,13 +545,14 @@ sub permission {
       my $origin = $page->{state}{origin};
       my @origins;
       if ($origin =~ m{\Ahttps?://}) {
-         @origins = ({ label => "This origin: $origin", match => $origin });
+         @origins = ({ id => "origin", label => "This origin: $origin", match => $origin });
          (my $host_origin = $origin) =~ s/:[0-9]+\z//;
          push @origins, {
+            id => "host",
             label  => "This scheme and host: $host_origin (any port)",
             match => "^" . (quotemeta $host_origin) . "(?::[0-9]+)?\\z",
          };
-         push @origins, { label => "Any origin, including after navigation", match => "^" };
+         push @origins, { id => "any", label => "Any origin, including after navigation", match => "^" };
       }
       $dimensions{origin} = {
          label => "Site", value => $origin, choices => \@origins,
@@ -899,6 +926,7 @@ my $toolset = AnyEvent::MCP::Server::Toolset->new;
 $toolset->tool (tabs => "List connected tabs; last_allowed identifies the last explicit Allow action, "
       . "marked identifies the tab selected with Mark. Neither changes execution permissions.",
    { type => "object", properties => {}, additionalProperties => JSON::XS::false },
+   readonly => 1, closedworld => 1,
    sub {
       my ($req) = @_;
       permission $req, "read";
@@ -1063,6 +1091,7 @@ $toolset->tool (list_tab_operations =>
       },
       required => ["target"], additionalProperties => JSON::XS::false,
    },
+   readonly => 1, closedworld => 1,
    sub { tab_operation $_[0], $_[1], "list_tab_operations" },
 );
 $toolset->tool (call_tab_operation =>

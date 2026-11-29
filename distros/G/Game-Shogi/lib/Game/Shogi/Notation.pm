@@ -9,7 +9,7 @@ use Carp ();
 use Game::Shogi::Engine;
 use Game::Shogi::Move;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my $E = 'Game::Shogi::Engine';
 

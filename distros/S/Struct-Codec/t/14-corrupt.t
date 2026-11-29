@@ -6,13 +6,9 @@ use Test::More;
 use Config;
 use Struct::Codec qw(struct_encode struct_decode);
 
-# INPUT THAT LIES.
-#
-# Every rule in the decoder exists to turn a corrupt stream into a croak rather
-# than a crash, and each one here is exercised with bytes that would have hit
-# the crash. The random and bit-flip loops run in forked children: the test is
-# that the process is still alive afterwards, and only an exit status can say
-# that about a crash.
+# INPUT THAT LIES: every decoder rule, with bytes that would otherwise crash.
+# The random and bit-flip loops run in children, since only an exit status
+# can show a crash.
 
 my $HDR = "S1\x08";
 sub dies_with { my ($bytes, $re, $name) = @_; my $err = '';
@@ -56,10 +52,8 @@ dies_with(struct_encode(5) . 'x', qr/trailing bytes/, 'a byte after the value');
 dies_with(struct_encode([1]) . "\x00", qr/trailing bytes/, 'even a zero');
 
 # ---- integers ------------------------------------------------------------------
-# Ten varint bytes carry 70 bits and an eleventh is refused for its LENGTH -
-# but only where a UV is 64 bits. On a 32-bit one the shift passes the width of
-# a UV at the sixth byte, so the width rule gets there first and the eleventh
-# byte is never reached; the stream is refused either way.
+# An eleventh varint byte is refused; on a 32-bit UV the width rule refuses
+# the stream first.
 dies_with($HDR . "\x20" . ("\x80" x 10) . "\x01",
           $Config{uvsize} == 8 ? qr/integer too long/ : qr/integer too wide/,
           q{an eleven-byte varint});
@@ -75,13 +69,8 @@ dies_with($HDR . "\x28\x2A\x01\x03\xFF\x01", qr/malformed UTF-8/, 'and a utf8 ke
 dies_with($HDR . "\x26\xFF\xFF\x7F", qr/truncated/, 'a length longer than the input');
 
 # ---- a key of length zero that claims to be UTF-8 -----------------------------------
-# A length of zero and a utf8 flag together are a pair perl's string routines
-# read as "no length given, find the end yourself". hv_common sizes the buffer
-# for its utf8-to-bytes downgrade from the zero it was handed and then copies
-# the run utf8_to_bytes measures for itself, which runs on into the rest of the
-# stream: nine bytes into a one-byte allocation. So the decoder drops the flag
-# at length zero - the empty string is the same key either way - and the key
-# here has to be the empty string and nothing that follows it.
+# Length zero with the UTF-8 flag makes hv_common copy past a one-byte
+# buffer, so the decoder drops the flag there: the key must be empty.
 {
     my $v = 'x' x 40;
     my $h = struct_decode($HDR . "\x28\x2A\x01" . "\x01" . "\x26" . varint(length $v) . $v);
@@ -89,7 +78,7 @@ dies_with($HDR . "\x26\xFF\xFF\x7F", qr/truncated/, 'a length longer than the in
 }
 
 # ---- tags -----------------------------------------------------------------------------
-dies_with($HDR . "\x39",     qr/unknown tag/, 'a reserved tag');
+dies_with($HDR . "\x3A",     qr/unknown tag/, 'a reserved tag');
 dies_with($HDR . "\x3F",     qr/unknown tag/, 'and the last reserved one');
 
 # ---- a wide float's decimal digits ------------------------------------------------
@@ -108,7 +97,15 @@ dies_with($HDR . "\x28\xB1\x05", qr/tracked container tag/, 'and on a tied one')
 dies_with($HDR . "\x29\x00\x2A\x00", qr/empty class name/, 'an object with no class');
 
 # ---- the kinds that are not data: every payload that lies -------------------------------
-sub varint { my ($v) = @_; my $b = ''; while ($v >= 0x80) { $b .= chr(($v & 0x7F) | 0x80); $v >>= 7 } $b . chr($v) }
+sub varint {
+    my ($v) = @_;
+    my $bytes = '';
+    while ($v >= 0x80) {
+        $bytes .= chr(($v & 0x7F) | 0x80);
+        $v >>= 7;
+    }
+    return $bytes . chr($v);
+}
 sub key { my ($s) = @_; varint(2 * length($s)) . $s }
 dies_with($HDR . "\x2E" . key('x') . key(''), qr/referent without a reference/, 'a bare REGEXP');
 dies_with($HDR . "\x28\xAE" . key('x') . key(''), qr/tracked referent tag/, 'TRACK on a REGEXP');
@@ -142,15 +139,8 @@ ok(!defined &main::no_such_sub_here, 'and still does not exist');
 {
     no warnings 'once';
     local $Struct::Codec::Eval = 1;
-    # Before 5.14 the compiler's reason is lost between eval_sv returning and
-    # $@ being read: perl's own `eval "sub { !!!!! }"` sets $@ to "syntax
-    # error at (eval 1) line 1, at EOF" on 5.10 and 5.12 exactly as on 5.14,
-    # and 5.14 is the first that passes it through this path; before it the
-    # decoder finds $@ empty and can only say the source produced no sub.
-    # Observed in the docker matrix, 12 September 2026, with no old perl to
-    # hand to trace it: the same stream through struct_decode gave
-    #   5.10, 5.12: Struct::Codec: the source did not produce a sub at byte 15
-    #   5.14:       Struct::Codec: syntax error at (eval 5) line 1, at EOF
+    # Before 5.14 the compiler's message does not reach $@ on this path, so the
+    # decoder can only say the source produced no sub.
     my $reason = ($] < 5.014)
         ? qr/^Struct::Codec: (?:syntax error|the source did not produce a sub)/
         : qr/^Struct::Codec: syntax error/;
@@ -160,6 +150,7 @@ ok(!defined &main::no_such_sub_here, 'and still does not exist');
 dies_with($HDR . "\x28\x37" . key('main::no_such_format'), qr/format main::no_such_format is not defined/,
           'a format that does not exist');
 dies_with($HDR . "\x28\x34" . key(''), qr/empty glob name/, 'a glob with no name');
+dies_with($HDR . "\x28\x37" . key(''), qr/empty format name/, 'a format with no name');
 dies_with($HDR . "\x28\x35Z\x01", qr/unknown filehandle mode/, 'a filehandle mode outside the alphabet');
 dies_with($HDR . "\x28\x35<\xFF\x01", qr/cannot reopen descriptor 255: .* at byte/,
           'a descriptor nothing is open on');
@@ -186,6 +177,8 @@ dies_with($HDR . "\x28\x2B\x02\xA8\x34" . key('main::STDOUT') . "\x2D\x06", qr/a
 # ---- references that name nothing, or the wrong thing ----------------------------------
 dies_with($HDR . "\x2C\x03",                 qr/not tracked/, 'a REFP at the root names nothing');
 dies_with($HDR . "\x28\x2B\x02\x01\x2C\x04", qr/not tracked/, 'a REFP to a value that was not tracked');
+# the search lands on a neighbouring tracked value
+dies_with($HDR . "\x28\x2B\x03\x01\x81\x2C\x06", qr/not tracked/, 'a REFP to an untracked value before a tracked one');
 dies_with($HDR . "\x28\x2B\x02\x01\x2C\x40", qr/not tracked/, 'a REFP to an offset past the end');
 dies_with($HDR . "\x28\x2B\x02\x01\x2D\x04", qr/not tracked/, 'and an ALIAS likewise');
 dies_with($HDR . "\x2D\x03",                 qr/not tracked/, 'an ALIAS at the root');
@@ -202,6 +195,21 @@ dies_with($HDR . "\x28\x2B\x02\xA8\x2A\x00\x2D\x06", qr/alias of a container/,
 # ...while a REFP to the same tag is fine, and an ALIAS to a scalar referent is fine
 ok(eval { struct_decode($HDR . "\x28\x2B\x02\xA8\x2B\x00\x2C\x06"); 1 }, 'a REFP to it is a new reference');
 ok(eval { struct_decode($HDR . "\x28\x2B\x02\xA8\x05\x2D\x06"); 1 }, 'an ALIAS to a scalar referent is the scalar');
+
+# Valid shapes the encoder never writes: a reference to an ALIAS is a
+# reference to that very scalar...
+{
+    use Scalar::Util qw(refaddr);
+    my $o = struct_decode($HDR . "\x28\x2B\x02\x81\x28\x2D\x06");
+    is(refaddr($o->[1]), refaddr(\$o->[0]), 'a reference whose referent is an ALIAS refers to that scalar');
+    # ...and a tie object may be an ALIAS of a tracked reference's referent
+    require Tie::Scalar;
+    my $t = struct_decode($HDR . "\x28\x2B\x02" . "\xA8\x29" . key('Tie::StdScalar') . "\x05"
+                                 . "\x28\x2F\x2D\x06");
+    is(ref tied(${ $t->[1] }), 'Tie::StdScalar', 'a tie object given as an ALIAS is tied to');
+    is(${ $t->[1] }, 5, '...and answers');
+    is(refaddr(tied ${ $t->[1] }), refaddr(${ $t->[0] }), '...as the object the ALIAS named');
+}
 
 # rule 6: a duplicate key is refused before anything is freed. The value under
 # the first copy is TRACKed and named again after the duplicate.
@@ -220,11 +228,8 @@ ok(eval { struct_decode($HDR . ("\x28\x2B\x01" x 2000) . "\x05"); 1 }, 'while 20
 }
 
 # ---- bit flips and random bytes, in children ------------------------------------------------
-#
-# A crash here would take the test file with it, which the harness reports as a
-# missing plan rather than the failure it is. So each batch runs in a child and
-# the parent asserts the exit status. Skipped where fork is emulated with
-# threads, where a child's exit ends the file.
+# A crash would look like a missing plan, so each batch runs in a child and
+# the parent checks the exit status. Skipped where fork is emulated.
 SKIP: {
     skip 'fork is POSIX-only here', 5 if $^O eq 'MSWin32';
     require POSIX;
@@ -286,12 +291,8 @@ SKIP: {
     });
     is($structured, 0, '20,000 random tag sequences never crashed');
 
-    # The overrun above is a WRITE past a one-byte allocation, and a plain
-    # build runs on without a word: only an allocator that checks says
-    # anything, and what it says is an abort. So the fixtures run in a child
-    # and the assertion is the exit status, as it is for the loops above. The
-    # three tails are the three cases - a run that downgrades, one that is
-    # already bytes, and the mixed one a smoker found.
+    # That overrun is silent in a plain build and an abort under a checking
+    # allocator, so the fixtures run in a child and the exit status is the test.
     my $empty_key = $run->(sub {
         for my $tail ('363c012f302f363c01a837106d61696e3a3a78', '41' x 40, 'c3a9' x 20) {
             eval { my $x = struct_decode(pack 'H*', '53310828' . '2a01' . '01' . $tail); 1 };

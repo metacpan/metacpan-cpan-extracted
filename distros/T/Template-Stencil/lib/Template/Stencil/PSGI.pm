@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use Template::Stencil;
 
-our $VERSION = '0.13';
+our $VERSION = '0.15';
 
 sub new {
     my ($class, %opts) = @_;

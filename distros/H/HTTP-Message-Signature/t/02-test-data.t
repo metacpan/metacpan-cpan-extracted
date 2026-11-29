@@ -54,10 +54,14 @@ for my $test ( "web_bot_auth_architecture_v1.json", "web_bot_auth_architecture_v
 
             $key->{kid} = unquote($keyid);
 
+            my $expired = ( $case->{expires_ms} / 1000 ) <= time;
+
+            my %options = ( check_expires => !$expired );
+
             ok lives {
-                ok $sig->verify, "verify"
+                ok $sig->verify(\%options), "verify"
                   or note( explain($case) );
-                ok !$sig->is_expired, "not expired";
+                is $sig->is_expired, $expired, "is_expired";
             }, "verify did not throw an exception";
 
         };

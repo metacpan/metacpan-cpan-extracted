@@ -17,11 +17,13 @@ use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
 use Game::Terminal::Kit::Log;
 use Game::Terminal::Kit::Picker;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Getopt::Long ();
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 # The glyph tables. NOTE: this file is NOT under `use utf8`, so the wide
 # glyphs are byte strings and `length` on anything built from them is a byte
@@ -77,6 +79,7 @@ my %KEY = (
 	':' => 'command',
 	'u' => 'undo',
 	'r' => 'redo',
+	'S' => 'save',
 );
 
 has in => (
@@ -149,6 +152,8 @@ has last_move => (is => 'rw');
 
 has history => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 has pending => (
 	is      => 'rw',
 	isa     => ArrayRef,
@@ -214,13 +219,22 @@ sub BUILD {
 
 	$self->log(Game::Terminal::Kit::Log->new(keep => 2)) unless $self->log;
 
-	$self->history(Game::Terminal::Kit::History->new(
-		save => sub { $_[0]->to_text },
-		load => sub { Game::Oware->from_text($_[0]) },
-	)) unless $self->history;
+	$self->history(_new_history()) unless $self->history;
+	$self->history->name('oware') unless defined $self->history->name;
+	$self->history->version($VERSION);
+	$self->history->file($self->save_file) if defined $self->save_file;
 	$self->history->start($self->game);
 
 	return $self;
+}
+
+sub _new_history {
+	return Game::Terminal::Kit::History->new(
+		name    => 'oware',
+		version => $VERSION,
+		save    => sub { $_[0]->to_text },
+		load    => sub { Game::Oware->from_text($_[0]) },
+	);
 }
 
 sub ansi {
@@ -416,7 +430,7 @@ sub legend {
 	return (
 		'arrows to choose, enter to sow, a letter to jump to that house',
 		'v for the board as it stands, u to undo, r to redo, ? for the rules,',
-		't to type, q to quit',
+		'S to save, t to type, q to quit',
 	);
 }
 
@@ -468,6 +482,14 @@ sub pick {
 		}
 
 		next unless $event eq 'key';
+
+		if ($value eq 'save') {
+			my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->_synced_screen,
+				default => $self->save_default,
+				head => [ '', $self->board_text($game, $seat, $self->marks_for($self->last_move)), '' ]);
+			$log->note($self->save($file)) if defined $file;
+			next;
+		}
 
 		# Not `b`, which is a house. See `command`.
 		if ($value eq 'live') {
@@ -920,6 +942,10 @@ sub _typed_turn {
 		my $line = $self->_synced_keyboard->read_line(
 			"\n" . $self->_paint('your move', 'prompt') . " [$legal] > ",
 			$self->out);
+		if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+			$self->_say('', $self->save($file));
+			next;
+		}
 		my $command = $self->command($line);
 
 		return 0 if $command eq 'quit';
@@ -1098,6 +1124,44 @@ sub _times {
 	return "for the ${count}th time";
 }
 
+sub settings {
+	my ($self) = @_;
+	return { level => $self->level, variant => $self->variant, seat => $self->seat, seed => $self->seed };
+}
+
+sub save_default {
+	my ($self) = @_;
+	my $file = $self->history->file;
+	return defined $file ? $file : Game::Terminal::Kit::Save::default_file('oware');
+}
+
+sub save {
+	my ($self, $file) = @_;
+	$file = $self->save_default unless defined $file && length $file;
+	my $history = $self->history;
+	$history->settings($self->settings);
+	$history->version($VERSION);
+	my $path = eval { $history->saved($self->game)->write_file($file) };
+	return 'The game was not saved: ' . Game::Terminal::Kit::Save::why($@) . '.' unless $path;
+	$history->file($path);
+	return "The game is saved to $path.";
+}
+
+sub read_save {
+	my ($class, $file) = @_;
+	return Game::Terminal::Kit::Save->read_game($file, 'oware');
+}
+
+sub replay_lines {
+	my ($self, $game) = @_;
+	my @events = grep { $_->{kind} eq 'sow' } @{ $game->log };
+	my $last = @events ? $events[-1] : undef;
+	my $result = $game->result;
+	return ($self->board_text($game, $self->seat), $self->status_text($game),
+		($last ? ('', '    ' . $last->{actor} . ' sowed ' . Game::Oware::Notation->letter_of($last->{payload}{house}) . '.') : ()),
+		($result ? ('    The game is over' . (defined $result->winner ? ': ' . $result->winner . ' won.' : ': a draw.')) : ()));
+}
+
 sub _defaults {
 	return (
 		level   => 3,
@@ -1131,6 +1195,10 @@ Usage: oware [options]
   -a, --ascii        plain box drawing, for a terminal without the glyphs
       --ansi         force colour on, --no-ansi forces it off
       --no-pick      type the moves out instead of choosing them with the keys
+      --save FILE    where S, or "save", writes the game: FILE, else the file
+                     it was resumed from, else oware.save
+      --resume FILE  carry on a saved game, with its undo and redo
+      --replay FILE  watch a saved game a turn at a time; enter plays on
   -v, --version      print the version
   -h, --help         this
 
@@ -1138,9 +1206,10 @@ On a terminal the legal moves are listed under the board and chosen with the
 arrow keys: the board above the list is the one the move under the cursor
 would produce, so a capture is seen before it is played. Enter sows it, a
 house letter jumps to that house, u takes back your last move and the reply,
-r plays them again, t goes back to typing and ? prints the rules. Needs
+r plays them again, S saves the game, t goes back to typing and ? prints the
+rules. Needs
 Term::ReadKey; without it, or off a terminal, the moves are typed out as a
-letter at a time, and undo and redo are typed too.
+letter at a time, and undo, redo and save are typed too.
 
 The board marks what the last move did: - emptied, + gained a seed, * where
 the last seed landed, x captured, ! capture forfeited. Those are characters
@@ -1173,7 +1242,8 @@ sub run {
 
 sub _run {
 	my ($class, $argv) = @_;
-	my %opt = _defaults();
+	my %default = _defaults();
+	my %opt;
 
 	Getopt::Long::GetOptionsFromArray($argv, \%opt,
 		'level|l=i',
@@ -1186,6 +1256,7 @@ sub _run {
 		'pick!',
 		'version|v',
 		'help|h',
+		Game::Terminal::Kit::Save::flags(),
 	) or do { print STDERR _usage(); return 2 };
 
 	if ($opt{help}) { print _usage(); return 0 }
@@ -1199,6 +1270,30 @@ sub _run {
 		print STDERR "oware: there is nothing to do with '$argv->[0]': options begin with --\n", _usage();
 		return 2;
 	}
+	if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) {
+		print STDERR "oware: $why.\n";
+		return 2;
+	}
+
+	my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+	my $save;
+	if (defined $from) {
+		($save, my $why) = $class->read_save($from);
+		unless ($save) { print STDERR "oware: $why.\n"; return 2 }
+		my $settings = $save->settings;
+		defined $opt{$_} or $opt{$_} = $settings->{$_} for grep { defined $settings->{$_} } qw(level variant seat seed);
+	}
+	defined $opt{$_} or $opt{$_} = $default{$_} for keys %default;
+
+	my $history = _new_history();
+	my $game;
+	if ($save && !defined $opt{replay}) {
+		$game = eval { $history->resume($save) };
+		unless ($game) {
+			print STDERR "oware: '" . $save->file . "' cannot be carried on: " . Game::Terminal::Kit::Save::why($@) . ".\n";
+			return 2;
+		}
+	}
 
 	my $terminal = eval {
 		$class->new(
@@ -1208,6 +1303,9 @@ sub _run {
 			seed    => $opt{seed},
 			quiet   => $opt{quiet} ? 1 : 0,
 			ascii   => $opt{ascii} ? 1 : 0,
+			history => $history,
+			($game ? (game => $game) : ()),
+			(defined $opt{save} ? (save_file => $opt{save}) : ()),
 			(exists $opt{ansi} ? (ansi => $opt{ansi} ? 1 : 0) : ()),
 			(exists $opt{pick} ? (picking => $opt{pick} ? 1 : 0) : ()),
 		);
@@ -1220,6 +1318,27 @@ sub _run {
 		chomp $why;
 		print STDERR "oware: $why\n";
 		return 2;
+	}
+
+	if (defined $opt{replay}) {
+		my $replay = Game::Terminal::Kit::Replay->new(
+			save   => $save,
+			load   => sub { Game::Oware->from_text($_[0]) },
+			draw   => sub { $terminal->replay_lines($_[0]) },
+			head   => [ 'Oware, a replay of ' . $save->file
+				. (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+			screen => $terminal->screen,
+		);
+		my ($event, $step) = Game::Terminal::Kit::Run::guard(
+			sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+		return 0 unless $event eq 'chosen';
+		$game = eval { $terminal->history->resume($save->from_step($step)) };
+		unless ($game) {
+			print STDERR "oware: '" . $save->file . "' cannot be carried on: " . Game::Terminal::Kit::Save::why($@) . ".\n";
+			return 2;
+		}
+		$terminal->swap($game);
+		$terminal->history->file($opt{save}) if defined $opt{save};
 	}
 
 	my $result = Game::Terminal::Kit::Run::guard(
@@ -1241,7 +1360,7 @@ Game::Oware::Terminal - a playable game on two filehandles
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -1513,6 +1632,25 @@ text. A turn is kept each time the move passes to you, and when the game ends;
 the bot's opening, when it moves first, is never a turn to take back.
 L</start> begins it again.
 
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and the level, the variant, your seat and the seed it is played
+with. On the keys it asks where, with the file already typed. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<oware.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<oware --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<oware --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
+
 =head1 METHODS
 
 =head2 ansi
@@ -1738,6 +1876,43 @@ printed otherwise.
 =head1 SEE ALSO
 
 L<Game::Oware>, L<Game::Oware::Bot>, L<Game::Oware::Notation>
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<oware.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of the level, the variant, your seat and the seed.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Oware::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of oware from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =head1 AUTHOR
 

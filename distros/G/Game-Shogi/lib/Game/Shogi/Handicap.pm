@@ -5,7 +5,7 @@ use strict;
 use warnings;
 use utf8;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my @ORDER = qw(lance bishop rook rook_lance two four six eight nine ten);
 

@@ -13,9 +13,10 @@ new(klass, ...)
         store *s;
         SV *obj;
         I32 i;
-        size_t limit = 0;
+        size_t limit = 0, k;
         int limited = 0;
         SV *validator = NULL, *initial;
+        AV *past = NULL, *future = NULL;
     CODE:
         if (items > 2 && (items & 1))
             croak("State::Store::new: odd number of options");
@@ -25,17 +26,44 @@ new(klass, ...)
                 store_limit_arg(aTHX_ ST(i + 1), &limit, &limited, "State::Store::new");
             else if (strEQ(name, "validator"))
                 validator = store_validator_arg(aTHX_ ST(i + 1), "State::Store::new");
+            else if (strEQ(name, "past"))
+                past = store_history_arg(aTHX_ ST(i + 1), "past", "State::Store::new");
+            else if (strEQ(name, "future"))
+                future = store_history_arg(aTHX_ ST(i + 1), "future", "State::Store::new");
             else
                 croak("State::Store::new: unknown option \"%" SVf "\"", SVfARG(ST(i)));
         }
-        /* The first value is checked, with undef for the one before it,
-         * before there is a store to refuse it. */
+        /* Every value the store will hold is checked before there is a
+         * store to refuse it: in the order of time, the past, the value,
+         * then the future, each with the one before it, and undef before
+         * the first. A value in the history is one undo or redo can make
+         * current without asking, so it is asked now or never. */
         initial = sv_2mortal(store_copy_in(aTHX_ items > 1 ? ST(1) : &PL_sv_undef));
-        if (validator && !store_validate(aTHX_ validator, NULL, NULL, initial, &PL_sv_undef, &PL_sv_undef, NULL))
-            croak("State::Store::new: the validator refused the value");
+        if (validator) {
+            SV *before = &PL_sv_undef;
+            for (k = 0; k < STORE_AV_COUNT(past); k++) {
+                SV *v = AvARRAY(past)[k];
+                if (!store_validate(aTHX_ validator, NULL, NULL, v, before, &PL_sv_undef, NULL))
+                    croak("State::Store::new: the validator refused a value of the past");
+                before = v;
+            }
+            if (!store_validate(aTHX_ validator, NULL, NULL, initial, before, &PL_sv_undef, NULL))
+                croak("State::Store::new: the validator refused the value");
+            before = initial;
+            for (k = 0; k < STORE_AV_COUNT(future); k++) {
+                SV *v = AvARRAY(future)[k];
+                if (!store_validate(aTHX_ validator, NULL, NULL, v, before, &PL_sv_undef, NULL))
+                    croak("State::Store::new: the validator refused a value of the future");
+                before = v;
+            }
+        }
         obj = store_new(aTHX_ store_class_stash(aTHX_ klass), initial, &s);
         s->limit   = limit;
         s->limited = limited;
+        if (past || future)
+            store_fill_history(aTHX_ s, STORE_AV_VALUES(past), STORE_AV_COUNT(past),
+                               STORE_AV_VALUES(future), STORE_AV_COUNT(future),
+                               "State::Store::new");
         s->validator = validator ? SvREFCNT_inc_simple_NN(validator) : NULL;
         ST(0) = obj;
         XSRETURN(1);

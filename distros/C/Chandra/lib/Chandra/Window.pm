@@ -5,7 +5,7 @@ use warnings;
 
 use Chandra;  # Loads XS which includes Window functions
 
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 # All methods are implemented in XS (xs/window.xs)
 # See POD below for API documentation
@@ -171,6 +171,33 @@ Returns ($x, $y)
 =item end_modal()
 
 =back
+
+=head2 Menu bar
+
+=over 4
+
+=item menu()
+
+The window's own menu bar, a L<Chandra::Menu> made on first use and shown at
+once (a menu without items shows no bar):
+
+    $win->menu->add_menu(Tools => [ { label => 'Run', accel => 'mod+r', handler => \&run } ]);
+
+=item menu(\@items), menu($menu), menu(undef)
+
+=item set_menu(\@items | $menu | undef)
+
+Install another menu (a list of items, or a Chandra::Menu made for this window
+or for no window), or take the bar away. They return the window's menu.
+
+=back
+
+On Linux and Windows the bar is in the window, which grows by its height so the
+page keeps its size. On macOS the menu bar is the application's: it shows the
+window's menu while the window is key, and the main window's (or the default
+menu) otherwise. Roles act on the window they are chosen in (Close closes it,
+Zoom In zooms its page); Quit ends the app's event loop. Closing the window
+takes its menu bar with it.
 
 =head2 Callbacks
 

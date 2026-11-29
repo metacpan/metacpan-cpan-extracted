@@ -64,4 +64,15 @@ like($out, qr/^xs_cover: touched 1 source file$/m, 'one file is said in the sing
     is_deeply(slashes(Devel::XSCover::Build->new(dir => $named, silent => 1)->touch), slashes($only), 'and on Windows too, whether File::Find spells the directory with slashes or keeps the backslashes');
 }
 
+{
+    require Time::HiRes;
+    my $object = File::Spec->catfile($named, 'Foo.o');
+    Time::HiRes::sleep(0.3 - (Time::HiRes::time() - int Time::HiRes::time())) if Time::HiRes::time() - int Time::HiRes::time() < 0.3;
+    open my $fh, '>', $object or die "$object: $!";
+    print $fh "x\n";
+    close $fh;
+    Devel::XSCover::Build->new(dir => $named, silent => 1)->touch;
+    cmp_ok((Time::HiRes::stat($only))[9], '>=', (Time::HiRes::stat($object))[9], 'a source touched after an object was written in the same second is no older than it');
+}
+
 done_testing;

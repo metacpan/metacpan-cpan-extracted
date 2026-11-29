@@ -11,7 +11,7 @@ use Game::Shogi::Error;
 use Game::Shogi::Handicap;
 use Game::Shogi::Move;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my $START = 'lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1';
 
@@ -202,7 +202,7 @@ Game::Shogi - shogi, Japanese chess, where a captured piece changes sides
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 

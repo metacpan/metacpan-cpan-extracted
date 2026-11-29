@@ -1839,8 +1839,8 @@
       }
     },
     {
-      "name": "unlimited-location-asn",
-      "why": "The Unlimited tier's answer, with a key or without one: Tor and relay beside the VPN flag, and where the address is and which AS announces it. location and asn carry every key whenever present, so each maps whole.",
+      "name": "free-location-asn",
+      "why": "The free plan's answer, with a key or without one: Tor and relay beside the VPN flag, and where the address is and which AS announces it. location and asn carry every key whenever present, so each maps whole.",
       "status": 200,
       "body": {
         "ip": "146.70.116.130",
@@ -1922,7 +1922,7 @@
     },
     {
       "name": "flags-without-detail",
-      "why": "Every flag, but no detail object behind the six flags past the Unlimited tier's and no vpn object. Each flag maps on its own, and the detail it lacks stays absent rather than empty.",
+      "why": "Every flag, but no detail object behind the six flags past the free plan's and no vpn object. Each flag maps on its own, and the detail it lacks stays absent rather than empty.",
       "status": 200,
       "body": {
         "ip": "146.70.116.130",
@@ -2010,8 +2010,8 @@
       }
     },
     {
-      "name": "trial-full-answer",
-      "why": "A free-plan key within its trial: every field, as a paid plan answers it, and trial_expired false. trial_expired maps on presence like any flag.",
+      "name": "free-key-full-answer",
+      "why": "A free-plan key within its organization's full answers for the day: every field, as a paid plan answers it, and trial_expired false. trial_expired maps on presence like any flag.",
       "status": 200,
       "body": {
         "ip": "146.70.116.130",
@@ -2117,12 +2117,11 @@
       }
     },
     {
-      "name": "trial-expired-answer",
-      "why": "A free-plan key past its trial: Unlimited's answer, and trial_expired true. What the trial no longer answers is absent, never false.",
+      "name": "free-key-basics",
+      "why": "A free-plan key past its organization's full answers for the day: the basics, with no is_vpn and no AS type, and trial_expired true. What the day no longer answers is absent, never false. A binding whose public is_vpn is a plain boolean reads it false here and keeps it among the members the wire left out, as it keeps asn.type, so a condition on it is a plan gap.",
       "status": 200,
       "body": {
         "ip": "146.70.116.130",
-        "is_vpn": true,
         "is_relay": false,
         "is_tor": false,
         "relay": {},
@@ -2153,12 +2152,12 @@
         "ip": "146.70.116.130",
         "isBogon": false,
         "present": {
-          "is_vpn": true,
           "is_relay": false,
           "is_tor": false,
           "trial_expired": true
         },
         "absent": [
+          "is_vpn",
           "is_hosting",
           "is_cdn",
           "is_resproxy",
@@ -2201,7 +2200,7 @@
     },
     {
       "name": "cap-reached-answer",
-      "why": "A paid-plan key past its organization's overage cap: Unlimited's answer, not billed, and cap_reached true. What the cap no longer answers is absent, never false.",
+      "why": "A paid-plan key past its organization's overage cap: the basics and is_vpn, not billed, and cap_reached true. What the cap no longer answers is absent, never false.",
       "status": 200,
       "body": {
         "ip": "146.70.116.130",
@@ -2284,8 +2283,8 @@
       }
     },
     {
-      "name": "unlimited-anycast-hostname",
-      "why": "Unlimited's answer, with a key or without one, also carries is_anycast, hostname, and the AS's country and RPKI status. The paid members, is_bot among them, stay absent, never false or empty.",
+      "name": "free-anycast-hostname",
+      "why": "The free plan's answer, with a key or without one, also carries is_anycast, hostname, and the AS's country and RPKI status. The paid members, is_bot among them, stay absent, never false or empty.",
       "status": 200,
       "body": {
         "ip": "1.1.1.1",
@@ -3049,8 +3048,8 @@
       }
     },
     {
-      "name": "unlimited-bot",
-      "why": "Unlimited's answer for an address a bot uses, here a verified Googlebot crawler's: is_bot and the bot object are a paid plan's and stay absent, never false or empty.",
+      "name": "free-bot",
+      "why": "The free plan's answer for an address a bot uses, here a verified Googlebot crawler's: is_bot and the bot object are a paid plan's and stay absent, never false or empty.",
       "status": 200,
       "body": {
         "ip": "66.249.66.1",
@@ -3384,14 +3383,14 @@
       }
     },
     {
-      "name": "unlimited-rate-limit-is-retryable",
-      "why": "Retry-After present. A lookup on Unlimited, the free plan, with a key or without one, that the API is protecting itself from is told when to come back, which is a rate limit, so retrying after the wait WILL succeed.",
+      "name": "free-rate-limit-is-retryable",
+      "why": "Retry-After present. A lookup on the free plan, with a key or without one, that the API is protecting itself from is told when to come back, which is a rate limit, so retrying after the wait WILL succeed.",
       "status": 429,
       "headers": {
         "Retry-After": "1"
       },
       "body": {
-        "error": "rate limit for Unlimited lookups exceeded; retry shortly, or use a paid plan"
+        "error": "rate limit for free lookups exceeded; retry shortly, or use a paid plan"
       },
       "expect": {
         "kind": "rate_limited",
@@ -3420,6 +3419,19 @@
       "headers": {},
       "body": {
         "error": "overage cap reached; raise or remove it in Billing"
+      },
+      "expect": {
+        "kind": "quota_exceeded",
+        "retryable": false
+      }
+    },
+    {
+      "name": "keyless-day-spent-is-not-retryable",
+      "why": "No Retry-After. A lookup with no key past its address's lookups for the day: a spent allowance, which a free API key answers past, so it is sent once and reaches the caller as quota_exceeded with the API's message.",
+      "status": 429,
+      "headers": {},
+      "body": {
+        "error": "lookups without an API key are used up for today; a free key answers on: https://app.vpndetection.io/auth/signup"
       },
       "expect": {
         "kind": "quota_exceeded",
@@ -8454,7 +8466,7 @@
       },
       {
         "name": "asn-type-matches",
-        "why": "The network's type is a paid plan's: Unlimited does not serve it, so the term can never match and is reported by its path.",
+        "why": "The network's type is a paid plan's: the free plan does not serve it, so the term can never match and is reported by its path.",
         "body": {
           "ip": "146.70.116.130",
           "is_vpn": true,
@@ -8492,6 +8504,47 @@
           "blocked": false,
           "missing": [
             "asn.type"
+          ]
+        }
+      },
+      {
+        "name": "is-vpn-past-the-days-full-answers",
+        "why": "A free-plan key past its organization's full answers for the day gets the basics, with no is_vpn: the term can never match, so it is reported as a plan gap, never read as false.",
+        "body": {
+          "ip": "146.70.116.130",
+          "is_relay": false,
+          "is_tor": false,
+          "relay": {},
+          "tor": {},
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9"
+          },
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "prefix": "146.70.116.0/24",
+            "country": "US",
+            "rpki_status": "valid"
+          },
+          "trial_expired": true
+        },
+        "condition": {
+          "is_vpn": true
+        },
+        "expect": {
+          "blocked": false,
+          "missing": [
+            "is_vpn"
           ]
         }
       },
@@ -11009,7 +11062,7 @@
     "cases": [
       {
         "name": "entitlement-plan-name",
-        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Unlimited. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
+        "why": "The plan's name is what a client shows, and key is what it compares: the free plan's key is free and its name Free. A binding that drops name leaves a client building one from the key, which a renamed plan then gets wrong.",
         "call": "myEntitlement",
         "answer": {
           "org_id": "85bb51e4-2eb6-4a31-8e4d-02ba8b98fe61",
@@ -11020,7 +11073,7 @@
           },
           "plan": {
             "key": "free",
-            "name": "Unlimited",
+            "name": "Free",
             "tier": "free"
           },
           "usage": {
@@ -11033,7 +11086,7 @@
         },
         "expect": {
           "plan.key": "free",
-          "plan.name": "Unlimited",
+          "plan.name": "Free",
           "plan.tier": "free"
         }
       },

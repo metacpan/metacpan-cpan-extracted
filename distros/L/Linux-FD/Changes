@@ -1,5 +1,8 @@
 Revision history for Linux-FD
 
+0.018     2026-11-28 22:11:49+01:00 Europe/Brussels
+          - Don't leave freed globs in stash
+
 0.017     2025-04-14 23:10:19+02:00 Europe/Brussels
           - Update Signal typemap
 

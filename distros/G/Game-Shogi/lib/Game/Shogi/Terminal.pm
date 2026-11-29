@@ -16,11 +16,13 @@ use Game::Shogi::Notation;
 use Getopt::Long ();
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 my $E = 'Game::Shogi::Engine';
 my $N = 'Game::Shogi::Notation';
@@ -94,6 +96,8 @@ has _rewind => (is => 'rw', isa => Any, init_arg => 'rewind');
 
 has history => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 sub BUILD {
     my ($self) = @_;
     my $side = $self->side;
@@ -116,11 +120,20 @@ sub BUILD {
         ascii       => $self->_ascii ? 1 : 0,
     )) unless $self->screen;
     $self->screen->utf8;
-    $self->history(Game::Terminal::Kit::History->new(
-        save => sub { $_[0]->to_text },
-        load => sub { Game::Shogi->from_text($_[0]) },
-    )) unless $self->history;
+    $self->history(_new_history()) unless $self->history;
+    $self->history->name('shogi') unless defined $self->history->name;
+    $self->history->version($VERSION);
+    $self->history->file($self->save_file) if defined $self->save_file;
     return;
+}
+
+sub _new_history {
+    return Game::Terminal::Kit::History->new(
+        name    => 'shogi',
+        version => $VERSION,
+        save    => sub { $_[0]->to_text },
+        load    => sub { Game::Shogi->from_text($_[0]) },
+    );
 }
 
 sub in        { my $s = shift; $s->keyboard->in(shift) if @_; $s->keyboard->in }
@@ -404,7 +417,7 @@ sub pick_move {
         }
         else {
             $caption = $self->piece_line($pos, $from->[$at]);
-            $help    = 'arrows to choose a piece, enter or space to take it, ? for the keys';
+            $help    = 'arrows to choose a piece, enter or space to take it, S to save, ? for the keys';
         }
         push @lines, $self->_padded(" $caption", 79), $self->_padded(" $help", 79);
 
@@ -447,6 +460,7 @@ sub pick_move {
         return 'undo'    if $key eq 'u';
         return 'redo'    if $key eq 'r';
         return 'declare' if $key eq 'd';
+        return 'save'    if $key eq 'S';
         if ($key eq '?') { $self->_keys;          $drawn = 0; next }
         if ($key eq 'l') { $self->_legal($g);     $drawn = 0; next }
         if ($key eq 's') { $self->_say($g->sfen); $drawn = 0; next }
@@ -467,6 +481,7 @@ sub _keys {
         'l s g   every move you have, the SFEN, the moves so far',
         'd       declare the impasse (entering king), which wins when the count allows it',
         'u r     take your last move back, play it again',
+        'S       save the game, to carry on with --resume or watch with --replay',
         'q       give up and leave',
     );
     return $self;
@@ -517,6 +532,7 @@ sub start {
             $self->take_back,  next if $chosen eq 'undo';
             $self->play_again, next if $chosen eq 'redo';
             $self->_declare($g), next if $chosen eq 'declare';
+            $self->_ask_save,    next if $chosen eq 'save';
             my $refusal = $g->play($chosen);
             $self->_say('no: ' . $refusal->message . ' (' . $refusal->code . ')') if $refusal;
             next;
@@ -534,6 +550,10 @@ sub start {
         $self->draw,         next  if $line eq 'board';
         $self->_hint($g),    next  if $line eq 'hint';
         $self->_declare($g), next  if $line eq 'declare';
+        if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+            $self->_say($self->save($file));
+            next;
+        }
         if ($line eq 'undo' || $line eq 'redo') {
             $self->draw if $line eq 'undo' ? $self->take_back : $self->play_again;
             next;
@@ -621,6 +641,7 @@ sub _help {
         'declare declare the impasse (entering king), which wins when the count allows it',
         "undo    take your last move back, and the bot's reply with it",
         'redo    play again what undo took back',
+        'save    save the game, to carry on with --resume; save FILE to that file',
         'quit    give up and leave',
     );
     return $self;
@@ -658,6 +679,64 @@ sub _verdict {
     return 1;
 }
 
+sub _ask_save {
+    my ($self) = @_;
+    my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->screen,
+        default => $self->save_default,
+        head    => [ $self->board_lines, '' ]);
+    $self->_say($self->save($file)) if defined $file;
+    return $self;
+}
+
+sub settings {
+    my ($self) = @_;
+    return {
+        side          => $self->side,
+        'kanji-ranks' => $self->kanji_ranks ? 1 : 0,
+        (defined $self->seed  ? (seed  => $self->seed)  : ()),
+        (defined $self->level ? (level => $self->level) : ()),
+    };
+}
+
+sub save_default {
+    my ($self) = @_;
+    my $file = $self->history->file;
+    return defined $file ? $file : Game::Terminal::Kit::Save::default_file('shogi');
+}
+
+sub save {
+    my ($self, $file) = @_;
+    $file = $self->save_default unless defined $file && length $file;
+    my $history = $self->history;
+    $history->settings($self->settings);
+    $history->version($VERSION);
+    my $path = eval { $history->saved($self->game)->write_file($file) };
+    return 'not saved: ' . Game::Terminal::Kit::Save::why($@) unless $path;
+    $history->file($path);
+    return "saved to $path";
+}
+
+sub read_save {
+    my ($class, $file) = @_;
+    return Game::Terminal::Kit::Save->read_game($file, 'shogi');
+}
+
+sub replay_lines {
+    my ($self, $game) = @_;
+    my $was = $self->game;
+    $self->game($game);
+    my @lines = eval {
+        my @moves = $game->moves;
+        ($self->board_lines,
+            ' ' . (@moves ? scalar(@moves) . ' moves, the last ' . $moves[-1] : 'no moves yet')
+                . ($game->status eq 'active' ? '' : ', and the game is over'));
+    };
+    my $died = $@;
+    $self->game($was);
+    die $died unless @lines;
+    return @lines;
+}
+
 sub _usage {
     return <<'USAGE';
 shogi - Japanese chess on a terminal
@@ -675,6 +754,10 @@ usage: shogi [options]
   --ansi           colour; --no-ansi turns it off (NO_COLOR beats both)
   --pick           choose a move with the arrow keys; --no-pick to type it
   --usi            speak USI on stdin and stdout, and draw nothing
+  --save FILE      where S, or "save", writes the game: FILE, else the file it
+                   was resumed from, else shogi.save
+  --resume FILE    carry on a saved game, with its undo and redo
+  --replay FILE    watch a saved game a turn at a time; enter plays on
   --help           this
 
 exit status:
@@ -705,17 +788,35 @@ sub options {
 
 sub run {
     my ($class, @argv) = @_;
-    my %opt = (side => 'b');
+    my %opt;
 
     my $ok = eval {
         local $SIG{__WARN__} = sub { print STDERR "shogi: $_[0]" };
         Getopt::Long::GetOptionsFromArray(\@argv, \%opt,
             'level=i', 'side=s', 'handicap=s', 'sfen=s', 'moves=s', 'seed=s',
-            'ascii', 'kanji-ranks', 'ansi!', 'pick!', 'usi', 'help');
+            'ascii', 'kanji-ranks', 'ansi!', 'pick!', 'usi', 'help',
+            Game::Terminal::Kit::Save::flags());
     };
     if (!$ok)       { print STDERR _usage(); return 2 }
     if ($opt{help}) { print _usage(); return 0 }
     if (@argv)      { print STDERR "shogi: not an option: $argv[0]\n", _usage(); return 2 }
+    if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { print STDERR "shogi: $why.\n"; return 2 }
+
+    my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+    my $save;
+    if (defined $from) {
+        for my $new (grep { defined $opt{$_} } qw(sfen moves handicap usi)) {
+            print STDERR "shogi: --$new begins a new game, and --"
+                . (defined $opt{resume} ? 'resume' : 'replay') . " starts from a saved one.\n";
+            return 2;
+        }
+        ($save, my $why) = $class->read_save($from);
+        unless ($save) { print STDERR "shogi: $why.\n"; return 2 }
+        my $settings = $save->settings;
+        defined $opt{$_} or $opt{$_} = $settings->{$_}
+            for grep { defined $settings->{$_} } qw(level side seed kanji-ranks);
+    }
+    $opt{side} = 'b' unless defined $opt{side};
 
     if ($opt{side} ne 'b' && $opt{side} ne 'w') {
         print STDERR "shogi: --side takes b or w, not '$opt{side}'\n";
@@ -741,29 +842,32 @@ sub run {
         return Game::Shogi::USI->new(nodes => $level)->run;
     }
 
-    if (defined $opt{handicap} && defined $opt{sfen}) {
-        print STDERR "shogi: --handicap and --sfen both name the start; give one\n";
-        return 2;
-    }
-    if (defined $opt{handicap} && !Game::Shogi::Handicap->known($opt{handicap})) {
-        print STDERR "shogi: '$opt{handicap}' is not a handicap; the handicaps are ",
-            join(', ', Game::Shogi::Handicap->names), "\n";
-        return 2;
-    }
-    my $game = eval {
-        Game::Shogi->new(
-            (defined $opt{handicap} ? (handicap => $opt{handicap}) : ()),
-            (defined $opt{sfen}     ? (sfen     => $opt{sfen})     : ()),
-        );
-    };
-    if (!$game) { print STDERR "shogi: --sfen refused: $@"; return 2 }
-
-    if (defined $opt{moves}) {
-        for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
-            my $refusal = $game->play($mv);
-            next unless $refusal;
-            print STDERR "shogi: --moves refused at '$mv': ", $refusal->message, "\n";
+    my $game;
+    unless ($save) {
+        if (defined $opt{handicap} && defined $opt{sfen}) {
+            print STDERR "shogi: --handicap and --sfen both name the start; give one\n";
             return 2;
+        }
+        if (defined $opt{handicap} && !Game::Shogi::Handicap->known($opt{handicap})) {
+            print STDERR "shogi: '$opt{handicap}' is not a handicap; the handicaps are ",
+                join(', ', Game::Shogi::Handicap->names), "\n";
+            return 2;
+        }
+        $game = eval {
+            Game::Shogi->new(
+                (defined $opt{handicap} ? (handicap => $opt{handicap}) : ()),
+                (defined $opt{sfen}     ? (sfen     => $opt{sfen})     : ()),
+            );
+        };
+        if (!$game) { print STDERR "shogi: --sfen refused: $@"; return 2 }
+
+        if (defined $opt{moves}) {
+            for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
+                my $refusal = $game->play($mv);
+                next unless $refusal;
+                print STDERR "shogi: --moves refused at '$mv': ", $refusal->message, "\n";
+                return 2;
+            }
         }
     }
 
@@ -775,8 +879,34 @@ sub run {
         level       => $level,
         seed        => $opt{seed} // 'shogi-terminal',
         side        => $opt{side},
-        game        => $game,
+        ($game ? (game => $game) : ()),
+        (defined $opt{save} ? (save_file => $opt{save}) : ()),
     );
+
+    if (defined $opt{replay}) {
+        my $replay = Game::Terminal::Kit::Replay->new(
+            save   => $save,
+            load   => sub { Game::Shogi->from_text($_[0]) },
+            draw   => sub { $terminal->replay_lines($_[0]) },
+            head   => [ 'shogi, a replay of ' . $save->file
+                . (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+            screen => $terminal->screen,
+        );
+        my ($event, $step) = Game::Terminal::Kit::Run::guard(
+            sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+        return 0 unless $event eq 'chosen';
+        $save = $save->from_step($step);
+    }
+    if ($save) {
+        my $resumed = eval { $terminal->history->resume($save) };
+        unless ($resumed) {
+            print STDERR "shogi: '" . $save->file . "' cannot be carried on: "
+                . Game::Terminal::Kit::Save::why($@) . ".\n";
+            return 2;
+        }
+        $terminal->history->file($opt{save}) if defined $opt{save};
+        $terminal->game($resumed);
+    }
 
     return Game::Terminal::Kit::Run::guard(
         sub { $terminal->start }, $terminal->keyboard, $terminal->screen);
@@ -857,6 +987,25 @@ moves. While the picker runs it is the only thing drawing a board.
 
 C<d> declares the impasse (the entering-king rule) and C<u> and C<r> take your
 last turn back and play it again.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and your side, the level, the seed and whether the ranks are kanji it is played
+with. On the keys it asks where, with the file already typed: C<S>, as C<s> shows the SFEN. The position it started from, a handicap and every move are in the game itself; C<--sfen>, C<--moves>, C<--handicap> and C<--usi> begin a new game and are refused with C<--resume> and C<--replay>. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<shogi.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<shogi --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<shogi --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
 
 =head1 METHODS
 
@@ -991,6 +1140,43 @@ a C<help>, and C<min> and C<max> or C<choices>.
 
 The command line: see F<bin/shogi>. C<--usi> hands the session to
 L<Game::Shogi::USI>.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<shogi.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of your side, the level, the seed and whether the ranks are kanji.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Shogi::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of shogi from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =head1 AUTHOR
 

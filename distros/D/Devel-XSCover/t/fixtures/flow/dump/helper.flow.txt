@@ -1,0 +1,75 @@
+src/helper.gcno:note:magic `gcno':version `B34*'
+src/helper.gcno:stamp 551160223
+src/helper.gcno:checksum 0
+src/helper.gcno:cwd: /w
+src/helper.gcno:  01000000:  73:FUNCTION ident=389139522, lineno_checksum=0xe6e5340d, cfg_checksum=0x4290ba21, `spike_helper_switch' src/helper.c:3:5-15:1
+src/helper.gcno:    01410000:   4:BLOCKS 8 blocks
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 0: 2:0004(fall)
+src/helper.gcno:    01430000:  36:ARCS 4 arcs
+src/helper.gcno:                  block 2: 6:0001(tree) 3:0000 4:0000 5:0000
+src/helper.gcno:    01430000:  20:ARCS 2 arcs
+src/helper.gcno:                  block 3: 7:0004(fall) 1:0003(tree,fake)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 4: 7:0005(tree,fall)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 5: 7:0005(tree,fall)
+src/helper.gcno:    01430000:  20:ARCS 2 arcs
+src/helper.gcno:                  block 6: 7:0004(fall) 1:0003(tree,fake)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 7: 1:0001(tree)
+src/helper.gcno:    01450000:  41:LINES
+src/helper.gcno:                  block 2:`src/helper.c':3, 5
+src/helper.gcno:    01450000:  41:LINES
+src/helper.gcno:                  block 3:`src/helper.c':6, 7
+src/helper.gcno:    01450000:  41:LINES
+src/helper.gcno:                  block 4:`src/helper.c':8, 9
+src/helper.gcno:    01450000:  41:LINES
+src/helper.gcno:                  block 5:`src/helper.c':10, 11
+src/helper.gcno:    01450000:  41:LINES
+src/helper.gcno:                  block 6:`src/helper.c':12, 13
+src/helper.gcno:  01000000:  74:FUNCTION ident=441972091, lineno_checksum=0xc29fc0d5, cfg_checksum=0xdb5de9e8, `spike_only_helper' include/spike.h:11:19-14:1
+src/helper.gcno:    01410000:   4:BLOCKS 4 blocks
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 0: 2:0004(fall)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 2: 3:0005(tree,fall)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 3: 1:0001(tree)
+src/helper.gcno:    01450000:  44:LINES
+src/helper.gcno:                  block 2:`include/spike.h':11, 13
+src/helper.gcno:    01450000:  40:LINES
+src/helper.gcno:                  block 3:`include/spike.h':13
+src/helper.gcno:  01000000:  69:FUNCTION ident=1429826881, lineno_checksum=0xb3fcb49e, cfg_checksum=0x8b718591, `spike_square' include/spike.h:4:19-9:1
+src/helper.gcno:    01410000:   4:BLOCKS 6 blocks
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 0: 2:0004(fall)
+src/helper.gcno:    01430000:  20:ARCS 2 arcs
+src/helper.gcno:                  block 2: 3:0004(fall) 4:0001(tree)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 3: 4:0005(tree,fall)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 4: 5:0005(tree,fall)
+src/helper.gcno:    01430000:  12:ARCS 1 arcs
+src/helper.gcno:                  block 5: 1:0001(tree)
+src/helper.gcno:    01450000:  44:LINES
+src/helper.gcno:                  block 2:`include/spike.h':4, 6
+src/helper.gcno:    01450000:  40:LINES
+src/helper.gcno:                  block 3:`include/spike.h':7
+src/helper.gcno:    01450000:  40:LINES
+src/helper.gcno:                  block 4:`include/spike.h':8
+src/helper.gcno:    01450000:  40:LINES
+src/helper.gcno:                  block 5:`include/spike.h':8
+src/helper.gcda:data:magic `gcda':version `B34*'
+src/helper.gcda:stamp 551160223
+src/helper.gcda:checksum 1163404791
+src/helper.gcda:  a1000000:   8:OBJECT_SUMMARY runs=5, sum_max=800020
+src/helper.gcda:  01000000:  12:FUNCTION ident=389139522, lineno_checksum=0xe6e5340d, cfg_checksum=0x4290ba21
+src/helper.gcda:    01a10000:  48:COUNTERS arcs 6 counts
+src/helper.gcda:                   0: 3 1 1 0 1 1 
+src/helper.gcda:  01000000:  12:FUNCTION ident=441972091, lineno_checksum=0xc29fc0d5, cfg_checksum=0xdb5de9e8
+src/helper.gcda:    01a10000:   8:COUNTERS arcs 1 counts
+src/helper.gcda:                   0: 1 
+src/helper.gcda:  01000000:  12:FUNCTION ident=1429826881, lineno_checksum=0xb3fcb49e, cfg_checksum=0x8b718591
+src/helper.gcda:    01a10000:  16:COUNTERS arcs 2 counts
+src/helper.gcda:                   0: 1 0 

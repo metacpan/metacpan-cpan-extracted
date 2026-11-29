@@ -8,7 +8,7 @@ use Game::Backgammon::Move;
 use Game::Backgammon::Turn;
 use Exporter 'import';
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 our @EXPORT_OK = qw(legal_turns apply_move single_moves);
 
 sub single_moves {

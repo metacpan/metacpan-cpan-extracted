@@ -1,9 +1,5 @@
-package Acme::PrettyCure::Girl::CureBlackMH;
-use Moo;
+# Made by author/generate-girls.pl. Her data is in Acme::PrettyCure::Data.
+use v5.44;
+use experimental qw(class);
 
-extends 'Acme::PrettyCure::Girl::CureBlack';
-
-around 'age' => sub { 15 };
-around 'image_url' => sub { 'http://www.toei-anim.co.jp/tv/precure_MH/image/nagisa/p01.gif' };
-
-1;
+class Acme::PrettyCure::Girl::CureBlackMH :isa(Acme::PrettyCure::Girl::CureBlack);

@@ -34,8 +34,11 @@ extract(headers, order = &PL_sv_undef)
         h = (HV *)SvRV(headers);
         otel_ctx_clear(&found);
 
+        /* the length is taken from the literal. A hand-written 22 for this
+         * 20-byte string had the scan reading two bytes beyond it */
         ord = SvOK(order) ? SvPV_const(order, ordlen)
-                          : (ordlen = 22, "tracecontext,baggage");
+                          : (ordlen = sizeof("tracecontext,baggage") - 1,
+                             "tracecontext,baggage");
 
         i = 0;
         while (i <= ordlen) {
@@ -144,7 +147,7 @@ inject(trace_id, span_id, sampled, order = &PL_sv_undef)
         else {
             ctx.flags = sampled ? OTEL_FLAG_SAMPLED : 0;
             ord = SvOK(order) ? SvPV_const(order, ordlen)
-                              : (ordlen = 22, "tracecontext,baggage");
+                              : (ordlen = sizeof("tracecontext,baggage") - 1, "tracecontext,baggage");
             i = 0;
             while (i <= ordlen) {
                 STRLEN start = i, n;

@@ -7,6 +7,9 @@ leaves the one it was called on exactly as it was. The two share nearly all
 of their memory, so keeping the old one costs a few small nodes and not a
 copy.
 
+Maps, sets and vectors carry themselves through Struct::Codec, CBOR::XS,
+Sereal and JSON::XS, by the FREEZE and THAW protocol those share.
+
 Requires a C compiler and perl 5.10 or later. No runtime prerequisites.
 
 

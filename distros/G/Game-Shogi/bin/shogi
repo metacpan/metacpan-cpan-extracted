@@ -5,7 +5,7 @@ use warnings;
 
 use Game::Shogi::Terminal;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 exit Game::Shogi::Terminal->run(@ARGV);
 

@@ -7,6 +7,7 @@ MANIFEST
 META.json
 META.yml
 README
+SECURITY.md
 cpanfile
 lib/App/Perlbrew/HTTP.pm
 lib/App/Perlbrew/Patchperl.pm
@@ -63,6 +64,7 @@ t/command-info.t
 t/command-install-cpanm.t
 t/command-install-cpm.t
 t/command-install-from-archive.t
+t/command-install-git.t
 t/command-install-patchperl.t
 t/command-install.t
 t/command-lib.t
@@ -95,3 +97,5 @@ t/test2_helpers.pl
 t/unit-files-are-the-same.t
 t/util-find-similar-tokens.t
 t/util-looks-like.t
+t/util-make-skaji-relocatable-perl-url.t
+t/util-prompt.t

@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '3.20.0';
+our $VERSION = '3.21.0';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -34,10 +34,11 @@ our @ASN = qw(asn name domain type prefix country rpki_status);
 our @COMPANY = qw(name domain type country);
 our @ABUSE = qw(email name phone address country network validated unvalidated_since);
 # On answers to a key on the free plan only, and so never on a bogon's: false
-# while its organization's trial of every field lasts, true once the answer has
-# Unlimited's. cap_reached is the
-# same on a paid plan's answers: false while the answer has every field, true
-# once its organization's overage cap is reached.
+# while the answer has every field, true once your organization's full answers for
+# the UTC day are used up and the answer has the basics, without is_vpn.
+# cap_reached is the same on a paid plan's answers: false while the answer has
+# every field, true once its organization's overage cap is reached and the answer
+# has the basics and is_vpn.
 our @MARKERS = qw(trial_expired cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
 # it out: on an answer with every field to a lookup that sent one, and on no
@@ -55,7 +56,8 @@ sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip}, is_bogon => $body->{is_bogon} ? 1 : 0);
     # A served null stays undef, as a detail's does: read as 0 it would say the
-    # address is no hosting server, or that the trial lasts, when nothing was said.
+    # address is no hosting server, or that the day's full answers last, when
+    # nothing was said.
     for my $flag (@FLAGS, @MARKERS) {
         next unless exists $body->{$flag};
         $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
@@ -149,26 +151,34 @@ false. A populated one always carries every one of its keys.
 
 =head1 METHODS
 
-=head2 ip, is_vpn, is_bogon
+=head2 ip, is_bogon
 
 Always present. C<is_bogon> is C<1> for reserved space (private, loopback,
 documentation and the like), which this module answers locally without a request;
 a served answer carries the API's own C<is_bogon>, which this reads.
 
+=head2 is_vpn
+
+C<1> when the address is VPN infrastructure, C<0> when it is not. Absent from a
+free key's answer past its organization's full answers for the day, when
+C<trial_expired> is C<1>: it reads C<undef> then, and C<has('is_vpn')> is C<0>.
+An C<undef> means "not in this answer", never "not a VPN".
+
 =head2 is_hosting, is_relay, is_tor, is_cdn, is_resproxy, is_dcproxy, is_mobproxy, is_pubproxy
 
 The tier-gated flags: C<1>, C<0>, or C<undef> when your plan omits the field.
-On Unlimited, the free plan, with a key or without one, C<is_tor> and C<is_relay> come
+On the free plan, with a key or without one, C<is_tor> and C<is_relay> come
 back beside C<is_vpn>; the Data plan answers every flag. C<is_pubproxy> is whether a
 public proxy, one anyone can connect through, listens on the address or sends
 its traffic out from it.
 
 =head2 is_bot
 
-On a paid plan or the trial: C<1> when an automated client uses the address, such
-as a search engine's or an AI company's crawler, an uptime monitor, an internet
-scanner or a webhook sender, C<0> when none does, and C<undef> on Unlimited's
-answer, which does not carry it.
+On a paid plan or a free key's full answers: C<1> when an automated client uses
+the address, such as a search engine's or an AI company's crawler, an uptime
+monitor, an internet scanner or a webhook sender, C<0> when none does, and
+C<undef> on the free plan's answer past the day's full answers, which does not
+carry it.
 
 =head2 bot
 
@@ -224,10 +234,10 @@ answer, with or without a key. C<location> carries C<continent>,
 C<continent_name>, C<country>, C<country_name>, C<timezone>, C<currency_code>,
 C<currency_name>, C<currency_symbol>, C<flag_emoji> and C<flag_unicode>; C<asn>
 carries C<asn>, C<name>, C<domain>, C<prefix>, C<country> and C<rpki_status>,
-and on a paid plan or the trial C<type>, the kind of network the AS runs
+and on a paid plan or a free key's full answers C<type>, the kind of network the AS runs
 (C<isp>, C<hosting>, C<education>, C<government> or C<business>). Every key but
 C<type> is present whenever the object is: an empty string, and C<asn> 0, where
-nothing is known, and C<type> is absent from Unlimited's answer, so
+nothing is known, and C<type> is absent from the free plan's answer, so
 C<< $result->asn->{type} >> is C<undef> there. A paid plan's C<location> also carries
 C<region>, C<region_code>, C<city>, C<postal_code>, C<latitude>, C<longitude>,
 C<accuracy_radius>, C<geoname_id>, C<dma_code> and C<last_changed>, which are
@@ -266,15 +276,15 @@ confirm, and C<not_bot> for a browser, an app or a script.
 
 =head2 trial_expired
 
-On answers to a key on the free plan only: C<0> while its organization's trial
-of every field lasts, C<1> once the answer has Unlimited's, and C<undef> on any
-other answer.
+On answers to a key on the free plan only: C<0> while the answer has every
+field, C<1> once your organization's full answers for the UTC day are used up and
+the answer has the basics, without C<is_vpn>, and C<undef> on any other answer.
 
 =head2 cap_reached
 
 On answers to a key on a paid plan only: C<0> while the answer has every field,
-C<1> once its organization's overage cap is reached and the answer has
-Unlimited's, and C<undef> on any other answer. Lookups answered past the cap
+C<1> once its organization's overage cap is reached and the answer has the
+basics and C<is_vpn>, and C<undef> on any other answer. Lookups answered past the cap
 are not billed.
 
 =head2 has($field)

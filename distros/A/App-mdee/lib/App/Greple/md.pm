@@ -6,7 +6,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "1.32";
+our $VERSION = "1.33";
 
 =encoding utf-8
 
@@ -233,7 +233,7 @@ C<header> (h1-h6), C<horizontal_rule>, C<blockquote>.
 
 The following elements are always processed and cannot be disabled:
 C<comment>, C<code_block> (C<code_mark>, C<code_info>),
-C<link>, C<image>, C<image_link>.
+C<link>, C<image>, C<image_link>, C<image_missing>, C<message>.
 Use C<--cm LABEL=> to remove their color without disabling processing.
 
 =head1 CONFIGURATION
@@ -304,10 +304,18 @@ Available parameters:
     image_osc       1: each row of an image tells its file by a private
                     OSC, for ansi2pdf, which draws the image itself
                     (default: 0)
+    image_resend    a file to which the sequences that send the images
+                    again by the paths of their files are appended, for
+                    less to send after it switches to the alternate
+                    screen (LESS_TERMCAP_ti), where kitty and Ghostty
+                    do not show those sent before (default: none)
     image_align     left or center: where an image is put in the fold
                     width, or the terminal width (default: center)
-    mermaid_command command which draws Mermaid diagrams, mmdr of
-                    mermaid-rs-renderer, with options (default: mmdr)
+    mermaid_command command which draws Mermaid diagrams: mmdc of
+                    mermaid-cli, mmdr of mermaid-rs-renderer, or
+                    mermaidx of PyPI, by the start of its name; mmdc
+                    for any other (default: mmdc, or mmdr when only
+                    that is found in PATH)
     mermaid_theme   theme of Mermaid: default, dark, forest or neutral
                     (default: dark in the dark mode, or default)
     mermaid_background  background of the diagrams, a color of CSS or
@@ -509,17 +517,45 @@ body.
 
 =head2 Links
 
-    LABEL        LIGHT / DARK
-    link         I
-    image        I
-    image_link   I
-    link_mark    -       -
+    LABEL          LIGHT / DARK
+    link           I
+    image          I
+    image_link     I
+    image_missing  RI
+    link_mark      -       -
 
 C<link_mark> colors the brackets (C<[>, C<]>) around link and image
 text.  Undefined by default, falls back to C<emphasis_mark>.
 The C<!> prefix for images uses the C<image> or C<image_link>
-color.  Hide brackets with C<--cm 'link_mark=sub{""}'> (used by
-the C<nomark> theme).
+color.  An image whose file is not found, by a path relative to the
+file being shown, is in the C<image_missing> color instead, for the
+author to see; a URL and the standard input are not looked at.
+Hide brackets with C<--cm 'link_mark=sub{""}'> (used by the
+C<nomark> theme).
+
+=head2 Messages
+
+    LABEL          LIGHT / DARK
+    message        R
+
+A message from a command that the module runs, which is not a part of
+the text, is put below the part it is about in a shadow box of
+L<ansicolumn(1)|App::ansicolumn>, as wide as the fold width (or the
+terminal), with the name of the command on its top, in the
+C<message> color; a long line is folded in the box, and the box is
+kept in one pane, as an image is (C<intact=image>).  Only a command
+that fails with something written to the standard error has one; a
+command that is not installed has none.  The message of B<mmdr>,
+when a Mermaid diagram cannot be drawn, goes below the closing
+fence, in place of the diagram:
+
+    ```mermaid
+    flowchat LR
+      A --> B
+    ```
+    ┌─ mmdr ──────────────────────────────────────────────┐
+    │ error: unknown or missing Mermaid diagram header    ▐▌
+    └▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▟▌
 
 =head2 Line Breaks in Tables
 
@@ -617,7 +653,7 @@ my @color_labels = qw(
     code_mark code_tick code_info code_block code_inline
     code_config code_template code_data
     meta_mark meta_block
-    comment link image image_link
+    comment link image image_link image_missing message
     h1 h2 h3 h4 h5 h6
     bold italic strike emphasis_mark
     bold_mark italic_mark strike_mark link_mark br_mark
@@ -653,8 +689,9 @@ my $config = Getopt::EX::Config->new(
     image_term      => '',       # size of the terminal, COLSxROWS:WxH (default: of /dev/tty)
     image_tty       => '',       # where the data of the images goes (default: /dev/tty)
     image_osc       => 0,        # tell the file of each image in its rows, for ansi2pdf
+    image_resend    => '',       # file for the sequences which send the images again by their files
     image_align     => 'center', # where an image is put: left or center
-    mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdr)
+    mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
     mermaid_scale   => 0,        # scale of the diagrams (default: 1.5)
@@ -694,6 +731,8 @@ my %default_colors = (
     link            => 'I',
     image           => 'I',
     image_link      => 'I',
+    image_missing   => 'RI',
+    message         => 'R',
     h1              => 'L25D/${base};E',
     h2              => 'L25D/${base}+y20;E',
     h3              => 'L25DN/${base}+y20',
@@ -758,7 +797,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1009,6 +1048,7 @@ sub image_object {
         term   => $config->{image_term},
         tty    => $config->{image_tty} || '/dev/tty',
         osc    => $config->{image_osc},
+        $config->{image_resend} ? (resend => $config->{image_resend}) : (),
     );
 }
 
@@ -1025,6 +1065,92 @@ sub align_rows {
     my $cols = () = $rows[0] =~ /\x{10EEEE}/g;
     my $pad = ' ' x (($width - $cols) / 2);
     map { $pad . $_ } @rows;
+}
+
+# The directory of the file being shown, where the paths of its images
+# start
+sub image_dir {
+    defined $current_file && $current_file =~ m{^(.*)/} ? $1 : ".";
+}
+
+# An image whose file, a path in the Markdown text, is not found, for
+# the author to see: a URL is not looked at, and nor is the text from
+# the standard input, which has no directory.  A path with %XX is
+# found in either form.
+sub missing_image {
+    my $url = shift;
+    defined $current_file and $current_file ne '-' or return 0;
+    $url =~ m{^(?:[a-z][a-z0-9+.-]*:|#)}i and return 0;
+    $url =~ s/[?#].*//s;
+    length $url or return 0;
+    my $path = local_path($url, image_dir()) // return 0;
+    not (-e $path or -e ($path =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ger));
+}
+
+# The color of the image of the URL: image_missing when its file is
+# not found
+sub image_color {
+    my($label, $url, $text) = @_;
+    md_color(missing_image($url) ? 'image_missing' : $label, $text);
+}
+
+# The lines of a box drawn by ansicolumn around the lines given, which
+# are folded in it:
+#
+#   border  the border style of ansicolumn (default: box)
+#   label   a label on the top border, at the left
+#   color   a color label of the module, for the whole box
+#   width   the width, the margins included (default: the terminal)
+#   fill    1: as wide as the width; 0: as the longest line, in the
+#           width
+#   margin  columns left out of the box at the left and the right;
+#           spaces are put at the left
+sub box_lines {
+    my($lines, %opt) = @_;
+    my $margin = $opt{margin} // 0;
+    my $width = ($opt{width} || (image_object(['png'])->terminal)[0] || 80) - 2 * $margin;
+    my $label = $opt{label} // '';
+    my $draw = sub {
+        my($w, @fold) = @_;
+        call_ansicolumn(join('', map { "$_\n" } @$lines),
+            '-C1', '-S', $w, @fold,
+            '--border', '--border-style=' . ($opt{border} || 'box'),
+            length $label ? ('--label', "NW=$label") : ());
+    };
+    # Without the document mode a line is not folded: the box is
+    # right when its lines are as wide as one another, and the longest
+    # line has a space before the right border, which some styles do
+    # not have of their own.  The columns of a border depend on its
+    # style, so the narrowest box is searched for.
+    my($long) = sort { ansi_width($b) <=> ansi_width($a) } @$lines;
+    my $fit = sub {
+        my $box = $draw->(shift);
+        my %w = map { ansi_width($_) => 1 } split /\n/, $box;
+        keys %w == 1 && $box !~ /\Q$long\E(?! )/ ? $box : undef;
+    };
+    my $box;
+    if (not $opt{fill}) {
+        my $text = List::Util::max(ansi_width($label) + 2, ansi_width($long));
+        for my $w ($text + 2 .. List::Util::min($text + 8, $width)) {
+            last if defined($box = $fit->($w));
+        }
+    }
+    # In the whole width, folded as a document only when a line does
+    # not fit, because the document mode folds before the end; at
+    # spaces, so that a word in quotes stays whole.
+    $box //= $fit->($width) // $draw->($width, '--document', '--boundary=space');
+    my $pad = ' ' x $margin;
+    map { $pad . ($opt{color} ? md_color($opt{color}, $_) : $_) } split /\n/, $box;
+}
+
+# The lines of a message from a command which mdee runs, not a part of
+# the text: in a shadow box as wide as the width (the fold width, or
+# that of the terminal), with the name of the command on its top, in
+# the color of message
+sub message_lines {
+    my($width, $name, @lines) = @_;
+    box_lines(\@lines, border => 'shadow-box', label => " $name ",
+              color => 'message', width => $width, fill => 1);
 }
 
 # The lines joined by refill() below the rows of an image go down by
@@ -1073,9 +1199,12 @@ my %colorize = (
         }
         # the images of the Mermaid diagrams (image_types has mermaid),
         # all drawn at once
-        my(@diagram, $img, @added, $diagram);
+        my(@diagram, @error, $img, @added, $diagram);
         if (grep { $_ eq 'mermaid' } split /:/, $config->{image_types} // '') {
-            # A block of mermaid, not inside an HTML comment, which the
+            # A block of mermaid, by the info string "mermaid", or by
+            # the class .mermaid in the attributes of pandoc
+            # ({.mermaid caption="..." #fig:x}, as pandoc-plot takes
+            # it), not inside an HTML comment, which the
             # comments step takes later.  The comments are looked for
             # as that step sees them, with the code blocks out of the
             # way: a <!-- inside a code block starts no comment.
@@ -1086,7 +1215,10 @@ my %colorize = (
             }
             $diagram = sub {
                 my($info, $pos) = @_;
-                $info =~ /^\h*mermaid(?:\h|$)/i
+                # the values in quotes are out of the way of the class
+                ($info =~ /^\h*mermaid(?:\h|$)/i
+                 or $info =~ s/"[^"]*"|'[^']*'//gr
+                    =~ /^\h*\{[^}]*(?<![\w-])\.mermaid(?![\w-])[^}]*\}\h*$/i)
                     and not grep { $_->[0] <= $pos and $pos < $_->[1] } @comment;
             };
             my @code;
@@ -1105,6 +1237,7 @@ my %colorize = (
                     background => $config->{mermaid_background}
                         || (($config->{mode} // '') eq 'dark' ? '#0d1117' : 'white'),
                     scale   => $config->{mermaid_scale},
+                    errors  => \@error,
                 );
                 $img = image_object(['png']) if grep { defined } @diagram;
             }
@@ -1115,16 +1248,19 @@ my %colorize = (
             # the place of the block, before any other match is made
             my($start, $end) = ($-[0], $+[0]);
             # the rows of the image of a diagram go below the closing fence
-            my @rows;
+            # or what the command said when it could not draw it
+            my(@rows, @message);
             if (@diagram and $diagram->($lang, $start)) {
                 my $file = shift @diagram;
+                my $error = shift @error;
                 @rows = $img->rows($file, width => $width, rows => $config->{image_rows})
                     if $img and $file;
                 @rows = align_rows($img, $width, @rows);
+                @message = message_lines($width, @$error) if $error and not @rows;
             }
             # the line of the closing fence, in the text before protect(),
             # for the lines joined by refill() below it
-            my $at = @rows && @App::Greple::md::refill_lines
+            my $at = (@rows || @message) && @App::Greple::md::refill_lines
                 ? restore(substr($_, 0, $end)) =~ tr/\n// + 1 : 0;
             my @label = $config->{highlight} ? code_labels($lang, $body) : ();
             $body = shift(@highlight) // $body;
@@ -1140,23 +1276,22 @@ my %colorize = (
                 } split /(?<=\n)/, $body;
             }
             $result .= md_color('code_mark', "$ci$close") . $trail;
-            if (@rows) {
-                # Kept in one pane, the rows are one line, joined by GS.
+            # the rows, or the lines of the message in place of them
+            if (my @below = @rows ? @rows : @message) {
+                # Kept in one pane, the lines are one, joined by GS.
                 # They start on the next line, so that the closing
                 # fence stays a line of its own, which ends the code
                 # block for the --exclude of --fold-by.
                 my $keep = intact("image");
-                push @added, [ $at, $keep ? 1 : scalar @rows ];
+                push @added, [ $at, $keep ? 1 : scalar @below ];
                 my $sep = $keep ? "\x1D" : "\n";
-                protect($result) . "\n" . protect(join $sep, @rows);
+                protect($result) . "\n" . protect(join $sep, @below);
             } else {
                 protect($result)
             }
         }mge;
-        if ($img) {
-            $img->flush;
-            shift_refill_lines(@added);
-        }
+        $img->flush if $img;
+        shift_refill_lines(@added);
     }),
 
     comments => Step(sub {
@@ -1166,8 +1301,8 @@ my %colorize = (
     image_links => Step(sub {
         s{$SKIP_CODE|\[!\[(?<text>$LT)\]\((?<img>[^)\n]+)\)\]\(<?(?<url>[^>)\s\n]+)>?\)}{
             protect(
-                osc8($+{img}, md_color('image_link', "!"))
-                . osc8($+{url}, mark_color('link', "[") . md_color('image_link', $+{text}) . mark_color('link', "]"))
+                osc8($+{img}, image_color('image_link', $+{img}, "!"))
+                . osc8($+{url}, mark_color('link', "[") . image_color('image_link', $+{img}, $+{text}) . mark_color('link', "]"))
             )
         }ge;
     }),
@@ -1182,7 +1317,7 @@ my %colorize = (
         @types or return;
         my $img = image_object(\@types);
         my @added;
-        my $dir = defined $current_file && $current_file =~ m{^(.*)/} ? $1 : ".";
+        my $dir = image_dir();
         my $width = $config->{fold} ? $config->{fold_width} : 0;
         # A Markdown image, alone or as a link, or an HTML <img> with
         # only <p>, <div>, <a> or <center> around it (README files made
@@ -1229,7 +1364,7 @@ my %colorize = (
 
     images => Step(sub {
         s{$SKIP_CODE|!\[(?<text>$LT)\]\(<?(?<url>[^>)\s\n]+)>?\)}{
-            protect(osc8($+{url}, md_color('image', "!") . mark_color('link', "[") . md_color('image', $+{text}) . mark_color('link', "]")))
+            protect(osc8($+{url}, image_color('image', $+{url}, "!") . mark_color('link', "[") . image_color('image', $+{url}, $+{text}) . mark_color('link', "]")))
         }ge;
     }),
 

@@ -81,6 +81,7 @@ include/pdfmake_attach.h
 include/pdfmake_bn.h
 include/pdfmake_bridge.h
 include/pdfmake_buf.h
+include/pdfmake_cid_unicode.h
 include/pdfmake_cmap.h
 include/pdfmake_color_mgmt.h
 include/pdfmake_content.h
@@ -215,6 +216,7 @@ src/pdfmake_attach.c
 src/pdfmake_bn.c
 src/pdfmake_buf.c
 src/pdfmake_ccitt.c
+src/pdfmake_cid_unicode.c
 src/pdfmake_cmap.c
 src/pdfmake_color_mgmt.c
 src/pdfmake_colorspace.c
@@ -377,6 +379,8 @@ t/91-tables.t
 t/92-diff-report.t
 t/93-std14-basefont.t
 t/94-ttf-embed.t
+t/95-word-baseline.t
+t/96-foreign-pdf.t
 t/99-leaks.t
 t/fixtures/README.md
 t/fixtures/attachments.pdf
@@ -436,6 +440,7 @@ t/fixtures/redacted.pdf
 t/fixtures/styled_demo.pdf
 t/fixtures/tagged.pdf
 t/fixtures/two_column_test.pdf
+tools/cidcompile
 typemap
 xs/action.xs
 xs/arena.xs

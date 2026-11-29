@@ -338,6 +338,32 @@ static void otel_config_merge(pTHX_ HV *dst, HV *src) {
     }
 }
 
+/* The explicit port in a URL's authority, or -1 when there is none: the
+ * digits after the last ':' of scheme://authority, where a ':' inside IPv6
+ * brackets does not count. */
+static long otel_url_port(pTHX_ SV *url) {
+    STRLEN l, i, auth, end;
+    const char *u = SvPV_const(url, l);
+    const char *colon = NULL;
+    long port = 0;
+    for (i = 0; i + 2 < l; i++)
+        if (u[i] == ':' && u[i + 1] == '/' && u[i + 2] == '/') break;
+    if (i + 2 >= l) return -1;
+    auth = i + 3;
+    for (end = auth; end < l && u[end] != '/' && u[end] != '?' && u[end] != '#'; end++) ;
+    for (i = auth; i < end; i++) {
+        if (u[i] == ']') colon = NULL;
+        else if (u[i] == ':') colon = u + i;
+    }
+    if (!colon || colon + 1 >= u + end) return -1;
+    for (colon++; colon < u + end; colon++) {
+        if (*colon < '0' || *colon > '9') return -1;
+        port = port * 10 + (*colon - '0');
+        if (port > 65535) return -1;
+    }
+    return port;
+}
+
 /* The boot diagnostic.
  *
  * One line, at info, stating: enabled or disabled, the service name, the
@@ -352,6 +378,7 @@ static void otel_config_merge(pTHX_ HV *dst, HV *src) {
  * answers it without answering anything else. */
 static SV *otel_config_diagnostic(pTHX_ HV *cfg) {
     SV *out = sv_2mortal(newSVpvn("", 0));
+    const char *port_warning = NULL;
     SV *v;
     HV *h;
     int nh = 0;
@@ -372,6 +399,20 @@ static SV *otel_config_diagnostic(pTHX_ HV *cfg) {
 
     v = otel_h(aTHX_ cfg, "endpoint");
     sv_catpvf(out, " endpoint=%s", (v && SvOK(v)) ? SvPV_nolen(v) : "(default)");
+    {   /* The protocol pointed at the other protocol's port is the OTLP
+         * mistake made most often. It is called out in the one line an
+         * operator reads, and at the end of that line, where it reads as a
+         * warning about the configuration rather than as another setting. */
+        SV *p = otel_h(aTHX_ cfg, "protocol");
+        long port = (v && SvOK(v)) ? otel_url_port(aTHX_ v) : -1;
+        int grpc = p && SvOK(p) && strEQ(SvPV_nolen(p), "grpc");
+        if (grpc && port == 4318)
+            port_warning = " - WARNING: grpc to port 4318, the OTLP/HTTP port "
+                           "(gRPC is 4317)";
+        else if (!grpc && port == 4317)
+            port_warning = " - WARNING: OTLP/HTTP to port 4317, the gRPC port "
+                           "(OTLP/HTTP is 4318)";
+    }
 
     v = otel_h(aTHX_ cfg, "sampler");
     if (v && SvOK(v)) {
@@ -406,6 +447,7 @@ static SV *otel_config_diagnostic(pTHX_ HV *cfg) {
         }
     }
     if (nh) sv_catpvf(out, " headers=%d", nh);
+    if (port_warning) sv_catpv(out, port_warning);
 
     return out;
 }

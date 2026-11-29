@@ -6,7 +6,7 @@ use warnings;
 use Carp ();
 use Punk::OpenTelemetry ();
 
-our $VERSION = '0.10';
+our $VERSION = '0.11';
 
 my %STATE;
 
@@ -273,9 +273,7 @@ sub _send {
     $f->on_ready(sub {
         my ($fut) = @_;
         my $res = eval { $fut->get };
-        my ($verdict, $after) = $res
-            ? $exp->_classify($res->status, $res->headers, $res->content)
-            : $exp->_classify(undef);
+        my ($verdict, $after) = $exp->_classify_response($res);
 
         if    ($verdict eq 'ok')      { $stats->{exported}++ }
         elsif ($verdict eq 'partial') { $stats->{exported}++; $stats->{partial}++ }
@@ -462,6 +460,25 @@ else and are seeing nothing, check the endpoint first.
 
     OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318      # a local collector
 
+=head2 Sending over gRPC
+
+    OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+    OTEL_EXPORTER_OTLP_ENDPOINT=https://collector:4317
+
+or C<< otel protocol => 'grpc', endpoint => 'https://collector:4317' >>.
+Each signal then goes to its gRPC service over HTTP/2, and each export's
+outcome is read from the C<grpc-status> trailer. A gRPC call answers HTTP
+200 whether it worked or not, so the HTTP status is never trusted on its
+own.
+
+The endpoint has to be B<https://>. gRPC is HTTP/2, HTTP/2 is negotiated
+only in the TLS handshake, and a plain C<http://> connection would be
+HTTP/1.1, which a gRPC server turns away. An C<http://> endpoint under
+C<grpc> is therefore B<refused at boot> with the reason, instead of failing
+every export afterwards. A collector that listens only in plain text is
+reached with the default C<http/protobuf> on port 4318. See
+L<Punk::OpenTelemetry::Exporter/gRPC>.
+
 =head2 The environment
 
 The C<OTEL_*> variables are read by
@@ -501,6 +518,14 @@ SDK prints them.
 The configured propagators are B<not> in this line. Printing a setting here
 says it does something, and C<OTEL_PROPAGATORS> does not reach the automatic
 instrumentation - see L</PROPAGATION IS W3C ONLY>.
+
+When the protocol and the endpoint's port do not belong together, C<grpc> on
+4318 or OTLP/HTTP on 4317, the line ends with a warning. That pairing is the
+OTLP mistake made most often:
+
+    OpenTelemetry enabled service=checkout protocol=grpc
+    endpoint=https://collector:4318 sampler=parentbased_always_on
+    - WARNING: grpc to port 4318, the OTLP/HTTP port (gRPC is 4317)
 
 =head1 PROPAGATION IS W3C ONLY
 

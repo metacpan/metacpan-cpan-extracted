@@ -29,7 +29,7 @@ for my $f (@{ $old->{files} }) {
 my $o = $flow->parse_gcc($json->encode($old));
 is_deeply([ sort keys %{ $o->{files} } ], [ sort keys %{ $g->{files} } ], 'a json without block ids, as gcc wrote before format 2, names the same files');
 is_deeply($o->{files}{'Spike.xs'}{36}, { blocks => {}, arcs => [], count => 3 }, 'with the count of a line but no blocks and no arcs');
-is_deeply($flow->decisions($o), { map { $_ => [] } grep { !m{^/} } keys %{ $g->{files} } }, 'so no decision can be read from it, and every file says so');
+is_deeply($flow->decisions($o), { map { $_ => [] } grep { !m{^/} || -r $_ } keys %{ $g->{files} } }, 'so no decision can be read from it, and every file says so');
 
 my $split = $json->decode($text);
 my ($xs)  = grep { $_->{file} eq 'Spike.xs' } @{ $split->{files} };

@@ -21,6 +21,7 @@ t/08-options.t
 t/09-drawn-order.t
 t/10-round-trip.t
 t/11-history.t
+t/12-save.t
 t/lib/Term/Chess/Test/Handle.pm
 t/manifest.t
 t/pod-coverage.t

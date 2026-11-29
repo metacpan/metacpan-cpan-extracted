@@ -11,7 +11,9 @@ request uses the same interface.
 
 The fields C<client>, C<id>, C<method>, C<params>, C<operation> (the original
 local call, when known), C<protocol_version>, C<finished> and C<cancelled>
-are accessible directly. Do not reply after cancellation.
+are accessible directly. For embedded input requests, C<input_result_meta>
+contains the enclosing input-required result's C<_meta>, if supplied.
+Do not reply after cancellation.
 
 Usually you encounter this object in an
 L<AnyEvent::MCP::Client/on_request> callback, rather than constructing it:

@@ -11,7 +11,7 @@ use Object::Proto::Sugar;
 use Game::Senet::Engine ();
 use Game::Senet::Variant;
 
-our $VERSION = '0.02';
+our $VERSION = '0.03';
 
 my %LADDER;
 BEGIN {
@@ -109,7 +109,7 @@ Game::Senet::Bot - an opponent for Senet, in levels
 
 =head1 VERSION
 
-Version 0.02
+Version 0.03
 
 =head1 SYNOPSIS
 

@@ -3,6 +3,8 @@
 #define NEED_mg_findext
 
 #include "stencil.h"
+#include "stencil_str.h"
+#include "stencil_regex.h"
 
 /* ====================================================================
  * Object lifecycle: a Template::Stencil object is a blessed hashref of
@@ -74,6 +76,8 @@ static stencil_engine *stencil_build_engine(pTHX_ HV *o)
         flags |= STENCIL_RF_PRETTY;
     if ((v = hv_fetchs(o, "cache", 0)) && !SvTRUE(*v))
         flags |= STENCIL_EF_NO_CACHE;
+    if ((v = hv_fetchs(o, "files", 0)) && !SvTRUE(*v))
+        flags |= STENCIL_EF_NO_FILES;
     if ((v = hv_fetchs(o, "stat_ttl", 0)) && SvOK(*v))
         ttl = SvNV(*v);
     if ((v = hv_fetchs(o, "cache_size", 0)) && SvOK(*v))
@@ -158,6 +162,24 @@ static OP *stencil_render_checker(pTHX_ OP *entersubop, GV *namegv,
 
 /* The shared C ABI, after the object magic and the engine builder it wraps. */
 #include "st_abi_impl.h"
+
+/* Test hooks only (_rx_compile, _rx_match): "imsx" -> STENCIL_RX_* */
+static unsigned rx_flags_from(pTHX_ SV *sv)
+{
+    STRLEN      n;
+    const char *p = SvPV_const(sv, n);
+    unsigned    f = 0;
+    while (n--) {
+        switch (*p++) {
+        case 'i': f |= STENCIL_RX_I; break;
+        case 'm': f |= STENCIL_RX_M; break;
+        case 's': f |= STENCIL_RX_S; break;
+        case 'x': f |= STENCIL_RX_X; break;
+        default:  croak("_rx: unknown flag '%c'", p[-1]);
+        }
+    }
+    return f;
+}
 
 MODULE = Template::Stencil    PACKAGE = Template::Stencil
 
@@ -256,6 +278,7 @@ new(class, ...)
                     || (klen == 5  && memEQ(k, "cache", 5))
                     || (klen == 5  && memEQ(k, "chars", 5))
                     || (klen == 6  && memEQ(k, "pretty", 6))
+                    || (klen == 5  && memEQ(k, "files", 5))
                     || (klen == 9  && memEQ(k, "sort_keys", 9))) {
                 (void)hv_store(o, k, (I32)klen,
                                newSViv(SvTRUE(v) ? 1 : 0), 0);
@@ -288,6 +311,19 @@ new(class, ...)
             (void)hv_stores(o, "chars", newSViv(0));
         if (!hv_fetchs(o, "pretty", 0))
             (void)hv_stores(o, "pretty", newSViv(0));
+        if (!hv_fetchs(o, "files", 0))
+            (void)hv_stores(o, "files", newSViv(1));
+        {
+            SV **f = hv_fetchs(o, "files", 0);
+            if (f && !SvTRUE(*f)) {
+                if (hv_fetchs(o, "template_dir", 0))
+                    croak("Template::Stencil->new: template_dir and "
+                          "files => 0 cannot go together");
+                if (hv_fetchs(o, "wrapper", 0))
+                    croak("Template::Stencil->new: wrapper and "
+                          "files => 0 cannot go together");
+            }
+        }
         if (!hv_fetchs(o, "stat_ttl", 0))
             (void)hv_stores(o, "stat_ttl", newSVnv(1.0));
         if (!hv_fetchs(o, "cache_size", 0))
@@ -556,6 +592,93 @@ _perl_hash(sv)
         U32         hash;
         PERL_HASH(hash, p, len);
         RETVAL = (UV)hash;
+    }
+    OUTPUT:
+        RETVAL
+
+# Test hook for include/stencil_str.h: the sign of comparing two strings by
+# code point across the latin-1/UTF-8 boundary, as a case literal is
+# compared with its topic. t/07-strcmp.t checks it against perl's cmp.
+IV
+_str_cmp(a, b)
+        SV *a
+        SV *b
+    CODE:
+    {
+        STRLEN      alen, blen;
+        const char *ap = SvPV_const(a, alen);
+        const char *bp = SvPV_const(b, blen);
+        int         r  = stencil_str_cmp(ap, alen, SvUTF8(a) ? 1 : 0,
+                                         bp, blen, SvUTF8(b) ? 1 : 0);
+        RETVAL = r < 0 ? -1 : r > 0 ? 1 : 0;
+    }
+    OUTPUT:
+        RETVAL
+
+# Test hooks for the regex engine (include/stencil_regex.h).
+#
+# _rx_compile(pattern, flags): the program's shape { ok => 1, insts,
+# classes, ranges, bytes, anchored } or the failure { ok => 0, error, at }
+# (at = byte offset into the pattern).
+SV *
+_rx_compile(pat, flags = &PL_sv_no)
+        SV *pat
+        SV *flags
+    CODE:
+    {
+        STRLEN            len;
+        const char       *p  = SvPV_const(pat, len);
+        unsigned          fl = rx_flags_from(aTHX_ flags);
+        stencil_rx_work   w;
+        stencil_rx_err    err;
+        const stencil_rx *rx = stencil_rx_compile(p, len, SvUTF8(pat) ? 1 : 0,
+                                                  fl, &w, &err);
+        HV               *hv = newHV();
+        (void)hv_stores(hv, "ok", newSViv(rx ? 1 : 0));
+        if (rx) {
+            (void)hv_stores(hv, "insts",    newSVuv(rx->n_insts));
+            (void)hv_stores(hv, "classes",  newSVuv(rx->n_classes));
+            (void)hv_stores(hv, "ranges",   newSVuv(rx->n_ranges));
+            (void)hv_stores(hv, "bytes",    newSVuv(rx->size));
+            (void)hv_stores(hv, "anchored", newSViv(rx->anchored));
+        } else {
+            (void)hv_stores(hv, "error", newSVpv(err.msg, 0));
+            (void)hv_stores(hv, "at",    newSVuv((UV)err.at));
+        }
+        RETVAL = newRV_noinc((SV *)hv);
+    }
+    OUTPUT:
+        RETVAL
+
+# _rx_match(pattern, flags, subject): 1 or 0; croaks on a compile error. The
+# program is matched from a copy, with the work area scribbled over, as the
+# template compiler moves a program into its arena: a program that was not
+# position independent would fail here.
+IV
+_rx_match(pat, flags, subject)
+        SV *pat
+        SV *flags
+        SV *subject
+    CODE:
+    {
+        STRLEN            len, slen;
+        const char       *p  = SvPV_const(pat, len);
+        const char       *s;
+        unsigned          fl = rx_flags_from(aTHX_ flags);
+        stencil_rx_work   w;
+        stencil_rx_err    err;
+        U32              *copy;
+        const stencil_rx *rx = stencil_rx_compile(p, len, SvUTF8(pat) ? 1 : 0,
+                                                  fl, &w, &err);
+        if (!rx)
+            croak("regex: %s (at byte %lu)", err.msg, (unsigned long)err.at);
+        Newx(copy, rx->size / 4 + 1, U32);
+        Copy(rx, copy, rx->size, char);
+        memset(&w, 0xA5, sizeof w);
+        s = SvPV_const(subject, slen);
+        RETVAL = stencil_rx_match((const stencil_rx *)copy, s, slen,
+                                  SvUTF8(subject) ? 1 : 0);
+        Safefree(copy);
     }
     OUTPUT:
         RETVAL

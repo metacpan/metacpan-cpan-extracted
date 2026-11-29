@@ -109,4 +109,26 @@ my $obj = tie %h, 'TiedCat', {
     is($engine->render('raw', { t => \%e }), '<b>&</b>', 'and raw opts out');
 }
 
+# ---- switch: the topic is FETCHed once ---------------------------------------
+# A switch evaluates its topic once and tests every case against that value:
+# one FETCH for the whole switch, however many cases run, including a
+# predicate (which is handed the fetched value, not the tie). Operands come
+# from a tie too.
+{
+    my %switch_data;
+    my $switch_tie = tie %switch_data, 'TiedCat', {
+        data => { status => '404', lim => 404, pat => qr/^4/ },
+    };
+    my $e = Template::Stencil->new(template_dir => $dir,
+                                   filters => { never => sub { 0 } });
+    tmpl(sw => '{% switch t.status %}{% case 200 %}ok{% case "x" %}x'
+             . '{% case /^5/ %}5xx{% case [300 .. 399] %}3xx{% case ["a", 1] %}l'
+             . '{% case \&never %}p{% case == t.lim %}lim{% default %}other{% end %}');
+    my $before = $switch_tie->fetches;
+    is($e->render('sw', { t => \%switch_data }), 'lim', 'a tied topic, matched by a tied operand');
+    is($switch_tie->fetches - $before, 2,
+       'two FETCHes: the topic once for seven cases, and the operand once');
+    is($e->render('sw', { t => \%switch_data, }), 'lim', 'and again: the cache changes nothing');
+}
+
 done_testing;

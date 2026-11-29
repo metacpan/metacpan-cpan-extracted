@@ -97,6 +97,41 @@ static void ft_hdr_pairs_into(pTHX_ AV *dst, SV *src) {
     }
 }
 
+/* Is "trailers" one of the t-codings in a TE value? Each comma-separated
+ * member is a token with optional ;parameters and surrounding blanks, so the
+ * token is compared whole and without regard to case. A longer token that
+ * happens to contain the word does not count. */
+static int ft_te_lists_trailers(const char *v, STRLEN vl) {
+    STRLEN i = 0;
+    while (i < vl) {
+        STRLEN start;
+        while (i < vl && (v[i] == ' ' || v[i] == '\t' || v[i] == ',')) i++;
+        start = i;
+        while (i < vl && v[i] != ',' && v[i] != ';' && v[i] != ' ' && v[i] != '\t') i++;
+        if (i - start == 8 && strncasecmp(v + start, "trailers", 8) == 0) return 1;
+        while (i < vl && v[i] != ',') i++;
+    }
+    return 0;
+}
+
+/* Request header names that never travel over HTTP/2 or HTTP/3 (RFC 9113
+ * 8.2.2, RFC 9114 4.2): the connection-specific fields, which describe a
+ * connection the request does not own there, plus host and content-length,
+ * which :authority and the framing carry instead. TE is handled on its own
+ * by the caller, since it is allowed with one value. */
+static int ft_h2_omits_header(const char *k, STRLEN kl) {
+    switch (kl) {
+        case 4:  return strncasecmp(k, "host", 4) == 0;
+        case 7:  return strncasecmp(k, "upgrade", 7) == 0;
+        case 10: return strncasecmp(k, "connection", 10) == 0
+                     || strncasecmp(k, "keep-alive", 10) == 0;
+        case 14: return strncasecmp(k, "content-length", 14) == 0;
+        case 16: return strncasecmp(k, "proxy-connection", 16) == 0;
+        case 17: return strncasecmp(k, "transfer-encoding", 17) == 0;
+        default: return 0;
+    }
+}
+
 /* lowercase a name into a freshly malloc'd buffer (caller frees) */
 static char *ft_lc_dup(const char *s, STRLEN n) {
     char *r = (char *)malloc(n + 1);   /* +1: NUL-terminate so callers that

@@ -1,7 +1,8 @@
-use strict;
-use warnings;
+use v5.44;
 use utf8;
-use Test::More;
+use Test2::V0;
+use lib 't/lib';
+use Test::PrettyCure;
 
 use Acme::PrettyCure;
 

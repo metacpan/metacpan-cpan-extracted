@@ -1,12 +1,12 @@
-use strict;
-use warnings;
+use v5.44;
 use utf8;
-use Test::More;
+use Test2::V0;
+use lib 't/lib';
+use Test::PrettyCure;
 
 use Acme::PrettyCure;
 
-my ( $nozomi, $rin, $urara, $komachi, $karen, $kurumi )
-    = Acme::PrettyCure->girls('FiveGoGo');
+my ($nozomi, $rin, $urara, $komachi, $karen, $kurumi) = Acme::PrettyCure->girls('FiveGoGo');
 
 isa_ok $nozomi,  'Acme::PrettyCure::Girl::CureDream';
 isa_ok $rin,     'Acme::PrettyCure::Girl::CureRouge';

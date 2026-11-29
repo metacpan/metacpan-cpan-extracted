@@ -8,15 +8,9 @@ use Struct::Codec qw(struct_encode struct_decode);
 
 # AN NV WIDER THAN A DOUBLE.
 #
-# A perl built -Duselongdouble or -Dusequadmath carries more mantissa than the
-# 8-byte wire float holds, so those values go out as decimal digits under tag
-# 0x38 instead. This file is where that path is proven, and it has to say
-# something true on BOTH kinds of perl: on a double perl the assertion is that
-# the tag is never written and the bytes are exactly what they always were, and
-# the hand-built streams at the end are decoded by every perl either way.
-#
-# 0.01 shipped the narrowing and a cpansmoker on a 5.40 -Duselongdouble build
-# failed twelve subtests across three files, every one of them this.
+# Long double and quadmath perls write such values as decimal digits (tag
+# 0x38). On a double perl the tag must never appear; the hand-built streams
+# at the end are decoded by every perl.
 
 sub rt { struct_decode(struct_encode($_[0])) }
 sub tag { unpack 'C', substr(struct_encode($_[0]), 3, 1) }
@@ -102,20 +96,9 @@ my $NV_STR = 0x38;   # decimal digits
 }
 
 # ---- the encoder wrote enough digits --------------------------------------------------
-# The precision has to be enough that the encoder's own digits read back as the
-# number they came from, and that is asserted on the bytes it really wrote. Not
-# by working DECIMAL_DIG out again in Perl: $Config{longdblkind} describes long
-# double, which on a quadmath perl is NOT the type the NV is, so a second
-# derivation here would claim 21 digits for a 36-digit NV and fail a value the
-# codec handles correctly. If the precision were ever a digit short this fails
-# with a clearer reason than a random structure comparing unequal.
-#
-# Read back through the DECODER and not through perl's own numifier. Below 5.30
-# Atof is a ULP or two out at the full width of a long double (perl RT #41202,
-# fixed there by numifying through strtod), so `0 + $digits` is not an oracle on
-# such a perl - it was two of the eight subtests every -Duselongdouble smoker
-# below 5.30 failed on 0.03. Where perl does numify through strtod the stronger
-# claim is made as well.
+# The encoder's digits must read back as the number they came from. Checked
+# on the bytes it wrote, and read back through the decoder: below 5.30 perl's
+# own numifier is not correctly rounded for long doubles.
 {
     my $seen = 0;
     for my $f (0.1, 1/3, 1/7, 1e300, 5e-324, 123456789.123456789) {
@@ -133,12 +116,8 @@ my $NV_STR = 0x38;   # decimal digits
 }
 
 # ---- and enough of them ---------------------------------------------------------------
-# A floor on the digit count, which is not DECIMAL_DIG derived a second time:
-# seventeen is what a plain double already needs, so a value a double could not
-# hold must beat it. 0.03 wrote ONE significant digit on a quadmath perl - the
-# precision went to quadmath_snprintf through a "%.*" it was never handed - and
-# a third came back 0.3, which every assertion above catches only as a number
-# that is not the one that went in.
+# More than seventeen digits, a double's need, for a value a double cannot
+# hold: a precision bug once wrote one digit.
 if ($WIDE) {
     for my $f (0.1, 1/3, 1/7) {
         my $b = struct_encode($f);
@@ -160,40 +139,23 @@ if ($WIDE) {
     is(struct_decode($mk->('0.5')), 0.5, 'and another exact one');
     ok(struct_decode($mk->('-2.25')) == -2.25, 'and a negative');
 
-    # 21 and 36 digits: one tenth as an x87 perl writes it and as a binary128
-    # perl does. The two directions are NOT symmetrical and the assertion has to
-    # say which is which.
-    #
-    # More digits than this perl holds is exact: the tail rounds away and the
-    # value is this perl's own 0.1, whatever this perl is.
+    # A tenth written by an x87 perl (21 digits) and by a binary128 one (36).
+    # More digits than this perl holds read back as exactly its own 0.1.
     ok(struct_decode($mk->('0.100000000000000000000000000000000005')) == 0.1,
        q{a decimal longer than this NV rounds to this perl's own 0.1})
         unless $WIDE && ($Config{longdblkind} || 0) == 3;
 
-    # FEWER digits than this perl holds is not, and must not be. 21 digits are
-    # the x87 perl's nearest tenth, and read on a binary128 they are that
-    # number and not this one's nearest tenth - the decoder reproduces what the
-    # writer had, it does not guess what the writer meant. So the assertion is
-    # that a tenth survives to the precision the stream actually carried.
+    # Fewer digits than this perl holds read back as the writer's value, not this
+    # perl's nearest tenth: the decoder reproduces, it does not guess.
     for my $d ('0.100000000000000000001', '0.100000000000000000000000000000000005') {
         my $n   = ($d =~ tr/0-9//) - 1;
         my $got = struct_decode($mk->($d));
         cmp_ok(abs($got - 0.1), '<', 1e-18, "a $n-digit tenth from another perl is a tenth here");
     }
 
-    # Near enough, not equal: the number on the right is built by the perl
-    # reading this file, and below 5.30 that is Atof, which turns 1e300 into
-    # 1.0000000000000006e+300 where the decoder - like the 8-byte form, and like
-    # perl from 5.30 - gives 1.0000000000000001e+300. A decoder that misread an
-    # exponent would be out by a power of ten and not by a few ULP.
-    #
-    # The right-hand side cannot be `0 + $d`. Below 5.30 a perl numifies a
-    # string with its own Atof, and at the top of the range that overflows:
-    # -1.7976931348623157e+308 becomes -Inf, and an infinity compares against
-    # nothing - both sides of the difference are Inf and the assertion is
-    # neither true nor false. So the exponent is divided out and the MANTISSA,
-    # a number every perl reads, is what is named. A decoder out by a power of
-    # ten still fails this.
+    # Near, not equal: below 5.30 this file's own literal is parsed by Atof, a
+    # few ULP out, and 0 + $d can overflow to Inf. So the exponent is divided out
+    # and the mantissa compared; a misread exponent still fails.
     for my $d (['1e300', 1, 1e300], ['-1.7976931348623157e+308', -1.7976931348623157, 1e308]) {
         my ($str, $mant, $scale) = @$d;
         my $got = struct_decode($mk->($str)) / $scale;

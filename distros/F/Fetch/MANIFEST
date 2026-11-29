@@ -76,6 +76,9 @@ t/28-fork.t
 t/29-dns.t
 t/30-h3.t
 t/31-exit-in-callback.t
+t/32-h1-trailers.t
+t/33-h2-request-headers.t
+t/34-h2-reset.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

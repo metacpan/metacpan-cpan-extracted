@@ -89,7 +89,7 @@ sub slow_json {
 }
 
 # The answer a batch gets from an origin that has nothing to say about any
-# address: every address in the body, answered as Unlimited would, with
+# address: every address in the body, answered with the basics, with
 # `is_anycast` as given. A POST /batch carries its addresses in the body rather
 # than the path, so this is where they are read.
 sub batch_body {

@@ -58,29 +58,32 @@ package main;
     pass('a title with a carriage return, a backslash and a quote is escaped');
 }
 
-# --- the tray menu parser and builder ---
+# --- the low-level tray's JSON menu (0.32: decoded as JSON, not scanned by hand) ---
 {
     my $parse = sub { Chandra::_xs_test_tray_menu_parse($_[0]) };
-    is_deeply($parse->(''), [], 'an empty string is no menu');
+    my @warned;
+    local $SIG{__WARN__} = sub { push @warned, $_[0] };
     is_deeply($parse->('[]'), [], 'an empty list is no menu');
-    is_deeply($parse->(' [ {"id": 1, "label": "Open"} , {"separator":1}, {"id":2,"label":"Es\\"c","disabled":1,"checked":1,"zzz":5,"label":7} ]'),
-        [ { id => 1, label => 'Open', separator => 0, disabled => 0, checked => 0 },
-          { id => 0, label => undef, separator => 1, disabled => 0, checked => 0 },
-          { id => 2, label => 'Es\\"c', separator => 0, disabled => 1, checked => 1 } ],
-        'ids, labels with escapes, separators, flags, unknown keys and a label that is not a string');
-    is_deeply($parse->('[{"id":3,"label":"unterminated'), [ { id => 3, label => 'unterminated', separator => 0, disabled => 0, checked => 0 } ], 'an unterminated label is taken to the end');
-    is_deeply($parse->('[1, 2, {"id":4 "x"'), [ { id => 4, label => undef, separator => 0, disabled => 0, checked => 0 } ], 'stray values are skipped and a truncated object kept');
+    my $got = $parse->(' [ {"id": 1, "label": "Open"} , {"separator":true}, {"id":2,"label":"Es\\"c","disabled":1,"checked":1,"zzz":5}, {"id":3,"label":"caf\\u00e9"} ]');
+    is(scalar @$got, 4, 'items and a separator');
+    is($got->[0]{label}, 'Open', 'a label');
+    is($got->[0]{id}, 1, 'its id as given');
+    ok($got->[1]{separator}, 'a separator given as JSON true is one (0.31 read true as 0)');
+    is($got->[2]{label}, 'Es"c', 'an escaped quote in a label, and an unknown key');
+    is($got->[2]{disabled} . $got->[2]{checked}, '11', 'disabled and checked');
+    is($got->[3]{label}, "caf\x{e9}", 'a \\u escape is decoded (0.31 kept it as it was)');
+    is($parse->('[{"id":4,"label":"Say \\"hi\\""}]')->[0]{label}, 'Say "hi"', 'an escaped quote is a quote (0.31 kept the backslash)');
+    my $sub = $parse->('[{"label":"More","submenu":[{"id":5,"label":"In"}]}]');
+    is($sub->[0]{kind}, 'submenu', 'a submenu');
+    is($sub->[0]{submenu}[0]{id}, 5, 'with its items (0.31 dropped them)');
     my $many = '[' . join(',', map { qq({"id":$_,"label":"i$_"}) } 1 .. 70) . ']';
-    is(scalar @{ $parse->($many) }, 64, 'at most sixty-four items are read');
-
-    my $tray = Chandra::Tray->new;
-    is(Chandra::_xs_test_tray_build_json($tray), '[]', 'an empty tray builds an empty list');
-    $tray->add_item('Open');
-    $tray->add_separator;
-    push @{ $tray->{_items} }, 'not a hash', { label => undef }, { id => undef };
-    is(Chandra::_xs_test_tray_build_json($tray), '[{"id":1,"label":"Open"},{"separator":true},{"id":0,"label":""},{"id":0,"label":""}]', 'items, a separator, and entries missing their parts');
-    is(Chandra::_xs_test_tray_build_json('not a tray'), '[]', 'something that is not a tray builds an empty list');
-    is(Chandra::_xs_test_tray_build_json({ _items => 'not a list' }), '[]', 'and so does one whose items are not a list');
+    is(scalar @{ $parse->($many) }, 70, 'seventy items, no limit (0.31 stopped at sixty-four)');
+    is(scalar @warned, 0, 'none of that warns');
+    for my $bad ('', '[{"id":3,"label":"unterminated', '[1, 2, {"id":4 "x"', '{"id":1}', '[{"label":"a","label":7}]') {
+        @warned = ();
+        is_deeply($parse->($bad), [], "'$bad' is no menu");
+        like($warned[0], qr/a tray menu is a JSON list of items; this one is empty/, 'and says so');
+    }
 }
 
 # --- the navigate and refresh callbacks bound by run ---
@@ -330,8 +333,8 @@ package main;
     my $cm = Chandra::ContextMenu->new(app => MockTailApp->new);
     $cm->attach('.d', sub { [ 'not a hash', { label => 'L', checkable => 1, checked => 1, action => sub { } }, { nolabel => 1, submenu => [ 'x', { label => 'sub', action => sub { } } ] }, { separator => 1 } ] });
     $cm->_dispatch('{"type":"contextmenu","target":{"sel":".d"}}');
-    like($MockTailApp::evals[-1], qr/ckd:1/, 'a checked checkable item is marked');
-    like($MockTailApp::evals[-1], qr/sep:1/, 'and a separator');
+    like($MockTailApp::evals[-1], qr/"checked":1/, 'a checked checkable item is marked');
+    like($MockTailApp::evals[-1], qr/"type":"separator"/, 'and a separator');
 }
 
 # --- bridge extensions: ordering, removal and escaping ---

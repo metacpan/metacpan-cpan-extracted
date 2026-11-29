@@ -10,6 +10,7 @@ my @files = (
     'lib/HTTP/Message/Signature.pm',
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
+    't/01-base-plack.t',
     't/01-base.t',
     't/01-public_keys.t',
     't/02-test-data.t',

@@ -1,142 +1,111 @@
 #ifndef CHANDRA_CONTEXTMENU_H
 #define CHANDRA_CONTEXTMENU_H
 
-/* Static C helper functions for Chandra::ContextMenu */
+/*
+ * chandra_contextmenu.h - Chandra::ContextMenu on the shared menu model
+ * (chandra_menu.h)
+ *
+ * The menu's items are canonical menu items in _items, their handlers in
+ * _handlers (_actions is the same hash, its name before 0.32). A dynamic menu
+ * (a callback attached to a selector, or globally) gives its items per
+ * right-click: they live in _popup, an owner of their own that the next
+ * right-click replaces, with ids from the menu's counter so they never meet a
+ * static item's. The page is given the items as JSON, each time it shows the
+ * menu, and sends back {type:'action', id}; the click goes through
+ * chandra_menu_dispatch, a checkable item's handler getting its new state.
+ */
 
-static IV
-_cm_next_id(pTHX_ HV *hv)
+#define CHANDRA_CM "Chandra::ContextMenu"
+
+/* Replaces the menu's items with the canonical form of items_sv (a list; else
+ * no items), their handlers filed afresh */
+static void
+chandra_cm_set_items(pTHX_ HV *cm, SV *items_sv)
 {
-    SV **id_svp = hv_fetchs(hv, "_next_id", 0);
-    IV id = SvIV(*id_svp);
-    sv_setiv(*id_svp, id + 1);
-    return id;
+    AV *items = chandra_menu_normalize_items(aTHX_ items_sv, CHANDRA_CM);
+    SV *handlers = chandra_menu_get(aTHX_ cm, "_handlers");
+    (void)hv_stores(cm, "_items", newRV_noinc((SV *)items));
+    if (chandra_menu_is_hash(handlers)) hv_clear((HV *)SvRV(handlers));
+    chandra_menu_assign_ids(aTHX_ cm, items, CHANDRA_CM);
 }
 
-static void _cm_items_to_js(pTHX_ SV *js, AV *items_av);
-
+/* Evaluates JavaScript in the menu's app, when it has one */
 static void
-_cm_register_actions(pTHX_ HV *self_hv, AV *items_av, HV *actions_hv)
+chandra_cm_eval(pTHX_ HV *cm, SV *js)
 {
-    I32 len = av_len(items_av);
-    I32 i;
-
-    for (i = 0; i <= len; i++) {
-        SV **elem = av_fetch(items_av, i, 0);
-        HV *item_hv;
-        SV **action_svp, **sub_svp;
-
-        /*
-         # uncoverable condition left count:1
-         # uncoverable condition left count:3 */
-        if (!elem || !SvROK(*elem) || SvTYPE(SvRV(*elem)) != SVt_PVHV)
-            continue;
-        item_hv = (HV *)SvRV(*elem);
-
-        action_svp = hv_fetchs(item_hv, "action", 0);
-        /*
-         # uncoverable condition right count:2
-         # uncoverable condition right count:3 */
-        if (action_svp && SvROK(*action_svp) && SvTYPE(SvRV(*action_svp)) == SVt_PVCV) {
-            IV id = _cm_next_id(aTHX_ self_hv);
-            char id_str[32];
-            int id_len = my_snprintf(id_str, sizeof(id_str), "%ld", (long)id);
-            (void)hv_stores(item_hv, "_id", newSViv(id));
-            (void)hv_store(actions_hv, id_str, id_len, newSVsv(*action_svp), 0);
-        }
-
-        sub_svp = hv_fetchs(item_hv, "submenu", 0);
-        /*
-         # uncoverable condition right count:2
-         # uncoverable condition right count:3 */
-        if (sub_svp && SvROK(*sub_svp) && SvTYPE(SvRV(*sub_svp)) == SVt_PVAV) {
-            _cm_register_actions(aTHX_ self_hv, (AV *)SvRV(*sub_svp), actions_hv);
-        }
+    SV *app = chandra_menu_get(aTHX_ cm, "app");
+    if (app) {
+        dSP;
+        ENTER; SAVETMPS;
+        PUSHMARK(SP);
+        XPUSHs(app);
+        XPUSHs(js);
+        PUTBACK;
+        call_method("eval", G_DISCARD);
+        FREETMPS; LEAVE;
     }
 }
 
+/* Shows items at x, y in the page */
 static void
-_cm_items_to_js(pTHX_ SV *js, AV *items_av)
+chandra_cm_show(pTHX_ HV *cm, NV x, NV y, AV *items)
 {
-    I32 len = av_len(items_av);
-    I32 i;
+    SV *json = chandra_menu_to_js(aTHX_ items);
+    SV *js = sv_2mortal(newSVpvf("window.__chandraCtxShow(%" NVgf ",%" NVgf ",%" SVf ");",
+                                 x, y, SVfARG(json)));
+    SvREFCNT_dec(json);
+    chandra_cm_eval(aTHX_ cm, js);
+}
 
-    sv_catpvs(js, "[");
-    for (i = 0; i <= len; i++) {
-        SV **elem = av_fetch(items_av, i, 0);
-        HV *item_hv;
-        SV **sep_svp, **label_svp, **sub_svp;
-        SV **disabled_svp, **checkable_svp, **checked_svp;
-        SV **icon_svp, **shortcut_svp, **id_svp;
+/* The items a dynamic callback gave become the popup's, replacing the last
+ * ones; returns them */
+static AV *
+chandra_cm_set_popup(pTHX_ HV *cm, SV *items_sv)
+{
+    HV *popup = newHV();
+    AV *items = chandra_menu_normalize_items(aTHX_ items_sv, CHANDRA_CM);
+    SV **next = hv_fetchs(cm, "_next_id", 1);
+    (void)hv_stores(popup, "_items", newRV_noinc((SV *)items));
+    (void)hv_stores(popup, "_next_id", newSVsv(*next));
+    chandra_menu_assign_ids(aTHX_ popup, items, CHANDRA_CM);
+    /* the menu's counter moves on past them */
+    sv_setsv(*next, *hv_fetchs(popup, "_next_id", 0));
+    (void)hv_stores(cm, "_popup", newRV_noinc((SV *)popup));
+    return items;
+}
 
-        /*
-         # uncoverable condition left count:1
-         # uncoverable condition left count:3 */
-        if (!elem || !SvROK(*elem) || SvTYPE(SvRV(*elem)) != SVt_PVHV)
-            continue;
-        item_hv = (HV *)SvRV(*elem);
+/* Whether an owner's menu has an item with that id */
+static int
+chandra_cm_has(pTHX_ SV *owner_sv, SV *id)
+{
+    SV *items = chandra_menu_get(aTHX_ (HV *)SvRV(owner_sv), "_items");
+    STRLEN len;
+    const char *key = SvPV(id, len);
+    return chandra_menu_is_array(items)
+        && chandra_menu_find_by(aTHX_ (AV *)SvRV(items), "id", key, len) != NULL;
+}
 
-        if (i > 0) sv_catpvs(js, ",");
-        sv_catpvs(js, "{");
+/* {type:'action', id, chk}: the click, on the static menu or the popup that has
+ * the id. chk, when the page sends it, is the state a checkable item takes. */
+static void
+chandra_cm_action(pTHX_ SV *self, HV *event)
+{
+    HV *cm = (HV *)SvRV(self);
+    SV *id = chandra_menu_get(aTHX_ event, "id");
+    SV *chk = chandra_menu_get(aTHX_ event, "chk");
+    SV *owner = NULL;
+    int changed;
 
-        sep_svp = hv_fetchs(item_hv, "separator", 0);
-        if (sep_svp && SvTRUE(*sep_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvs(js, "sep:1}");
-            continue;
-        }
-
-        label_svp = hv_fetchs(item_hv, "label", 0);
-        if (label_svp && SvOK(*label_svp)) {
-            STRLEN llen;
-            const char *lbl = SvPV(*label_svp, llen);
-            sv_catpvs(js, "l:'");
-            sv_catpvn(js, lbl, llen);
-            sv_catpvs(js, "'");
-        }
-
-        id_svp = hv_fetchs(item_hv, "_id", 0);
-        if (id_svp && SvOK(*id_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvf(js, ",id:%ld", (long)SvIV(*id_svp));
-        }
-
-        disabled_svp = hv_fetchs(item_hv, "disabled", 0);
-        if (disabled_svp && SvTRUE(*disabled_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvs(js, ",dis:1");
-        }
-
-        checkable_svp = hv_fetchs(item_hv, "checkable", 0);
-        if (checkable_svp && SvTRUE(*checkable_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvs(js, ",chk:1");
-            checked_svp = hv_fetchs(item_hv, "checked", 0);
-            if (checked_svp && SvTRUE(*checked_svp)) /* # uncoverable condition right count:1 */
-                sv_catpvs(js, ",ckd:1");
-        }
-
-        icon_svp = hv_fetchs(item_hv, "icon", 0);
-        if (icon_svp && SvOK(*icon_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvs(js, ",ico:'");
-            sv_catpvn(js, SvPV_nolen(*icon_svp), SvCUR(*icon_svp));
-            sv_catpvs(js, "'");
-        }
-
-        shortcut_svp = hv_fetchs(item_hv, "shortcut", 0);
-        if (shortcut_svp && SvOK(*shortcut_svp)) { /* # uncoverable condition right count:2 */
-            sv_catpvs(js, ",sc:'");
-            sv_catpvn(js, SvPV_nolen(*shortcut_svp), SvCUR(*shortcut_svp));
-            sv_catpvs(js, "'");
-        }
-
-        sub_svp = hv_fetchs(item_hv, "submenu", 0);
-        /*
-         # uncoverable condition right count:2
-         # uncoverable condition right count:3 */
-        if (sub_svp && SvROK(*sub_svp) && SvTYPE(SvRV(*sub_svp)) == SVt_PVAV) {
-            sv_catpvs(js, ",sub:");
-            _cm_items_to_js(aTHX_ js, (AV *)SvRV(*sub_svp));
-        }
-
-        sv_catpvs(js, "}");
+    if (!id) return;
+    if (chandra_cm_has(aTHX_ self, id)) {
+        owner = self;
+    } else {
+        SV *popup = chandra_menu_get(aTHX_ cm, "_popup");
+        if (chandra_menu_is_hash(popup) && chandra_cm_has(aTHX_ popup, id)) owner = popup;
     }
-    sv_catpvs(js, "]");
+    if (owner)
+        (void)chandra_menu_dispatch(aTHX_ owner, SvIV(id), CHANDRA_MENU_ARGS_CHECKED, chk,
+                                    &changed, CHANDRA_CM);
 }
 
 #endif /* CHANDRA_CONTEXTMENU_H */

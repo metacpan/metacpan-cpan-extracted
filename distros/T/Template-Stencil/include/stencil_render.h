@@ -20,6 +20,10 @@
 SV *stencil_render_run(pTHX_ stencil_program *prog, HV *data,
                        uint32_t flags, const char *tname, SV **err);
 
+/* A small per-engine cache of compiled {% case =~ path %} patterns (see
+ * stencil_render.c). Allocated on first use; the engine frees it. */
+typedef struct stencil_rx_cache stencil_rx_cache;
+
 /* Engine-aware entry: page unit plus optional wrapper unit whose
  * {% content %} runs the page. incs vectors come from the engine's
  * link step; eff_* are the include-graph-wide render-state sizes. */
@@ -30,7 +34,8 @@ SV *stencil_render_core(pTHX_
     stencil_program *wrap_prog, struct stencil_cache_ent **wrap_incs,
     const char *wrap_name,
     uint32_t eff_stack, uint32_t eff_frames, uint32_t eff_binds,
-    HV *data, HV *filters, uint32_t flags, SV **err);
+    HV *data, HV *filters, stencil_rx_cache **rx_cache, uint32_t flags,
+    SV **err);
 
 /* Steady-state observability counters (cumulative; tests snapshot and
  * diff). Incremented on the slow paths only. */

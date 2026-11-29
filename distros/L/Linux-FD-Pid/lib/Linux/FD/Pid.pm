@@ -1,7 +1,9 @@
 package Linux::FD::Pid;
-$Linux::FD::Pid::VERSION = '0.007';
+$Linux::FD::Pid::VERSION = '0.008';
 use strict;
 use warnings;
+
+use parent 'IO::Handle';
 
 use XSLoader;
 
@@ -23,13 +25,13 @@ Linux::FD::Pid - PID file descriptors
 
 =head1 VERSION
 
-version 0.007
+version 0.008
 
 =head1 SYNOPSIS
 
  use Linux::FD::Pid
  
- my $fh = Linux::FD::Pid->new($pid, @flags)
+ my $fh = Linux::FD::Pid->new($pid, 'non-blocking')
 
 =head1 DESCRIPTION
 
@@ -37,7 +39,7 @@ This creates a pidfd filehandle that can be used to await the termination of a p
 
 =head1 METHODS
 
-=head2 new($pid)
+=head2 new($pid, @flags)
 
 This creates a new filehandle object for the designated C<$pid>. C<@flags> is an optional list of flags, currently limited to C<'non-blocking'>.
 

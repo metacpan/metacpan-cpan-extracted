@@ -7,6 +7,7 @@
 
 /* engine-level flag bits share the render-flags word */
 #define STENCIL_EF_NO_CACHE 0x4u
+#define STENCIL_EF_NO_FILES 0x40u /* files => 0: no file is ever read */
 
 typedef struct stencil_cache_ent {
     char            *abs_path;   /* malloc'd; NULL for string entries */
@@ -46,6 +47,8 @@ typedef struct stencil_engine {
     uint32_t  n_ents;
     stencil_cache_ent *lru_head, *lru_tail;
     HV       *filters;           /* user coderefs (phase 06/07) */
+    struct stencil_rx_cache *rx_cache; /* compiled data patterns, made on
+                                          first use (stencil_render.c) */
 } stencil_engine;
 
 /* filters may be NULL; when given it is an HV of name => coderef and

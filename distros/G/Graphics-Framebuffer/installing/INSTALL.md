@@ -40,7 +40,7 @@
 
    The two I will concentrate on in this document are Debian and RedHat based Linux distributions.
 
-   Debian distributions use "apt" utility to manage packages.  Debian distributions are typically:
+   Debian distributions use the "apt" utility to manage packages.  Debian distributions are typically:
 
    *  Debian
    *  Ubuntu

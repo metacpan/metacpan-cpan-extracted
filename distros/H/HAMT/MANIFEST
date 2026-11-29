@@ -67,6 +67,7 @@ t/24-callback-loop.t
 t/25-no-memory.t
 t/26-edges.t
 t/27-check-rules.t
+t/28-freeze-thaw.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

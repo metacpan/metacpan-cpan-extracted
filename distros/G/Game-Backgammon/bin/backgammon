@@ -5,6 +5,6 @@ use warnings;
 
 use Game::Backgammon::Terminal;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 exit Game::Backgammon::Terminal->run(@ARGV);

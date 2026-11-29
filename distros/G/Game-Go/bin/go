@@ -6,6 +6,6 @@ use warnings;
 
 use Game::Go::Terminal;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 exit Game::Go::Terminal->run(@ARGV);

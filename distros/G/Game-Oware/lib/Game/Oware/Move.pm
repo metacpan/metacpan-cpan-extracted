@@ -7,7 +7,7 @@ use Object::Proto::Sugar -types;
 
 use Game::Oware::Board;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 has seat => (
 	is  => 'ro',
@@ -115,7 +115,7 @@ Game::Oware::Move - one sowing, and what it took
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

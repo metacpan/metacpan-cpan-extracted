@@ -4,10 +4,11 @@ use 5.010;
 use strict;
 use warnings;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 require XSLoader;
 XSLoader::load('HAMT', $VERSION);
+
 
 1;
 
@@ -19,7 +20,7 @@ HAMT - hash array mapped trie
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 SYNOPSIS
 
@@ -121,10 +122,20 @@ work normally.
 
 =head2 Serialising
 
-A container is not data a serialiser can copy. What L<Storable> makes of one
-is an object that every method refuses. Turn it into plain data first, with
-C<to_hash> on a map, C<members> on a set or C<to_array> on a vector, and
-build it again on the other side with C<from_hash> or C<new>.
+A container keeps its contents in C, where a serialiser cannot read them, so
+each class says how it is to be carried, with C<FREEZE> and C<THAW>: a map as
+a hash of its pairs, a set as its members, a vector as its values. That is the
+protocol L<Struct::Codec>, L<CBOR::XS>, L<Sereal> (with C<freeze_callbacks>)
+and L<JSON::XS> (with C<allow_tags>) use, so through any of them a container
+comes back a working container of the same class, nested ones included, and
+one referenced twice comes back as one container where the serialiser keeps
+sharing.
+
+A transient refuses: close it with C<persistent> first. L<Storable> does not
+use the protocol, and what it makes of a container is still an object every
+method refuses; for it, turn the container into plain data first, with
+C<to_hash>, C<members> or C<list>, and build it again with C<from_hash> or
+C<new>.
 
 
 =head1 FUNCTIONS

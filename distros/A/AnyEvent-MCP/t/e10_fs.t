@@ -56,6 +56,10 @@ socket my $agent, Socket::AF_UNIX (), Socket::SOCK_STREAM (), 0 or die $!;
 bind $agent, Socket::sockaddr_un ("$dir/agent") or die $!;
 File::Path::mkpath ("$dir/home/.ssh", 0, 0700);
 write_file "$dir/home/.ssh/known_hosts", "test host key\n";
+File::Path::mkpath ("$dir/home/.config/git", 0, 0700);
+write_file "$dir/home/.gitconfig", "[user]\nname = Test User\n";
+write_file "$dir/home/.config/git/config", "[user]\nemail = test\@example.invalid\n";
+write_file "$dir/home/.hgrc", "[ui]\nusername = Test User\n";
 my $root = Cwd::abs_path ".";
 my $patch = $utility{patch} && Cwd::abs_path $utility{patch};
 
@@ -184,22 +188,35 @@ my @command = ($^X, "-Ilib", "bin/mcp-fs", "--stdio", "--ask", "mcp", "--bwrap",
 my %env = (
    HOME => "$dir/home", XDG_CONFIG_HOME => "$dir/config",
    SSH_AUTH_SOCK => "$dir/agent", MCP_TEST_INHERIT => "inherited value",
+   DISPLAY => ":91.2",
+   WAYLAND_DISPLAY => "wayland-test",
+   XAUTHORITY => "$dir/home/.Xauthority",
+   XDG_RUNTIME_DIR => "$dir/run/user",
+   DBUS_SESSION_BUS_ADDRESS => "unix:path=$dir/run/user/bus%20one,guid=deadbeef",
+   DBUS_SYSTEM_BUS_ADDRESS => "unix:path=$dir/run/system-bus",
    PATH => "$dir/bin:$ENV{PATH}", PERL_ANYEVENT_MCP_TEST_FS_DIR => $dir, PERL_ANYEVENT_MCP_TEST_FS_PATCH => $patch || "",
    PERL_ANYEVENT_MCP_TEST_FS_SANDBOX_PATH => "$dir/bin:$ENV{PATH}",
    PERL_ANYEVENT_MCP_PERMISSION_HELPER => "$dir/ask",
 );
-my (@prompts, $reduce, $deny);
+my (@prompts, $reduce, $deny, $save_prefix);
 my $client = AnyEvent::MCP::Client::JSONL->new (
    command => \@command, env => \%env,
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       my ($client, $req) = @_;
-      my $request = $req->{params}{_meta}{"anyevent-mcp/permission"}{request};
+      my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
       push @prompts, $request;
+      if ($save_prefix) {
+         return $req->reply ({ action => "accept", content => {
+            decision => "allow-always", sandbox_grants => $request->{sandbox_grants},
+            map { ("dim_$_", $_ eq "subject" ? "prefix" : $request->{dimensions}{$_}{choices}[0]{id}) }
+               keys %{$request->{dimensions}},
+         } });
+      }
       $req->reply ($deny ? { action => "decline" } : {
          action => "accept", content => {
             decision => "allow-once",
-            sandbox_grants => join ",", @{$reduce ? ["workdir-read"] : $request->{sandbox_grants}},
+            sandbox_grants => $reduce ? ["workdir-read"] : $request->{sandbox_grants},
          },
       });
    },
@@ -211,9 +228,36 @@ sub call {
    $result
 }
 
+sub workdirs_info {
+   my ($result) = @_;
+   my (%workdirs, %workdir_vcs, @mounts);
+   my $json = JSON::XS->new->allow_nonref;
+
+   for (split /\n/, $result->{content}[0]{text}) {
+      my ($key, $value, $path) = split /\t/, $_, 3;
+
+      if ($key =~ /\A[1-9][0-9]*\z/) {
+         $path = $json->decode ($path);
+         $workdirs{$key} = $path;
+         $workdir_vcs{$path} = $value eq "-" ? [] : [split /,/, $value];
+      } elsif ($key =~ /\Amount(?:-try)?\./) {
+         push @mounts, [$key, $value, $json->decode ($path)];
+      }
+   }
+
+   {
+      workdirs    => \%workdirs,
+      workdir_vcs => \%workdir_vcs,
+      mounts      => \@mounts,
+   }
+}
+
 my ($success, $tools) = wait_for (sub { $client->tools ($_[0]) });
 ok $success && (grep $_->{name} eq "exec", @$tools)
    && (grep $_->{name} eq "workdirs", @$tools)
+   && (grep $_->{name} eq "workdir-add", @$tools)
+   && (grep $_->{name} eq "workdir-remove", @$tools)
+   && (grep $_->{name} eq "list-grants", @$tools)
    && (grep $_->{name} eq "file-read", @$tools),
    "module discovery lists core filesystem tools";
 my @probes = map JSON::XS::decode_json ($_), split /\n/, read_file "$dir/sandbox.log";
@@ -227,44 +271,72 @@ ok (grep { $_->[-30] eq "perl" && $_->[-29] eq "-e"
 my ($exec_tool) = grep $_->{name} eq "exec", @$tools;
 ok $exec_tool->{inputSchema}{properties}{sandbox_grants}{description} =~ /replaces this default entirely/,
    "exec schema says explicit sandbox_grants replace default";
-my @workdir_tool = grep exists $_->{inputSchema}{properties}{workdir}, @$tools;
-ok @workdir_tool == @$tools - 2 && !grep (
+is_deeply $exec_tool->{inputSchema}{properties}{sandbox_grants}{default}, ["workdir-read"],
+   "exec advertises its actual default workdir-read grant";
+my @workdir_tool = grep exists $_->{inputSchema}{properties}{workdir} && $_->{name} ne "workdir-remove", @$tools;
+ok @workdir_tool == @$tools - 5 && !grep (
    !$_->{inputSchema}{properties}{workdir}{anyOf}
       || @{$_->{inputSchema}{properties}{workdir}{anyOf}} != 2, @workdir_tool),
    "all filesystem workdir selectors advertise integer or string";
 my %tool = map { $_->{name} => $_ } @$tools;
+ok !exists $exec_tool->{inputSchema}{properties}{workdir}{anyOf}[0]{minimum},
+   "ordinary workdir selectors accept negative IDs";
+is_deeply $tool{"workdir-remove"}{inputSchema}{properties}{workdir}, { type => "integer", maximum => -1 },
+   "workdir removal selects a temporary ID only";
 ok $tool{"file-read"}{description} =~ /\{data: BASE64\}.*\{error: STRING\}/,
    "file-read description names structured success and error results";
 ok $tool{"file-write"}{description} =~ /\{bytes: INTEGER\}.*\{error: STRING\}/,
    "file-write description names structured success and error results";
 ok $tool{"path-op"}{description} =~ /first failure; earlier changes remain/,
    "path-op description warns about partial completion";
+like $tool{"vcs-read"}{description}, qr/CVS and SVN log need ssh-agent/,
+   "VCS read documents CVS and SVN log agent authority";
+is_deeply [sort grep /\Avcs-/, keys %tool], [qw(vcs-read vcs-write)], "only two VCS tools";
+ok $tool{"vcs-read"}{annotations}{readOnlyHint}, "read tool is read-only";
+ok !$tool{"vcs-write"}{annotations}{readOnlyHint}, "write tool is not read-only";
+ok exists $tool{"vcs-read"}{annotations}{openWorldHint} && !$tool{"vcs-read"}{annotations}{openWorldHint}
+   && !exists $tool{"vcs-write"}{annotations}{openWorldHint}, "only VCS read claims a closed world";
+ok !exists $tool{"vcs-read"}{annotations}{destructiveHint}
+   && !exists $tool{"vcs-read"}{annotations}{idempotentHint}, "read-only VCS tool omits irrelevant mutation hints";
+is_deeply $tool{"vcs-read"}{inputSchema}{properties}{operation}{enum}, [qw(diff log status)], "read operations";
+is_deeply $tool{"vcs-write"}{inputSchema}{properties}{operation}{enum},
+   [qw(add branch checkout commit fetch pull push switch update)], "write operations";
+unlike $exec_tool->{description}, qr/Explicit sandbox_grants replace default/,
+   "exec parameter, not tool, documents replacement of its schema default";
 my $result = call workdirs => {};
-ok $result->{structuredContent}{workdirs}{1} eq "$dir/work", "structured workdir result";
-ok join (",", @{$result->{structuredContent}{vcs_backends}}) eq "cvs,git,hg,svn", "workdirs advertises available VCS clients";
-ok JSON::XS::decode_json ($result->{content}[0]{text})->{workdirs}{1} eq "$dir/work",
-   "old text JSON representation retained";
+ok !exists $result->{structuredContent} && $result->{content}[0]{text} =~ /^id\tvcs\tpath\n1\t-\t/m,
+   "workdirs returns a text table with ID and VCS, without structured duplication";
+ok workdirs_info ($result)->{workdirs}{1} eq "$dir/work", "workdir path is JSON-encoded in text table";
+ok $result->{content}[0]{text} =~ /\n\nmount\tmode\tpath\n/,
+   "workdirs includes a separate configured-mount table";
+my $grant_info = call "list-grants" => {};
+ok !exists $grant_info->{structuredContent}
+   && $grant_info->{content}[0]{text} =~ /^grant\timplies\tdescription\n/m
+   && $grant_info->{content}[0]{text} =~ /^workdir-write\tworkdir-read\tChange files in the selected workdir$/m
+   && $grant_info->{content}[0]{text} =~ /^ssh-agent\thost-network\tUse your SSH agent/m
+   && $grant_info->{content}[0]{text} =~ /^host-wayland\t[^\n]*Access the host Wayland compositor/m,
+   "list-grants documents grant names, implications and meanings as text";
 ok !-e "$dir/config/anyevent-mcp/global.ini", "stdio does not create global configuration";
-ok !@{$result->{structuredContent}{workdir_vcs}{"$dir/work"}},
+ok !@{workdirs_info ($result)->{workdir_vcs}{"$dir/work"}},
    "workdir without metadata reports no VCS";
 File::Path::mkpath ("$dir/work/nested/.git", 0, 0700);
 $result = call workdirs => {};
-ok !@{$result->{structuredContent}{workdir_vcs}{"$dir/work"}},
+ok !@{workdirs_info ($result)->{workdir_vcs}{"$dir/work"}},
    "workdir detection does not recurse into child repositories";
 File::Path::rmtree ("$dir/work/nested");
 File::Path::mkpath (["$dir/work/CVS", "$dir/work/.hg", "$dir/work/.svn"], 0, 0700);
 write_file "$dir/work/.git", "gitdir: elsewhere\n";
 $result = call workdirs => {};
-ok join (",", @{$result->{structuredContent}{workdir_vcs}{"$dir/work"}}) eq "cvs,git,hg,svn"
+ok join (",", @{workdirs_info ($result)->{workdir_vcs}{"$dir/work"}}) eq "cvs,git,hg,svn"
    && !-e "$dir/vcs.log", "workdir detects multiple markers and Git metadata file without running clients";
 unlink "$dir/work/.git" or die $!;
 mkdir "$dir/work/.git" or die $!;
 $result = call workdirs => {};
-ok join (",", @{$result->{structuredContent}{workdir_vcs}{"$dir/work"}}) eq "cvs,git,hg,svn",
+ok join (",", @{workdirs_info ($result)->{workdir_vcs}{"$dir/work"}}) eq "cvs,git,hg,svn",
    "workdir detects Git metadata directory too";
 File::Path::rmtree (["$dir/work/CVS", "$dir/work/.git", "$dir/work/.hg", "$dir/work/.svn"]);
 $result = call workdirs => {};
-ok !@{$result->{structuredContent}{workdir_vcs}{"$dir/work"}},
+ok !@{workdirs_info ($result)->{workdir_vcs}{"$dir/work"}},
    "workdir detection reflects metadata removal on next listing";
 
 $result = call "file-read" => { path => "" };
@@ -412,9 +484,9 @@ undef $eviction_deadline;
 ok !(kill 0 => $cached_pid), "evicting an incompatible cached worker terminates and reaps it";
 
 SKIP: {
-   skip "extended GNU find test (PERL_ANYEVENT_MCP_TESTS=1)", 3
+   skip "extended GNU find test (PERL_ANYEVENT_MCP_TESTS=1)", 5
       unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
-   skip "GNU find is unavailable", 3 unless $utility{find};
+   skip "GNU find is unavailable", 5 unless $utility{find};
 
    $result = call list => {};
    ok $result->{content}[0]{text} =~ /\tnew\n/, "compact listing preserved";
@@ -423,21 +495,30 @@ SKIP: {
       "empty list path selects workdir";
    mkdir "$dir/work/0" or die $!;
    write_file "$dir/work/0/zero", "zero\n";
+   $result = call list => {};
+   my $listing = $result->{content}[0]{text};
+   ok $listing =~ m{\A/\n} && $listing =~ /^d\t0$/m && $listing =~ /^f\t\d+\tnew$/m
+      && index ($listing, "d\t0\n") < index ($listing, "\tnew\n"),
+      "list displays directories and files as alphabetically sorted entries";
+   is scalar (() = $listing =~ m{^/}mg), 1, "list emits one header even when directories precede files";
    $result = call list => { path => "0" };
    ok !$result->{isError} && $result->{content}[0]{text} =~ /\tzero\n/
       && $result->{content}[0]{text} !~ /\tnew\n/,
       "directory named 0 is not treated as empty";
 }
 SKIP: {
-   skip "extended GNU find/grep tests (PERL_ANYEVENT_MCP_TESTS=1)", 9
+   skip "extended GNU find/grep tests (PERL_ANYEVENT_MCP_TESTS=1)", 10
       unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
-   skip "GNU find/grep are unavailable", 9 unless $utility{find} && $utility{grep};
+   skip "GNU find/grep are unavailable", 10 unless $utility{find} && $utility{grep};
 
    $result = call find => { name => "rea" };
    ok $prompts[-1]{tool} eq "find" && !exists $prompts[-1]{dimensions}{subject}{value}
       && !exists $prompts[-1]{subjects} && $prompts[-1]{paths}[0] eq "$dir/work"
       && $result->{content}[0]{text} =~ /\tread\n/,
       "filesystem prompts show affected paths without authorization scopes";
+   $result = call find => { name => "zero" };
+   ok $result->{content}[0]{text} =~ m{^/0\nf\t\d+\tzero\n}m,
+      "recursive find preserves directory headers rather than directory records";
    $result = call find => { path => "", name => "rea" };
    ok !$result->{isError} && $result->{content}[0]{text} =~ /\tread\n/,
       "empty find path selects workdir";
@@ -620,29 +701,37 @@ $result = call exec => { argv => $output_argv, reason => "invalid limit", max_by
 ok $result->{isError} && @prompts == $before_output, "invalid output limits fail before permission or execution";
 
 for my $backend (qw(git svn cvs hg)) {
-   $result = call "vcs-diff" => { backend => $backend, files => ["-strange"] };
+   $result = call "vcs-read" => { operation => "diff", backend => $backend, files => ["-strange"] };
    ok !$result->{isError} && $result->{structuredContent}{exit} == 1
       && $result->{structuredContent}{stdout} eq "header\nkeep: $backend\ntrailer\n", "$backend diff preserves differences status and output";
-   ok $prompts[-1]{action} eq "vcs-diff" && $prompts[-1]{dimensions}{subject}{value} eq $backend,
+   ok $prompts[-1]{action} eq "vcs-read" && $prompts[-1]{dimensions}{subject}{value} eq $backend,
       "$backend diff uses a fixed-operation permission instead of arbitrary exec";
    ok join (",", sort @{$prompts[-1]{sandbox_grants}}) eq
       ($backend eq "cvs" ? "ssh-agent,workdir-read" : "workdir-read"),
       "$backend diff requests its fixed sandbox grants";
+   my $mounts = sandbox_args ();
+   is mount_for ($mounts, "$dir/home/.gitconfig"), $backend eq "git" ? "--ro-bind-try" : undef,
+      "$backend read mounts Git config only for Git";
+   is mount_for ($mounts, "$dir/home/.config/git/config"), $backend eq "git" ? "--ro-bind-try" : undef,
+      "$backend read mounts XDG default Git config only for Git";
+   is mount_for ($mounts, "$dir/home/.hgrc"), $backend eq "hg" ? "--ro-bind-try" : undef,
+      "$backend read mounts Mercurial config only for Mercurial";
+   ok !mount_for ($mounts, "$dir/home"), "$backend read does not mount entire home";
    my @log = split /\n/, read_file "$dir/vcs.log";
    my $argv = JSON::XS::decode_json $log[-1];
    ok $argv->[-1] eq ($backend eq "svn" ? "./-strange@" : "./-strange")
       && grep ($_ eq "--", @$argv), "$backend filenames cannot become options";
-   $result = call "vcs-status" => { backend => $backend, max_lines => 1 };
+   $result = call "vcs-read" => { operation => "status", backend => $backend, max_lines => 1 };
    ok !$result->{isError} && $result->{structuredContent}{exit} == 0
       && $result->{structuredContent}{stdout} eq "header\n", "$backend status shares output limits";
 
-   $result = call "vcs-log" => { backend => $backend, files => ["-strange"], max_lines => 2 };
+   $result = call "vcs-read" => { operation => "log", backend => $backend, files => ["-strange"], max_lines => 2 };
    ok !$result->{isError} && $result->{structuredContent}{exit} == 0
       && $result->{structuredContent}{stdout} eq "header\nkeep: $backend\n"
       && $result->{structuredContent}{stdout_truncated}, "$backend log shares bounded output";
-   ok $prompts[-1]{action} eq "vcs-log"
+   ok $prompts[-1]{action} eq "vcs-read"
       && $prompts[-1]{dimensions}{subject}{value} eq $backend,
-      "$backend log has its own backend-scoped permission action";
+      "$backend log shares backend-scoped read permission";
    ok join (",", sort @{$prompts[-1]{sandbox_grants}}) eq
       (($backend eq "cvs" || $backend eq "svn") ? "ssh-agent,workdir-read" : "workdir-read"),
       "$backend log requests appropriate network/SSH authority";
@@ -660,15 +749,18 @@ for my $backend (qw(git svn cvs hg)) {
          unless ($ENV{PERL_ANYEVENT_MCP_TESTS} || 0) >= 1;
       skip "GNU grep is unavailable", 1 unless $utility{grep};
 
-      $result = call "vcs-diff" => { backend => $backend, grep => "^keep" };
+      $result = call "vcs-read" => { operation => "diff", backend => $backend, grep => "^keep" };
       ok !$result->{isError} && $result->{structuredContent}{exit} == 1
          && $result->{structuredContent}{stdout} eq "keep: $backend\n", "$backend diff shares postfiltering";
+      my $filter_mounts = sandbox_args ();
+      ok !grep (mount_for ($filter_mounts, "$dir/home/$_"), qw(.gitconfig .config/git/config .hgrc)),
+         "$backend output filter gets no implicit VCS configuration";
    }
 
 }
 File::Path::mkpath ("$dir/work/sub", 0, 0700);
 for my $backend (qw(git svn cvs hg)) {
-   $result = call "vcs-diff" => { backend => $backend, cwd => "sub", files => ["../-strange"] };
+   $result = call "vcs-read" => { operation => "diff", backend => $backend, cwd => "sub", files => ["../-strange"] };
    my @log = split /\n/, read_file "$dir/vcs.log";
    my $argv = JSON::XS::decode_json $log[-1];
    ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work/sub"
@@ -681,7 +773,7 @@ my $unicode_file = "file-\x{e4}\x{1f431}";
 my ($cwd_bytes, $file_bytes) = ($unicode_cwd, "./$unicode_file");
 utf8::encode $_ for $cwd_bytes, $file_bytes;
 mkdir "$dir/work/$cwd_bytes" or die $!;
-$result = call "vcs-status" => { backend => "git", cwd => $unicode_cwd, files => [$unicode_file] };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => $unicode_cwd, files => [$unicode_file] };
 my @unicode_log = split /\n/, read_file "$dir/vcs.log";
 my $unicode_argv = JSON::XS::decode_json $unicode_log[-1];
 ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work/$cwd_bytes",
@@ -689,47 +781,183 @@ ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work/$cwd_byte
 ok $unicode_argv->[-1] eq $file_bytes,
    "VCS pathspec is passed as UTF-8 bytes alongside binary executable path";
 
-ok $tool{"vcs-diff"}{inputSchema}{properties}{cwd}{default} eq "."
-   && $tool{"vcs-status"}{inputSchema}{properties}{cwd}{default} eq "."
-   && $tool{"vcs-log"}{inputSchema}{properties}{cwd}{default} eq ".",
+ok $tool{"vcs-read"}{inputSchema}{properties}{cwd}{default} eq "."
+   && $tool{"vcs-write"}{inputSchema}{properties}{cwd}{default} eq ".",
    "all VCS tools advertise cwd default";
-$result = call "vcs-status" => { backend => "git", cwd => "" };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => "" };
 ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work",
    "empty VCS cwd selects workdir";
 my $before_vcs = read_file "$dir/vcs.log";
-$result = call "vcs-status" => { backend => "git", files => [""] };
+$result = call "vcs-read" => { operation => "status", backend => "git", files => [""] };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs,
    "empty VCS filename remains invalid";
-$result = call "vcs-status" => { backend => "git", cwd => "../home" };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => "../home" };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs,
    "lexical cwd escape is rejected before execution";
 symlink "$dir/home", "$dir/work/external-cwd" or die $!;
-$result = call "vcs-status" => { backend => "git", cwd => "external-cwd" };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => "external-cwd" };
 ok $result->{structuredContent}{exit} != 0 && read_file ("$dir/vcs.log") eq $before_vcs
    && $result->{structuredContent}{stderr} =~ /cwd must resolve within/,
    "worker rejects resolved cwd escape before starting VCS";
 symlink "sub", "$dir/work/internal-cwd" or die $!;
-$result = call "vcs-status" => { backend => "git", cwd => "internal-cwd" };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => "internal-cwd" };
 ok !$result->{isError} && read_file ("$dir/vcs-cwd.log") eq "$dir/work/sub",
    "internal cwd symlink is allowed";
 $before_vcs = read_file "$dir/vcs.log";
-$result = call "vcs-status" => { backend => "git", cwd => "missing-cwd" };
+$result = call "vcs-read" => { operation => "status", backend => "git", cwd => "missing-cwd" };
 ok $result->{structuredContent}{exit} != 0 && read_file ("$dir/vcs.log") eq $before_vcs,
    "missing cwd cannot start VCS";
-$result = call "vcs-diff" => { backend => "cvs", files => ["../outside"] };
+$result = call "vcs-read" => { operation => "diff", backend => "cvs", files => ["../outside"] };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs, "VCS paths cannot escape the selected workdir";
 $reduce = 1;
-$result = call "vcs-status" => { backend => "cvs" };
+$result = call "vcs-read" => { operation => "status", backend => "cvs" };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs, "reduced approval cannot omit CVS agent/network authority";
-$result = call "vcs-log" => { backend => "svn" };
+$result = call "vcs-read" => { operation => "log", backend => "svn" };
 ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs,
    "reduced approval cannot omit SVN log agent/network authority";
 $reduce = 0;
 
+my $message = "-message: \x{e4}\x{1f431}\nsecond line";
+my $message_bytes = AnyEvent::MCP::utf8enc $message;
+for my $case (
+   [git => add      => "write",   0, { files => ["-strange"] }, [qw(add -- ./-strange)]],
+   [git => commit   => "write",   0, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange"]],
+   [git => fetch    => "write",   1, { remote => "origin" }, [qw(fetch -- origin)]],
+   [git => pull     => "write",   1, {}, [qw(pull --no-edit --)]],
+   [git => checkout => "write",   0, { revision => "main" }, [qw(checkout --no-guess --no-overwrite-ignore main --)]],
+   [git => branch   => "write",   0, { branch => "topic", revision => "HEAD" }, [qw(branch -- topic HEAD)]],
+   [git => push     => "publish", 1, { remote => "origin", branch => "topic" }, [qw(push -- origin refs/heads/topic:refs/heads/topic)]],
+   [svn => add      => "write",   0, { files => ["-strange"] }, [qw(add -- ./-strange@)]],
+   [svn => commit   => "publish", 1, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange@"]],
+   [svn => update   => "write",   1, { revision => "42", files => ["-strange"] }, [qw(update -r 42 -- ./-strange@)]],
+   [svn => switch   => "write",   1, { destination => "^/branches/topic" }, [qw(switch -- ^/branches/topic .)]],
+   [svn => branch   => "publish", 1, { source => "^/trunk", destination => "^/branches/topic", message => $message },
+      ["copy", "-m", $message_bytes, "--", "^/trunk", "^/branches/topic"]],
+   [cvs => add      => "write",   1, { files => ["-strange"] }, [qw(add -- ./-strange)]],
+   [cvs => commit   => "publish", 1, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange"]],
+   [cvs => update   => "write",   1, { revision => "topic" }, [qw(update -d -r topic --)]],
+   [cvs => branch   => "publish", 1, { branch => "topic", files => ["-strange"] }, [qw(tag -b -- topic ./-strange)]],
+   [hg  => add      => "write",   0, { files => ["-strange"] }, [qw(add -- ./-strange)]],
+   [hg  => commit   => "write",   0, { files => ["-strange"], message => $message }, ["commit", "-m", $message_bytes, "--", "./-strange"]],
+   [hg  => pull     => "write",   1, { remote => "default" }, [qw(pull -- default)]],
+   [hg  => update   => "write",   0, { revision => "topic" }, [qw(update -r topic)]],
+   [hg  => branch   => "write",   0, { branch => "topic" }, [qw(branch -- topic)]],
+   [hg  => push     => "publish", 1, { remote => "default", branch => "topic" }, [qw(push --new-branch -b topic -- default)]],
+) {
+   my ($backend, $operation, $action, $network, $args, $expected) = @$case;
+   $result = call "vcs-write" => { backend => $backend, operation => $operation, %$args };
+   ok !$result->{isError} && $result->{structuredContent}{exit} == 0, "$backend $operation executes";
+   my @log = split /\n/, read_file "$dir/vcs.log";
+   my $argv = JSON::XS::decode_json $log[-1];
+   is_deeply [@$argv[-@$expected .. -1]], $expected, "$backend $operation uses fixed argv and literal operands";
+   is $prompts[-1]{action}, "vcs-$action", "$backend $operation permission action";
+   is $prompts[-1]{dimensions}{subject}{value}, $backend, "$backend $operation permission backend";
+   is_deeply [sort @{$prompts[-1]{sandbox_grants}}],
+      [$network ? "ssh-agent" : (), "workdir-write"], "$backend $operation permission grants";
+   my $mounts = sandbox_args ();
+   is mount_for ($mounts, "$dir/home/.gitconfig"), $backend eq "git" ? "--ro-bind-try" : undef,
+      "$backend $operation Git config mount";
+   is mount_for ($mounts, "$dir/home/.config/git/config"), $backend eq "git" ? "--ro-bind-try" : undef,
+      "$backend $operation XDG default Git config mount";
+   is mount_for ($mounts, "$dir/home/.hgrc"), $backend eq "hg" ? "--ro-bind-try" : undef,
+      "$backend $operation Mercurial config mount";
+   like $prompts[-1]{reason}, qr/\Q$message\E/, "$backend $operation shows full commit message" if exists $args->{message};
+}
+
+$before_vcs = read_file "$dir/vcs.log";
+my $before_vcs_prompts = @prompts;
+for my $case (
+   [read  => git => "commit", { files => ["-strange"], message => "bad" }],
+   [write => git => "status", {}],
+   [write => cvs => "push", {}],
+   [write => git => "add", {}],
+   [write => git => "commit", { message => "missing files" }],
+   [write => git => "commit", { files => ["-strange"] }],
+   [write => git => "commit", { files => ["../outside"], message => "escape" }],
+   [write => git => "checkout", { revision => "--force" }],
+   [write => git => "checkout", { revision => "main", files => ["-strange"] }],
+   [write => git => "push", { branch => "topic" }],
+   [write => git => "push", { remote => "origin", branch => ":topic" }],
+   [write => git => "fetch", { remote => "--all" }],
+   [write => svn => "branch", { source => "^/trunk", destination => "outside", message => "bad" }],
+   [write => hg  => "branch", { branch => "--force" }],
+) {
+   my ($group, $backend, $operation, $args) = @$case;
+   $result = call "vcs-$group" => { backend => $backend, operation => $operation, %$args };
+   ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs && @prompts == $before_vcs_prompts,
+      "invalid $group $backend $operation rejected before prompting or execution";
+}
+$reduce = 1;
+$result = call "vcs-write" => { backend => "git", operation => "add", files => ["-strange"] };
+ok $result->{isError} && read_file ("$dir/vcs.log") eq $before_vcs, "reduced VCS approval cannot omit write authority";
+$reduce = 0;
+
+# Read and write approvals cover their action groups, not publishing.
+my $vcs_rules_file = "$dir/config/anyevent-mcp/rules/fs-default.ini";
+my $vcs_rules = read_file $vcs_rules_file;
+write_file $vcs_rules_file, $vcs_rules
+   . "\n[rule]\ndecision=allow\naction=vcs-read\nmatch.subject=git\nsandbox-grants=workdir-read\n"
+   . "\n[rule]\ndecision=allow\naction=vcs-write\nmatch.subject=git\nsandbox-grants=workdir-write,ssh-agent\n";
+$before_vcs_prompts = @prompts;
+for my $case ([read => "status", {}], [read => "diff", {}], [read => "log", {}],
+   [write => "add", { files => ["-strange"] }], [write => "commit", { files => ["-strange"], message => "test" }],
+   [write => "fetch", {}]) {
+   my ($group, $operation, $args) = @$case;
+   $result = call "vcs-$group" => { backend => "git", operation => $operation, %$args };
+   ok !$result->{isError} && @prompts == $before_vcs_prompts, "saved vcs-$group rule covers git $operation";
+}
+$before_vcs = read_file "$dir/vcs.log";
+$deny = 1;
+$result = call "vcs-write" => { backend => "git", operation => "push" };
+ok $result->{isError} && @prompts == $before_vcs_prompts + 1 && $prompts[-1]{action} eq "vcs-publish"
+   && read_file ("$dir/vcs.log") eq $before_vcs, "write rule with network access does not authorize publish";
+$deny = 0;
+write_file $vcs_rules_file, $vcs_rules;
+
 $result = call exec => { argv => [$^X, "-e", 'print "worker\\n"'], reason => "test worker" };
 ok $result->{structuredContent}{stdout} eq "worker\n" && !$result->{isError}, "arbitrary exec uses module permissions";
+my $exec_mounts = sandbox_args ();
+ok !grep (mount_for ($exec_mounts, "$dir/home/$_"), qw(.gitconfig .config/git/config .hgrc)),
+   "ordinary exec gets no implicit VCS configuration";
 ok !exists $prompts[-1]{details}, "exec without stdin offers no viewer details";
 ok $tool{exec}{inputSchema}{properties}{stdin_encoding}{enum}[2] eq "base64", "exec advertises stdin encoding choices";
+like $tool{exec}{inputSchema}{properties}{argv}{description}, qr/prefix through --/,
+   "exec argv parameter documents reusable prefix-scoped permission rules";
+is scalar @{$prompts[-1]{dimensions}{subject}{choices}}, 3,
+   "exec without -- retains exact, executable and unrestricted scopes";
+
+my $exec_source = 'print join ",", @ARGV';
+my $exec_prefix = [$^X, "-e", $exec_source, "--"];
+$save_prefix = 1;
+$result = call exec => { argv => [@$exec_prefix, "one"], reason => "test -- scope" };
+$save_prefix = 0;
+ok !$result->{isError} && $result->{structuredContent}{stdout} eq "one",
+   "exec passes -- through unchanged";
+my $command_choices = $prompts[-1]{dimensions}{subject}{choices};
+is scalar @$command_choices, 4, "exec with -- offers an additional scope";
+like $command_choices->[1]{label}, qr/^Through --: .* \(any following arguments\)\z/,
+   "prefix scope is shown between exact command and executable";
+is $command_choices->[1]{id}, "prefix", "prefix has a semantic choice ID";
+my ($match) = read_file ($vcs_rules_file) =~ /^match\.subject\s*=\s*(\^.*)$/m;
+write_file $vcs_rules_file, $vcs_rules;
+ok defined $match, "engine saves the selected prefix matcher";
+my $coder = JSON::XS->new->canonical;
+for my $case (
+   [ $exec_prefix, 1, "empty operand suffix" ],
+   [ [@$exec_prefix, "two", "-danger", "a,b\n.*"], 1, "arbitrary following argv" ],
+   [ [$^X, "-w", "-e", $exec_source, "--", "two"], 0, "changed preceding options" ],
+   [ [$^X, "-e", $exec_source . " ", "--", "two"], 0, "changed preceding argument" ],
+   [ [$^X, "-e", $exec_source, "--verbose", "two"], 0, "option resembling delimiter" ],
+   [ [$^X, "-e", $exec_source, "two"], 0, "missing delimiter" ],
+) {
+   my ($argv, $expected, $description) = @$case;
+   is !!($coder->encode ($argv) =~ /$match/), !!$expected,
+      "prefix scope: $description";
+}
+$result = call exec => { argv => [$^X, "-e", 'print "--"', "file"], reason => "literal --" };
+is scalar @{$prompts[-1]{dimensions}{subject}{choices}}, 3,
+   "embedded -- inside an argument does not offer a prefix scope";
+
 my $short_stdin = "print qq(hello from stdin\n);\n";
 $result = call exec => { argv => [$^X, "-"], stdin => $short_stdin,
    reason => "inspect stdin test" };
@@ -862,6 +1090,14 @@ my $sandbox = read_file "$dir/sandbox.log";
 ok $sandbox =~ /--unshare-net/ && $sandbox =~ /--ro-bind/ && $sandbox =~ /--disable-userns/
    && $sandbox !~ /\/run\/anyevent-mcp\.pm/,
    "sandbox retains isolation flags without mounting application source";
+my $before_network = @prompts;
+$result = call exec => { argv => [$^X, "-e", "print 123"], reason => "host network grant",
+   sandbox_grants => [qw(workdir-read host-network)] };
+my $host_net_argv = sandbox_args ();
+ok !$result->{isError} && @prompts == $before_network + 1
+   && (grep $_ eq "host-network", @{$prompts[-1]{sandbox_grants}})
+   && !(grep $_ eq "--unshare-net", @$host_net_argv),
+   "host-network explicitly selects the host network namespace";
 ok $sandbox =~ /"--setenv","PERL_BADLANG","0"/,
    "sandbox suppresses Perl warnings if the requested UTF-8 locale is unavailable";
 ok $sandbox =~ /"--file","3","\/etc\/passwd"/, "sandbox supplies passwd via inherited descriptor";
@@ -923,7 +1159,7 @@ undef $poll;
 undef $deadline;
 ok !(kill 0 => $pid), "cancellation terminates and reaps the worker";
 $result = call workdirs => {};
-ok $result->{structuredContent}{workdirs}{1} eq "$dir/work", "server survives worker cancellation";
+ok workdirs_info ($result)->{workdirs}{1} eq "$dir/work", "server survives worker cancellation";
 
 SKIP: {
    skip "extended GNU sed permission test (PERL_ANYEVENT_MCP_TESTS=1)", 1
@@ -975,15 +1211,15 @@ my $other_identity = "$dir/other/../other";
 my @multi_prompts;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@command, $other_identity], env => \%env,
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       my ($client, $req) = @_;
-      my $request = $req->{params}{_meta}{"anyevent-mcp/permission"}{request};
+      my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
       push @multi_prompts, $request;
       $req->reply ({
          action => "accept", content => {
             decision => "allow-once",
-            sandbox_grants => join ",", @{$request->{sandbox_grants}},
+            sandbox_grants => $request->{sandbox_grants},
          },
       });
    },
@@ -1001,10 +1237,9 @@ sub last_workdir_mounts {
    \%mount
 }
 $result = call workdirs => {};
-my $workdir_ok = $result->{structuredContent}{workdirs}{2} eq $other_identity
-   && $result->{structuredContent}{resolved_workdirs}{2} eq "$dir/other";
+my $workdir_ok = workdirs_info ($result)->{workdirs}{2} eq $other_identity;
 ok $workdir_ok,
-   "workdir identity retains verbatim CLI path while mounts use resolved path";
+   "workdir table retains the verbatim CLI identity rather than resolved path";
 diag JSON::XS::encode_json $result unless $workdir_ok;
 $result = call "file-read" => { path => "data", workdir => 2 };
 my $mount = last_workdir_mounts ();
@@ -1075,12 +1310,49 @@ ok @multi_prompts == $before + 1 && !defined $multi_prompts[-1]{dimensions}{work
    "cross-workdir rename requests all-workdirs-write without a selected identity";
 $client->close;
 
+my (@dynamic_prompts, $dynamic_deny, $dynamic_reduce);
+$client = AnyEvent::MCP::Client::JSONL->new (
+   command => [@command[0 .. $#command - 1], "--dynamic", "$dir/work"], env => \%env,
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
+   on_request => sub {
+      my ($client, $req) = @_;
+      my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
+      push @dynamic_prompts, $request;
+      $req->reply ($dynamic_deny ? { action => "decline" } : { action => "accept", content => {
+         decision => "allow-once", sandbox_grants => $dynamic_reduce ? ["workdir-write"] : $request->{sandbox_grants},
+      } });
+   },
+);
+$dynamic_deny = 1;
+$result = call "workdir-add" => { path => "$dir/other" };
+ok $result->{isError}, "denied administrative approval prevents adding";
+$dynamic_deny = 0;
+$dynamic_reduce = 1;
+$result = call "workdir-add" => { path => "$dir/other" };
+ok $result->{isError}, "reduced administrative grants prevent adding";
+$dynamic_reduce = 0;
+$result = call "workdir-add" => { path => "$dir/other" };
+my $dynamic_id = $result->{structuredContent}{id};
+ok !$result->{isError} && $dynamic_id < 0 && $dynamic_id >= -99999 && @dynamic_prompts == 3
+   && $dynamic_prompts[-1]{action} eq "admin"
+   && $dynamic_prompts[-1]{dimensions}{subject}{value} eq "$dir/other"
+   && join (",", @{$dynamic_prompts[-1]{sandbox_grants}}) eq "world-write", "adding workdir requires path-scoped admin approval";
+$result = call "file-read" => { workdir => $dynamic_id, path => "data" };
+ok !$result->{isError} && @dynamic_prompts == 4
+   && $dynamic_prompts[-1]{dimensions}{workdir}{value} eq "$dir/other", "temporary workdir uses normal path-specific approval";
+$result = call exec => { workdir => 1, argv => [$^X, "-e", "print 1"], sandbox_grants => ["all-workdirs-read"], reason => "read all including temporary" };
+ok !$result->{isError} && last_workdir_mounts ()->{"$dir/other"} eq "--ro-bind", "all-workdirs includes added directory";
+call "workdir-remove" => { workdir => $dynamic_id };
+$result = call exec => { workdir => 1, argv => [$^X, "-e", "print 1"], sandbox_grants => ["all-workdirs-read"], reason => "read all after removal" };
+ok !$result->{isError} && !exists last_workdir_mounts ()->{"$dir/other"}, "all-workdirs excludes removed directory";
+$client->close;
+
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@command[0 .. $#command - 1], $other_identity, "$dir/work"], env => \%env,
 );
 $result = call workdirs => {};
-ok $result->{structuredContent}{workdirs}{1} eq "$dir/work"
-   && $result->{structuredContent}{workdirs}{2} eq $other_identity,
+ok workdirs_info ($result)->{workdirs}{1} eq "$dir/work"
+   && workdirs_info ($result)->{workdirs}{2} eq $other_identity,
    "IDs survive restart with reversed argument order";
 $result = call "file-read" => { path => "read", workdir => 1 };
 ok !$result->{isError} && MIME::Base64::decode_base64 ($result->{structuredContent}{data}) eq read_file ("$dir/work/read"),
@@ -1091,8 +1363,8 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@command[0 .. $#command - 1], $other_identity], env => \%env,
 );
 $result = call workdirs => {};
-ok !exists $result->{structuredContent}{workdirs}{1}
-   && $result->{structuredContent}{workdirs}{2} eq $other_identity,
+ok !exists workdirs_info ($result)->{workdirs}{1}
+   && workdirs_info ($result)->{workdirs}{2} eq $other_identity,
    "single configured workdir retains its shared ID";
 $result = call "file-read" => { path => "read", workdir => 1 };
 ok $result->{isError} && $result->{content}[0]{text} =~ /Unknown workdir ID/,
@@ -1150,12 +1422,12 @@ $client->close;
 my (@direct_requests, $full_grant);
 my $direct_answer = sub {
    my ($client, $req) = @_;
-   my $request = $req->{params}{_meta}{"anyevent-mcp/permission"}{request};
+   my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
    push @direct_requests, $request;
    $req->reply ({
       action => "accept", content => {
          decision => "allow-once",
-         sandbox_grants => join ",", @{$full_grant ? $request->{sandbox_grants} : ["workdir-write"]},
+         sandbox_grants => $full_grant ? $request->{sandbox_grants} : ["workdir-write"],
       },
    });
 };
@@ -1167,14 +1439,14 @@ my @captured_server = (
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@captured_server, "--stdio", "--ask", "mcp",
       "--sandbox=none", "--bwrap", "$dir/nonexistent-bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call "file-write" => { path => "direct-test", data => MIME::Base64::encode_base64 ("ok", "") };
 ok $result->{isError} && !-e "$dir/work/direct-test",
    "unsandboxed file-write rejects insufficient sandbox grants";
 my %requested = map { $_ => 1 } @{$direct_requests[-1]{sandbox_grants}};
-ok $requested{"world-write"} && $requested{network} && $requested{"shared-tmp"}
+ok $requested{"world-write"} && $requested{"host-network"} && $requested{"shared-tmp"}
    && $requested{"host-proc"} && $direct_requests[-1]{sandbox_implementation} =~ /UNSANDBOXED/,
    "unsandboxed permission prompt shows full host authority and implementation";
 $full_grant = 1;
@@ -1207,20 +1479,17 @@ my $saved_argv = [$^X, "-e", 'open my $fh, ">", $ARGV[0] or die $!; print {$fh} 
 my @save_stages;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => \@saved_command, env => \%env,
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub {
       my ($client, $req) = @_;
-      my $meta = $req->{params}{_meta}{"anyevent-mcp/permission"};
-      push @save_stages, $meta->{stage};
-      my $request = $meta->{request};
+      my $request = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
+      push @save_stages, "complete";
       $req->reply ({
          action => "accept", content => {
             decision => "allow-always",
-            ($meta->{stage} eq "rule" ? (
-               sandbox_grants => join (",", @{$request->{sandbox_grants}}),
-               dim_subject => $request->{dimensions}{subject}{choices}[0]{match},
-               dim_host => $request->{dimensions}{host}{choices}[0]{match},
-            ) : ()),
+            sandbox_grants => $request->{sandbox_grants},
+            dim_subject => $request->{dimensions}{subject}{choices}[0]{id},
+            dim_host => $request->{dimensions}{host}{choices}[0]{id},
          },
       });
    },
@@ -1228,16 +1497,16 @@ $client = AnyEvent::MCP::Client::JSONL->new (
 $result = call exec => { argv => $saved_argv, sandbox_grants => [], reason => "save maximal direct grant" };
 ok !$result->{isError} && $result->{structuredContent}{stdout} eq "saved"
    && read_file ("$dir/work/saved-max") eq "saved", "maximal direct grant executes the approved command";
-is_deeply \@save_stages, ["choice", "rule"], "persistent direct approval uses both protected forms";
+is_deeply \@save_stages, ["complete"], "persistent direct approval uses one complete form";
 $client->close;
 my $saved_rule = read_file "$dir/config/anyevent-mcp/rules/fs-saved-max.ini";
-for my $grant (qw(world-write network shared-tmp host-proc)) {
+for my $grant (qw(world-write host-network shared-tmp host-proc)) {
    like $saved_rule, qr/^sandbox-grants\s*=.*\b\Q$grant\E\b/m, "saved direct grant retains $grant";
 }
 unlink "$dir/work/saved-max" or die $!;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => \@saved_command, env => \%env,
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => sub { die "Saved maximal grant unexpectedly prompted\n" },
 );
 $result = call exec => { argv => $saved_argv, sandbox_grants => [], reason => "reuse maximal direct grant" };
@@ -1260,7 +1529,7 @@ for my $mode (qw(bwrap auto)) {
          'open STDERR, ">", shift @ARGV or die $!; exec {$ARGV[0]} @ARGV; die $!;',
          "$dir/failing-startup-$mode", $^X, "-Ilib", "bin/mcp-fs", "--stdio", "--ask", "mcp",
          "--sandbox=$mode", "--bwrap", "$dir/failing-bwrap", "$dir/work"],
-      env => \%env, client_capabilities => { elicitation => { form => {} } },
+      env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
       on_request => $direct_answer,
    );
    my ($listed) = wait_for (sub { $client->tools ($_[0]) });
@@ -1275,7 +1544,7 @@ for my $mode (qw(bwrap auto)) {
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@captured_server, "--stdio", "--ask", "mcp",
       "--sandbox=auto", "--bwrap", "$dir/nonexistent-bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call "file-write" => { path => "auto-test", data => MIME::Base64::encode_base64 ("auto", "") };
@@ -1293,7 +1562,7 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    command => [@warn_server, "--stdio", "--ask", "mcp",
       "--sandbox=auto", "--bwrap", "$dir/nonexistent-bwrap", "$dir/work"],
    env => { %env, PERL_ANYEVENT_LOG => "filter=warn log=warn" },
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call workdirs => {};
@@ -1305,7 +1574,7 @@ my $old_sandbox_log = read_file "$dir/sandbox.log";
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-fs", "--stdio", "--ask", "mcp",
       "--sandbox=auto", "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call "file-read" => { path => "auto-test" };
@@ -1386,7 +1655,7 @@ $ready or die "filesystem listener did not start: $!\n";
 close $ready;
 my $web = AnyEvent::MCP::Client::HTTP->new (url => $url);
 ($success, $result) = wait_for (sub { $web->call (workdirs => {}, $_[0]) });
-ok $success && $result->{structuredContent}{workdirs}{1} eq "$dir/work", "explicitly discovered HTTP URL is usable";
+ok $success && workdirs_info ($result)->{workdirs}{1} eq "$dir/work", "explicitly discovered HTTP URL is usable";
 $web->close;
 kill TERM => $http_pid;
 $server_cv->recv;
@@ -1423,7 +1692,7 @@ $full_grant = 1;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-fs", "--name", "mounttest", "--stdio",
       "--ask", "mcp", "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 sub sandbox_args {
@@ -1450,10 +1719,10 @@ sub private_tmp {
    0
 }
 $result = call workdirs => {};
-ok join (",", map $_->[0], @{$result->{structuredContent}{mounts}})
+ok join (",", map $_->[0], @{workdirs_info ($result)->{mounts}})
       eq "mount-try.missing,mount-try.present,mount.bb,mount.cc"
-   && !(grep $_ eq "/opt", @{$result->{structuredContent}{runtime_paths}}),
-   "instance suppresses inherited required/optional mounts; /opt is not automatic";
+   && $result->{content}[0]{text} !~ /\t"\/opt"\n/,
+   "instance suppresses inherited required/optional mounts; /opt is not configured";
 $result = call exec => { argv => [$^X, "-e", "print 1"], reason => "mount read" };
 my $argv = sandbox_args ();
 ok !$result->{isError} && mount_for ($argv, "$dir/shared") eq "--bind"
@@ -1560,6 +1829,86 @@ sub sandbox_env {
    \%env
 }
 my $child_env = sandbox_env $argv;
+ok !exists $child_env->{DISPLAY} && !exists $child_env->{DBUS_SESSION_BUS_ADDRESS}
+   && !exists $child_env->{DBUS_SYSTEM_BUS_ADDRESS} && !exists $child_env->{WAYLAND_DISPLAY},
+   "ordinary sandbox grants do not inherit host IPC addresses";
+
+my %ipc_socket = (
+   "host-x11"  => "/tmp/.X11-unix/X91",
+   "user-dbus" => "$dir/run/user/bus one",
+   "host-dbus" => "$dir/run/system-bus",
+);
+for my $grant (sort keys %ipc_socket) {
+   $result = call exec => {
+      argv => [$^X, "-e", "print 1"], reason => "test isolated $grant",
+      sandbox_grants => [$grant],
+   };
+   $argv = sandbox_args ();
+   $child_env = sandbox_env $argv;
+   ok !$result->{isError} && mount_for ($argv, $ipc_socket{$grant}) eq "--ro-bind-try"
+      && (grep $_ eq "--unshare-net", @$argv),
+      "$grant exposes its own socket without host networking";
+   ok !grep ($_ ne $grant && mount_for ($argv, $ipc_socket{$_}), keys %ipc_socket),
+      "$grant does not mount the other IPC sockets";
+   ok !exists $child_env->{WAYLAND_DISPLAY}
+      && !(grep $_ eq "/run/anyevent-mcp/wayland", @$argv), "$grant does not expose Wayland";
+   if ($grant eq "host-x11") {
+      ok $child_env->{DISPLAY} eq ":91.2"
+         && $child_env->{XAUTHORITY} eq "/run/anyevent-mcp/Xauthority"
+         && index (join ("\0", @$argv),
+            "--ro-bind-try\0$dir/home/.Xauthority\0/run/anyevent-mcp/Xauthority") >= 0,
+         "X11 grant mounts the cookie at a private path without altering HOME";
+   } else {
+      my $name = $grant eq "user-dbus" ? "DBUS_SESSION_BUS_ADDRESS" : "DBUS_SYSTEM_BUS_ADDRESS";
+      my $address = $grant eq "user-dbus"
+         ? "unix:path=$dir/run/user/bus%20one,guid=deadbeef" : "unix:path=$ipc_socket{$grant}";
+      ok $child_env->{$name} eq $address,
+         "$grant preserves its pathname-based bus address";
+   }
+}
+$result = call exec => {
+   argv => [$^X, "-e", "print 1"], reason => "Wayland only",
+   sandbox_grants => ["host-wayland"],
+};
+$argv = sandbox_args ();
+$child_env = sandbox_env $argv;
+ok !$result->{isError} && index (join ("\0", @$argv),
+   "--ro-bind-try\0$dir/run/user/wayland-test\0/run/anyevent-mcp/wayland") >= 0
+   && $child_env->{WAYLAND_DISPLAY} eq "/run/anyevent-mcp/wayland",
+   "Wayland grant binds selected compositor socket at private absolute display path";
+ok (grep $_ eq "--unshare-net", @$argv) && !mount_for ($argv, "$dir/run/user"),
+   "Wayland needs neither host networking nor the host runtime directory";
+ok !exists $child_env->{DISPLAY} && !exists $child_env->{XDG_RUNTIME_DIR}
+   && !exists $child_env->{WAYLAND_SOCKET} && !exists $child_env->{DBUS_SESSION_BUS_ADDRESS}
+   && !exists $child_env->{DBUS_SYSTEM_BUS_ADDRESS}
+   && !(grep mount_for ($argv, $_), values %ipc_socket),
+   "Wayland grant does not expose other IPC interfaces";
+$result = call exec => {
+   argv => [$^X, "-e", "print 1"], reason => "Xauthority with world-read",
+   sandbox_grants => [qw(world-read host-x11)],
+};
+$argv = sandbox_args ();
+ok !$result->{isError} && index (join ("\0", @$argv),
+   "--ro-bind-try\0$dir/home/.Xauthority\0/run/anyevent-mcp/Xauthority") >= 0,
+   "world-read also exposes the cookie at the private path";
+$result = call exec => {
+   argv => [$^X, "-e", "print 1"], reason => "world-write IPC",
+   sandbox_grants => ["world-write"],
+};
+$argv = sandbox_args ();
+$child_env = sandbox_env $argv;
+ok !$result->{isError}
+   && mount_for ($argv, $ipc_socket{"user-dbus"}) eq "--ro-bind-try"
+   && mount_for ($argv, $ipc_socket{"host-dbus"}) eq "--ro-bind-try"
+   && $child_env->{DISPLAY} eq ":91.2"
+   && $child_env->{WAYLAND_DISPLAY} eq "/run/anyevent-mcp/wayland"
+   && index (join ("\0", @$argv),
+      "--ro-bind-try\0$dir/run/user/wayland-test\0/run/anyevent-mcp/wayland") >= 0
+   && (grep $_ eq "--unshare-net", @$argv),
+   "world-write implies all IPC capabilities but not host networking, even with missing sockets";
+ok !mount_for ($argv, $ipc_socket{"host-x11"}) && !private_tmp ($argv),
+   "world-write already exposes X11 through its shared host temporary directory";
+
 ok $child_env->{PATH} eq "/usr/bin:/usr/sbin:/bin:/sbin:/usr/local/bin:/usr/local/sbin",
    "empty instance prepend-path overrides program setting and restores the base PATH";
 ok $child_env->{MCP_TEST_EXPLICIT} eq "instance value=with equals",
@@ -1580,9 +1929,58 @@ $child_env = sandbox_env $argv;
 ok $child_env->{SSH_AUTH_SOCK} eq "/run/anyevent-mcp/ssh-agent",
    "agent grant sets sandbox socket path despite configured override";
 ok !(grep $_ eq "--unshare-net", @$argv) && !mount_for ($argv, "$dir/home"),
-   "agent grant implies network without mounting home";
+   "agent grant implies host-network without mounting home";
 ok mount_for ($argv, "$dir/home/.ssh/known_hosts") eq "--ro-bind-try",
    "agent grant exposes known_hosts read-only";
+$client->close;
+
+for my $case (
+   [undef, "$dir/run/user", "$dir/run/user/wayland-0"],
+   ["$dir/absolute-wayland", undef, "$dir/absolute-wayland"],
+   ["wayland-test", undef, undef],
+   ["wayland-test", "relative-runtime", undef],
+   ["", "$dir/run/user", undef],
+) {
+   my ($display, $runtime, $socket) = @$case;
+   # Client::JSONL merges env overrides with %ENV; start without host settings.
+   local %ENV = %ENV;
+   delete @ENV{qw(WAYLAND_DISPLAY XDG_RUNTIME_DIR)};
+
+   my %wayland_env = %env;
+   defined $display ? ($wayland_env{WAYLAND_DISPLAY} = $display) : delete $wayland_env{WAYLAND_DISPLAY};
+   defined $runtime ? ($wayland_env{XDG_RUNTIME_DIR} = $runtime) : delete $wayland_env{XDG_RUNTIME_DIR};
+   $client = AnyEvent::MCP::Client::JSONL->new (
+      command => \@command, env => \%wayland_env,
+      client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } }, on_request => $direct_answer,
+   );
+   $result = call exec => { argv => [$^X, "-e", "print 1"], reason => "Wayland path resolution",
+      sandbox_grants => ["host-wayland"] };
+   $argv = sandbox_args ();
+   $child_env = sandbox_env $argv;
+   if (defined $socket) {
+      ok !$result->{isError} && index (join ("\0", @$argv),
+         "--ro-bind-try\0$socket\0/run/anyevent-mcp/wayland") >= 0
+         && $child_env->{WAYLAND_DISPLAY} eq "/run/anyevent-mcp/wayland", "Wayland resolves $socket";
+   } else {
+      ok !$result->{isError} && !exists $child_env->{WAYLAND_DISPLAY}
+         && !(grep $_ eq "/run/anyevent-mcp/wayland", @$argv), "Wayland ignores unusable display or runtime path";
+   }
+   $client->close;
+}
+
+$client = AnyEvent::MCP::Client::JSONL->new (
+   command => \@command, env => { %env, DBUS_SESSION_BUS_ADDRESS => "unix:abstract=only" },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } }, on_request => $direct_answer,
+);
+$result = call exec => {
+   argv => [$^X, "-e", "print 1"], reason => "unsupported explicit bus address",
+   sandbox_grants => ["user-dbus"],
+};
+$argv = sandbox_args ();
+$child_env = sandbox_env $argv;
+ok !$result->{isError} && !mount_for ($argv, "$dir/run/user/bus")
+   && !exists $child_env->{DBUS_SESSION_BUS_ADDRESS},
+   "explicit abstract bus address is not silently replaced with a different bus";
 $client->close;
 
 # A saved world-write grant must also authorize host /tmp paths, which are
@@ -1602,7 +2000,7 @@ $client->close;
 
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => \@command, env => { %env, SSH_AUTH_SOCK => "$dir/work/read" },
-   client_capabilities => { elicitation => { form => {} } }, on_request => $direct_answer,
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } }, on_request => $direct_answer,
 );
 ($success) = wait_for (sub { $client->tools ($_[0]) });
 $success or die "invalid-agent test server did not initialize\n";
@@ -1623,12 +2021,12 @@ close $config_out or die $!;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "$dir/boogey", "--stdio",
       "--ask", "mcp", "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call workdirs => {};
-ok join (",", map $_->[0], @{$result->{structuredContent}{mounts}}) eq "mount.symlink"
-   && $result->{structuredContent}{mounts}[0][2] eq "$dir/symlink-only",
+ok join (",", map $_->[0], @{workdirs_info ($result)->{mounts}}) eq "mount.symlink"
+   && workdirs_info ($result)->{mounts}[0][2] eq "$dir/symlink-only",
    "program defaults use invoked basename even for a symlink";
 $client->close;
 
@@ -1641,7 +2039,7 @@ symlink "$dir/bin/git", "$dir/sandbox-bin/git" or die $!;
 $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-fs", "--name", "program-path",
       "--stdio", "--ask", "mcp", "--bwrap", "$dir/bwrap", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call workdirs => {};
@@ -1661,7 +2059,7 @@ $client = AnyEvent::MCP::Client::JSONL->new (
    command => [$^X, "-Ilib", "bin/mcp-fs", "--name", "sandbox-path",
       "--stdio", "--ask", "mcp", "--bwrap", "$dir/bwrap", "$dir/work"],
    env => \%path_env,
-   client_capabilities => { elicitation => { form => {} } },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call "file-read" => { path => "read" };
@@ -1670,7 +2068,7 @@ ok sandbox_env ($inside_worker)->{PATH} eq "$dir/sandbox-bin:/usr/bin:/usr/sbin:
    "trailing colons in prepend-path do not create empty PATH entries";
 ok !$result->{isError} && $inside_worker->[-3] eq "$dir/sandbox-bin/inside-perl",
    "worker uses the executable found only in the sandbox PATH";
-$result = call "vcs-status" => { backend => "git" };
+$result = call "vcs-read" => { operation => "status", backend => "git" };
 my $inside_vcs = sandbox_args ();
 ok !$result->{isError} && (grep $_ eq "$dir/sandbox-bin/git", @$inside_vcs),
    "VCS client selection also follows sandbox PATH";
@@ -1707,14 +2105,14 @@ $client = AnyEvent::MCP::Client::JSONL->new (
       "--stdio", "--ask", "mcp", "--bwrap", "$dir/bwrap",
       "-s", "executable.perl=$^X", "--set", "prepend-path=$dir/bin",
       "-s", "mount.aa=", "-s", "mount.cli=ro:$dir/only", "$dir/work"],
-   env => \%env, client_capabilities => { elicitation => { form => {} } },
+   env => \%env, client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
    on_request => $direct_answer,
 );
 $result = call workdirs => {};
-ok $result->{structuredContent}{workdirs}{1} eq "$dir/work",
+ok workdirs_info ($result)->{workdirs}{1} eq "$dir/work",
    "-s executable.perl overrides an unusable instance Perl path";
-ok +(grep $_->[0] eq "mount.cli", @{$result->{structuredContent}{mounts}})
-   && !(grep $_->[0] eq "mount.aa", @{$result->{structuredContent}{mounts}}),
+ok +(grep $_->[0] eq "mount.cli", @{workdirs_info ($result)->{mounts}})
+   && !(grep $_->[0] eq "mount.aa", @{workdirs_info ($result)->{mounts}}),
    "CLI settings add and suppress mounts after program and instance defaults";
 $result = call exec => { argv => [$^X, "-e", "print 7"], reason => "CLI configuration override" };
 my $set_worker = sandbox_args ();
@@ -1767,13 +2165,16 @@ $prefixed->close;
 {
    local $ENV{PATH} = "$dir/bin:$ENV{PATH}";
    local $ENV{PERL_ANYEVENT_MCP_TEST_FS_DIR} = $dir;
-   open my $fh, "-|", $^X, "-Ilib", "bin/mcp-fs",
-      "--sandbox=none", "--sudo", "--exec-prefix", "/never/execute",
-      "--exec-cmd", "", "--", $^X, "-e", 'print "plain sudo"'
-      or die "direct exec-prefix test: $!";
-   my $output = do { local $/; <$fh> };
-   ok close $fh && $output eq "plain sudo",
-      "plain --sudo overrides custom prefix and works without bubblewrap";
+   for my $mode (qw(none auto)) {
+      open my $fh, "-|", $^X, "-Ilib", "bin/mcp-fs",
+         "--sandbox=$mode", "--host-dac", "--bwrap", "$dir/missing-bwrap",
+         "--sudo", "--exec-prefix", "/never/execute",
+         "--exec-cmd", "", "--", $^X, "-e", 'print "plain sudo"'
+         or die "direct exec-prefix test: $!";
+      my $output = do { local $/; <$fh> };
+      ok close $fh && $output eq "plain sudo",
+         "--sandbox=$mode ignores --host-dac without bubblewrap; --sudo overrides exec-prefix";
+   }
 }
 
 done_testing;

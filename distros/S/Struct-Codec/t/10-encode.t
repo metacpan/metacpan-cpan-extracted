@@ -6,12 +6,8 @@ use Test::More;
 use Config;
 use Struct::Codec ();
 
-# THE ONLY FILE ALLOWED TO KNOW THE BYTE LAYOUT.
-#
-# Every other test asks whether a value comes back; this one asks whether it
-# went out as the format says, byte for byte, so a change to the format is a
-# deliberate edit here and not a surprise in the decoder. The tags are
-# include/sc/sc_format.h's and the expectations are written from that file.
+# THE ONLY FILE THAT KNOWS THE BYTE LAYOUT, written from sc_format.h, so a
+# format change is a deliberate edit here.
 
 my $HDR = "S1\x08";   # magic, version digit, float encoding (8 = IEEE double LE)
 sub enc { Struct::Codec::struct_encode($_[0]) }
@@ -101,12 +97,17 @@ is(enc(bless({}, 'Foo')), $HDR . "\x29\x06Foo\x2A\x00", 'an object is OBJECT, cl
 }
 
 # ---- the kinds that are not data ------------------------------------------------------
-#
-# Each is a referent behind REF (or OBJECT, when blessed into something other
-# than what the tag implies), and each is written from what perl knows about
-# it rather than by reading through it. `key` is the (len<<1|utf8) spelling a
-# name or a pattern takes: a varint of that, then the bytes.
-sub varint { my ($v) = @_; my $b = ''; while ($v >= 0x80) { $b .= chr(($v & 0x7F) | 0x80); $v >>= 7 } $b . chr($v) }
+# Each is a referent behind REF, or OBJECT when reblessed. `key` spells a name
+# or pattern: a varint of (len << 1 | utf8), then the bytes.
+sub varint {
+    my ($v) = @_;
+    my $bytes = '';
+    while ($v >= 0x80) {
+        $bytes .= chr(($v & 0x7F) | 0x80);
+        $v >>= 7;
+    }
+    return $bytes . chr($v);
+}
 sub key {
     my ($s) = @_;
     my $u = utf8::is_utf8($s) ? 1 : 0;
@@ -176,6 +177,25 @@ is(enc(*STDOUT{FORMAT}), $HDR . "\x28\x37" . key('main::STDOUT'),
     my $io_class = ref *STDOUT{IO};
     is(enc(*STDOUT{IO}), $HDR . "\x29" . key($io_class) . "\x36" . '>' . chr(fileno STDOUT),
        "an IO is OBJECT $io_class, FD_IO, mode, descriptor");
+}
+
+# ---- an object that says how: FREEZE --------------------------------------------------------
+# FROZEN, the class as a key, the count, then FREEZE's values. A second
+# reference is a REFP to the FROZEN tag, which carries TRACK.
+{
+    package Enc::Frozen;
+    sub FREEZE { my ($self) = @_; return @$self }
+    sub THAW { my ($class, undef, @v) = @_; bless [@v], $class }
+}
+{
+    is(enc(bless [1, 'ab'], 'Enc::Frozen'),
+       $HDR . "\x39" . key('Enc::Frozen') . "\x02" . "\x01" . "\x42ab",
+       'an object with FREEZE is FROZEN, class as a key, count, values');
+    is(enc(bless [], 'Enc::Frozen'), $HDR . "\x39" . key('Enc::Frozen') . "\x00",
+       '...and a FREEZE that returns nothing is a count of zero');
+    my $f = bless [7], 'Enc::Frozen';
+    is(enc([$f, $f]), $HDR . "\x28\x2B\x02" . "\xB9" . key('Enc::Frozen') . "\x01\x07" . "\x2C\x06",
+       '...shared: TRACK on the FROZEN tag and a REFP to it');
 }
 
 # ---- what is still refused, by name ---------------------------------------------------------

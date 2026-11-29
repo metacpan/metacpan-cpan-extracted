@@ -10,7 +10,7 @@ use Game::Go;
 use Game::Go::Rules;
 use Game::Go::Notation;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my $B = Game::Go::Rules::BLACK;
 my $W = Game::Go::Rules::WHITE;
@@ -357,7 +357,7 @@ Game::Go::SGF - read and write the SGF subset a Go record needs
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

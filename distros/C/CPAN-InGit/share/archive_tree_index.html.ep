@@ -6,14 +6,29 @@
   <title><%= $tree_label %> — CPAN index</title>
   <style>
     body { font: 1rem/1.5 system-ui, sans-serif; max-width: 80rem; margin: 2rem auto; padding: 0 1rem; color: #172331; }
-    h1 { margin-bottom: .5rem; }
-    dl {
-      display: grid;
-      grid-template-columns: max-content 1fr; /* label column sizes to the longest label */
-      gap: 0.5rem 1rem;
-      align-items: baseline;
+    /* The branch details and the source cards share a line.  The cards are one flex item, so
+       when they don't all fit beside the details they all move to the next line together,
+       and only wrap among themselves when they don't fit on a line of their own. */
+    .page-header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2rem; margin: 0 0 1.25rem; }
+    h1 { margin: 0 0 .25rem; }
+    .commit-summary { font-size: .9rem; margin: 0; }
+    .commit-id { font-family: ui-monospace, monospace; margin-right: .25em; }
+    .commit-meta { font-size: .81rem; margin: 0; color: #44505c; }
+    .commit-meta > span + span::before { content: "\00b7"; margin: 0 .5em; }
+    time[title] { cursor: help; }
+    /* Each import source is a card (a grid of label and date) in a row of cards that wraps */
+    .sources { display: flex; flex-wrap: wrap; gap: 1rem; margin-left: auto; }
+    .source-branch {
+      display: inline-grid; grid-template-columns: max-content max-content; gap: 0 .75rem;
+      padding: .5rem .75rem; border: 1px solid #d9e0e6; border-radius: .375rem;
+      box-shadow: 0 1px 3px rgba(23, 35, 49, .18); font-size: .81rem; color: inherit; text-decoration: none;
     }
-    dt { font-weight: 600; } dd { margin: 0 0 .5rem; }
+    a.source-branch:hover, a.source-branch:focus-visible { box-shadow: 0 2px 6px rgba(23, 35, 49, .3); border-color: #165ca2; }
+    a.source-branch time[title] { cursor: inherit; }
+    .source-name { grid-column: 1 / -1; font-size: .9rem; font-weight: 600; }
+    a.source-branch .source-name b { color: #165ca2; }
+    .source-name b { font-weight: 600; }
+    .source-branch .label { color: #44505c; }
     input[type="search"] { font: inherit; padding: .2rem .5rem; flex: 1 1 auto; min-width: 0; }
     button { font: inherit; padding: .2rem 1rem; cursor: pointer; }
     [hidden] { display: none !important; }
@@ -21,7 +36,7 @@
        filter input and the module status get the rest. */
     .filter-controls { display: grid; grid-template-columns: minmax(0, 1fr) max-content; align-items: center; gap: .75rem 1rem; margin: .25rem 0 1rem; }
     .filter-input { display: flex; gap: .75rem; }
-    .filter-options { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; white-space: nowrap; }
+    .filter-options { display: flex; align-items: center; justify-content: flex-start; gap: .5rem; white-space: nowrap; }
     .module-progress { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
     .module-progress p { margin: 0; }
     .cve-state { display: inline-flex; align-items: center; gap: .5rem; }
@@ -76,22 +91,46 @@
       data-complete="<%= $module_page->{complete}? 'true' : 'false' %>"
       data-next-after="<%= $module_page->{next_after} // '' %>"
       data-previous-before="<%= $module_page->{previous_before} // '' %>">
+    <header class="page-header">
+    <div class="tree-info">
     <h1><%= $tree_label %></h1>
-    <dl>
-      <dt>Commit date</dt><dd id="commit-date"><%= $commit_date // 'Unavailable for this tree' %></dd>
-      <dt>02packages.details.txt updated</dt><dd id="index-updated"><%= $index_updated // 'Unknown' %></dd>
-% for my $source (@$sources) {
-      <dt>Source branch</dt>
-      <dd class="source-branch">
-% if ($source->{url}) {
-        <a href="<%= $source->{url} %>"><%= $source->{name} %></a>
-% } else {
-        <%= $source->{name} %>
+% my $date= begin
+%   my ($d, $missing, @attr)= @_;
+%   if ($d && $d->{short}) {
+<time <%== join ' ', @attr %> datetime="<%= $d->{datetime} %>" title="<%= $d->{iso} %>"><%= $d->{short} %></time><% } else { %><span <%== join ' ', @attr %>><%= $d? $d->{text} : $missing %></span><% } %>
+% end
+% if (defined $commit_id) {
+    <p class="commit-summary">
+%   if ($commit_url) {
+      <a id="commit-id" class="commit-id" href="<%= $commit_url %>"><%= $commit_id %></a>
+%   } else {
+      <span id="commit-id" class="commit-id"><%= $commit_id %></span>
+%   }
+      <span id="commit-summary"><%= $commit_summary %></span>
+    </p>
 % }
-        <span class="source-index-updated">(02packages.details.txt updated <%= ($source->{index} // {})->{updated} // 'Unknown' %>)</span>
-      </dd>
+    <p class="commit-meta">
+      <span><%= $date->($commit_date, 'No commit for this tree', 'id="commit-date"') %>
+% if (length($commit_author // '')) {
+      <span id="commit-author">by <%= $commit_author %></span>
 % }
-    </dl>
+      </span>
+      <span>package list <%= $date->($index_updated, 'unknown', 'id="index-updated"') %></span>
+    </p>
+    </div>
+% if (@$sources) {
+    <div class="sources">
+%   for my $source (@$sources) {
+%     my $tag= $source->{url}? 'a' : 'div';
+      <<%== $tag %> class="source-branch"<%== $source->{url}? ' href="'.Mojo::Util::xml_escape($source->{url}).'"' : '' %>>
+        <span class="source-name">Source <b><%= $source->{name} %></b></span>
+        <span class="label">last commit</span> <%= $date->($source->{commit_date}, 'unknown', 'class="source-commit-date"') %>
+        <span class="label">package list</span> <%= $date->($source->{index_updated}, 'unknown', 'class="source-index-updated"') %>
+      </<%== $tag %>>
+%   }
+    </div>
+% }
+    </header>
     <form method="get" id="module-filter-form">
       <label for="module-filter">Filter modules, versions, or distribution paths (case insensitive)</label>
       <div class="filter-controls">
@@ -140,7 +179,7 @@
             </td>
 % }
             <td class="cve-reports" hidden></td>
-            <td><a href="<%= $authors_url %><%= join '/', map Mojo::Util::url_escape($_), split '/', $row->{path} %>"><%= $row->{path} %></a></td>
+            <td><a href="<%= $authors_url %><%= join '/', map Mojo::Util::url_escape($_), split '/', $row->{path} %>/"><%= $row->{path} %></a></td>
           </tr>
 % }
         </tbody>

@@ -220,4 +220,32 @@ sub with_env {
       . 'and merging two gives an order nobody chose');
 }
 
+# ---- the swapped port, called out in the boot line ------------------------------
+# 4317 is gRPC and 4318 is OTLP/HTTP. Pointing one protocol at the other's
+# port is the OTLP mistake made most often, and it fails as a connection
+# speaking the wrong protocol, so the line an operator reads first says so,
+# at its end.
+{
+    my $d = sub { Punk::OpenTelemetry::Config::diagnostic({ @_ }) };
+    like($d->(protocol => 'grpc', endpoint => 'https://c:4318'),
+         qr/ - WARNING: grpc to port 4318, the OTLP\/HTTP port \(gRPC is 4317\)$/,
+         'grpc to 4318 is warned about, at the end of the line');
+    like($d->(protocol => 'http/protobuf', endpoint => 'http://c:4317/'),
+         qr/ - WARNING: OTLP\/HTTP to port 4317, the gRPC port \(OTLP\/HTTP is 4318\)$/,
+         'and OTLP/HTTP to 4317');
+    like($d->(protocol => 'http/json', endpoint => 'http://c:4317/v1/traces'),
+         qr/WARNING: OTLP\/HTTP to port 4317/, '  http/json too, with a path');
+    like($d->(protocol => 'grpc', endpoint => 'https://[::1]:4318'),
+         qr/WARNING: grpc to port 4318/, 'an IPv6 literal\'s port is found past its brackets');
+    unlike($d->(protocol => 'grpc', endpoint => 'https://c:4317'), qr/WARNING/,
+           'grpc to 4317 is fine');
+    unlike($d->(protocol => 'http/protobuf', endpoint => 'http://c:4318'), qr/WARNING/,
+           'OTLP/HTTP to 4318 is fine');
+    unlike($d->(protocol => 'grpc', endpoint => 'https://collector.example'), qr/WARNING/,
+           'no port, no opinion');
+    unlike($d->(protocol => 'grpc', endpoint => 'https://[::1]'), qr/WARNING/,
+           '  even when the host is an IPv6 literal full of colons');
+    unlike($d->(protocol => 'grpc'), qr/WARNING/, 'no endpoint, no opinion');
+}
+
 done_testing;

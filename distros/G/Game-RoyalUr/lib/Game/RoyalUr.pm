@@ -16,7 +16,7 @@ use Game::RoyalUr::Notation ();
 use Game::RoyalUr::Error;
 use Game::RoyalUr::Result;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my $E = 'Game::RoyalUr::Engine';
 my $X = 'Game::RoyalUr::Error';
@@ -460,7 +460,7 @@ Game::RoyalUr - the Royal Game of Ur
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

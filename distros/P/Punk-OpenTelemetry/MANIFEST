@@ -6,6 +6,7 @@ README
 example/README.md
 example/app.psgi
 example/collector.psgi
+example/grpc-collector.psgi
 include/otel_b3.h
 include/otel_baggage.h
 include/otel_clock.h
@@ -62,6 +63,8 @@ t/09-grpc.t
 t/10-schema.t
 t/11-config.t
 t/12-plugin.t
+t/13-grpc-export.t
+t/14-grpc-e2e.t
 t/lib/OTelWire.pm
 t/manifest.t
 t/pod-coverage.t

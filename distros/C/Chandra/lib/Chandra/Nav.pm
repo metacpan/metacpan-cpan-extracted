@@ -7,7 +7,7 @@ use Chandra;
 use Chandra::Component;
 use Chandra::Element;
 
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 BEGIN {
     Object::Proto::define('Chandra::Nav',

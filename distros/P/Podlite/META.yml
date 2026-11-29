@@ -17,7 +17,7 @@ name: Podlite
 provides:
   Podlite:
     file: lib/Podlite.pm
-    version: '2.00'
+    version: '3.00'
 requires:
   Carp: '0'
   Filter::Util::Call: '0'
@@ -26,5 +26,5 @@ resources:
   bugtracker: https://github.com/zag/p5-Podlite/issues
   license: http://dev.perl.org/licenses/
   repository: https://github.com/zag/p5-Podlite.git
-version: '2.00'
+version: '3.00'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

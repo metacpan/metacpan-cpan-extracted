@@ -29,6 +29,7 @@ lib/AnyEvent/MCP/Worker/IMAP.pm
 lib/AnyEvent/MCP/Extension.pm
 lib/AnyEvent/MCP/Workdirs.pm
 lib/AnyEvent/MCP/Permissions/Ask.pm
+lib/AnyEvent/MCP/Permissions/Helper.pod
 lib/AnyEvent/MCP/Helper.pm
 lib/AnyEvent/MCP/Server.pm
 lib/AnyEvent/MCP/Server/HTTP.pm

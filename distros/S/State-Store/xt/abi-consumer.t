@@ -53,7 +53,8 @@ ok(eval { require State::Store::ABI::Consumer; 1 }, 'and loads beside State::Sto
 my $C = 'State::Store::ABI::Consumer';
 no strict 'refs';
 my %c = map { ($_ => \&{"${C}::$_"}) } qw(abi_version make is_store get set set_temp swap_add undo counts
-    watch unwatch seen seen_store forget_seen cap txn in_txn checkpoint restore drop named limit clear);
+    watch unwatch seen seen_store forget_seen cap txn in_txn checkpoint restore drop named limit clear
+    history make_with);
 use strict 'refs';
 
 my $blocks = State::Store::_live_blocks();
@@ -114,7 +115,27 @@ is($c{abi_version}->(), State::Store::_abi_version(), 'it resolved the table, at
     is("@perl", '0>1 1>2 2>1', 'as the Perl watcher is');
     is($c{seen_store}->(), $st, 'and is handed the store');
     ok($st->unwatch($id), 'Perl removes the C watcher by its id');
-    $c{forget_seen}->();
+    # ---- version 2: the history as values --------------------------------------------
+{
+    my $st = State::Store->new('a');
+    $st->set($_) for qw(b c d);
+    $st->undo(2);
+    is($st->current, 'b', 'two back from d');
+    is_deeply($c{history}->($st), [['a'], [qw(c d)]], 'C reads the past and the future Perl made');
+    is_deeply($c{history}->('nope'), [[], []], 'and nothing of something not a store');
+
+    my $made = $c{make_with}->('m', [qw(k l)], [qw(n o)]);
+    isa_ok($made, 'State::Store', 'a store C made with a history');
+    is($made->current, 'm', 'holds the value');
+    is_deeply([[$made->past], [$made->future]], [[qw(k l)], [qw(n o)]], 'and Perl reads the history C gave it');
+    $made->undo;
+    is($made->current, 'l', 'which Perl can undo');
+    is_deeply($c{history}->($made), [['k'], [qw(m n o)]], 'and C reads back');
+    my $bare = $c{make_with}->(undef, [], []);
+    ok(!defined $bare->current && !$bare->can_undo && !$bare->can_redo, 'an empty history is none');
+}
+
+$c{forget_seen}->();
     $st->set(3);
     is($c{seen}->(), '', 'and it is told nothing more');
     is($c{unwatch}->($st, $id), 0, 'removing it again from C finds nothing');

@@ -1,24 +1,22 @@
-requires 'perl' => '5.010001';
-requires 'Moo';
+# Only the latest stable Perl (README.md, "REQUIREMENTS"): the code is on `feature 'class'` and the
+# other features of 5.44.
+requires 'perl' => '5.044';
 requires 'Time::Piece';
-requires 'UNIVERSAL::require';
-requires 'List::MoreUtils';
-requires 'Math::Random::MT';
+
+# For `image`: fetched with HTTP::Tiny (core) over HTTPS, read and scaled with Imager.
 requires 'Imager';
-requires 'Furl';
-requires 'Cache::LRU';
-requires 'Net::DNS::Lite';
+requires 'IO::Socket::SSL', '1.968';
+# Most of the images are JPEG or GIF. These need libjpeg and giflib on the system.
+recommends 'Imager::File::JPEG';
+recommends 'Imager::File::GIF';
 
 on 'configure' => sub {
     requires 'Module::Build::Tiny';
 };
 
 on 'test' => sub {
-    requires 'Test::More' => '0.98';
-    requires 'Test::Requires' => 0;
-    requires 'Test::Exception';
-    # t/Utils.pm is on Test2; the tests move to Test2::V0 in phase 2 (#6)
     requires 'Test2::V0';
+    requires 'JSON::PP';
 };
 
 on 'develop' => sub {
@@ -26,6 +24,9 @@ on 'develop' => sub {
     requires 'Minilla', 'v3.2.0';
     requires 'Pod::Markdown::Github';
     requires 'Test::Perl::Critic';
+    requires 'Test::Pod', '1.41';
+    # Run on the tarball by the dist job of ci.yml: each package can be indexed for MIKIHOSHI (#21)
+    requires 'Test::PAUSE::Permissions';
     # The version checked to format `use feature 'class'` (class, field, method, ADJUST) (#6)
     requires 'Perl::Tidy', '20260826';
 };

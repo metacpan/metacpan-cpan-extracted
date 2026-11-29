@@ -6,7 +6,7 @@ use warnings;
 
 use Object::Proto::Sugar -types;
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 our @FLAGS;
 BEGIN {
@@ -79,7 +79,7 @@ Term::Chess::Error - a refused move: a code, a sentence, and the legal list
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 

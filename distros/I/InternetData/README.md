@@ -18,7 +18,7 @@ Requires Perl 5.22 or newer. [Mojolicious](https://metacpan.org/dist/Mojolicious
 
 ## Usage
 
-**No API key needed to start.** Unlimited, the free plan, answers `ip`, `is_bogon`, the Tor, relay and anycast flags, `location` to the country, `asn`, `company`, `hostname` and the abuse email, with no daily or monthly cap, with a key or without one.
+**No API key needed to try it.** Without one a lookup answers the basics: `ip`, `is_bogon`, the Tor, relay and anycast flags, `location` to the country, `asn` and `hostname`. A free key answers more: every field on its organization's first lookups each UTC day, then the basics. `company` and `abuse`, the address's company and its abuse contact, are a free key's full answers' or a paid plan's, and absent without them.
 
 ```perl
 use InternetData;
@@ -26,7 +26,6 @@ use InternetData;
 my $client = InternetData->new;
 
 my $result = $client->lookup('146.70.116.130');
-print $result->company->{name};      # M247 LTD Vienna Infrastructure
 print $result->asn->{name};          # who runs the announcing network
 print $result->location->{country};  # the ISO 3166 country code
 print $result->is_anycast;           # 0
@@ -34,7 +33,7 @@ print $result->is_anycast;           # 0
 
 ### With an API key
 
-A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include, and a free account tries every field. Create a key in the [console](https://app.internetdata.io), then pass it in:
+A paid plan answers every field: the VPN, proxy, hosting, CDN, bot, carrier, satellite and service flags as well, the detail behind each flag, the city and coordinates, WHOIS and RWHOIS, the domains hosted on the address, `company` and `abuse`, and `user_agent`, the verdict on a user agent you send with a lookup. Its quotas differ only in how many lookups they include. A free key answers every field on its organization's first lookups each UTC day, then the basics. Create a key in the [console](https://app.internetdata.io), then pass it in:
 
 ```perl
 my $client = InternetData->new(api_key => $ENV{INTERNETDATA_API_KEY});
@@ -43,11 +42,13 @@ my $result = $client->lookup('146.70.116.130');
 print $result->is_vpn;                # 1, on a paid plan
 print $result->vpn->{provider_name};  # Mullvad, on a paid plan
 print $result->location->{city};      # Vienna, on a paid plan
+print $result->company->{name};       # M247 LTD Vienna Infrastructure, on a paid plan
+print $result->abuse->{email};        # where to report abuse from the address, on a paid plan
 ```
 
 ### Is that crawler who it says it is?
 
-Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free account's trial) the answer says whose agent it names and whether this address bears that out:
+Pass the `User-Agent` of the request you are deciding on, and with every field (a paid plan, or a free key's full answers) the answer says whose agent it names and whether this address bears that out:
 
 ```perl
 my $result = $client->lookup('66.249.66.1', user_agent => $request_user_agent);
@@ -57,7 +58,7 @@ print $result->user_agent->{agent};     # Googlebot
 my $answers = $client->lookup_batch(\@ips, user_agents => { '66.249.66.1' => $request_user_agent });
 ```
 
-`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. Unlimited's answers, a private address's and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
+`user_agent` is a hashref of `agent`, `kind` and `verdict`. `verdict` is `verified` where the agent's operator vouches for the address, `spoofed` where it does not, `unverifiable` for a bot nothing published can confirm, and `not_bot` for a browser, an app or a script. `my_ip` takes `user_agent` too. A batch's `user_agents` is keyed by each address as you list it, and an address with no agent, or an empty one, is looked up plainly. An answer with an agent is cached apart from the address's plain answer and from another agent's. The basics, a private address's answer and a lookup that sent none carry no `user_agent` (`undef`, and `has('user_agent')` is 0).
 
 ### An AS or a domain
 
@@ -88,7 +89,7 @@ Same answer `lookup` would give for that address, and the same cost against your
 ```perl
 my $acct = $client->my_entitlement;
 print $acct->{plan}{key};          # free
-print $acct->{plan}{name};         # Unlimited, the name to show
+print $acct->{plan}{name};         # Free, the name to show
 print $acct->{usage}{requests};    # 4
 print $acct->{usage}{window_end};  # when the allowance resets
 ```
@@ -110,7 +111,7 @@ for my $ip (keys %$answers) {
         warn "$ip: $answer";
         next;
     }
-    print "$ip: ", $answer->company->{name}, "\n";
+    print "$ip: ", $answer->asn->{name}, "\n";
 }
 ```
 
@@ -181,7 +182,7 @@ if (my $err = $@) {
 
 `kind` is one of `bad_request`, `unauthorized`, `forbidden`, `rate_limited`, `quota_exceeded`, `server_error` or `network`. `message` is a lookup refusal's explanation, or a database call's own result code, so a 403 from a download tells you whether it was `NOT_LICENSED`, `LICENSE_EXPIRED` or `IP_NOT_ALLOWED`, a call from an address the key or its organization does not allow.
 
-Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries. The API itself always sends `Retry-After` with a 429, so that one comes from something in between, such as a proxy; a paid key past its overage cap gets `cap_reached` instead. The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times.
+Note that `rate_limited` and `quota_exceeded` both arrive as HTTP 429 and are not the same thing. A rate limit is when the API faces extreme traffic bursts and so retrying later works; but a 429 without `Retry-After` is `quota_exceeded`, which the library never retries: it is a lookup without a key past its address's allowance for the day, whose message says where a free key answers, or something in between, such as a proxy; a paid key past its overage cap gets `cap_reached` instead. The database API has no quota, so you won't see `quota_exceeded` from it. Nothing else in the 4xx range is retried at all: a misspelled database ID is a 404, and asking for it three times gets the same answer three times.
 
 ### Timeouts and retries
 
@@ -201,7 +202,7 @@ Every call has a `_p` twin returning a [Mojo::Promise](https://metacpan.org/pod/
 
 ```perl
 $client->lookup_p('146.70.116.130')
-    ->then(sub { print shift->company->{name} })
+    ->then(sub { print shift->asn->{name} })
     ->catch(sub { warn shift })
     ->wait;
 ```
@@ -343,13 +344,14 @@ Each redirect URI must be https on a public host name, or http on a loopback add
 
 ### Absent is not false
 
-Unlimited leaves out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), and the paid members inside `location`, `asn`, `company` and `abuse`, such as `location->{city}`; a free-plan key's answer carries `trial_expired`, true once its trial is spent. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has Unlimited's fields and isn't billed. `user_agent` is there only when the lookup sent one, with every field. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
+The basics leave out `is_vpn`, `is_hosting`, `is_cdn`, the four proxy flags and `is_bot`, `is_carrier`, `is_satellite`, `is_ssh`, `is_smtp`, `is_web`, `is_dns_resolver` and `is_bittorrent`, the detail behind them (`bot` says whose bot uses the address), `company` and `abuse`, and the paid members inside `location` and `asn`, such as `location->{city}`; a free-plan key's answer carries `trial_expired`, true once its organization's lookups of the UTC day that answer every field are used up, when the answer has the basics. A paid key's carries `cap_reached`, true once its organization's overage cap is reached, when the answer has the basics and isn't billed. `user_agent` is there only when the lookup sent one, with every field. A field your plan does not include is absent, which never means "we checked and found nothing". Perl makes that easy to miss, since `undef` and `0` are both false.
 
 ```perl
 if ($result->is_hosting // 0) { ... }          # absent counts as false
 if ($result->has('is_hosting')) { ... }        # is this field in my plan? Not without a key
+if ($result->has('company')) { ... }           # company and abuse are absent without a free key's full answers
 if (exists $result->location->{city}) { ... }  # and a member inside an object
-if ($result->trial_expired) { ... }            # a free-plan key's trial is spent
+if ($result->trial_expired) { ... }            # a free key's full answers are used up for the day
 if ($result->cap_reached) { ... }              # a paid key is past its overage cap
 ```
 

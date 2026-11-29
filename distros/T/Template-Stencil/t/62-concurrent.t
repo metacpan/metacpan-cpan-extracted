@@ -12,11 +12,15 @@ plan skip_all => 'no real fork on this platform' if $^O eq 'MSWin32';
 # post-fork or inherits the parent's warm engine.
 
 my $tmpl = '{% for i in items %}[{% i %}:{% loop.index %}]{% end %}'
-         . '{% for k, v in h %}{% k %}={% v %};{% end %}{% x | upper %}';
+         . '{% for k, v in h %}{% k %}={% v %};{% end %}{% x | upper %}'
+         # a switch with compiled regexes and a per-evaluation data pattern
+         . '{% for i in items %}{% switch i %}{% case /^a$/ %}A{% case =~ p %}P'
+         . '{% case ["c", 3] %}C{% default %}?{% end %}{% end %}';
 my $data = {
     items => [qw(a b c)],
     h     => { one => 1, two => 2 },
     x     => 'done',
+    p     => qr/^b/,
 };
 
 sub child_out {
@@ -38,6 +42,8 @@ my $expect = do {
     my $one = $s->render($tmpl, $data);
     $one x 20;
 };
+like($expect, qr/^\[a:0\]\[b:1\]\[c:2\]one=1;two=2;DONEAPC/,
+     'the reference render, switch included');
 
 # Post-fork construction (the documented model).
 {

@@ -102,34 +102,41 @@ PICK A SERVER
     separate copy in a terminal. For HTTP clients, use a running server and
     its "--print-url" instead, as explained below.
 
-    "mcp-fs" reads, searches and changes files and runs commands in a
-    sandbox. The first walkthrough below uses this server.
+    "mcp-fs"
+        Reads, searches and changes files and runs commands in a sandbox.
+        The first walkthrough below uses this server.
 
-    "mcp-vim" reads and edits live Vim buffers. Install the companion Vim
-    plugin and connect the editor to its listener; see "Add a live Vim
-    editor" and "VIM PLUGIN INSTALLATION" in mcp-vim.
+    "mcp-vim"
+        Reads and edits live Vim buffers. Install the companion Vim plugin
+        and connect the editor to its listener; see "Add a live Vim editor"
+        and "VIM PLUGIN INSTALLATION" in mcp-vim.
 
-    "mcp-webbrowser" works with explicitly approved browser tabs. Install
-    its companion userscript and connect each tab you want to expose; see
-    "CONNECTED BROWSER PAGES".
+    "mcp-webbrowser"
+        Works with explicitly approved browser tabs. Install its companion
+        userscript and connect each tab you want to expose; see "CONNECTED
+        BROWSER PAGES".
 
-    "mcp-ask-user" lets the assistant ask you questions through a local YAD
-    or terminal dialog, or through the client's native form UI; see "Ask the
-    client's human a question".
+    "mcp-ask-user"
+        Lets the assistant ask you questions through a local YAD or terminal
+        dialog, or through the client's native form UI; see "Ask the
+        client's human a question".
 
-    "mcp-http" makes HTTP(S) requests with method- and URL-scoped
-    permissions. It does not follow redirects automatically; see "Use an
-    HTTP request tool".
+    "mcp-http"
+        Makes HTTP(S) requests with method- and URL-scoped permissions. It
+        does not follow redirects automatically; see "Use an HTTP request
+        tool".
 
-    "mcp-imap" reads, searches and manages mailboxes. Configure the account
-    interactively before starting the server; see "Read and organize mail"
-    and mcp-imap for OAuth2 and account management.
+    "mcp-imap"
+        Reads, searches and manages mailboxes. Configure the account
+        interactively before starting the server; see "Read and organize
+        mail" and mcp-imap for OAuth2 and account management.
 
-    To offer several servers over one MCP connection, use "mcp-multibroker".
-    It combines these servers with each other or with third-party MCP
-    servers, whether started locally over stdio or reached over HTTP. Their
-    tools appear under separate name prefixes; see "COMBINING SERVERS" and
-    mcp-multibroker for the full command syntax.
+    "mcp-multibroker"
+        Offers several servers over one MCP connection. It combines these
+        servers with each other or with third-party MCP servers, whether
+        started locally over stdio or reached over HTTP. Their tools appear
+        under separate name prefixes; see "COMBINING SERVERS" and
+        mcp-multibroker for the full command syntax.
 
 YOUR FIRST FILESYSTEM SERVER
     Start with one project and one connection. You do not need a
@@ -189,10 +196,11 @@ YOUR FIRST FILESYSTEM SERVER
        project, then read its README if it has one. Do not modify files
        or run commands.
 
-    "workdirs" returns the configured paths, sandbox grants, trusted mounts
-    and runtime paths. Listing names requests "inspect" permission; reading
-    contents requests "read" permission. Expect a permission prompt when
-    there is no saved rule allowing the operation.
+    "workdirs" lists IDs, VCS markers, logical paths and configured mounts
+    in text tables; "list-grants" documents sandbox permissions. Listing
+    names requests "inspect" permission; reading contents requests "read"
+    permission. Expect a permission prompt when there is no saved rule
+    allowing the operation.
 
     Choose "Allow once" for the first operation. The worker then runs with
     the requested sandbox grants. A denial is a tool failure that the LLM
@@ -240,10 +248,11 @@ YOUR FIRST FILESYSTEM SERVER
        mcp-fs --stdio --name code /home/alice/src/project /home/alice/notes
 
     tools select one using a persistent positive integer ID, a numeric
-    string or an exact configured/resolved path returned by "workdirs". The
-    "workdirs" and "resolved_workdirs" objects use these IDs as keys.
-    Relative tool paths are relative to that selection. Permission rules
-    continue to use the configured path, not its numeric ID.
+    string or an exact configured path returned by "workdirs", or a known
+    resolved path. "workdirs" prints ID, VCS and logical pathname columns,
+    sorted by ID. Relative tool paths are relative to that selection.
+    Permission rules continue to use the configured path, not its numeric
+    ID.
 
     IDs are shared across filesystem servers in
     "$XDG_CONFIG_HOME/anyevent-mcp/fs-workdir-ids.json", or under
@@ -267,22 +276,36 @@ YOUR FIRST FILESYSTEM SERVER
 
   Inspect version-control changes
     For a Git, SVN, CVS or Mercurial working copy, ask the LLM to use
-    "vcs-diff" and "vcs-status", with "backend" set to "git", "svn", "cvs"
-    or "hg". "workdirs" reports the available clients. These tools accept
-    filenames and construct the command themselves; no shell pipeline or
-    arbitrary VCS options need to be approved.
+    "vcs-read" with "operation" set to "diff", "status" or "log" and
+    "backend" set to "git", "svn", "cvs" or "hg". "workdirs" shows VCS
+    markers, not available clients. These tools accept filenames and
+    construct the command themselves; no shell pipeline or arbitrary VCS
+    options need to be approved.
 
     For example:
 
        Show the CVS diff for this project, limited to 200 lines.
        Then show its status, keeping stdout lines matching "File:|Status:".
 
-    These operations have their own permission actions. They request read
-    access to the selected workdir. CVS additionally requests the
-    "ssh-agent" grant, which includes network access, the agent socket and
-    "known_hosts", but not general home-directory access. Read permission
-    for ordinary file tools does not automatically authorize a VCS
-    operation.
+    All inspection operations share the "vcs-read" permission action. They
+    request read access to the selected workdir. CVS and SVN log
+    additionally request "ssh-agent", which includes network access, the
+    agent socket and "known_hosts", but not general home-directory access.
+    Read permission for ordinary file tools does not automatically authorize
+    a VCS operation.
+
+    Use "vcs-write" for fixed modifying operations such as add, commit,
+    fetch, pull, update, checkout, branch and push, as supported by the
+    selected backend. Add and commit require explicit filenames; commit also
+    requires a message. Local modifications and publication have separate
+    permission actions ("vcs-write" and "vcs-publish"); Git/Hg commit is
+    local, CVS/SVN commit publishes to the repository. See "Version control"
+    in mcp-fs.
+
+    Dedicated Git commands get read-only access to "~/.gitconfig" and
+    "~/.config/git/config", and Mercurial commands to "~/.hgrc", if present.
+    These implicit mounts do not require a separate grant and are not
+    provided to ordinary "exec" commands.
 
     For arbitrary "exec" commands, the same output options are available:
     "grep" filters stdout using PCRE, "max_lines" limits matching stdout
@@ -433,7 +456,7 @@ PERMISSIONS IN PRACTICE
 
     The displayed paths or command subject describe what is requested *now*.
     The "Reason" field is an explanation supplied with the request, not a
-    security guarantee. Check the requested grants as well: "network",
+    security guarantee. Check the requested grants as well: "host-network",
     "world-write", "ssh-agent" or other grants may give the worker access
     unrelated to the displayed file. An "UNSANDBOXED" warning means the
     worker has the full privileges of your host user, regardless of the
@@ -459,19 +482,20 @@ PERMISSIONS IN PRACTICE
     Scope
         Each offered scope controls where or to whom the rule applies. For
         example, a workdir scope may match this workdir or any workdir. The
-        first rule defaults to the application's narrowest choice. Future
-        rule editors reuse the most recently saved matcher for each
-        dimension if still offered; otherwise they fall back to the first
-        choice. This does not approve the operation or change existing
-        rules. In mcp-fs, the independent host scope defaults to this host,
-        including for local execution. Choose all hosts only when intended.
-        Older saved rules without "match.host" continue to apply across
-        hosts. Choose the narrow scope you actually intend. Filesystem allow
-        rules generally do not bind to the particular displayed filename.
+        first rule uses the application's default choice. Future rule
+        editors remember the most recently selected scope kind for each
+        dimension, if offered; otherwise they use the application's default.
+        This does not approve the operation or change existing rules. In
+        mcp-fs, the independent host scope defaults to this host, including
+        for local execution. Choose all hosts only when intended. Older
+        saved rules without "match.host" continue to apply across hosts.
+        Choose the narrow scope you actually intend. Filesystem allow rules
+        generally do not bind to the particular displayed filename.
 
     Rule lifetime
-        "Indefinite" is the default. "900 seconds" and "16 hours" limit how
-        long the rule will apply to future requests.
+        "Indefinite" is the initial default. "15 minutes", "1 hour" and "16
+        hours" limit how long the rule will apply to future requests. The
+        rule editor remembers the selected lifetime.
 
     "Save rule" makes the decision persistent; "Back" returns to the
     original prompt without saving. For a command execution request, inspect
@@ -487,13 +511,32 @@ PERMISSIONS IN PRACTICE
     The prompt describes an action, paths or command, a reason and sandbox
     grants. For filesystem tools, the actions are:
 
-       inspect     stat, list, find
-       read        file-read, read-lines, grep
-       write       file-write, file-patch
-       manage      path-op
-       exec        arbitrary command execution
-       vcs-diff    working-copy differences
-       vcs-status  working-copy status
+    "inspect"
+        "stat", "list", "find".
+
+    "read"
+        "file-read", "read-lines", "grep".
+
+    "write"
+        "file-write", "file-patch".
+
+    "manage"
+        "path-op".
+
+    "exec"
+        Arbitrary command execution.
+
+    "vcs-read"
+        Working-copy differences, status and revision history.
+
+    "vcs-write"
+        Local VCS modifications, including add, local commit, fetch, pull
+        and update.
+
+    "vcs-publish"
+        Publication to a repository, including push, CVS/SVN commit and
+        repository-side branch creation. Both write and publish use
+        "vcs-write".
 
     The action and grants are independent. Allowing "read" does not allow
     "write", even if a worker grant permits both kinds of filesystem access.
@@ -503,14 +546,14 @@ PERMISSIONS IN PRACTICE
     Choose allow/deny once, or always. Closing the dialog denies once. An
     optional denial reason is returned with the error; it is not added to
     successful tool results. An always choice opens a rule editor. Choose an
-    indefinite lifetime (the default), 900 seconds or 16 hours. Finite
-    lifetimes are stored as "expires" Unix timestamps. Expired rules
-    disappear on every read; the next ordinary save removes them from disk.
-    Expiry affects future permission checks, not operations already
-    authorized. Filesystem allow rules can select grants, the host and the
-    selected workdir when the authority depends on it. Workdir scopes
-    contain plain paths, independent of host. Deny rules can also select an
-    exact affected path. Exec offers persistent command/argv subjects.
+    indefinite lifetime, 15 minutes, 1 hour or 16 hours. Finite lifetimes
+    are stored as "expires" Unix timestamps. Expired rules disappear on
+    every read; the next ordinary save removes them from disk. Expiry
+    affects future permission checks, not operations already authorized.
+    Filesystem allow rules can select grants, the host and the selected
+    workdir when the authority depends on it. Workdir scopes contain plain
+    paths, independent of host. Deny rules can also select an exact affected
+    path. Exec offers persistent command/argv subjects.
 
     For exec, "View stdin..." lets you inspect supplied input without
     closing the approval dialog. Filesystem and Vim patch tools similarly
@@ -558,10 +601,10 @@ PERMISSIONS IN PRACTICE
 
     Rules run in order, stopping at the first match. An allow rule matches
     only when its grants cover the request, including implications.
-    "workdir-write" implies "workdir-read"; "network" remains independent.
-    Action and "match.NAME" match exactly unless beginning with "^", which
-    selects a Perl regular expression; workdir scopes use the same
-    mechanism. An explicit "ask" rule can override later allow rules.
+    "workdir-write" implies "workdir-read"; "host-network" remains
+    independent. Action and "match.NAME" match exactly unless beginning with
+    "^", which selects a Perl regular expression; workdir scopes use the
+    same mechanism. An explicit "ask" rule can override later allow rules.
 
     These allow rules authorize sandbox access to the selected workdir. They
     cannot confine authority to one file or a subtree inside it. Filesystem
@@ -600,6 +643,8 @@ PERMISSIONS IN PRACTICE
     interface. These modes work for permission prompts and ordinary forms,
     including forms handled by a multibroker.
     "PERL_ANYEVENT_MCP_PERMISSION_HELPER" selects a different executable.
+    See AnyEvent::MCP::Permissions::Helper for a tutorial and the helper
+    protocol, including automatic policies and generic form renderers.
 
     For a modern client supporting MCP form elicitation, you can instead
     use:
@@ -1238,7 +1283,7 @@ TROUBLESHOOTING
   The worker cannot see a directory or executable
     The worker sees granted mounts and trusted baseline mounts, not
     everything the server process can see. Check "workdirs" for the selected
-    path, mounts and runtime paths. A symlink target outside those mounts is
+    path and configured mounts. A symlink target outside those mounts is
     unavailable.
 
     The ordinary sandbox runtime includes "/usr", "/bin" and system

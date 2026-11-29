@@ -17,7 +17,7 @@ use Game::Go::Marking;
 use Game::Go::Scoring;
 use Game::Go::Result;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 use constant {
 	EMPTY  => Game::Go::Rules::EMPTY,
@@ -825,7 +825,7 @@ Game::Go - the rules of Go, with the board in C
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

@@ -17,6 +17,10 @@ new(class, ...)
         const char *cls = (SvROK(class) && SvOBJECT(SvRV(class)))
                         ? HvNAME(SvSTASH(SvRV(class))) : SvPV_nolen(class);
         int i;
+        /* Both are mortal while new() runs, so a croak below (an unknown
+         * protocol, a gRPC endpoint that cannot work) leaks neither. The
+         * blessed reference at the end takes its own count on self. */
+        sv_2mortal((SV *)self);
         sv_2mortal((SV *)args);
         if ((items - 1) % 2)
             croak("Punk::OpenTelemetry::Exporter::new: odd number of options");
@@ -33,7 +37,29 @@ new(class, ...)
             const char *pp = SvPV_const(proto, pl);
             if (!otel_exp_content_type(pp, pl))
                 croak("Punk::OpenTelemetry::Exporter: unknown protocol '%s' "
-                      "(http/protobuf or http/json)\n", pp);
+                      "(http/protobuf, http/json or grpc)\n", pp);
+
+            /* A gRPC endpoint is vetted now rather than at the first export.
+             * One gRPC cannot use, plain http:// or one with a path, would
+             * otherwise fail every batch at the collector with an error
+             * about HTTP/1.1 that points at nothing in the configuration. */
+            if (pl == 4 && memEQ(pp, "grpc", 4)) {
+                HV *eps = otel_h_hv(aTHX_ args, "endpoints");
+                otel_grpc_vet_endpoint(aTHX_ otel_h(aTHX_ args, "endpoint"),
+                                       "the endpoint");
+                if (eps) {
+                    static const char *sig[] = { "traces", "metrics", "logs" };
+                    int i;
+                    for (i = 0; i < 3; i++) {
+                        SV **e = hv_fetch(eps, sig[i], (I32)strlen(sig[i]), 0);
+                        if (e && *e) {
+                            char what[40];
+                            snprintf(what, sizeof what, "the %s endpoint", sig[i]);
+                            otel_grpc_vet_endpoint(aTHX_ *e, what);
+                        }
+                    }
+                }
+            }
         }
 
         (void)hv_stores(self, "endpoint",
@@ -97,7 +123,7 @@ new(class, ...)
             (void)hv_stores(self, "ua", made);
         }
 
-        RETVAL = sv_bless(newRV_noinc((SV *)self), gv_stashpv(cls, GV_ADD));
+        RETVAL = sv_bless(newRV_inc((SV *)self), gv_stashpv(cls, GV_ADD));
     }
     OUTPUT:
         RETVAL
@@ -158,44 +184,49 @@ _classify(self, status, headers = &PL_sv_undef, body = &PL_sv_undef)
     PPCODE:
     {
         HV *h = otel_hv_of(aTHX_ self);
-        IV st;
+        SV *detail;
+        const char *v;
         if (!h) croak("Punk::OpenTelemetry::Exporter::_classify: not an exporter");
-        if (!SvOK(status)) {                       /* transport failure */
-            EXTEND(SP, 2);
-            mPUSHp("retry", 5);
-            PUSHs(&PL_sv_undef);
-            XSRETURN(2);
-        }
-        st = SvIV(status);
-        if (st >= 200 && st < 300) {
-            SV *p = otel_exp_is_json(aTHX_ h)
-                  ? otel_exp_parse_partial_json(aTHX_ body)
-                  : otel_exp_parse_partial(aTHX_ body);
-            if (p) {
-                HV *ph = otel_hv_of(aTHX_ p);
-                SV **r = ph ? hv_fetchs(ph, "rejected", 0) : NULL;
-                if (r && *r && SvTRUE(*r)) {
-                    EXTEND(SP, 2);
-                    mPUSHp("partial", 7);
-                    PUSHs(p);
-                    XSRETURN(2);
-                }
-            }
-            EXTEND(SP, 2);
-            mPUSHp("ok", 2);
-            PUSHs(&PL_sv_undef);
-            XSRETURN(2);
-        }
-        if (otel_exp_retryable(st)) {
-            SV *after = otel_exp_retry_after(aTHX_ headers);
-            EXTEND(SP, 2);
-            mPUSHp("retry", 5);
-            PUSHs(after ? after : &PL_sv_undef);
-            XSRETURN(2);
+        v = otel_exp_classify_http(aTHX_ h, status, headers, body, &detail);
+        EXTEND(SP, 2);
+        mPUSHp(v, strlen(v));
+        PUSHs(detail ? detail : &PL_sv_undef);
+        XSRETURN(2);
+    }
+
+# _classify_response($res) -> ($verdict, $detail), whatever the protocol.
+#
+# The plugin calls this with the agent's whole response, a Fetch::Response,
+# or with undef when the request itself failed. For OTLP/HTTP it is _classify
+# applied to the response's status, headers and body. OTLP/gRPC has to read
+# the whole response, since its status is in the trailers and the HTTP status
+# is 200 for a failed call as much as a successful one.
+void
+_classify_response(self, res = &PL_sv_undef)
+        SV *self
+        SV *res
+    PPCODE:
+    {
+        HV *h = otel_hv_of(aTHX_ self);
+        SV *detail = NULL;
+        const char *v;
+        if (!h) croak("Punk::OpenTelemetry::Exporter::_classify_response: not an exporter");
+        if (!SvROK(res) || SvTYPE(SvRV(res)) != SVt_PVHV)
+            v = "retry";                     /* no response: the transport failed */
+        else if (otel_exp_is_grpc(aTHX_ h))
+            v = otel_grpc_export_verdict(aTHX_ res, &detail);
+        else {
+            HV *rh = (HV *)SvRV(res);
+            SV **st = hv_fetchs(rh, "status", 0);
+            SV **hd = hv_fetchs(rh, "headers", 0);
+            SV **bd = hv_fetchs(rh, "content", 0);
+            v = otel_exp_classify_http(aTHX_ h, st ? *st : NULL,
+                                       hd ? *hd : &PL_sv_undef,
+                                       bd ? *bd : &PL_sv_undef, &detail);
         }
         EXTEND(SP, 2);
-        mPUSHp("permanent", 9);
-        PUSHs(&PL_sv_undef);
+        mPUSHp(v, strlen(v));
+        PUSHs(detail ? detail : &PL_sv_undef);
         XSRETURN(2);
     }
 
@@ -297,8 +328,10 @@ encode(self, signal, payload)
     OUTPUT:
         RETVAL
 
-# _attempt($signal, $bytes): one POST. Returns the ua's future, or undef when
-# no endpoint is configured for the signal.
+# _attempt($signal, $bytes): one POST, over whichever protocol the exporter
+# was built for. Returns the ua's future, or undef when no endpoint is
+# configured for the signal. The two paths are otel_http_post and
+# otel_grpc_post, which send the same message with different framing.
 SV *
 _attempt(self, signal, bytes)
         SV *self
@@ -307,103 +340,12 @@ _attempt(self, signal, bytes)
     CODE:
     {
         HV *h = otel_hv_of(aTHX_ self);
-        SV *url, *ua, *body;
-        AV *hdrs;
-        HV *extra;
+        SV *f;
         if (!h) croak("Punk::OpenTelemetry::Exporter::_attempt: not an exporter");
-        url = otel_exp_endpoint_for(aTHX_ h, signal);
-        if (!url) XSRETURN_UNDEF;
-        {
-            hdrs = (AV *)sv_2mortal((SV *)newAV());
-            {
-                SV *p = otel_h(aTHX_ h, "protocol");
-                STRLEN pl;
-                const char *pp = p ? SvPV_const(p, pl) : "";
-                if (!p) pl = 0;
-                av_push(hdrs, newSVpvs("Content-Type"));
-                av_push(hdrs, newSVpv(otel_exp_content_type(pp, pl), 0));
-            }
-            extra = otel_h_hv(aTHX_ h, "headers");
-            if (extra) {
-                HE *e;
-                hv_iterinit(extra);
-                while ((e = hv_iternext(extra))) {
-                    STRLEN kl;
-                    const char *k = HePV(e, kl);
-                    av_push(hdrs, newSVpvn(k, kl));
-                    av_push(hdrs, newSVsv(HeVAL(e)));
-                }
-            }
-
-            body = bytes;
-            {   /* gzip when asked for it and IO::Compress::Gzip is there; a
-                 * missing compressor sends it uncompressed rather than not at
-                 * all, because telemetry that did not arrive is worse than
-                 * telemetry that arrived large */
-                SV *c = otel_h(aTHX_ h, "compression");
-                STRLEN cl;
-                const char *cp = c ? SvPV_const(c, cl) : "";
-                if (c && cl == 4 && memEQ(cp, "gzip", 4)) {
-                    SV *out = sv_2mortal(newSVpvs(""));
-                    dSP; int count; int ok = 0;
-                    eval_pv("require IO::Compress::Gzip;", FALSE);
-                    SPAGAIN;
-                    if (!SvTRUE(ERRSV)) {
-                        ENTER; SAVETMPS;
-                        PUSHMARK(SP); EXTEND(SP, 2);
-                        PUSHs(sv_2mortal(newRV_inc(bytes)));
-                        PUSHs(sv_2mortal(newRV_inc(out)));
-                        PUTBACK;
-                        count = call_pv("IO::Compress::Gzip::gzip",
-                                        G_SCALAR | G_EVAL);
-                        SPAGAIN;
-                        /* POPs into a TEMPORARY, never straight into SvTRUE.
-                         * Before perl 5.30 SvTRUE is a macro that evaluates
-                         * its argument more than once, so SvTRUE(POPs) pops
-                         * the stack several times and corrupts it - the crash
-                         * lands later, wherever the damaged stack is next
-                         * used, which is why this showed up as a SEGV after
-                         * all 72 subtests had passed. */
-                        if (!SvTRUE(ERRSV) && count > 0) {
-                            SV *r = POPs;
-                            ok = SvTRUE(r);
-                        }
-                        else if (count > 0) (void)POPs;
-                        PUTBACK; FREETMPS; LEAVE;
-                    }
-                    if (ok && SvCUR(out)) {
-                        body = out;
-                        av_push(hdrs, newSVpvs("Content-Encoding"));
-                        av_push(hdrs, newSVpvs("gzip"));
-                    }
-                }
-            }
-
-            ua = otel_h(aTHX_ h, "ua");
-            if (!ua) croak("Punk::OpenTelemetry::Exporter::_attempt: no ua");
-            {
-                dSP; int count; SV *f = NULL;
-                SV *t = otel_h(aTHX_ h, "timeout");
-                ENTER; SAVETMPS;
-                PUSHMARK(SP); EXTEND(SP, 9);
-                PUSHs(ua);
-                PUSHs(sv_2mortal(newSVpvs("POST")));
-                PUSHs(url);
-                PUSHs(sv_2mortal(newSVpvs("headers")));
-                PUSHs(sv_2mortal(newRV_inc((SV *)hdrs)));
-                PUSHs(sv_2mortal(newSVpvs("body")));
-                PUSHs(body);
-                PUSHs(sv_2mortal(newSVpvs("timeout")));
-                PUSHs(t ? t : sv_2mortal(newSViv(10)));
-                PUTBACK;
-                count = call_method("request", G_SCALAR);
-                SPAGAIN;
-                if (count > 0) f = newSVsv(POPs);
-                PUTBACK; FREETMPS; LEAVE;
-                if (!f) XSRETURN_UNDEF;
-                RETVAL = f;
-            }
-        }
+        f = otel_exp_is_grpc(aTHX_ h) ? otel_grpc_post(aTHX_ h, signal, bytes)
+                                      : otel_http_post(aTHX_ h, signal, bytes);
+        if (!f) XSRETURN_UNDEF;
+        RETVAL = f;
     }
     OUTPUT:
         RETVAL

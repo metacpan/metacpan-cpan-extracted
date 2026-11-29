@@ -89,6 +89,13 @@ _check(self)
         ST(0) = sv_2mortal(newSViv((IV)hamt_map_check(t->m.root, t->m.count)));
         XSRETURN(1);
 
+# A transient is a batch of updates in progress: a serialiser is refused
+# rather than handed an object that would come back empty.
+void
+FREEZE(...)
+    CODE:
+        croak("HAMT::Set::Transient::FREEZE: a transient is not serialised: call persistent first");
+
 void
 CLONE_SKIP(...)
     CODE:

@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 1.22.0 - 2026-11-29
+
+### Fixes
+
+- Read a lookup answer without company or abuse ([`7e15350`](https://github.com/internetdata/sdk-perl/commit/7e1535070d26331a57fa963a3d54dd55555df2bc))
+- README: what a lookup without a key answers ([`b04651a`](https://github.com/internetdata/sdk-perl/commit/b04651afae82e5c67f88e51148075a9c1aeaef56))
+
 ## 1.21.0 - 2026-11-26
 
 ### Fixes

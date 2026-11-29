@@ -1,5 +1,28 @@
 Revision history for Podlite
 
+3.00  2026-11-28
+    - follows the Podlite specification 3.0
+    - the bodies of =fixture, =assert and =resource in test blocks are
+      not markup of the document: =data inside them does not go to *DATA,
+      and broken markup inside them does not stop compilation
+    - =test stays a container: =data in it outside those bodies is
+      collected
+    - =test, =fixture, =assert and =resource are recognized when indented
+    - a closing =end fixture, =end assert or =end resource must stand on
+      the margin of its block; 2.00 closed it by name at any margin
+    - after an indented line inside a block, an indented directive is
+      recognized: =data there is collected, and a misplaced =end stops
+      compilation; 2.00 skipped such lines
+    - continuation lines of a =begin data line are configuration and no
+      longer part of the data
+    - a Perl statement continued by a line such as "    =test + 1" loses
+      that line to Podlite, as with other standard block names
+    - LIMITATIONS: a package statement with a comment before the name is
+      found when it is current at the use Podlite line, and not found when
+      it comes later in the filtered code
+    - documentation brought to specification 3.0, links to its
+      versioned page and source
+
 2.00  2026-11-21
     - follows the Podlite specification 2.0
     - a line scanner with its own input reader replaces Filter::Simple;

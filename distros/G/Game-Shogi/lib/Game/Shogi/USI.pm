@@ -9,7 +9,7 @@ use Object::Proto::Sugar;
 use Game::Shogi;
 use Game::Shogi::Engine ();
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 use constant {
     NODES_PER_MS  => 1_000,

@@ -56,7 +56,7 @@ sub build_app {
         use Punk;
         use Punk::Plugin::OpenTelemetry;
         $body
-        get '@{[ $opt{route} || '/users/:id' ]}' => sub { \$_[0]->render(text => 'ok') };
+        get '@{[ $opt{route} || '/users/:id' ]}' => sub { \$_[0]->text('ok') };
         1;
     };
     eval $src or die "building $pkg: $@";
@@ -374,6 +374,91 @@ sub state_of { Punk::Plugin::OpenTelemetry->state_for($_[0]) }
       . 'losses is asking to be trusted for no reason');
 }
 
+# ---- OTLP over gRPC, through the plugin ---------------------------------------
+# The configuration an operator writes, OTEL_EXPORTER_OTLP_PROTOCOL=grpc in
+# the environment, produces an exporter that posts to the service paths, and
+# the plugin takes each export's outcome from the trailers. Every reply here
+# is HTTP 200. Only grpc-status varies.
+{
+    package GrpcUA;
+    sub new { bless { calls => [], code => $_[1] }, $_[0] }
+    sub request {
+        my ($s, @a) = @_;
+        push @{ $s->{calls} }, \@a;
+        return MockFuture->new(bless {
+            status   => 200,
+            headers  => [ 'content-type' => 'application/grpc' ],
+            trailers => [ 'grpc-status' => $s->{code} ],
+            content  => "\0\0\0\0\0",
+        }, 'Fetch::Response');
+    }
+    sub loop { undef }
+    package main;
+
+    my $hit = sub {
+        $_[0]->({
+            REQUEST_METHOD => 'GET', PATH_INFO => '/health', SCRIPT_NAME => '',
+            QUERY_STRING => '', SERVER_NAME => 'l', SERVER_PORT => 80,
+            'psgi.url_scheme' => 'http', 'psgi.input' => undef,
+            'psgi.errors' => \*STDERR,
+        });
+    };
+
+    my $ua = GrpcUA->new(0);
+    my ($pkg, $psgi) = build_app(
+        route  => '/health',
+        env    => { OTEL_EXPORTER_OTLP_PROTOCOL => 'grpc',
+                    OTEL_EXPORTER_OTLP_ENDPOINT => 'https://collector:4317' },
+        plugin => { service_name => 'grpc-app', ua => $ua },
+    );
+    my $st = state_of($pkg);
+    is($st->{exporter}{protocol}, 'grpc',
+       'OTEL_EXPORTER_OTLP_PROTOCOL=grpc reaches the exporter');
+    like(Punk::OpenTelemetry::Config::diagnostic($st->{config}),
+         qr/protocol=grpc endpoint=https:\/\/collector:4317(?! WARNING)/,
+         'the boot line says grpc, and has nothing to warn about');
+
+    $hit->($psgi);
+    Punk::Plugin::OpenTelemetry::flush($st);
+    my @urls = map { $_->[1] } @{ $ua->{calls} };
+    ok(scalar(grep { m{^https://collector:4317/opentelemetry\.proto\.collector\.trace\.v1\.TraceService/Export$} } @urls),
+       'the traces went to TraceService/Export');
+    ok(scalar(grep { m{MetricsService/Export$} } @urls), '  and the metrics to MetricsService/Export');
+    my (undef, undef, %opt) = @{ $ua->{calls}[0] };
+    my %h = @{ $opt{headers} };
+    is($h{te}, 'trailers', '  as gRPC: te: trailers');
+    is(substr($opt{body}, 0, 1), "\0", '  and a framed body');
+    is($st->{exporter}{stats}{exported}, 2, 'grpc-status 0 counts both as exported');
+
+    my $bad = GrpcUA->new(3);                 # INVALID_ARGUMENT
+    ($pkg, $psgi) = build_app(
+        route  => '/health',
+        plugin => { service_name => 'grpc-refused', protocol => 'grpc',
+                    endpoint => 'https://collector:4317', ua => $bad },
+    );
+    $st = state_of($pkg);
+    $hit->($psgi);
+    Punk::Plugin::OpenTelemetry::flush($st);
+    is($st->{exporter}{stats}{exported}, 0,
+       'grpc-status 3 with HTTP 200 is NOT an export - the status is in the trailers');
+    is($st->{exporter}{stats}{rejected}, 2, '  each is counted as rejected');
+    is($st->{exporter}{stats}{dropped}, 2, '  and as dropped');
+
+    my $ok = eval {
+        build_app(plugin => { service_name => 'grpc-plain', protocol => 'grpc',
+                              endpoint => 'http://collector:4317', ua => GrpcUA->new(0) });
+        1;
+    };
+    ok(!$ok, 'grpc to a plain http:// endpoint refuses at boot');
+    like($@, qr/OTLP\/gRPC needs an https:\/\/ endpoint/, '  saying why');
+
+    ($pkg) = build_app(plugin => { service_name => 'grpc-port', protocol => 'grpc',
+                                   endpoint => 'https://collector:4318', ua => GrpcUA->new(0) });
+    like(Punk::OpenTelemetry::Config::diagnostic(state_of($pkg)->{config}),
+         qr/sampler=\S+ - WARNING: grpc to port 4318, the OTLP\/HTTP port \(gRPC is 4317\)$/,
+         'grpc pointed at 4318 is warned about in the boot line');
+}
+
 # ---- THE APPLICATION'S OWN LOGGER IS THE LOGS SIGNAL -----------------------
 #
 # There is no second logging call. `$c->log->error(...)` is the whole
@@ -402,7 +487,7 @@ sub state_of { Punk::Plugin::OpenTelemetry->state_for($_[0]) }
             # The ordinary logger. Nothing here knows about telemetry.
             \$c->log->error({ message => 'card refused',
                              'payment.reason' => 'insufficient_funds' });
-            \$c->render(text => 'no');
+            \$c->text('no');
         };
         1;
     } or die "building $pkg: $@";

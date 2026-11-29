@@ -1,4 +1,4 @@
-Podlite version 2.00
+Podlite version 3.00
 ====================
 
 Podlite is a lightweight block-based markup language designed for flexibility
@@ -119,9 +119,9 @@ You can also look for information at:
 
 PODLITE ECOSYSTEM
 
-  Specification 2.0:
-    https://podlite.org/v2.0/specification
-    https://github.com/podlite/podlite-specs/blob/v2.0.1/Specification.pod6
+  Specification 3.0:
+    https://podlite.org/v3.0/specification
+    https://github.com/podlite/podlite-specs/blob/v3.0/Specification.pod6
 
   Main implementation:
     https://github.com/podlite/podlite

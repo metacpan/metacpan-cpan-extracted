@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use Cpanel::JSON::XS ();
 
-our $VERSION = '0.31';
+our $VERSION = '0.32';
 
 # XS methods are registered under the Chandra bootstrap.
 # Ensure the shared object is loaded.
@@ -162,6 +162,7 @@ Key names are case-insensitive.
 =item *
 
 C<mod> maps to C<meta> (Cmd) on macOS, C<ctrl> on Linux/Windows.
+C<cmdorctrl> and C<commandorcontrol> are other names for C<mod>.
 
 =item *
 
@@ -176,7 +177,15 @@ Function keys C<f1>E<ndash>C<f12> are supported.
 
 Modifiers are canonically ordered: ctrl, shift, alt, meta.
 
+=item *
+
+A literal C<+> separates the keys of a combo, so the plus key is written
+C<plus>.
+
 =back
+
+Native menu accelerators use the same grammar, so a shortcut and
+an accelerator on the same keys have the same canonical form.
 
 =head1 SEE ALSO
 

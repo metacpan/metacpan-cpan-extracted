@@ -6,7 +6,7 @@ use warnings;
 use Scalar::Util ();
 use Time::HiRes ();
 
-our $VERSION = '3.20.0';
+our $VERSION = '3.21.0';
 
 # A node is [key, value, expires_at, older, newer]. The hash finds a node, the
 # links order them by recency, so a get, a set and an eviction are each O(1). A
@@ -14,7 +14,7 @@ our $VERSION = '3.20.0';
 # single insert.
 use constant { KEY => 0, VALUE => 1, EXPIRES => 2, OLDER => 3, NEWER => 4 };
 
-# The longest a spent trial's or a reached cap's answer is held, in seconds.
+# The longest a free key's basics or a reached cap's answer is held, in seconds.
 use constant REDUCED_TTL => 60;
 
 sub new {
@@ -69,9 +69,10 @@ sub expiry {
     return $node ? $node->[EXPIRES] : undef;
 }
 
-# A reduced answer, a spent trial's or a reached cap's, ends with a renewed trial
-# or a raised cap, so it stays a minute at most rather than the TTL. It is still
-# cached, or a busy process would send every repeat of an address to the API.
+# A reduced answer, a free key's basics or a reached cap's, can change as soon as
+# the organization's plan or cap does, or the UTC day turns, so it stays a minute
+# at most rather than the TTL. It is still cached, or a busy process would send every repeat
+# of an address to the API.
 sub _life_of {
     my ($self, $value) = @_;
     my $reduced = Scalar::Util::blessed($value) && $value->can('trial_expired')

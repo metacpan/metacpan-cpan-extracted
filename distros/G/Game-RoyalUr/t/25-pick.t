@@ -190,6 +190,10 @@ subtest 'the other keys' => sub {
     is((standing(['u'], $FIVE, 1))[0]->pick, 'undo', 'u asks to take back');
     is((standing(['n'], $FIVE, 1))[0]->pick, 'new', 'n for a new game');
     is((standing(['R'], $FIVE, 1))[0]->pick, 'route', 'R for the route');
+    is((standing(['S'], $FIVE, 1))[0]->pick, 'save', 'S to save');
+    my ($listed, $keys) = standing(['S'], $FIVE, 1);
+    $listed->show('pick');
+    like($$keys, qr/R route  S save  \? help  q leave/, 'and S is listed with the keys');
     my ($t, $written) = standing([ '?', 'x', 'enter' ], $FIVE, 1);
     is($t->pick, 'hand-d1', '? shows the help, any key leaves it, and the picker carries on');
     like($$written, qr/arrows, tab     walk the pieces that can move/, 'the help was shown');
@@ -245,9 +249,15 @@ subtest 'against the program on the keys' => sub {
     is($t->start, 0, "enter until the game is over, then q: $presses keys");
     ok($t->game->is_over, 'play a whole game against level 1');
     like($$written, qr/(?:You|Dark) won, all 7 home to \d/, 'and the result is shown');
-    like($$written, qr/n new game  u take back  q leave/, 'with the keys for what to do next');
+    like($$written, qr/n new game  u take back  q leave  S save/, 'with the keys for what to do next, saving among them');
     cmp_ok(scalar @$slept, '>', 20, 'the program\'s moves and the lost turns were each held: ' . scalar(@$slept) . ' times');
     like($$written, qr/Dark played \d: /, 'and the program\'s moves were said');
+};
+
+subtest 'S when the game is over' => sub {
+    my ($t) = keyed(['S']);
+    $t->game->resign('light');
+    is($t->_ended_key, 'save', 'asks to save');
 };
 
 subtest 'picking off, the same terminal reads lines' => sub {

@@ -46,13 +46,11 @@
             "CPAN::Meta" : "2.120900"
          },
          "requires" : {
+            "Exporter" : "5.57",
             "ExtUtils::MakeMaker" : "0",
-            "File::Basename" : "0",
             "File::Spec" : "0",
-            "Sys::Hostname" : "0",
             "Test::More" : "0.88",
             "constant" : "0",
-            "integer" : "0",
             "lib" : "0"
          }
       }
@@ -60,7 +58,7 @@
    "provides" : {
       "DateTime::TimeZone::Local::Win32" : {
          "file" : "lib/DateTime/TimeZone/Local/Win32.pm",
-         "version" : "2.08"
+         "version" : "2.10"
       }
    },
    "release_status" : "stable",
@@ -74,7 +72,7 @@
          "web" : "https://github.com/dapink/DateTime-TimeZone-Local-Win32"
       }
    },
-   "version" : "2.08",
+   "version" : "2.10",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.028000"
@@ -84,7 +82,9 @@
             "class" : "Dist::Zilla::Plugin::GatherDir",
             "config" : {
                "Dist::Zilla::Plugin::GatherDir" : {
-                  "exclude_filename" : [],
+                  "exclude_filename" : [
+                     "README.md"
+                  ],
                   "exclude_match" : [],
                   "follow_symlinks" : 0,
                   "include_dotfiles" : 0,
@@ -374,6 +374,16 @@
                }
             },
             "name" : "ReadmeAnyFromPod",
+            "version" : "0.163250"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ReadmeAnyFromPod",
+            "config" : {
+               "Dist::Zilla::Role::FileWatcher" : {
+                  "version" : "0.006"
+               }
+            },
+            "name" : "ReadmeMarkdownInRoot",
             "version" : "0.163250"
          },
          {

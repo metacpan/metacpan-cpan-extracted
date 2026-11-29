@@ -8,13 +8,14 @@ use AnyEvent::MCP::Client::HTTP ();
 use AnyEvent::MCP::Client::JSONL ();
 use AnyEvent::MCP::Server::HTTP ();
 use AnyEvent::MCP::Server::Toolset ();
+use AnyEvent::MCP::Permissions::Ask ();
 use File::Temp ();
 use File::Path ();
 use IO::Socket::INET ();
 use JSON::XS ();
 use Time::HiRes ();
 
-print "1..104\n";
+print "1..147\n";
 my $test;
 sub ok($$) {
    my ($condition, $name) = @_;
@@ -28,6 +29,20 @@ sub wait_for {
    my $result = $cv->recv;
    die "Broker test timeout\n" unless defined $result;
    @$result
+}
+sub tool_text {
+   $_[0]{content}[0]{text}
+}
+sub tool_names {
+   tool_text ($_[0]) =~ /^(\S+)\n(?=  )/mg
+}
+sub tool_count {
+   my @names = tool_names ($_[0]);
+   scalar @names
+}
+sub tool_schema {
+   my ($json) = tool_text ($_[0]) =~ /\ninputSchema:\n(.*)\z/s;
+   defined $json ? JSON::XS::decode_json ($json) : undef
 }
 sub write_file {
    my ($path, $text) = @_;
@@ -117,17 +132,20 @@ $toolset->tool (challenge => "input challenge", {}, sub {
          state => $req->{params}{requestState},
       })
    }
+   my $offer = {
+      version => 1, action => "challenge", reason => "permission",
+      decisions => [qw(allow-once deny-once allow-always deny-always)],
+      sandbox_grants => ["read"], sandbox_grant_choices => ["read"],
+      sandbox_grant_closure => ["read"], sandbox_grant_descriptions => {},
+      dimensions => {}, lifetimes => [{ value => "indefinite", label => "Indefinite" }],
+      lifetime_default => "indefinite",
+   };
    $req->reply ({
       resultType => "input_required", requestState => "opaque",
+      _meta => { "de.schmorp.anyevent-mcp/permission" => { permission => $offer } },
       inputRequests => { permission => {
-         method => "elicitation/create", params => {
-            mode => "form", message => "permission",
-            requestedSchema => { type => "object", properties => {} },
-            _meta => { "anyevent-mcp/permission" => { version => 1, request => {
-               action => "challenge", action_matcher => "challenge",
-               sandbox_grants => ["read"], sandbox_grant_choices => ["read"], dimensions => {},
-            }}},
-         },
+         method => "elicitation/create",
+         params => AnyEvent::MCP::Permissions::Ask::form ($offer, "complete"),
       }},
    });
 });
@@ -242,34 +260,41 @@ ok $success && $result->{structuredContent}{wrapped}, "call-tool wrapper";
 ok $success && $result->{structuredContent}{http} eq "HTTP instructions"
    && $result->{structuredContent}{child} eq "child", "discover instructions";
 ($success, $result) = wait_for (sub { $client->call ("list-tools", {}, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 13, "list-tools builtin";
+ok $success && tool_count ($result) == 13 && !exists $result->{structuredContent},
+   "list-tools returns compact text only";
 ($success, $result) = wait_for (sub { $client->call ("search-tools", { query => "HTTP echo" }, $_[0]) });
 ok $success && !$result->{isError}
-   && (grep $_->{name} eq "http.echo", @{$result->{structuredContent}{tools}})
-   && $result->{structuredContent}{total_matches} >= 1,
+   && (grep $_ eq "http.echo", tool_names ($result)) && !exists $result->{structuredContent},
    "BM25 tool search finds a matching downstream tool";
 ($success, $result) = wait_for (sub { $client->call ("search-tools", { query => "search" }, $_[0]) });
 ok $success && !$result->{isError}
-   && !grep ($_->{name} !~ /\./, @{$result->{structuredContent}{tools}}),
+   && !grep (!/\./, tool_names ($result)),
    "search excludes the broker's own directly exposed tools";
 ($success, $result) = wait_for (sub { $client->call ("search-tools", { query => "secret marmot" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 1
-   && $result->{structuredContent}{tools}[0]{name} eq "http.echo"
-   && $result->{structuredContent}{tools}[0]{inputSchema}{properties}{nested}{properties}{secret_marmot}{description}
-      eq "Chromatic wombat identifier",
-   "nested argument names are indexed and full definitions are returned";
+ok $success && tool_count ($result) == 1
+   && (tool_names ($result))[0] eq "http.echo"
+   && tool_text ($result) =~ /    secret_marmot: string -- Chromatic wombat identifier/
+   && tool_text ($result) !~ /"properties"\s*:/,
+   "nested argument names and descriptions are fully rendered without JSON Schema boilerplate";
+($success, $result) = wait_for (sub {
+   $client->call ("list-tools", { broker => "http", name => "echo" }, $_[0]);
+});
+ok $success && tool_schema ($result)->{properties}{nested}{properties}{secret_marmot}{description}
+     eq "Chromatic wombat identifier"
+   && tool_text ($result) !~ /annotations|readOnlyHint/,
+   "single-tool detail returns exact nested schema, omitting MCP annotations";
 ($success, $result) = wait_for (sub { $client->call ("search-tools", { query => "zzzznomatchzzzz" }, $_[0]) });
-ok $success && !@{$result->{structuredContent}{tools}} && !$result->{structuredContent}{total_matches},
+ok $success && tool_text ($result) eq "No matching tools.",
    "unmatched query returns empty results";
 ($success, $result) = wait_for (sub { $client->call ("search-tools", { query => "   " }, $_[0]) });
 ok $success && $result->{isError}, "search requires nonempty keywords";
 ($success, $result) = wait_for (sub { $client->call ("list-tools", { broker => "child" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 4
-   && !grep ($_->{name} !~ /\Achild\./, @{$result->{structuredContent}{tools}}),
+ok $success && tool_count ($result) == 4
+   && !grep (!/\Achild\./, tool_names ($result)),
    "list-tools with broker returns only that exact downstream broker";
 ($success, $result) = wait_for (sub { $client->call ("list-tools", { broker => "http" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 4
-   && !grep ($_->{name} !~ /\Ahttp\./, @{$result->{structuredContent}{tools}}),
+ok $success && tool_count ($result) == 4
+   && !grep (!/\Ahttp\./, tool_names ($result)),
    "list-tools with another broker excludes local and other downstream tools";
 ($success, $result) = wait_for (sub { $client->call ("list-tools", { broker => "absent" }, $_[0]) });
 ok $success && $result->{isError}, "list-tools rejects unknown exact broker name";
@@ -289,19 +314,25 @@ my $hidden_http = AnyEvent::MCP::Client::JSONL->new (
 ok $success && @$result == 9 && !grep (/\Ahttp\./, map $_->{name}, @$result),
    "HTTP hidden child omitted from normal tools/list";
 ($success, $result) = wait_for (sub { $hidden_http->call ("list-tools", {}, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 9
-   && !grep (/\Ahttp\./, map $_->{name}, @{$result->{structuredContent}{tools}}),
+ok $success && tool_count ($result) == 9 && !grep (/\Ahttp\./, tool_names ($result)),
    "unfiltered list-tools omits hidden child";
 ($success, $result) = wait_for (sub { $hidden_http->call ("list-tools", { broker => "http" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 4
-   && !grep ($_->{name} !~ /\Ahttp\./, @{$result->{structuredContent}{tools}}),
+ok $success && tool_count ($result) == 4
+   && !grep (!/\Ahttp\./, tool_names ($result)),
    "explicit list-tools includes hidden HTTP child";
 ($success, $result) = wait_for (sub { $hidden_http->call ("search-tools", { query => "chromatic WOMBAT" }, $_[0]) });
-ok $success && !$result->{isError}
-   && @{$result->{structuredContent}{tools}} == 1
-   && $result->{structuredContent}{tools}[0]{name} eq "http.echo"
-   && $result->{structuredContent}{tools}[0]{annotations}{readOnlyHint},
-   "search includes hidden brokers, preserves full definitions, and matches case-insensitively";
+ok $success && tool_text ($result) eq "No matching tools.",
+   "unqualified search excludes hidden HTTP broker";
+($success, $result) = wait_for (sub {
+   $hidden_http->call ("search-tools", { query => "chromatic WOMBAT", broker => "http" }, $_[0]);
+});
+ok $success && tool_count ($result) == 1 && (tool_names ($result))[0] eq "http.echo"
+   && tool_text ($result) !~ /readOnlyHint|annotations/,
+   "explicit search includes hidden broker, omits annotations, and matches case-insensitively";
+($success, $result) = wait_for (sub {
+   $hidden_http->call ("search-tools", { query => "echo", broker => "absent" }, $_[0]);
+});
+ok $success && $result->{isError}, "search rejects unknown broker";
 ($success, $result) = wait_for (sub { $hidden_http->call ("discover-brokers", {}, $_[0]) });
 ok $success && $result->{structuredContent}{http} =~ /Hidden tools; use list-tools broker=http/
    && $result->{structuredContent}{http} =~ /HTTP instructions/
@@ -324,11 +355,23 @@ my $hidden_stdio = AnyEvent::MCP::Client::JSONL->new (
 ok $success && @$result == 9 && !grep (/\Achild\./, map $_->{name}, @$result),
    "hidden stdio child omitted from normal tools/list";
 ($success, $result) = wait_for (sub { $hidden_stdio->call ("list-tools", {}, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 9,
+ok $success && tool_count ($result) == 9,
    "unfiltered list-tools omits hidden stdio child";
 ($success, $result) = wait_for (sub { $hidden_stdio->call ("list-tools", { broker => "child" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 4,
+ok $success && tool_count ($result) == 4,
    "explicit list-tools includes hidden stdio child";
+($success, $result) = wait_for (sub {
+   $hidden_stdio->call ("search-tools", { query => "echo" }, $_[0]);
+});
+ok $success && !$result->{isError}
+   && !grep (/\Achild\./, tool_names ($result)),
+   "unqualified search excludes hidden stdio child";
+($success, $result) = wait_for (sub {
+   $hidden_stdio->call ("search-tools", { query => "echo", broker => "child" }, $_[0]);
+});
+ok $success && !$result->{isError}
+   && grep (/\Achild\.echo\z/, tool_names ($result)),
+   "explicit search finds hidden stdio child";
 ($success, $result) = wait_for (sub { $hidden_stdio->call ("discover-brokers", {}, $_[0]) });
 ok $success && $result->{structuredContent}{child} =~ /Hidden tools; use list-tools broker=child/,
    "discover-brokers identifies hidden stdio child";
@@ -339,6 +382,125 @@ ok $success && $result->{structuredContent}{direct}, "hidden stdio child callabl
 });
 ok $success && $result->{structuredContent}{wrapped}, "hidden stdio child callable through call-tool";
 $hidden_stdio->close;
+
+# Guarded children share one broker-level rule file, with independent
+# broker and tool scopes. Unguarded children are unaffected.
+my $guard_config = "$dir/guard-config";
+my $guard_rules = "$guard_config/anyevent-mcp/rules/multibroker-guard-test.ini";
+my $guarded = AnyEvent::MCP::Client::JSONL->new (
+   command => [$^X, "-Ilib", "bin/mcp-multibroker", "--name", "guard-test", "--ask", "none",
+      guarded => $http->url (0), "--bearer", "secret", "--guard",
+      other => "---", $^X, "-Ilib", "$dir/child", "---", "--guard",
+      plain => $http->url (0), "--bearer", "secret"],
+   env => {
+      PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
+      XDG_CONFIG_HOME => $guard_config,
+   },
+);
+($success, $result) = wait_for (sub { $guarded->call ("guarded.echo", {}, $_[0]) });
+ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+   "--guard blocks direct calls without permission";
+($success, $result) = wait_for (sub {
+   $guarded->call ("call-tool", { name => "guarded.echo" }, $_[0]);
+});
+ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+   "--guard also blocks calls through call-tool";
+($success, $result) = wait_for (sub { $guarded->call ("other.echo", {}, $_[0]) });
+ok $success && $result->{isError}, "second guarded child requires permission too";
+($success, $result) = wait_for (sub { $guarded->call ("plain.echo", { yes => 1 }, $_[0]) });
+ok $success && $result->{structuredContent}{yes}, "unguarded child remains callable";
+($success, $result) = wait_for (sub { $guarded->tools ($_[0]) });
+ok $success && (grep $_->{name} eq "guarded.echo", @$result),
+   "guard does not hide tool discovery";
+
+File::Path::mkpath ("$guard_config/anyevent-mcp/rules");
+write_file $guard_rules, "[rule]\ndecision=allow\naction=call\nmatch.broker=guarded\nmatch.tool=echo\nsandbox-grants=\n";
+($success, $result) = wait_for (sub { $guarded->call ("guarded.echo", { yes => 1 }, $_[0]) });
+ok $success && $result->{structuredContent}{yes}, "saved rule permits one tool on one broker";
+($success, $result) = wait_for (sub { $guarded->call ("other.echo", {}, $_[0]) });
+ok $success && $result->{isError}, "saved rule does not grant same tool on other broker";
+($success, $result) = wait_for (sub { $guarded->call ("guarded.fail", {}, $_[0]) });
+ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+   "saved rule does not grant other tools on same broker";
+
+write_file $guard_rules, "[rule]\ndecision=allow\naction=call\nmatch.broker=guarded\nsandbox-grants=\n";
+($success, $result) = wait_for (sub { $guarded->call ("guarded.fail", {}, $_[0]) });
+ok $success && $result->{isError} && $result->{content}[0]{text} eq "backend failure",
+   "broker-scoped rule grants all tools on that broker";
+($success, $result) = wait_for (sub { $guarded->call ("other.echo", {}, $_[0]) });
+ok $success && $result->{isError}, "broker-scoped rule excludes other guarded brokers";
+
+write_file $guard_rules, "[rule]\ndecision=allow\naction=call\nmatch.tool=echo\nsandbox-grants=\n";
+($success, $result) = wait_for (sub { $guarded->call ("guarded.echo", { yes => 1 }, $_[0]) });
+ok $success && $result->{structuredContent}{yes}, "tool-scoped rule covers first guarded broker";
+($success, $result) = wait_for (sub { $guarded->call ("other.echo", { yes => 1 }, $_[0]) });
+ok $success && $result->{structuredContent}{yes}, "tool-scoped rule covers second guarded broker";
+($success, $result) = wait_for (sub { $guarded->call ("guarded.fail", {}, $_[0]) });
+ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+   "tool-scoped rule does not grant another tool";
+$guarded->close;
+
+my $guard_prompt = AnyEvent::MCP::Client::JSONL->new (
+   command => [$^X, "-Ilib", "bin/mcp-multibroker", "--ask", "mcp",
+      guarded => $http->url (0), "--bearer", "secret", "--guard"],
+   env => {
+      PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
+      XDG_CONFIG_HOME => "$dir/guard-prompt",
+   },
+   client_capabilities => { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } },
+);
+($success, $result) = wait_for (sub {
+   $guard_prompt->rpc ("tools/call", { name => "guarded.echo", arguments => {} }, $_[0]);
+});
+my $guard_request = $result->{_meta}{"de.schmorp.anyevent-mcp/permission"}{permission};
+ok $success && $result->{resultType} eq "input_required" && $guard_request->{action} eq "call",
+   "guard uses the existing MCP permission prompt";
+ok $guard_request->{dimensions}{broker}{value} eq "guarded"
+   && $guard_request->{dimensions}{tool}{value} eq "echo",
+   "guard prompt separates broker and unqualified tool dimensions";
+ok @{$guard_request->{dimensions}{broker}{choices}} == 2
+   && @{$guard_request->{dimensions}{tool}{choices}} == 2,
+   "guard prompt offers this/all broker and this/all tool choices";
+$guard_prompt->{on_request} = sub {
+   my ($client, $req) = @_;
+   my $grants = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}{sandbox_grants};
+   $req->reply ({ action => "accept", content => {
+      decision => "allow-once", (@$grants ? (sandbox_grants => $grants) : ()),
+   } });
+};
+($success, $result) = wait_for (sub {
+   $guard_prompt->call ("guarded.echo", { direct => 1 }, $_[0]);
+});
+ok $success && $result->{structuredContent}{direct},
+   "guard permission continuation resumes direct tool call";
+($success, $result) = wait_for (sub {
+   $guard_prompt->call ("call-tool", { name => "guarded.echo", arguments => { wrapped => 1 } }, $_[0]);
+});
+ok $success && $result->{structuredContent}{wrapped},
+   "guard permission continuation resumes call-tool wrapper";
+$guard_prompt->close;
+
+my $guard_auto = AnyEvent::MCP::Client::JSONL->new (
+   command => [$^X, "-Ilib", "bin/mcp-multibroker", "--name", "guard-auto", "--ask", "none",
+      "--auto-allow", "guarded.echo,call,",
+      guarded => $http->url (0), "--bearer", "secret", "--guard"],
+   env => {
+      PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
+      XDG_CONFIG_HOME => "$dir/guard-auto",
+   },
+);
+($success, $result) = wait_for (sub { $guard_auto->call ("guarded.echo", { direct => 1 }, $_[0]) });
+ok $success && $result->{structuredContent}{direct},
+   "existing --auto-allow recognizes guarded direct tool name";
+($success, $result) = wait_for (sub {
+   $guard_auto->call ("call-tool", { name => "guarded.echo", arguments => { wrapped => 1 } }, $_[0]);
+});
+ok $success && $result->{structuredContent}{wrapped},
+   "existing --auto-allow recognizes wrapped target tool rather than call-tool";
+($success, $result) = wait_for (sub { $guard_auto->call ("guarded.fail", {}, $_[0]) });
+ok $success && $result->{isError} && $result->{content}[0]{text} =~ /denied/i,
+   "automatic allow does not grant other guarded tools";
+$guard_auto->close;
 
 ($success, $result) = wait_for (sub { $client->call ("missing.tool", {}, $_[0]) });
 ok $success && $result->{isError}, "unknown route is a tool error";
@@ -352,12 +514,12 @@ ok $success && $result->{isError} && $result->{content}[0]{text} eq "backend fai
 ok $success && $result->{resultType} eq "input_required" && $result->{requestState} eq "opaque",
    "raw modern challenge forwarded";
 my $inputs = 0;
-$client->{client_capabilities} = { elicitation => { form => {} } };
+$client->{client_capabilities} = { elicitation => { form => {} }, extensions => { "de.schmorp.anyevent-mcp/permission" => { version => 1 } } };
 $client->{on_request} = sub {
    my ($client, $req) = @_;
    ++$inputs;
-   my $grants = $req->{params}{_meta}{"anyevent-mcp/permission"}{request}{sandbox_grants};
-   $req->reply ({ action => "accept", content => { decision => "allow-once", sandbox_grants => join ",", @$grants } });
+   my $grants = $req->{input_result_meta}{"de.schmorp.anyevent-mcp/permission"}{permission}{sandbox_grants};
+   $req->reply ({ action => "accept", content => { decision => "allow-once", (@$grants ? (sandbox_grants => $grants) : ()) } });
 };
 ($success, $result) = wait_for (sub { $client->call ("http.challenge", {}, $_[0]) });
 ok $success && $inputs == 1 && $result->{structuredContent}{state} eq "opaque"
@@ -443,6 +605,45 @@ for my $mode (qw(tty yad)) {
    $local->close;
 }
 
+# A real child can persist a semantic approval through one local helper call.
+{
+   write_file "$dir/persistent-ask", "#!$^X\n" . q{
+use common::sense;
+use JSON::XS ();
+local $/;
+my $offer = JSON::XS::decode_json <STDIN>;
+open my $log, ">>", $ENV{MCP_TEST_PERSISTENT_LOG} or die $!;
+print {$log} JSON::XS::encode_json $offer, "\n";
+close $log or die $!;
+print JSON::XS::encode_json {
+   decision => "allow-always", sandbox_grants => $offer->{sandbox_grants},
+   scopes => { map { ($_ => $offer->{dimensions}{$_}{default}) } keys %{$offer->{dimensions}} },
+   lifetime => "3600",
+};
+};
+   chmod 0700, "$dir/persistent-ask" or die $!;
+   my $local = AnyEvent::MCP::Client::JSONL->new (
+      command => [$^X, "-Ilib", "bin/mcp-multibroker", "--ask", "helper",
+         child => "stdio:" . join (" ", map { shell_quote $_ } $^X, "-Ilib", "$dir/child")],
+      env => {
+         PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio",
+         PERL_ANYEVENT_MCP_PERMISSION_HELPER => "$dir/persistent-ask",
+         MCP_TEST_PERSISTENT_LOG => "$dir/persistent-log",
+      },
+      on_request => sub { die "Local permission reached upstream\n" },
+   );
+   my ($success, $result) = wait_for (sub { $local->call ("child.echo", { protected => 1 }, $_[0]) });
+   ok $success && $result->{structuredContent}{protected}, "real child accepts persistent local semantic approval";
+   ($success, $result) = wait_for (sub { $local->call ("child.echo", { protected => 1 }, $_[0]) });
+   ok $success && $result->{structuredContent}{protected}, "saved permission covers next invocation";
+   open my $log, "<", "$dir/persistent-log" or die $!;
+   my @offers = map JSON::XS::decode_json ($_), <$log>;
+   close $log;
+   ok @offers == 1 && $offers[0]{program} eq "child" && !exists $offers[0]{action_matcher},
+      "multibroker launches helper once with a public semantic offer";
+   $local->close;
+}
+
 # Broker management tools are normal activity; prefixed downstream tools
 # remain trace-only, independently of the downstream server's own logging.
 sub broker_log {
@@ -493,8 +694,8 @@ my $aliased = AnyEvent::MCP::Client::JSONL->new (
    env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
 );
 ($success, $result) = wait_for (sub { $aliased->call ("list-tools", {broker => "dash_name"}, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 4
-   && !grep ($_->{name} !~ /\Adash-name\./, @{$result->{structuredContent}{tools}}),
+ok $success && tool_count ($result) == 4
+   && !grep (!/\Adash-name\./, tool_names ($result)),
    "list-tools accepts an underscore alias but returns real tool names";
 ($success, $result) = wait_for (sub { $aliased->call ("dash_name.echo", {}, $_[0]) });
 ok $success && $result->{structuredContent}{alias} eq "dash-name",
@@ -565,7 +766,7 @@ ok $success && $parallel{discover}
    && $result->{structuredContent}{second} eq "second",
    "discover-brokers contacts independent HTTP peers concurrently";
 ($success, $result) = wait_for (sub { $parallel_client->call ("list-tools", {}, $_[0]) });
-my @remote = grep /\A(?:first|second)\./, map $_->{name}, @{$result->{structuredContent}{tools} || []};
+my @remote = grep /\A(?:first|second)\./, tool_names ($result);
 ok $success && $parallel{tools}
    && join (",", @remote) eq "first.echo,second.echo",
    "list-tools contacts peers concurrently but retains sorted tool order";
@@ -588,10 +789,61 @@ ok $success && $result->{isError},
    "broker --ask none declines child permission requests without executing";
 $none_client->close;
 
+# --force-protocol applies to one downstream connection only and overrides
+# a legacy server that reports an impossible 2024 version on this transport.
+my ($forced_inits, $forced_discovers);
+$http->{on_http_request} = sub {
+   my ($server, $request, $reply) = @_;
+   my $message = JSON::XS::decode_json $request->{body};
+   ++$forced_discovers if $message->{method} eq "server/discover";
+   return 0 unless $message->{method} eq "initialize";
+   ++$forced_inits;
+   $reply->(200, "OK", { "Content-Type" => "application/json" }, JSON::XS::encode_json ({
+      jsonrpc => "2.0", id => $message->{id},
+      result => {
+         protocolVersion => "2024-11-05", capabilities => {},
+         serverInfo => { name => "bad-version", version => "0" },
+      },
+   }));
+   1;
+};
+my $force_client = AnyEvent::MCP::Client::JSONL->new (
+   command => [$^X, "-Ilib", "bin/mcp-multibroker",
+      legacy => $http->url (0), "--bearer", "secret", "--force-protocol", "2025-11-25",
+      normal => $http->url (0), "--bearer", "secret"],
+   env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
+);
+($success, $result) = wait_for (sub {
+   $force_client->call ("legacy.echo", { forced => 1 }, $_[0]);
+});
+ok $success && $result->{structuredContent}{forced} && $forced_inits == 1
+   && !$forced_discovers, "--force-protocol overrides legacy child response without modern discovery";
+($success, $result) = wait_for (sub {
+   $force_client->call ("normal.echo", { ordinary => 1 }, $_[0]);
+});
+ok $success && $result->{structuredContent}{ordinary} && $forced_discovers == 1,
+   "force override is per downstream and does not affect normally negotiated peers";
+$force_client->close;
+delete $http->{on_http_request};
+
 my $bulk = AnyEvent::MCP::Server::Toolset->new;
-$bulk->tool (huge => "elephant", {
-   type => "object", properties => {
+$bulk->tool (huge => "elephant\nSecond description line", {
+   type => "object", required => ["payload"], properties => {
       payload => { type => "string", description => "elephant " . ("z" x 20000) },
+      mode => { enum => ["quick", "thorough"], default => "quick" },
+      items => { type => "array", items => { type => "integer" }, minItems => 1, maxItems => 20 },
+      selector => { anyOf => [{ type => "string" }, { type => "integer" }] },
+      headers => { type => "object", additionalProperties => { type => "string" } },
+      timeout => { type => "number", minimum => 1, maximum => 300, default => 30,
+         description => "Time to wait" },
+      substitute => {
+         type => "object", required => ["pattern", "replacement"],
+         additionalProperties => JSON::XS::false,
+         properties => {
+            pattern => { type => "string", maxLength => 512, description => "Match pattern" },
+            replacement => { type => "string", maxLength => 512, description => "Replacement" },
+         },
+      },
    },
 }, sub { $_[0]->result ({}) });
 for my $i (0 .. 24) {
@@ -599,6 +851,29 @@ for my $i (0 .. 24) {
       type => "object", properties => {
          payload => { type => "string", description => "heavy " . ("q" x 3700) },
       },
+   }, sub { $_[0]->result ({}) });
+}
+for my $i (0 .. 3) {
+   $bulk->tool (sprintf ("same%02d", $i), "samecase", {
+      type => "object", properties => {
+         workdir => {
+            type => "integer", minimum => $i == 2 ? 2 : 1,
+            description => "Workdir ID",
+         },
+         reason => {
+            type => "string", description => $i == 3 ? "Different reason" : "Why access needed",
+         },
+      },
+   }, sub { $_[0]->result ({}) });
+}
+for my $i (0 .. 5) {
+   $bulk->tool (sprintf ("path%02d", $i), "pathcase", {
+      type => "object",
+      properties => {
+         path => { type => "string",
+            ($i == 1 ? () : (description => "Search root; omitted/empty = .")) },
+      },
+      ($i == 1 || $i >= 4 ? (required => ["path"]) : ()),
    }, sub { $_[0]->result ({}) });
 }
 for my $i (0 .. 29) {
@@ -612,36 +887,75 @@ my $bulk_client = AnyEvent::MCP::Client::JSONL->new (
    env => { PERL_ANYEVENT_MCP_MULTIBROKER_PROTOCOL => "stdio" },
 );
 ($success, $result) = wait_for (sub { $bulk_client->call ("search-tools", { query => "needle" }, $_[0]) });
-ok $success && @{$result->{structuredContent}{tools}} == 25
-   && $result->{structuredContent}{total_matches} == 30,
-   "search returns top 25 of 30 matching definitions";
-ok $result->{structuredContent}{tools}[0]{name} eq "bulk.widget29"
-   && $result->{structuredContent}{tools}[1]{name} eq "bulk.widget00"
-   && $result->{structuredContent}{tools}[24]{name} eq "bulk.widget23",
+ok $success && tool_count ($result) == 25 && tool_text ($result) =~ /5 more matching tools/,
+   "search returns top 25 and reports 5 more matching tools";
+my @ranked_names = tool_names ($result);
+ok $ranked_names[0] eq "bulk.widget29"
+   && $ranked_names[1] eq "bulk.widget00" && $ranked_names[24] eq "bulk.widget23",
    "BM25 rewards term frequency and breaks equal scores by tool name";
 ($success, $result) = wait_for (sub { $bulk_client->call ("search-tools", { query => "elephant" }, $_[0]) });
-my $large = $result->{structuredContent}{tools}[0];
-ok $success && $large->{name} eq "bulk.huge" && $large->{schema_omitted}
-   && !$large->{inputSchema} && $large->{retrieve}{arguments}{broker} eq "bulk"
-   && $large->{retrieve}{arguments}{name} eq "huge", "oversized tool summarized with retrieval";
+my $large = tool_text ($result);
+ok $success && tool_count ($result) == 1 && $large =~ /^bulk\.huge$/m
+   && $large =~ /  payload!: string -- elephant z{20000}/
+   && $large =~ /  mode: any enum\("quick" \| "thorough"\) = "quick"/
+   && $large =~ /  items: integer\[\] items=1\.\.20/
+   && $large =~ /  selector: anyOf\(string \| integer\)/
+   && $large =~ /  headers: \{string: string, \.\.\.\}/
+   && $large =~ /  timeout: number 1\.\.300 = 30 -- Time to wait/
+   && $large =~ /    pattern!: string len<=512 -- Match pattern/
+   && $large =~ /    replacement!: string len<=512 -- Replacement/
+   && $large =~ /  elephant\n  Second description line/
+   && length $large > 20000, "complete nested maps, bounds, descriptions, and values without truncation";
 ($success, $result) = wait_for (sub {
    $bulk_client->call ("list-tools", { broker => "bulk", name => "huge" }, $_[0]);
 });
-ok $success && @{$result->{structuredContent}{tools}} == 1
-   && length ($result->{structuredContent}{tools}[0]{inputSchema}{properties}{payload}{description}) > 20000,
-   "retrieve exactly one complete oversized schema";
+ok $success && !exists $result->{structuredContent}
+   && length (tool_schema ($result)->{properties}{payload}{description}) > 20000,
+   "retrieve one complete oversized schema without JSON in structuredContent";
 ($success, $result) = wait_for (sub { $bulk_client->call ("search-tools", { query => "heavy" }, $_[0]) });
-my $heavy = $result->{structuredContent};
-ok $success && @{$heavy->{tools}} == 25 && $heavy->{total_matches} == 25,
+my $heavy = tool_text ($result);
+ok $success && tool_count ($result) == 25 && !exists $result->{structuredContent},
    "large search retains all 25 ranked candidates";
-ok length (JSON::XS::encode_json ($heavy)) <= 65536, "64 KiB structured result budget";
-ok scalar (grep $_->{inputSchema}, @{$heavy->{tools}})
-   && scalar (grep $_->{schema_omitted}, @{$heavy->{tools}}),
-   "full definitions prioritized before summarized later matches";
+ok length $heavy < 7000 && length $heavy > 3700,
+   "repeated large schemas are replaced with references, without truncating first occurrence";
+ok $heavy =~ /  payload: string -- heavy q{3700}/
+   && $heavy =~ /  payload: <as before>/
+   && $heavy !~ /schema_omitted|annotations|retrieve.*list-tools/,
+   "complete first description and subsequent identical parameter references retained";
+($success, $result) = wait_for (sub { $bulk_client->call ("list-tools", { broker => "bulk" }, $_[0]) });
+my $list = tool_text ($result);
+ok $list =~ /bulk\.path00\n  path: string -- Search root; omitted\/empty = \.\n/,
+   "first path description is emitted";
+ok $list =~ /bulk\.path01\n  path!: string\n/,
+   "required parameter without description replaces previous description state";
+ok $list =~ /bulk\.path02\n  path: string -- Search root; omitted\/empty = \.\n/,
+   "description reappearing after an undescribed parameter is not suppressed";
+ok $list =~ /bulk\.path03\n  path: <as before>\n/,
+   "unchanged optional parameter reuses preceding full signature";
+ok $list =~ /bulk\.path04\n  path!: string\n/,
+   "requiredness change forces full signature even with identical property schema";
+ok $list =~ /bulk\.path05\n  path!: <as before>\n/,
+   "unchanged required parameter reuses preceding full signature";
+ok $success && $list =~ /bulk\.same00\n  reason: string -- Why access needed\n  workdir: integer >=1 -- Workdir ID\n/,
+   "first occurrence of a parameter shows its entire schema";
+ok $list =~ /bulk\.same01\n  reason: <as before>\n  workdir: <as before>\n/,
+   "identical parameter schema is replaced by an explicit reference";
+ok $list =~ /bulk\.same02\n  reason: <as before>\n  workdir: integer >=2\n/,
+   "changed constraint forces full signature but identical description stays omitted";
+ok $list =~ /bulk\.same03\n  reason: string -- Different reason\n  workdir: integer >=1\n/,
+   "changed description appears and reverted constraint forces full signature";
+($success, $result) = wait_for (sub { $bulk_client->call ("search-tools", { query => "samecase" }, $_[0]) });
+ok $success && tool_count ($result) == 4
+   && tool_text ($result) =~ /  reason: <as before>/
+   && tool_text ($result) =~ /  workdir: <as before>/,
+   "search-tools uses the same response-local parameter compression";
+($success, $result) = wait_for (sub { $bulk_client->call ("list-tools", { broker => "bulk" }, $_[0]) });
+ok $success && tool_text ($result) =~ /bulk\.same00\n  reason: string -- Why access needed\n/,
+   "each discovery response starts with fresh parameter state";
 ($success, $result) = wait_for (sub {
    $bulk_client->call ("list-tools", { broker => "bulk", name => "missing" }, $_[0]);
 });
-ok $success && !@{$result->{structuredContent}{tools}}, "unknown single tool returns empty list";
+ok $success && tool_text ($result) eq "No tools.", "unknown single tool returns empty result";
 ($success, $result) = wait_for (sub { $bulk_client->call ("list-tools", { name => "huge" }, $_[0]) });
 ok $success && $result->{isError}, "single-tool lookup requires broker";
 $bulk_client->close;

@@ -68,6 +68,12 @@ C<2026-07-28>, C<2025-11-25>, C<2025-06-18> and C<2025-03-26>.
 Here, modern means the 2026 discovery/input-challenge protocol; legacy
 means the 2025 initialization protocol.
 
+=item force_protocol => $version
+
+Force a locally supported protocol version when a server reports a wrong
+negotiated version. Overrides the server's selection and warns if it differs.
+Legacy versions use C<initialize> directly. Intended only for broken servers.
+
 =item request_timeout => $seconds
 
 Optional overall deadline for C<rpc> and C<call>, including connection
@@ -77,6 +83,9 @@ from HTTP's inactivity timeout.
 =item max_rounds => $count
 
 Maximum input-challenge rounds handled by C<call>, defaulting to 32.
+State-only C<input_required> responses (without embedded requests) are
+retried up to ten times with delays of 0, 250, 500, ... milliseconds.
+These retries need no C<on_request> handler.
 
 =item name => $name
 
@@ -91,8 +100,9 @@ Event callbacks are also constructor options; see L</EVENTS>.
 =item $client->connect ($done->($success, $result))
 
 Discovers or initializes the server. On success C<$result> is undef.
-Any JSON-RPC error from discovery falls back to legacy initialization.
-Transport failures do not trigger fallback.
+Unrecognized discovery errors and HTTP 400 with an empty or unrecognized
+response fall back to legacy initialization. Recognized modern protocol
+errors do not trigger a blind fallback; other HTTP failures remain failures.
 After connecting, C<protocol_version>, C<server_info>, C<server_capabilities>
 and C<instructions> are available directly in the client hash.
 
@@ -120,20 +130,18 @@ C<< $params{_meta}{"io.modelcontextprotocol/clientCapabilities"} >>
 to override the constructor capabilities for this call, allowing
 brokers to advertise the upstream capabilities without changing shared state.
 The original method and arguments are retained; only server-requested answers
-and opaque C<requestState> are added for continuation. No connection failure
-causes a retry. Without C<on_request>, an interaction fails locally.
+and opaque C<requestState> are added for continuation. An C<input_required>
+response with no embedded input requests is retried automatically when it has
+C<requestState>. No connection failure causes a retry. Embedded input requests
+require C<on_request>; without a handler they fail locally.
 
-Permission challenges are input requests handled by C<on_request>. To ask
-locally through the external permission helper:
-
-   client_capabilities => { elicitation => { form => {} } },
-   on_request => sub {
-      AnyEvent::MCP::Permissions::Ask->elicitation ($_[1]);
-   },
-
-Load L<AnyEvent::MCP::Permissions::Ask> before using that callback. It handles
-permission-tagged elicitation only; applications supporting other elicitation
-requests dispatch those separately. The client does not silently approve
+Permission challenges are input requests handled by C<on_request>.
+To use a local permission helper, advertise the permission extension and
+dispatch the corresponding input requests through
+L<AnyEvent::MCP::Permissions::Ask/elicitation>. See
+L<AnyEvent::MCP::Permissions::Helper/Native MCP integration> for the
+capability, protocol and a complete callback example. Ordinary form
+requests need a separate handler. The client does not silently approve
 permissions. C<rpc> returns input challenges intact for broker forwarding.
 
 =item $client->tools ($done->($success, $tools))
@@ -201,15 +209,25 @@ use Scalar::Util qw(weaken);
 
 our @ISA = qw(AnyEvent::MCP::Base);
 
+my @supported_versions = qw(2026-07-28 2025-11-25 2025-06-18 2025-03-26);
+
 sub new {
    my $class = shift;
 
-   $class->SUPER::new (
+   my $self = $class->SUPER::new (
       client_info         => { name => "AnyEvent::MCP", version => "$AnyEvent::MCP::VERSION" },
       client_capabilities => {},
-      versions            => [qw(2026-07-28 2025-11-25 2025-06-18 2025-03-26)],
+      versions            => [@supported_versions],
       @_,
-   )
+   );
+   if (defined (my $force = $self->{force_protocol})) {
+      grep ($_ eq $force, @supported_versions)
+         or die "Unsupported forced protocol version '$force'\n";
+      grep ($_ eq $force, @{$self->{versions}})
+         or die "Forced protocol version '$force' excluded by versions\n";
+   }
+
+   $self
 }
 
 sub connect {
@@ -230,7 +248,8 @@ sub connect {
       return $self->_connected (0, $error) unless $success;
 
       my ($modern) = grep $_ ge "2026", @{$self->{versions}};
-      return $self->_initialize unless $modern;
+      $modern = $self->{force_protocol} if defined $self->{force_protocol};
+      return $self->_initialize if !defined $modern || $modern lt "2026";
 
       $self->{protocol_version} = $modern;
       $self->_request ("server/discover", {}, sub {
@@ -238,17 +257,41 @@ sub connect {
 
          return unless $self;
 
-         return $self->_initialize if !$success && !$result->{transport};
-         return $self->_connected (0, $result) unless $success;
+         unless ($success) {
+            return $self->_connected (0, $result)
+               if ($result->{http_status} || 0) >= 400 && $result->{http_status} != 400;
+            if (!$result->{transport}) {
+               my $code = $result->{code};
+               if (defined $code && !ref $code && $code =~ /\A-3202[012]\z/) {
+                  if ($code == -32022 && !defined $self->{force_protocol}
+                     && ref $result->{data} eq "HASH" && ref $result->{data}{supported} eq "ARRAY") {
+                     my %supported = map { $_ => 1 } @{$result->{data}{supported}};
+                     my ($legacy) = grep $_ lt "2026" && $supported{$_}, @{$self->{versions}};
+                     return $self->_initialize ($legacy) if defined $legacy;
+                  }
+                  return $self->_connected (0, $result);
+               }
+               return $self->_initialize unless defined $self->{force_protocol};
+            }
+            return $self->_initialize if !defined $self->{force_protocol}
+               && ($result->{http_status} || 0) == 400
+               && grep $_ lt "2026", @{$self->{versions}};
+            return $self->_connected (0, $result);
+         }
 
          return $self->_connected (0, { transport => 1, message => "Invalid discovery result" })
             unless ref $result->{supportedVersions} eq "ARRAY" && ref $result->{capabilities} eq "HASH";
 
          my %supported = map { $_ => 1 } @{$result->{supportedVersions}};
          my ($version) = grep $supported{$_}, @{$self->{versions}};
+         if (defined $self->{force_protocol}) {
+            $version = $self->{force_protocol};
+            AE::log warn => "MCP server does not advertise forced protocol $version"
+               unless $supported{$version};
+         }
          return $self->_connected (0, { transport => 1, message => "No supported protocol version" })
             unless defined $version;
-         return $self->_initialize if $version lt "2026";
+         return $self->_initialize ($version) if $version lt "2026";
 
          $self->{protocol_version} = $version;
          $self->{server_info} = $result->{_meta}{"io.modelcontextprotocol/serverInfo"};
@@ -260,9 +303,11 @@ sub connect {
 }
 
 sub _initialize {
-   my ($self) = @_;
+   my ($self, $preferred) = @_;
 
    my ($version) = grep $_ lt "2026", @{$self->{versions}};
+   $version = $preferred if defined $preferred;
+   $version = $self->{force_protocol} if defined $self->{force_protocol};
    return $self->_connected (0, { transport => 1, message => "Server requires unsupported legacy initialization" })
       unless defined $version;
 
@@ -279,6 +324,12 @@ sub _initialize {
       return $self->_connected (0, $result) unless $success;
 
       my $version = $result->{protocolVersion};
+      if (defined $self->{force_protocol}) {
+         AE::log warn => "MCP server negotiated " . (defined $version ? $version : "(none)")
+            . "; forcing $self->{force_protocol}"
+            if !defined $version || $version ne $self->{force_protocol};
+         $version = $self->{force_protocol};
+      }
       return $self->_connected (0, { transport => 1, message => "Unsupported negotiated protocol version" })
          unless grep $_ eq $version && $_ lt "2026", @{$self->{versions}};
 
@@ -319,6 +370,11 @@ sub _request {
          "io.modelcontextprotocol/clientCapabilities" => exists $params{_meta}{"io.modelcontextprotocol/clientCapabilities"}
             ? $params{_meta}{"io.modelcontextprotocol/clientCapabilities"} : $self->{client_capabilities},
       };
+   } elsif (ref $params{_meta} eq "HASH") {
+      # legacy requests must not inherit a modern caller's envelope.
+      $params{_meta} = { %{$params{_meta}} };
+      delete $params{_meta}{$_}
+         for grep m{\Aio\.modelcontextprotocol/}, keys %{$params{_meta}};
    }
 
    $self->{pending}{$id} = $done;
@@ -400,10 +456,30 @@ sub _input {
    my $op = $self->{operations}{$id} or return;
    my $input = $result->{inputRequests};
 
-   return $self->_finish ($id, 0, { transport => 1, message => "Input required without a client handler" })
-      unless $self->{on_request} && ref $input eq "HASH" && keys %$input;
    return $self->_finish ($id, 0, { transport => 1, message => "Too many input rounds" })
       if ++$op->{rounds} > ($self->{max_rounds} || 32);
+
+   unless (defined $input && ref $input eq "HASH" && keys %$input) {
+      return $self->_finish ($id, 0, { transport => 1, message => "Invalid input-required result" })
+         if defined $input && ref $input ne "HASH"
+            || !exists $result->{requestState} || !defined $result->{requestState}
+            || ref $result->{requestState};
+      return $self->_finish ($id, 0, { transport => 1, message => "Too many state-only retries" })
+         if ++$op->{state_rounds} > 10;
+
+      my %params = (%{$op->{params}}, requestState => $result->{requestState});
+      my $delay = .25 * ($op->{state_rounds} - 1);
+      return $self->_continue ($id, \%params) unless $delay;
+      weaken $self;
+      $op->{retry_timer} = AnyEvent->timer (after => $delay, cb => sub {
+         return unless $self && $self->{operations}{$id};
+         delete $op->{retry_timer};
+         $self->_continue ($id, \%params);
+      });
+      return
+   }
+   return $self->_finish ($id, 0, { transport => 1, message => "Input required without a client handler" })
+      unless $self->{on_request};
 
    weaken $self;
    my %responses;
@@ -423,6 +499,7 @@ sub _input {
          id               => $key,
          method           => $request->{method},
          params           => $request->{params} || {},
+         input_result_meta => $result->{_meta},
          protocol_version => $self->{protocol_version},
          operation        => $id,
          on_reply         => sub {
@@ -450,6 +527,7 @@ sub _finish {
    my $op = delete $self->{operations}{$id} or return;
    delete $self->{pending}{$op->{wire_id}} if exists $op->{wire_id};
    $_->cancel for @{$op->{input} || []};
+   delete $op->{retry_timer};
    delete $op->{timer};
    $op->{done}->($success, $result);
 }

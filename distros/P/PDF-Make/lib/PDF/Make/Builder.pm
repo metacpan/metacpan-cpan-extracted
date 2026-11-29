@@ -47,7 +47,7 @@ use PDF::Make::Signature;
 use PDF::Make::Structure;
 use PDF::Make::Watermark;
 
-our $VERSION = '0.15';
+our $VERSION = '0.16';
 
 BEGIN {
     Object::Proto::define('PDF::Make::Builder',
@@ -2246,6 +2246,52 @@ Returns the number of pages in the document.
     my $text = $b->extract_text('existing.pdf', 0);
 
 Extract text from page C<$page_index> (default 0) of an existing PDF file.
+
+=head3 extract_structured($file, %args)
+
+    my $result = $b->extract_structured('existing.pdf', page => 0);
+
+    for my $word ($result->words) {
+        printf "%s at %.1f, %.1f\n", $word->text, $word->x0, $word->baseline;
+    }
+
+Extract the words of one page of an existing PDF file with their positions.
+Returns a L<PDF::Make::Extract::Result>. The file need not be one PDF::Make
+wrote.
+
+=over 4
+
+=item page
+
+The page to read, counted from 0. Defaults to 0.
+
+=item invisible
+
+False leaves out text drawn in the invisible render mode, which is how an OCR
+layer sits under a scanned page. Defaults to true.
+
+=item password
+
+The password of an encrypted file. Defaults to the empty string.
+
+=back
+
+Positions are in the page's own coordinates, in points, with the origin at the
+bottom left. A word's box is built from the advance widths the font states and
+from its ascent and descent. Text that the page draws rotated or mirrored comes
+back with the box that surrounds it and with C<baseline> at the y of its first
+glyph's origin.
+
+Words are returned in reading order. A line is cut into columns only where the
+text itself leaves a gap, right-to-left words are returned in reading order,
+and a span that carries C</ActualText> gives that text in place of its glyphs.
+
+A CID font with no C</ToUnicode> map is read through the character collection
+it names. The Adobe-Japan1, Adobe-Korea1, Adobe-KR, Adobe-GB1 and Adobe-CNS1
+collections are built in, for fonts that use an Identity encoding or one of the
+Unicode CMaps. A font that uses one of the older national CMaps, such as
+C<90ms-RKSJ-H>, has its positions reported and its characters returned as
+U+FFFD.
 
 =head2 Opening Existing PDFs
 

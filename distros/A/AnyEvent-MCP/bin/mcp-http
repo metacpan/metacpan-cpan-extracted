@@ -14,20 +14,49 @@ mcp-http - HTTP requests with URL and method permissions
 =head1 DESCRIPTION
 
 One MCP C<request> tool backed by L<AnyEvent::HTTP>. HTTP methods are
-permission actions. URL scopes: exact URL, path with any query, origin,
-hostname, hostname and subdomains, or any HTTP(S) URL.
+permission actions. Available URL permission scopes:
+
+=over
+
+=item Exact URL
+
+Only the selected URL.
+
+=item Path
+
+The selected URL path with any query.
+
+=item Origin
+
+The selected scheme, host and port.
+
+=item Hostname
+
+URLs on the selected hostname.
+
+=item Hostname and subdomains
+
+URLs on the selected hostname or its subdomains.
+
+=item Any HTTP(S) URL
+
+No URL restriction.
+
+=back
 
 Supply a C<cookie_jar> from an earlier response to continue a session;
 the server keeps no cookies. This uses AnyEvent::HTTP's simplified jar,
 not a full browser cookie implementation. Treat the jar as confidential.
 
-Responses include status, headers, UTF-8 body or Base64 bytes. Optional
+Responses include status, selected headers, UTF-8 body or Base64 bytes.
+The final URL is returned if it differs from the requested URL. Optional
 C<grep> keeps lines containing a literal string; C<regex> keeps lines
 matching a Perl regex; C<substitute> replaces regex matches with literal
 replacement text. C<max_bytes> bounds downloads and C<truncated> reports
 partial results.
 
-Redirects and retries are disabled. HTTPS verifies certificates by default.
+Redirects are followed by default, with C<recurse> controlling the limit.
+HTTPS verifies certificates by default.
 Set C<verify_tls> to false to skip certificate and hostname verification
 for an individual request.
 Network access is NOT sandboxed; permitted names can reach local or
@@ -63,9 +92,10 @@ especially on hosts serving private or local resources.
 
 To carry a session between requests, supply the returned C<cookie_jar>
 to the next call. To inspect a large text response without returning it
-all, use C<grep> or C<regex> and a suitable C<max_bytes>. Redirect
-responses are returned to the caller; they are not followed. Repeating
-a failed modifying request can repeat its side effects.
+all, use C<grep> or C<regex> and a suitable C<max_bytes>. Redirects
+are followed automatically; use C<recurse =E<gt> 0> to inspect redirect
+responses directly. Repeating a failed modifying request can repeat
+its side effects.
 
 =head1 TOOL
 
@@ -73,12 +103,67 @@ a failed modifying request can repeat its side effects.
 
 =item request
 
-Required C<url>. Optional C<method> (GET), C<headers>, UTF-8 C<body>
-or C<body_base64>, C<cookie_jar>, C<timeout> (30s inactivity),
-C<verify_tls> (true by default), C<max_bytes> (65536 default,
-2097152 maximum), C<grep>, C<regex>,
-and C<substitute> with C<pattern> and C<replacement>. Responses contain
-C<captured_bytes> and C<truncated>. Replacement text is literal.
+Make an HTTP request. Arguments:
+
+=over
+
+=item C<url>
+
+Required request URL.
+
+=item C<method>
+
+HTTP method, default C<GET>. The method determines the permission action.
+
+=item C<headers>
+
+Request headers.
+
+=item C<body>, C<body_base64>
+
+Request body as UTF-8 text or Base64 bytes, respectively.
+
+=item C<cookie_jar>
+
+Cookie jar returned by an earlier response; the server does not keep it.
+
+=item C<timeout>
+
+Inactivity timeout, default 30 seconds.
+
+=item C<recurse>
+
+Maximum HTTP redirect recursion depth, default 10 (AnyEvent::HTTP).
+Set to 0 to return redirects without following them.
+
+=item C<verify_tls>
+
+Verify the HTTPS certificate and hostname, true by default.
+
+=item C<max_bytes>
+
+Maximum downloaded bytes, default 65536 and at most 2097152.
+
+=item C<response_headers>
+
+Case-insensitive Perl regex selecting response header names. By default
+returns only C<content-type>, C<location>, C<retry-after>,
+C<content-disposition>, C<www-authenticate>, C<allow> and C<content-range>.
+An empty regex returns all response headers.
+
+=item C<grep>, C<regex>
+
+Keep response lines containing a literal string or matching a Perl regex,
+respectively.
+
+=item C<substitute>
+
+Replace regex C<pattern> matches with literal C<replacement> text.
+
+=back
+
+Responses include C<captured_bytes> and C<truncated> to describe partial
+results, and C<url> only when the final URL differs from the request URL.
 
 =back
 
@@ -138,9 +223,9 @@ mcp_config
    idle_exit          => 300,
    server_name        => "mcp-http",
    server_version     => $AnyEvent::MCP::VERSION,
-   short_instructions => "HTTP requests with URL/method permissions; pass cookie_jar between calls. No redirects.",
+   short_instructions => "HTTP requests with URL/method permissions; follows redirects. Pass cookie_jar between calls.",
    instructions       => "request makes authorized HTTP(S) requests. Method is the permission action. "
-                      . "URL scopes range from exact URL to any HTTP(S) URL. No automatic redirects or retries. "
+                      . "URL scopes range from exact URL to any HTTP(S) URL. Follows redirects by default (recurse=0 disables). "
                       . "Pass a returned cookie_jar to subsequent calls. "
                       . "grep/regex select lines; substitute applies literal replacements. "
                       . "Responses may be truncated and failed writes can still have taken effect.",
@@ -187,21 +272,22 @@ sub url_scopes {
    my $short_path = "$origin$path";
    $short_path = substr ($short_path, 0, 97) . "..." if length $short_path > 100;
    my @choices = (
-      { label => "Exact URL: $short_url", match => $full },
-      { label => "This path: $short_path (any query)",
+      { id => "exact", label => "Exact URL: $short_url", match => $full },
+      { id => "path", label => "This path: $short_path (any query)",
         match => "^" . (quotemeta "$origin$path") . "(?:\\?.*)?\\z" },
-      { label => "This origin: $origin",
+      { id => "origin", label => "This origin: $origin",
         match => "^" . (quotemeta $origin) . "/" },
-      { label => "This hostname: $host (any scheme or port)",
+      { id => "host", label => "This hostname: $host (any scheme or port)",
         match => "^https?://" . (quotemeta $host) . "(?::[0-9]+)?/" },
    );
    if ($host !~ /^\[/ && $host =~ /\./ && $host !~ /^[0-9.]+$/) {
       push @choices, {
+         id => "subdomains",
          label => "This hostname and subdomains: $host (any scheme or port)",
          match => "^https?://(?:[a-z0-9-]+\\.)*" . (quotemeta $host) . "(?::[0-9]+)?/",
       };
    }
-   push @choices, { label => "Any HTTP(S) URL", match => "^https?://" };
+   push @choices, { id => "any", label => "Any HTTP(S) URL", match => "^https?://" };
 
    ($full, \@choices)
 }
@@ -238,8 +324,10 @@ sub filter_text {
    $text
 }
 
-mcp_tool request => "HTTP request. Method and URL permissions. No redirects; verify_tls=false skips HTTPS certificate checks. Caller-managed cookie_jar returned. "
-   . "UTF-8 body or Base64, bounded response, optional grep/regex/substitute.",
+my $default_response_headers = q{^(?:content-type|location|retry-after|content-disposition|www-authenticate|allow|content-range)$};
+
+mcp_tool request => "HTTP request. Method and URL permissions. Follows redirects (recurse=0 disables); verify_tls=false skips HTTPS certificate checks. Caller-managed cookie_jar returned. "
+   . "UTF-8 body or Base64, bounded response, response_headers regex and optional grep/regex/substitute.",
    {
       type => "object",
       required => ["url"],
@@ -252,8 +340,11 @@ mcp_tool request => "HTTP request. Method and URL permissions. No redirects; ver
          body_base64 => { type => "string", description => "Raw request body, Base64" },
          cookie_jar  => { type => "object", description => "AnyEvent::HTTP cookie jar returned by an earlier call" },
          timeout     => { type => "number", minimum => 1, maximum => 300, default => 30 },
+         recurse     => { type => "integer", minimum => 0, default => 10, description => "Redirect recursion limit; 0 disables redirects" },
          verify_tls  => { type => "boolean", default => JSON::XS::true },
          max_bytes   => { type => "integer", minimum => 1, maximum => 2097152, default => 65536 },
+         response_headers => { type => "string", default => $default_response_headers,
+            description => "Case-insensitive Perl regex selecting response header names; empty matches all." },
          grep        => { type => "string", description => "Keep lines containing this literal substring" },
          regex       => { type => "string", description => "Keep lines matching this Perl regex" },
          substitute  => {
@@ -298,6 +389,11 @@ mcp_tool request => "HTTP request. Method and URL permissions. No redirects; ver
       !defined $data || length $data <= 1048576 or die "Request body exceeds 1 MiB\n";
       my $limit = $args->{max_bytes} // 65536;
       $limit >= 1 && $limit <= 2097152 or die "Invalid max_bytes\n";
+      !exists $args->{recurse} || defined $args->{recurse} && !ref $args->{recurse}
+         && $args->{recurse} =~ /\A[0-9]+\z/
+         or die "Invalid recurse\n";
+
+      my $header_regex = text_regex "(?i:" . ($args->{response_headers} // $default_response_headers) . ")";
 
       !defined $args->{grep} || !ref $args->{grep} or die "Invalid grep\n";
       text_regex ($args->{regex}) if defined $args->{regex};
@@ -324,7 +420,7 @@ mcp_tool request => "HTTP request. Method and URL permissions. No redirects; ver
       my $guard;
       $guard = AnyEvent::HTTP::http_request
          $method => $url,
-         recurse    => 0,
+         (exists $args->{recurse} ? (recurse => $args->{recurse}) : ()),
          persistent => 0,
          proxy      => undef,
          tls_ctx    => ($args->{verify_tls} // 1) ? "high" : "low",
@@ -355,7 +451,8 @@ mcp_tool request => "HTTP request. Method and URL permissions. No redirects; ver
             my %result = (
                status         => 0 + $hdr->{Status},
                reason         => $hdr->{Reason},
-               headers        => { map +($_ => $hdr->{$_}), grep /^[a-z]/, keys %$hdr },
+               headers        => { map +($_ => $hdr->{$_}), grep /^[a-z]/ && /$header_regex/, keys %$hdr },
+               ($hdr->{URL} ne $url ? (url => $hdr->{URL}) : ()),
                captured_bytes => length $body,
                truncated      => $truncated ? JSON::XS::true : JSON::XS::false,
                (defined $jar ? (cookie_jar => $jar) : ()),

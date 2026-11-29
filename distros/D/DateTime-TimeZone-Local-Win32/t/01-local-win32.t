@@ -2,66 +2,88 @@ use strict;
 use warnings;
 
 use constant {
-    DT_TZ_MIN => 2.71,
+    # The first DateTime::TimeZone that no longer ships its own copy of
+    # this module.
+    DT_TZ_FLOOR => '1.80',
     SECONDS_PER_HOUR => 60 * 60,
     MINUTES_PER_HOUR => 60,
 };
 
 use Test::More 0.88;
 
+# DateTime::TimeZone installs this module on Windows, so on a new machine this
+# module is tested before DateTime is installed. Skip only in that case.
 eval {
     require DateTime;
     require DateTime::TimeZone::Local;
-    require DateTime::TimeZone::Local::Win32;
-};
-if ($@) {
+    1;
+} or do {
+    # First line only, without the long @INC list.
+    ( my $why = $@ ) =~ s/(?: in \@INC|\n).*//s;
     plan skip_all =>
-        'These tests run only when DateTime and DateTime::TimeZone are present.';
-}
-use File::Basename qw( basename );
-use File::Spec;
-use Sys::Hostname qw( hostname );
+        "These tests run only when DateTime and DateTime::TimeZone are present ($why).";
+};
 
-use lib File::Spec->catdir( File::Spec->curdir, 't' );
+# Outside the eval, so that a module that does not load fails the test.
+require DateTime::TimeZone::Local::Win32;
+
+{
+    # A git checkout of DateTime::TimeZone has no version; treat it as new
+    # enough.
+    my $dt_tz_version = DateTime::TimeZone->VERSION();
+    if ( defined $dt_tz_version
+        && !eval { DateTime::TimeZone->VERSION(DT_TZ_FLOOR); 1 } ) {
+        plan skip_all => "These tests need DateTime::TimeZone "
+            . DT_TZ_FLOOR . " or newer; $dt_tz_version is installed.";
+    }
+}
 
 my $Registry;
 
 use Win32::TieRegistry 0.27 ( TiedRef => \$Registry, Delimiter => q{/} );
 
-my $tzi_key = $Registry->Open(
-    'LMachine/SYSTEM/CurrentControlSet/Control/TimeZoneInformation/', {
-        Access => Win32::TieRegistry::KEY_READ()
-            | Win32::TieRegistry::KEY_WRITE()
-    }
-);
-
-my ($registry_writable, $minimum_DT_TZ);
-if ($tzi_key)
-{
-    $registry_writable = 1;
-}
-else
-{
-    $registry_writable = 0;
-}
-if ( $DateTime::TimeZone::Local::VERSION >= DT_TZ_MIN )
-{
-    $minimum_DT_TZ = 1;
-}
+# The test only reads the registry. It never changes this machine's time zone
+# setting, so it needs no administrator rights.
 
 my $WindowsTZKey;
 my $TZDataDifference;
 
+# Windows time zones whose IANA time zone the installed DateTime::TimeZone
+# cannot load, reported once after all the zones are tested.
+my %Unloadable;
+
+# This machine's own time zone, looked up the way DateTime::TimeZone does. If
+# Windows has a time zone newer than this module, that should not fail an
+# ordinary install, so it is a diag except for the author.
+{
+    my $tz = eval { DateTime::TimeZone::Local::Win32->FromRegistry() };
+    my $error = $@;
+
+    if ($tz) {
+        pass( "this machine's Windows time zone gives the IANA time zone '"
+                . $tz->name() . q{'} );
+    }
+    else {
+        $error = "Cannot determine local time zone: no Windows time zone was found in the registry.\n"
+            if $error eq '';
+        diag( "On this machine: $error" );
+        fail("this machine's Windows time zone gives an IANA time zone")
+            if $ENV{'AUTHOR_TESTING'};
+    }
+}
+
 {
     foreach my $win_tz_name ( windows_tz_names() ) {
         SKIP: {
-            unless ( $ENV{'AUTOMATED_TESTING'} ) {
+            unless ( $ENV{'AUTOMATED_TESTING'}
+                || $ENV{'RELEASE_TESTING'}
+                || $ENV{'AUTHOR_TESTING'} ) {
                 skip (
-                    "$win_tz_name - Set and test Windows time zone (Automated only)",
+                    "$win_tz_name - Windows time zone in the table (automated, release or author testing only)",
                     4
                 );
             }
-            set_and_test_windows_tz( $win_tz_name, undef, $tzi_key, $registry_writable );
+            test_windows_zone( $win_tz_name, undef );
         }
     }
 
@@ -78,13 +100,127 @@ my $TZDataDifference;
         [ 'Eastern Standard Time',  'America/New_York' ],
         [ 'Dateline Standard Time', '-1200' ],
         [ 'Israel Standard Time',   'Asia/Jerusalem' ],
+        [ $denver_time_zone_with_newlines, 'America/Denver' ],
         ) {
-        set_and_test_windows_tz( @{$pair}, $tzi_key, $registry_writable );
+        test_windows_zone( @{$pair} );
     }
-    set_and_test_windows_tz( $denver_time_zone_with_newlines, 'America/Denver', $tzi_key, $registry_writable );
+}
+
+# Without TimeZoneKeyName, _FindWindowsTZName compares StandardName with each
+# time zone's Std and MUI_Std values. On Windows Vista and newer StandardName
+# is a resource string such as "@tzres.dll,-112", so check that it equals the
+# MUI_Std of the time zone that TimeZoneKeyName names. Read only.
+SKIP: {
+    skip( 'StandardName and MUI_Std check (author testing only)', 1 )
+        unless $ENV{'AUTHOR_TESTING'};
+
+    my $tzi = $Registry->Open(
+        'LMachine/SYSTEM/CurrentControlSet/Control/TimeZoneInformation/',
+        { Access => Win32::TieRegistry::KEY_READ() }
+    );
+    my $key_name      = $tzi && $tzi->{'/TimeZoneKeyName'};
+    my $standard_name = $tzi && $tzi->{'/StandardName'};
+    foreach ( $key_name, $standard_name ) {
+        s/\0.*$//s if defined;
+    }
+
+    my $mui_std = $WindowsTZKey && defined $key_name && $key_name ne ''
+        ? $WindowsTZKey->{"$key_name/MUI_Std"}
+        : undef;
+
+    skip( 'StandardName and MUI_Std check needs TimeZoneKeyName and MUI_Std (Windows Vista or newer)', 1 )
+        unless defined $mui_std;
+
+    if ( defined $standard_name && $standard_name =~ /^\@/ ) {
+        is( $standard_name, $mui_std, "StandardName is the MUI_Std of '$key_name'" );
+    }
+    else {
+        # Text instead of a resource string: whatever set this machine's time
+        # zone wrote it that way. Nothing in this module can change that, so
+        # it is reported, not failed.
+        pass("StandardName is not a resource string, so it is not compared with MUI_Std");
+        diag( "StandardName is '"
+                . ( defined $standard_name ? $standard_name : '(none)' )
+                . "', not a resource string such as '$mui_std'. Without TimeZoneKeyName,"
+                . " this machine's time zone would be found only if that text is the Std"
+                . " value of a time zone." );
+    }
+
+    # Shared values would make that comparison pick the first of them. Not a
+    # failure: it only matters on a machine without TimeZoneKeyName.
+    my %zones_by_mui_std;
+    foreach my $zone ( $WindowsTZKey->SubKeyNames() ) {
+        my $value = $WindowsTZKey->{"$zone/MUI_Std"};
+        push @{ $zones_by_mui_std{$value} }, $zone if defined $value;
+    }
+    my @shared = grep { @{ $zones_by_mui_std{$_} } > 1 } sort keys %zones_by_mui_std;
+    diag(
+        join "\n",
+        'These Windows time zones share a MUI_Std value:',
+        map { "    $_: " . join( ', ', @{ $zones_by_mui_std{$_} } ) } @shared
+    ) if @shared;
+}
+
+report_unloadable();
+
+# FromRegistry says which Windows time zone it could not use, and why. These
+# replace the registry lookup, so they change nothing on the machine.
+{
+    no warnings qw( once redefine );
+
+    my $version = qr/(?:\d[\d._]*|in development)/;
+
+    local *DateTime::TimeZone::Local::Win32::_FindWindowsTZName
+        = sub { "No Such Standard Time\0trailing data" };
+
+    eval { DateTime::TimeZone::Local::Win32->FromRegistry() };
+    like(
+        $@,
+        qr/\ACannot determine local time zone: the Windows time zone 'No Such Standard Time' is not known to DateTime::TimeZone::Local::Win32 $version\. Install the latest version \(cpanm DateTime::TimeZone::Local::Win32\)/,
+        'FromRegistry names a Windows time zone that is not in the table'
+    );
+
+    local *DateTime::TimeZone::Local::Win32::_WindowsToIANA
+        = sub { 'Pacific/No_Such_Zone' };
+
+    eval { DateTime::TimeZone::Local::Win32->FromRegistry() };
+    like(
+        $@,
+        qr/\ACannot determine local time zone: the Windows time zone 'No Such Standard Time' maps to the IANA time zone 'Pacific\/No_Such_Zone', which DateTime::TimeZone $version cannot load\./,
+        'FromRegistry names an IANA time zone that DateTime::TimeZone cannot load'
+    );
 }
 
 done_testing();
+
+# One message for all the Windows time zones whose IANA time zone the
+# installed DateTime::TimeZone cannot load. A newer DateTime::TimeZone fixes
+# that, not a new release of this module, so it fails only for the author.
+sub report_unloadable {
+    my @names = sort keys %Unloadable;
+
+    if (@names) {
+        diag(
+            join "\n",
+            'DateTime::TimeZone '
+                . ( DateTime::TimeZone->VERSION() || 'in development' )
+                . ' cannot load the IANA time zones that these Windows time zones map to:',
+            ( map { "    $_ => $Unloadable{$_}" } @names ),
+            'Only the Windows time zones in the registry of this machine were checked.',
+            'A machine set to one of them cannot determine its local time zone until',
+            'DateTime::TimeZone is upgraded (cpanm DateTime::TimeZone). If this module',
+            'is being installed as part of a DateTime::TimeZone upgrade, that upgrade',
+            'may already fix this.',
+        );
+    }
+
+    if ( $ENV{'AUTHOR_TESTING'} ) {
+        ok(
+            !@names,
+            'DateTime::TimeZone can load the IANA time zone of every Windows time zone tested'
+        );
+    }
+}
 
 sub get_dt_by_week_and_day {
     my $year = shift;
@@ -104,14 +240,13 @@ sub get_dt_by_week_and_day {
         hour => 12 # setting to noon local time to avoid any time invalid times (will be updated later in this subroutine)
     );
 
-    my $day = $dt->day();
-    if ( ( my $date_difference = abs( 7 - abs( $dt->day_of_week() - $day_of_week ) ) ) < 7 ) {
-        $day -= $date_difference;
-    }
+    # The last $day_of_week of the month: 0 to 6 days before its last day.
+    my $day = $dt->day() - ( $dt->day_of_week() - $day_of_week ) % 7;
 
+    # Week 5 means the last one in the month; otherwise count whole weeks
+    # from the first one.
     if ( $week != 5 ) {
-        use integer;
-        $day = $day - (( $day / 7 ) - ( 0 + ( $day % 7 == 0 ))) * 7 + ( $week - 1 ) * 7;
+        $day = ( $day - 1 ) % 7 + 1 + ( $week - 1 ) * 7;
     }
 
     eval {
@@ -120,7 +255,7 @@ sub get_dt_by_week_and_day {
             hour => $hour,
             minute => $minute,
             second => $second,
-            nanosecond => $millisecond * 1000
+            nanosecond => $millisecond * 1_000_000
         );
     };
     if ($@ =~ /^Invalid local time/) {
@@ -135,10 +270,13 @@ sub get_dt_by_week_and_day {
             hour => $hour,
             minute => $minute,
             second => $second,
-            nanosecond => $millisecond * 1000
+            nanosecond => $millisecond * 1_000_000
         );
         $dt->add( hours => 1 );
         $dt->set_time_zone($time_zone);
+    }
+    elsif ($@) {
+        die $@;
     }
 
     return $dt;
@@ -277,14 +415,15 @@ sub get_windows_tz_info {
 # the IANA data used by DateTime::TimeZone are different releases, their
 # offsets can legitimately differ (e.g. a Windows update that hasn't been
 # installed yet), so mismatches are reported as TODO instead of failures.
-# Returns '' when the releases match or TzVersion isn't available.
+# Older Windows has no TzVersion; then the releases cannot be compared, so
+# mismatches are TODO too. Returns '' only when the releases match.
 sub tz_data_version_difference {
     my $tz_version = $WindowsTZKey->{'/TzVersion'};
     my $iana_release = DateTime::TimeZone->new( name => 'America/New_York' )->olson_version;
 
     unless ( defined $tz_version ) {
         diag( "Windows TzVersion not found; IANA time zone data $iana_release" );
-        return '';
+        return "Windows has no TzVersion, so its time zone data cannot be compared with IANA $iana_release";
     }
 
     $tz_version = registry_dword( $tz_version );
@@ -303,6 +442,19 @@ sub registry_dword {
     my $value = shift;
 
     return $value =~ /^0x/i ? hex $value : $value;
+}
+
+# A Windows time zone name as test names show it. The Windows 2008 Server case
+# has binary data after a null, which would garble the test output.
+sub shown_name {
+    my $name = shift;
+
+    return '(none)' unless defined $name;
+
+    ( my $shown = $name ) =~ s/\0.*//s;
+    $shown .= ' (with trailing data after a null)' if $shown ne $name;
+
+    return $shown;
 }
 
 sub get_next_first_of_month {
@@ -336,86 +488,47 @@ sub windows_tz_names {
     return $WindowsTZKey->SubKeyNames();
 }
 
-sub set_and_test_windows_tz {
-    my $windows_tz_name = shift;
-    my $iana_name      = shift;
-    my $tzi_key         = shift;
-    my $registry_writable = shift;
-
-    if ($registry_writable)
-    {
-        if (   defined $tzi_key
-            && defined $tzi_key->{'/TimeZoneKeyName'}
-            && $tzi_key->{'/TimeZoneKeyName'} ne '' ) {
-            local $tzi_key->{'/TimeZoneKeyName'} = $windows_tz_name;
-
-            test_windows_zone( $windows_tz_name, $iana_name, $registry_writable );
-        }
-        else {
-            local $tzi_key->{'/StandardName'} = (
-                  $WindowsTZKey->{ $windows_tz_name . q{/} }
-                ? $WindowsTZKey->{ $windows_tz_name . '/Std' }
-                : 'MAKE BELIEVE VALUE'
-            );
-
-            test_windows_zone( $windows_tz_name, $iana_name, $registry_writable );
-        }
-    }
-    else
-    {
-        test_windows_zone( $windows_tz_name, $iana_name, $registry_writable );
-    }
-}
-
 sub test_windows_zone {
     my $windows_tz_name = shift;
     my $iana_name      = shift;
-    my $registry_writable = shift;
     my %KnownBad = map { $_ => 1 } ();
 
+    my $shown = shown_name( $windows_tz_name );
 
-    my $tz;
-    if ( $registry_writable && $minimum_DT_TZ ) {
-        $tz = DateTime::TimeZone::Local::Win32->FromRegistry();
+    # A mapped IANA time zone that the installed DateTime::TimeZone cannot
+    # load is reported by report_unloadable().
+    my $mapped = DateTime::TimeZone::Local::Win32->_WindowsToIANA( $windows_tz_name );
+    my $tz = defined $mapped
+        && DateTime::TimeZone->is_valid_name( $mapped )
+        && DateTime::TimeZone->new( name => $mapped );
+    $Unloadable{$shown} = $mapped if defined $mapped && !$tz;
 
-        ok(
-            $tz && DateTime::TimeZone->is_valid_name( $tz->name() ),
-            "$windows_tz_name - found valid IANA time zone '" .
-            DateTime::TimeZone::Local::Win32->_FindWindowsTZName() . "' from Windows"
-        );
-    }
-    else {
-        my $tz_name = DateTime::TimeZone::Local::Win32->_WindowsToIANA( $windows_tz_name );
-        ok (
-            defined $tz_name,
-            "$windows_tz_name - found time zone '" . $windows_tz_name . "' from Hash"
-        );
-    }
+    ok(
+        defined $mapped,
+        "$shown - in the table"
+            . ( defined $mapped ? " (maps to '$mapped')" : '' )
+    );
 
     if ( defined $iana_name ) {
-        my $desc = "$windows_tz_name was mapped to $iana_name";
-        if ( $registry_writable && $tz && $minimum_DT_TZ ) {
-            is( $tz->name(), $iana_name, "$desc (Registry)" );
-        }
-        elsif ( $registry_writable && $minimum_DT_TZ ) {
-            fail("$desc (Registry)");
+        my $desc = "$shown was mapped to $iana_name";
+        if ($tz) {
+            is( $tz->name(), $iana_name, $desc );
         }
         else {
-            my $tz_name = DateTime::TimeZone::Local::Win32->_WindowsToIANA( $windows_tz_name );
-            is ( $tz_name, $iana_name, "$desc (Hash)" );
+            is( $mapped, $iana_name, "$desc (table only)" );
         }
     }
     else {
         SKIP: {
-            unless ( $ENV{'AUTHOR_TESTING'} && $registry_writable ) {
+            unless ( $ENV{'AUTHOR_TESTING'} ) {
                 skip (
-                    "$windows_tz_name - Windows offset matches IANA offset (Maintainer only)",
+                    "$shown - Windows offset matches IANA offset (author testing only)",
                     3
                 );
             }
-            if ( !$tz || !DateTime::TimeZone->is_valid_name( $tz->name() ) ) {
+            unless ($tz) {
                 skip (
-                    "Time Zone display for $windows_tz_name not testable",
+                    "Time Zone display for $shown not testable",
                     3
                 );
             }
@@ -460,31 +573,31 @@ sub test_windows_zone {
 
                     is(
                         $windows_offset, $dt_offset,
-                        "$windows_tz_name - Windows offset matches IANA offset for current time"
+                        "$shown - Windows offset matches IANA offset for current time"
                     );
 
                     is(
                         $windows_feb_offset, $feb_dt_offset,
-                        "$windows_tz_name - Windows offset matches IANA offset for time set February 1"
+                        "$shown - Windows offset matches IANA offset for time set February 1"
                     );
 
                     is(
                         $windows_aug_offset, $aug_dt_offset,
-                        "$windows_tz_name - Windows offset matches IANA offset for time set August 1"
+                        "$shown - Windows offset matches IANA offset for time set August 1"
                     );
                     return;
                 }
             }
             elsif ( $obsolete ) {
                 skip (
-                    "$windows_tz_name - deprecated by Microsoft",
+                    "$shown - deprecated by Microsoft",
                     3
                 );
             }
             else {
-                is_windows_offset( $windows_tz_name, 'current time', $windows_offset, $dt_offset );
-                is_windows_offset( $windows_tz_name, 'time set February 1', $windows_feb_offset, $feb_dt_offset );
-                is_windows_offset( $windows_tz_name, 'time set August 1', $windows_aug_offset, $aug_dt_offset );
+                is_windows_offset( $shown, 'current time', $windows_offset, $dt_offset );
+                is_windows_offset( $shown, 'time set February 1', $windows_feb_offset, $feb_dt_offset );
+                is_windows_offset( $shown, 'time set August 1', $windows_aug_offset, $aug_dt_offset );
             }
         }
     }

@@ -57,6 +57,90 @@ sub inspect { Template::Stencil::_inspect($_[0]) }
     is($i->{max_binds}, 1, 'set binds');
 }
 
+# A switch: the topic is pushed once, each arm is one SOP_CASE, and one
+# SOP_POP releases the topic. No literal is emitted for the whitespace
+# between {% switch %} and the first arm.
+{
+    my $i = inspect("{% switch t %}\n  {% case 1 %}a{% case \"b\" %}b"
+                  . "{% default %}d{% end %}");
+    my @ops = @{ $i->{ops} };
+    is(join(' ', map { $_->{op} } @ops),
+       'SOP_PUSH_PATH SOP_CASE SOP_LITERAL_SHORT SOP_JUMP '
+     . 'SOP_CASE SOP_LITERAL_SHORT SOP_JUMP SOP_LITERAL_SHORT '
+     . 'SOP_POP SOP_END',
+       'switch shape: no stray ops');
+    is($i->{n_cases}, 2, 'one case descriptor per case arm');
+    is(scalar(grep { $_->{op} eq 'SOP_POP' } @ops), 1, 'one POP for the topic');
+    my %at = map { $_->{at} => 1 } @ops;
+    ok(!grep({ !$at{ $_->{target} } } grep { $_->{target} } @ops),
+       'every case miss and arm jump lands on an op boundary');
+}
+
+# Static stack high-water: a switch is the topic plus whatever an arm uses.
+is(inspect('{% switch t %}{% case 1 %}x{% end %}')->{max_stack}, 1,
+   'switch max_stack: just the topic');
+is(inspect('{% switch t %}{% case 1 %}{% if a == b %}x{% end %}{% end %}')
+       ->{max_stack}, 3, 'switch max_stack: topic plus the arm\'s own use');
+is(inspect('{% switch a %}{% case 1 %}{% switch b %}{% case 2 %}x{% end %}'
+         . '{% end %}')->{max_stack}, 2,
+   'switch max_stack: one slot per nested switch');
+is(inspect('{% switch a || b %}{% case 1 %}x{% end %}')->{max_stack}, 1,
+   'switch max_stack: an expression topic still leaves one slot');
+
+# A case regex is compiled once, into the program.
+{
+    my ($c) = grep { $_->{op} eq 'SOP_CASE' }
+              @{ inspect('{% switch t %}{% case /^a+b$/i %}x{% end %}')->{ops} };
+    is($c->{kind}, 'regex', 'regex case');
+    cmp_ok($c->{states}, '>', 2, 'the compiled program has states');
+    cmp_ok($c->{rx_bytes}, '>', 0, '... and occupies bytes in the program');
+    is($c->{anchored}, 1, '... and knows it is anchored');
+}
+
+# Many arms stay one op each.
+{
+    my $src = '{% switch t %}' . join('', map { "{% case $_ %}x" } 1 .. 200)
+            . '{% end %}';
+    my $i   = inspect($src);
+    is($i->{n_cases}, 200, '200 arms, 200 descriptors');
+    is(scalar(grep { $_->{op} eq 'SOP_CASE' } @{ $i->{ops} }), 200,
+       '200 SOP_CASE ops');
+    is($i->{max_stack}, 1, '... and still one stack slot');
+}
+
+# Dispatch tables: a run of at least 6 consecutive string arms becomes one
+# SOP_CASE_TABLE (sorted keys, first arm kept for a duplicate) that jumps
+# straight to the arm; shorter runs, and arms of any other kind, stay a chain.
+{
+    my $arms = join '', map { "{% case \"k$_\" %}$_" } reverse 1 .. 6;
+    my $i    = inspect("{% switch t %}{% case 0 %}z${arms}{% case \"k3\" %}dup"
+                     . "{% case /^x/ %}rx{% default %}-{% end %}");
+    my @ops  = @{ $i->{ops} };
+    my @tables  = grep { $_->{op} eq 'SOP_CASE_TABLE' } @ops;
+    is(scalar @tables, 1, 'a run of 7 string arms (one a duplicate) makes one table');
+    is($i->{n_tables}, 1, '... and one table in the program');
+    is_deeply([ map { $_->{str} } @{ $tables[0]{keys} } ], [ map { "k$_" } 1 .. 6 ],
+              'keys sorted, the duplicate dropped');
+    my %at = map { $_->{at} => $_ } @ops;
+    my %target_of = map { $_->{str} => $_->{target} } @{ $tables[0]{keys} };
+    is($at{ $target_of{k3} }{bytes}, '3', 'the duplicate key goes to its first arm');
+    my ($rx) = grep { $_->{op} eq 'SOP_CASE' && $_->{kind} eq 'regex' } @ops;
+    is($tables[0]{target}, $rx->{at}, 'the table misses to the arm after the run');
+    is($ops[1]{kind}, 'value', 'an arm before the run stays a plain case');
+}
+{
+    my $five = join '', map { "{% case \"k$_\" %}$_" } 1 .. 5;
+    is(inspect("{% switch t %}${five}{% end %}")->{n_tables}, 0, '5 string arms stay a chain');
+    my $six  = join '', map { "{% case \"k$_\" %}$_" } 1 .. 6;
+    is(inspect("{% switch t %}${six}{% case /x/ %}x${six}{% end %}")->{n_tables}, 2,
+       'two runs split by a regex arm make two tables');
+    is(inspect("{% switch t %}${five}{% case 1 %}n${five}{% end %}")->{n_tables}, 0,
+       'a numeric arm splits a run: two runs of 5, no table');
+    my $i = inspect("{% switch a %}{% case \"k1\" %}{% switch b %}${six}{% end %}"
+                  . join('', map { "{% case \"k$_\" %}$_" } 2 .. 6) . '{% end %}');
+    is($i->{n_tables}, 2, 'a nested switch in a table arm: each switch its own table');
+}
+
 # is_wrapper flag.
 is(inspect('{% content %}')->{is_wrapper}, 1, 'content flags wrapper');
 is(inspect('{% x %}')->{is_wrapper}, 0, 'no content, no wrapper');

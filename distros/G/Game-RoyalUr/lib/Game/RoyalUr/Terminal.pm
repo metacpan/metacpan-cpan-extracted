@@ -11,7 +11,9 @@ use Object::Proto::Sugar;
 
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 
@@ -20,7 +22,7 @@ use Game::RoyalUr::Bot;
 use Game::RoyalUr::Variant;
 use Game::RoyalUr::Notation ();
 
-our $VERSION = '0.03';
+our $VERSION = '0.04';
 
 my (%STYLE, %GLYPH, %OTHER, @FILES);
 BEGIN {
@@ -85,6 +87,8 @@ has seed => (is => 'rw');
 has pace => (is => 'rw');
 
 has route => (is => 'rw', default => 0);
+
+has save_file => (is => 'rw');
 
 has record => (is => 'rw');
 
@@ -151,14 +155,24 @@ sub BUILD {
         $self->game($self->_fresh_game);
         $self->_announce_opening;
     }
-    $self->history(Game::Terminal::Kit::History->new(
-        save => sub { $_[0]->to_text },
-        load => sub { Game::RoyalUr->from_text($_[0]) },
-    )) unless $self->history;
+    $self->history($self->_new_history) unless $self->history;
+    $self->history->name('royalur') unless defined $self->history->name;
+    $self->history->version($VERSION);
     $self->history->start($self->game);
+    $self->save_file($self->record) if defined $self->record && !defined $self->save_file;
+    $self->history->file($self->save_file) if defined $self->save_file;
 
     $self->_screen->utf8->flush_on;
     return;
+}
+
+sub _new_history {
+    return Game::Terminal::Kit::History->new(
+        name => 'royalur',
+        version => $VERSION,
+        save => sub { $_[0]->to_text },
+        load => sub { Game::RoyalUr->from_text($_[0]) },
+    );
 }
 
 sub _fresh_game {
@@ -235,20 +249,7 @@ sub _tell {
     my $told = $self->_told;
     while ($told < @$log) {
         my $entry = $log->[ $told++ ];
-        my $who = $self->_who($entry->{side});
-        my $text;
-        if (!defined $entry->{move}) {
-            $text = $entry->{roll} == 0
-                ? "$who rolled nothing and lost the turn."
-                : "$who rolled $entry->{roll} and could not move: the turn is lost.";
-        }
-        else {
-            $text = "$who played " . $said->($entry);
-            $text .= ', capturing' if $entry->{captures};
-            $text .= $entry->{home} ? ', home.'
-                   : $entry->{rosette} ? ', onto a rosette: another roll.' : '.';
-        }
-        $self->_event($entry->{side}, $text);
+        $self->_event($entry->{side}, $self->_describe($entry));
         $self->_told($told);
         my $slow = !defined $entry->{move} || !$self->_person($entry->{side});
         if ($pause && $slow && $self->_raw) {
@@ -258,6 +259,21 @@ sub _tell {
     }
     $self->_told($told);
     return;
+}
+
+sub _describe {
+    my ($self, $entry) = @_;
+    my $who = $self->_who($entry->{side});
+    if (!defined $entry->{move}) {
+        return $entry->{roll} == 0
+            ? "$who rolled nothing and lost the turn."
+            : "$who rolled $entry->{roll} and could not move: the turn is lost.";
+    }
+    my $text = "$who played " . $said->($entry);
+    $text .= ', capturing' if $entry->{captures};
+    $text .= $entry->{home} ? ', home.'
+           : $entry->{rosette} ? ', onto a rosette: another roll.' : '.';
+    return $text;
 }
 
 sub _wait {
@@ -478,10 +494,11 @@ sub _legend {
     my ($self, $mode) = @_;
     my $k = sub { $self->_paint($_[0], 'key') };
     return '    ' . join('  ', $k->('n') . ' new game', $k->('u') . ' take back',
-        ($self->history->can_redo ? $k->('r') . ' play again' : ()), $k->('q') . ' leave') if $mode eq 'ended';
+        ($self->history->can_redo ? $k->('r') . ' play again' : ()), $k->('q') . ' leave', $k->('S') . ' save') if $mode eq 'ended';
     return '    ' . $self->_paint('...', 'quiet') if $mode eq 'wait';
-    return '    ' . join('  ', $k->('arrows') . ' choose a piece', $k->('enter') . ' move it',
-        $k->('u') . ' take back', $k->('r') . ' play again', $k->('R') . ' route', $k->('?') . ' help', $k->('q') . ' leave');
+    return ('    ' . join('  ', $k->('arrows') . ' choose a piece', $k->('enter') . ' move it',
+            $k->('u') . ' take back', $k->('r') . ' play again'),
+        '    ' . join('  ', $k->('R') . ' route', $k->('S') . ' save', $k->('?') . ' help', $k->('q') . ' leave'));
 }
 
 sub screen {
@@ -532,6 +549,7 @@ sub help_lines {
         '  u               take back your last turn and every reply to it',
         '  r               play a turn taken back again',
         '  R               show or hide the route',
+        '  S               save the game, to carry on with --resume or watch with --replay',
         '  n               a new game',
         '  q               leave (asked twice)',
         '',
@@ -539,7 +557,7 @@ sub help_lines {
         'it lands, and < > round a piece it sends back to its owner\'s hand.',
         '',
         'Typing instead: a number from the list, or a move such as hand-b1 or a2-d2;',
-        'and undo, redo, new, route, moves, record FILE, level N, help, quit.',
+        'and undo, redo, new, route, moves, save [FILE], level N, help, quit.',
     ];
 }
 
@@ -575,6 +593,7 @@ sub pick {
         return 'redo'  if $key eq 'r';
         return 'new'   if $key eq 'n';
         return 'route' if $key eq 'R';
+        return 'save'  if $key eq 'S';
         if ($key eq '?') {
             $self->show('help');
             $self->_keyboard->read_key;
@@ -593,6 +612,7 @@ sub _ended_key {
         return 'new'  if $key eq 'n' || $key eq 'enter';
         return 'undo' if $key eq 'u';
         return 'redo' if $key eq 'r';
+        return 'save' if $key eq 'S';
         return 'quit' if $key eq 'q' || $key eq 'escape';
     }
 }
@@ -657,10 +677,14 @@ sub command {
         $self->_say(map { '    ' . $said->($_) } @{ $game->log });
         return 0;
     }
-    if ($word eq 'record') {
-        if (!defined $rest || !length $rest) { $self->_note('record wants the name of a file.') }
-        elsif ($self->save($rest))             { $self->_event(undef, "The game is written to $rest.") }
-        else                                   { $self->_note("I could not write '$rest'.") }
+    if ($word eq 'save' || $word eq 'record') {
+        my $file = defined $rest && length $rest ? $rest : undef;
+        if (!defined $file && $self->_raw) {
+            $file = Game::Terminal::Kit::Save::ask_file($self->_keyboard, $self->_screen,
+                default => $self->save_default, head => $self->screen('plain'));
+            return 0 unless defined $file;
+        }
+        $self->save($file);
         return 0;
     }
     if ($word eq 'level') {
@@ -746,11 +770,99 @@ sub person_turn {
     return $self;
 }
 
+sub settings {
+    my ($self) = @_;
+    my $rules = $self->game->variant;
+    return {
+        mode  => $self->mode,
+        side  => $self->side,
+        level => $self->level,
+        first => $self->first,
+        route => $self->route ? 1 : 0,
+        (defined $rules->name ? (rules => $rules->name) : ()),
+    };
+}
+
+sub save_default {
+    my ($self) = @_;
+    my $file = $self->history->file;
+    return defined $file ? $file : Game::Terminal::Kit::Save::default_file('royalur');
+}
+
 sub save {
     my ($self, $file) = @_;
-    open my $fh, '>', $file or return 0;
-    print {$fh} $self->game->to_record;
-    return close $fh ? 1 : 0;
+    $file = $self->save_default unless defined $file && length $file;
+    my $history = $self->history;
+    $history->settings($self->settings);
+    $history->version($VERSION);
+    my $path = eval { $history->saved($self->game)->write_file($file) };
+    unless ($path) {
+        $self->_note('The game was not saved: ' . _plain($@) . '.');
+        return 0;
+    }
+    $history->file($path);
+    $self->_event(undef, "The game is saved to $path.");
+    return 1;
+}
+
+sub _plain {
+    my ($why) = @_;
+    $why = 'it failed without a reason' unless defined $why && length $why;
+    $why =~ s/ at \S+ line \d+\.?\s*\z//;
+    $why =~ s/\A(?:Game::Terminal::Kit::\w+|Game::RoyalUr(?:::\w+)*): //;
+    $why =~ s/\.?\s*\z//;
+    return $why;
+}
+
+sub replay_lines {
+    my ($self, $game) = @_;
+    my $was = $self->game;
+    $self->game($game);
+    my @lines = eval {
+        my @log = @{ $game->log };
+        @log = @log[ -4 .. -1 ] if @log > 4;
+        (@{ $self->board_lines }, '', $self->_roll_line, $self->_result_line,
+            (@log ? '' : ()), map { '    ' . $self->_paint($self->_describe($_), $_->{side}) } @log);
+    };
+    my $died = $@;
+    $self->game($was);
+    die $died unless @lines;
+    return @lines;
+}
+
+sub read_save {
+    my ($class, $file, %option) = @_;
+    my $save = eval { Game::Terminal::Kit::Save->read_file($file, game => 'royalur') };
+    return $save if $save;
+    my $why = _plain($@);
+    return (undef, $why) unless $why =~ /is not a saved game\z/;
+
+    # Not a save: a record, as --record wrote before saves were kept.
+    open my $fh, '<', $file or return (undef, "I could not read '$file'");
+    my $text = do { local $/; <$fh> };
+    close $fh;
+    my ($game, $error) = Game::RoyalUr->replay($text);
+    unless ($game) {
+        my $detail = $error->detail;
+        return (undef, "'$file' is not a game I can replay: " . $error->message
+            . (defined $detail->{line} ? " (line $detail->{line})" : defined $detail->{ply} ? ' (turn ' . ($detail->{ply} + 1) . ')' : ''));
+    }
+    my $current = $game->to_text;
+    my @steps;
+    if (($option{steps} || '') eq 'ply') {
+        my ($record) = Game::RoyalUr::Notation::parse_record($text);
+        my @turns = @{ $record->{turns} || [] };
+        for my $n (0 .. $#turns) {
+            my ($before) = Game::RoyalUr->replay({ %{$record}, turns => [ @turns[0 .. $n - 1] ], result => undef });
+            next unless $before;
+            my $step = $before->to_text;
+            push @steps, $step unless @steps && $steps[-1] eq $step;
+        }
+        pop @steps while @steps && $steps[-1] eq $current;
+    }
+    $save = Game::Terminal::Kit::Save->new(name => 'royalur', past => \@steps, current => $current);
+    $save->file($file);
+    return $save;
 }
 
 sub _bot_move {
@@ -797,7 +909,6 @@ sub start {
     Game::Terminal::Kit::Run::guard(sub { $self->_turns }, $self->_keyboard, $self->_screen);
 
     $self->_say(@{ $self->screen('plain') }) if $self->mode eq 'watch' || $self->game->is_over;
-    $self->save($self->record) if defined $self->record;
     return 0;
 }
 
@@ -817,8 +928,11 @@ royalur - the Royal Game of Ur, in a terminal
   --seed HEX       hexadecimal; the same seed throws the same dice
   --pace SECONDS   how long a lost turn and the program's move stay up
   --route          show the order the squares are visited in
-  --record FILE    write the game to FILE when you leave
-  --replay FILE    carry on from a game written by --record
+  --save FILE      where S, or save, writes the game: FILE, else the file it
+                   was resumed from, else royalur.save
+  --resume FILE    carry on a saved game, with its undo and redo
+  --replay FILE    watch a saved game a step at a time; enter plays on from there
+  --record FILE    the old name for --save
   --ascii          plain letters and lines, for a terminal with no Unicode
   --unicode        line and shape characters, where they are not the default
   --no-colour      no colour; nothing is lost without it
@@ -829,6 +943,9 @@ royalur - the Royal Game of Ur, in a terminal
 In a terminal, the pieces that can move are walked with the arrow keys and the
 board shows what each move would leave; press ? for the keys. Anywhere else,
 type a number from the list, a move such as hand-b1 or a2-d2, or help.
+
+A record written by --record before 0.04 can be given to --resume and
+--replay as it is.
 USAGE
 }
 
@@ -850,7 +967,8 @@ sub run {
     my $parsed = Getopt::Long::GetOptionsFromArray(
         \@argv, \%given,
         'mode=s', 'rules=s', 'level=i', 'side=s', 'first=s', 'seed=s', 'pace=s',
-        'record=s', 'replay=s', 'ascii', 'unicode!', 'route', 'colour|color!', 'pick!', 'version', 'help',
+        Game::Terminal::Kit::Save::flags(), 'record=s',
+        'ascii', 'unicode!', 'route', 'colour|color!', 'pick!', 'version', 'help',
     );
 
     if (!$parsed || @argv) {
@@ -866,13 +984,22 @@ sub run {
         print "royalur $Game::RoyalUr::VERSION\n";
         return 0;
     }
+    if (defined $given{record}) {
+        print STDERR "royalur: --record is now --save, and the game is written when you save it: S, or save.\n";
+        $given{save} = $given{record} unless defined $given{save};
+    }
+    if (my $why = Game::Terminal::Kit::Save::check_flags(\%given)) {
+        print STDERR "royalur: $why.\n";
+        return 2;
+    }
 
     my %with;
-    $with{$_} = $given{$_} for grep { defined $given{$_} } qw(mode rules level side first pace record route);
-    $with{colour}  = $given{colour} if defined $given{colour};
-    $with{picking} = $given{pick}   if defined $given{pick};
-    $with{unicode} = $given{unicode} if defined $given{unicode};
-    $with{unicode} = 0               if $given{ascii};
+    $with{$_} = $given{$_} for grep { defined $given{$_} } qw(mode rules level side first pace route);
+    $with{save_file} = $given{save}  if defined $given{save};
+    $with{colour}    = $given{colour}  if defined $given{colour};
+    $with{picking}   = $given{pick}    if defined $given{pick};
+    $with{unicode}   = $given{unicode} if defined $given{unicode};
+    $with{unicode}   = 0               if $given{ascii};
 
     if (defined $given{seed}) {
         if ($given{seed} !~ /\A(?:[0-9a-fA-F]{2})+\z/) {
@@ -882,34 +1009,68 @@ sub run {
         $with{seed} = pack 'H*', $given{seed};
     }
 
-    if (defined $given{replay}) {
-        open my $fh, '<', $given{replay} or do {
-            print STDERR "royalur: I could not read '$given{replay}'.\n";
-            return 2;
-        };
-        my $text = do { local $/; <$fh> };
-        close $fh;
-        my ($game, $error) = Game::RoyalUr->replay($text);
-        if (!$game) {
-            my $detail = $error->detail;
-            print STDERR "royalur: '$given{replay}' is not a game I can replay: ", $error->message,
-                (defined $detail->{line} ? " (line $detail->{line})" : defined $detail->{ply} ? ' (turn ' . ($detail->{ply} + 1) . ')' : ''), ".\n";
-            return 2;
-        }
-        $with{game} = $game;
-        $with{rules} = $game->variant;
-        $with{seed} = $game->seed if defined $game->seed;
-    }
+    my $from = defined $given{resume} ? $given{resume} : $given{replay};
+    return $class->_play(undef, %with) unless defined $from;
 
-    my $terminal = eval { $class->new(%with) };
-    if (!$terminal) {
-        (my $why = $@) =~ s/ at \S+ line \d+\.?\s*\z//;
-        $why =~ s/\AGame::RoyalUr(?:::\w+)*: //;
+    my ($save, $why) = $class->read_save($from, steps => defined $given{replay} ? 'ply' : 'one');
+    unless ($save) {
         print STDERR "royalur: $why.\n";
         return 2;
     }
+    # What the game was played with, unless the command line says otherwise.
+    my $settings = $save->settings;
+    for my $key (qw(mode side level first route)) {
+        $with{$key} = $settings->{$key} if !exists $with{$key} && defined $settings->{$key};
+    }
+    return defined $given{replay} ? $class->_replay($save, %with) : $class->_play($save, %with);
+}
 
+sub _play {
+    my ($class, $save, %with) = @_;
+    if ($save) {
+        my $history = $class->_new_history;
+        my $game = eval { $history->resume($save) };
+        unless ($game) {
+            print STDERR "royalur: '" . $save->file . "' cannot be carried on: " . _plain($@) . ".\n";
+            return 2;
+        }
+        $with{game}    = $game;
+        $with{history} = $history;
+        $with{rules}   = $game->variant;
+        $with{seed}    = $game->seed if defined $game->seed;
+    }
+    my $terminal = eval { $class->new(%with) };
+    if (!$terminal) {
+        print STDERR "royalur: " . _plain($@) . ".\n";
+        return 2;
+    }
     return $terminal->start;
+}
+
+sub _replay {
+    my ($class, $save, %with) = @_;
+    my $first = eval { Game::RoyalUr->from_text(($save->steps)[0]) };
+    my $terminal = $first && eval {
+        $class->new(%with, game => $first, rules => $first->variant,
+            (defined $first->seed ? (seed => $first->seed) : ()));
+    };
+    unless ($terminal) {
+        print STDERR "royalur: '" . $save->file . "' cannot be watched: " . _plain($@) . ".\n";
+        return 2;
+    }
+    my $replay = Game::Terminal::Kit::Replay->new(
+        save   => $save,
+        load   => sub { Game::RoyalUr->from_text($_[0]) },
+        draw   => sub { $terminal->replay_lines($_[0]) },
+        head   => [ $terminal->screen('plain')->[0],
+                    '  ' . $terminal->_paint('A replay of ' . $save->file
+                        . (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), 'quiet'), '' ],
+        screen => $terminal->_screen,
+        ($terminal->pace > 0 ? (pace => $terminal->pace) : ()),
+    );
+    my ($event, $step) = $replay->play($terminal->_keyboard, $terminal->_screen);
+    return 0 unless $event eq 'chosen';
+    return $class->_play($save->from_step($step), %with);
 }
 
 1;
@@ -922,7 +1083,7 @@ Game::RoyalUr::Terminal - the Royal Game of Ur, played in a terminal
 
 =head1 VERSION
 
-Version 0.03
+Version 0.04
 
 =head1 SYNOPSIS
 
@@ -968,6 +1129,26 @@ C<hotseat> every move is a turn; in C<watch> there is nothing to take back.
 With nothing to take back or play again a line says so and the game is
 unchanged. A new game starts its history afresh. C<R>, or the typed C<route>,
 shows or hides the route.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: every turn with its
+dice, every turn that could be taken back or played again, and the mode,
+side, level, first and route it was played with. The keys ask where, with the
+file already typed: the one given by C<--save>, or the one the game was
+carried on from or last saved to, or F<royalur.save>. C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<royalur --resume FILE> carries a saved game on, as it was left: a turn
+played before it was saved can still be taken back. Its settings are the
+ones it was saved with, unless the command line gives others.
+C<royalur --replay FILE> shows it a turn at a time, from the first: the
+arrow keys step, space plays the turns on their own, and enter carries the
+game on from the turn shown, with the turns after it there to play again.
+Off a terminal every turn is written out in turn.
+
+The file is L<Game::Terminal::Kit::Save>'s. A record written by C<--record>
+before version 0.04 is read by both, as the game it records.
 
 =head2 What is never left out
 
@@ -1031,9 +1212,15 @@ default in a terminal, 0 elsewhere.
 True to show, under the board, the order in which the side to move visits
 the squares.
 
+=item C<save_file>
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>. See L</Saving, carrying on, and watching again>.
+
 =item C<record>
 
-The name of a file to write the game to when the sitting ends.
+The old name for C<save_file>. Before 0.04 the game was written to it when
+the sitting ended; now it is written when it is saved.
 
 =item C<colour>, C<unicode>, C<picking>
 
@@ -1117,9 +1304,12 @@ Text: hexadecimal; the same seed throws the same dice.
 The whole command line program as a class method: parses the options the
 C<royalur> program documents, builds the terminal, plays, and B<returns the
 exit status rather than calling C<exit>>: C<0> when the game was left in the
-ordinary way, C<2> for a bad option, a stray word, a refused value or a file
-that could not be read or replayed, with the reason and the usage on
-C<STDERR>. C<--help> and C<--version> print to C<STDOUT> and return C<0>.
+ordinary way, C<2> for a bad option, a stray word, a refused value, or a file
+for C<--resume> or C<--replay> that could not be read, is not a game of
+royalur, or could not be carried on, with the reason on C<STDERR>. A replay
+that is watched to its end returns C<0>; one carried on from a turn returns
+what the game does. C<--record> is taken as C<--save>, with a line on
+C<STDERR> saying so. C<--help> and C<--version> print to C<STDOUT> and return C<0>.
 Signal handlers are local to the call and the keyboard is given back on every
 way out, so a launcher such as L<Game::Terminal> can call it in its own
 process and carry on afterwards. Colour is off under C<NO_COLOR> as well as
@@ -1164,6 +1354,8 @@ The game being played.
 
 =head2 route
 
+=head2 save_file
+
 =head2 record
 
 =head2 keysource
@@ -1190,17 +1382,20 @@ them; C<backtab> is taken as C<back_tab>.
 =head2 pick
 
 Runs the arrow-key picker until a move is chosen, and returns it as text; or
-C<'undo'> for C<u>, C<'redo'> for C<r>, C<'route'> for C<R>, C<'new'> for
-C<n> or C<'quit'> for C<q> pressed twice; or C<undef> when the keys run out.
+C<'undo'> for C<u>, C<'redo'> for C<r>, C<'route'> for C<R>, C<'save'> for
+C<S>, C<'new'> for C<n> or C<'quit'> for C<q> pressed twice; or C<undef> when
+the keys run out.
 
 =head2 command
 
     my $leaving = $terminal->command('a2-d2');
 
 Does what a typed line says: a move, a number from the list, or one of
-C<help>, C<undo>, C<redo>, C<new>, C<route>, C<moves>, C<record FILE>,
-C<level N> and C<quit>; C<u> is short for C<undo> and C<r> for C<redo>. True
-when the line asks to leave.
+C<help>, C<undo>, C<redo>, C<new>, C<route>, C<moves>, C<save>, C<save FILE>,
+C<level N> and C<quit>; C<u> is short for C<undo>, C<r> for C<redo>, and
+C<record> is the old name for C<save>. A C<save> with no file asks for one on
+the keys, and takes L</save_default> when lines are typed. True when the line
+asks to leave.
 
 =head2 take_back
 
@@ -1266,8 +1461,40 @@ The keys and the commands, as lines of text.
 =head2 save
 
     $terminal->save($file) or warn "could not write $file";
+    $terminal->save;
 
-Writes the game to a file as a record. True when it was written.
+Writes the game, with its history and settings, to a file as a
+L<Game::Terminal::Kit::Save>: the one given, or L</save_default>. True when
+it was written, and a line says where; otherwise a note says why. Before 0.04
+this wrote a record of the game alone.
+
+=head2 save_default
+
+The file a save with no file goes to: the one the game was last saved to or
+carried on from, or L</save_file>, or F<royalur.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash: C<mode>, C<side>,
+C<level>, C<first>, C<route>, and C<rules> when the rules have a name.
+
+=head2 read_save
+
+    my ($save, $why) = Game::RoyalUr::Terminal->read_save($file);
+    my ($save, $why) = Game::RoyalUr::Terminal->read_save($file, steps => 'ply');
+
+A L<Game::Terminal::Kit::Save> of royalur from a file, or undef and a
+sentence saying why not. A record from before 0.04 is read as a save of the
+game it records: one step, or with C<steps> of C<ply> a step for each turn,
+to watch.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board for a game other than the terminal's own, with its roll, its result
+and its last four turns: what C<--replay> draws. The terminal's game is left
+as it was.
 
 =head1 AUTHOR
 

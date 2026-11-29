@@ -28,17 +28,46 @@
 #  endif
 #endif
 
+/* Key combinations (plain C): before webview.h so the backends can use it */
+#include "chandra_accel.h"
+
 #include "webview.h"
+
+/* ---- A window's menu bar as Perl drives it (chandra_menubar.h) ---- */
+/* The main window's is in its PerlChandra, a child window's belongs to its
+ * Chandra::Window. Where the bar is: pc for the main window, else the child
+ * window's wid. */
+
+struct chandra_pc;
+
+typedef struct chandra_menubar_state {
+    struct webview_menu_item *items;  /* the tree the native bar shows */
+    int count;
+    SV *callback;                 /* called with the item id of a choice */
+    int active;
+    int in_callback;              /* inside callback: a change waits */
+    struct webview_menu_item *next;   /* the tree of the change that waits */
+    int next_count;
+    int next_op;                  /* CHANDRA_MENUBAR_SET or _REMOVE, or _NONE */
+    int dispatched;               /* the wait is queued */
+    SV *owner;                    /* the Chandra::Menu the bar shows, weakly; NULL for the low level */
+    struct chandra_pc *pc;        /* the main window's, or NULL */
+    int wid;                      /* a child window's */
+} chandra_menubar_state;
 
 /* ---- PerlChandra: wrapper struct for webview + Perl data ---- */
 
-typedef struct {
+typedef struct chandra_pc {
     struct webview wv;
     SV *callback;
     int initialized;
-    struct webview_tray tray;
-    SV *tray_callback;
+    struct webview_tray tray;     /* its items are a chandra_menu_build_c tree */
+    SV *tray_callback;            /* called with the item id of a click */
     int tray_active;
+    SV *tray_owner;               /* the Chandra::Tray, weakly, for a deferred sync */
+    int tray_in_callback;         /* inside tray_callback: a sync waits */
+    int tray_sync_pending;        /* a deferred sync is queued */
+    chandra_menubar_state menubar;   /* the main window's menu bar */
 } PerlChandra;
 
 /* ---- Extract PerlChandra* from an app's _webview ---- */
@@ -95,123 +124,6 @@ chandra_pc_from_app(pTHX_ SV *app_sv)
         if (wv_t == SVt_PVHV || wv_t == SVt_PVAV || wv_t == SVt_PVCV) return NULL;
         if (!SvIOK(wv_rv)) return NULL;
         return INT2PTR(PerlChandra *, SvIV(wv_rv));
-    }
-}
-
-/* ---- Parse JSON menu string into tray items ---- */
-
-static void
-chandra_tray_parse_menu_json(const char *menu_json, struct webview_tray *tray)
-{
-    int item_idx = 0;
-
-    if (!menu_json || strlen(menu_json) <= 2) return; /* # uncoverable condition left count:1 */
-
-    {
-        const char *p = menu_json;
-
-        while (*p && item_idx < WEBVIEW_TRAY_MAX_ITEMS) {
-            /*
-             # uncoverable condition left count:2
-             # uncoverable condition left count:3
-             # uncoverable condition left count:4 */
-            while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
-
-            if (*p == '[') { p++; continue; }
-            if (*p == ']') break;
-            if (*p == ',') { p++; continue; }
-
-            if (*p == '{') {
-                struct webview_tray_item *it = &tray->items[item_idx];
-                memset(it, 0, sizeof(*it));
-                p++;
-
-                while (*p && *p != '}') {
-                    const char *key_start;
-                    int key_len;
-
-                    /*
-                     # uncoverable condition left count:3
-                     # uncoverable condition left count:4 */
-                    while (*p == ' ' || *p == ',' || *p == '\t' || *p == '\n') p++;
-                    if (*p == '}') break;
-                    if (*p != '"') { p++; continue; }
-
-                    p++;
-                    key_start = p;
-                    while (*p && *p != '"') p++; /* # uncoverable condition right count:1 */
-                    key_len = (int)(p - key_start);
-                    p++;
-
-                    while (*p == ' ' || *p == ':') p++;
-
-                    if (key_len == 2 && strncmp(key_start, "id", 2) == 0) { /* # uncoverable condition right count:2 */
-                        it->id = atoi(p);
-                        while (*p && *p != ',' && *p != '}') p++; /* # uncoverable condition right count:3 */
-                    } else if (key_len == 5 && strncmp(key_start, "label", 5) == 0) { /* # uncoverable condition right count:2 */
-                        if (*p == '"') {
-                            const char *val_start;
-                            int val_len;
-                            char *label;
-                            p++;
-                            val_start = p;
-                            while (*p && *p != '"') {
-                                if (*p == '\\') p++;
-                                p++;
-                            }
-                            val_len = (int)(p - val_start);
-                            label = (char *)malloc(val_len + 1);
-                            memcpy(label, val_start, val_len);
-                            label[val_len] = '\0';
-                            it->label = label;
-                            if (*p == '"') p++;
-                        }
-                    } else if (key_len == 9 && strncmp(key_start, "separator", 9) == 0) { /* # uncoverable condition right count:2 */
-                        it->is_separator = atoi(p);
-                        /*
-                         # uncoverable condition right count:1
-                         # uncoverable condition right count:2 */
-                        while (*p && *p != ',' && *p != '}') p++;
-                    } else if (key_len == 8 && strncmp(key_start, "disabled", 8) == 0) { /* # uncoverable condition right count:2 */
-                        it->is_disabled = atoi(p);
-                        /*
-                         # uncoverable condition right count:1
-                         # uncoverable condition right count:3 */
-                        while (*p && *p != ',' && *p != '}') p++;
-                    } else if (key_len == 7 && strncmp(key_start, "checked", 7) == 0) { /* # uncoverable condition right count:2 */
-                        it->is_checked = atoi(p);
-                        /*
-                         # uncoverable condition right count:1
-                         # uncoverable condition right count:3 */
-                        while (*p && *p != ',' && *p != '}') p++;
-                    } else {
-                        /*
-                         # uncoverable condition right count:1
-                         # uncoverable condition right count:3 */
-                        while (*p && *p != ',' && *p != '}') p++;
-                    }
-                }
-                if (*p == '}') p++;
-                item_idx++;
-            } else {
-                p++;
-            }
-        }
-    }
-    tray->item_count = item_idx;
-}
-
-/* ---- Free tray item labels ---- */
-
-static void
-chandra_tray_free_item_labels(struct webview_tray *tray)
-{
-    int i;
-    for (i = 0; i < tray->item_count; i++) {
-        if (tray->items[i].label) {
-            free((char *)tray->items[i].label);
-            tray->items[i].label = NULL;
-        }
     }
 }
 
@@ -367,16 +279,41 @@ static void deferred_eval_cb(struct webview *w, void *arg) {
     free(js);
 }
 
+/* ---- the test doors' probe of webview_dispatch ---- */
+static int chandra_dispatch_probe_ran = 0;
+static int chandra_dispatch_probe_freed = 0;
+
+static void chandra_dispatch_probe_cb(struct webview *w, void *arg) {
+    (void)w; (void)arg;
+    chandra_dispatch_probe_ran++;
+}
+
+static void chandra_dispatch_probe_free(void *arg) {
+    (void)arg;
+    chandra_dispatch_probe_freed++;
+}
+
+/* A click in the tray's menu, from the native side. The callback runs under
+ * G_EVAL: an error must not unwind through GTK, AppKit or a window procedure.
+ * While it runs a sync of the tray waits (chandra_tray_sync), so a handler that
+ * changes the menu does not free the native menu it was called from. */
 static void tray_menu_cb(struct webview *w, int item_id) {
     dTHX;
     PerlChandra *pc = (PerlChandra *)((char *)w - offsetof(PerlChandra, wv));
     if (pc->tray_callback && SvOK(pc->tray_callback)) { /* # uncoverable condition right count:2 */
         dSP;
+        SV *cb;
         ENTER; SAVETMPS;
+        cb = sv_2mortal(newSVsv(pc->tray_callback));
+        pc->tray_in_callback++;
         PUSHMARK(SP);
         XPUSHs(sv_2mortal(newSViv(item_id)));
         PUTBACK;
-        call_sv(pc->tray_callback, G_DISCARD);
+        call_sv(cb, G_DISCARD | G_EVAL);
+        pc->tray_in_callback--;
+        /* SvTRUE tests its argument for NULL first, and ERRSV never is */
+        if (SvTRUE(ERRSV)) /* # uncoverable condition right count:1 */
+            warn("Chandra: the tray menu callback died: %" SVf, SVfARG(ERRSV));
         FREETMPS; LEAVE;
     }
 }
@@ -403,6 +340,7 @@ chandra_create_pc(pTHX_ const char *title, const char *url,
     pc->wv.resizable = resizable; /* # uncoverable statement */
     pc->wv.debug     = debug; /* # uncoverable statement */
     pc->initialized  = 0; /* # uncoverable statement */
+    pc->menubar.pc   = pc; /* # uncoverable statement */
 
     /*
      # uncoverable statement

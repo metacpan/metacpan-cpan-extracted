@@ -1,5 +1,31 @@
 Revision history for Template-Stencil
 
+0.15    2026-11-28
+        - INCOMPATIBLE: 'switch' is now a reserved word in the first position
+          of a tag. 'case' and 'default' are keywords only directly inside
+          a switch and data names everywhere else, as before.
+        - Add {% switch EXPR %} {% case PATTERN %} ... {% default %} ...
+          {% end %}, a port of Switch::Declare: numbers, strings,
+          /regex/imsx, [LO .. HI], [a, b, c], == path, eq path, =~ path,
+          \&filter, ref, reftype, isa and undef. See "Switch" in the POD.
+        - Add a regex engine that cannot backtrack, for template and data
+          patterns alike: a match is linear in the subject, so no pattern
+          can stall a render. See "Regex" and "UNTRUSTED TEMPLATES".
+        - Six or more consecutive string cases compile to a table found by
+          binary search. bench/switch.pl measures a switch against if/elsif.
+        - Fix: the output buffer grew two bytes on every render, forever.
+        - Fix: a template file with non-ASCII text was read as latin-1.
+        - Fix: a number literal in an expression could differ from perl's
+          value for the same digits ({% if v == 0.01 %} was false for 0.01).
+        - The C version macros in stencil.h now match the release.
+
+0.14    2026-10-21
+        - files => 0 on new: an engine that reads no file, for templates a
+          visitor writes. A source is never a file's name, and include,
+          content and a wrapper are refused with the tag's line and column.
+        - The POD says include also reads from the working directory, and
+          a new section, UNTRUSTED TEMPLATES, says what that means.
+
 0.13    2026-10-06
         - NetBSD never compiled: <strings.h> declares popcount64(), so the
           static helper of that name in src/stencil_escape.c was a static

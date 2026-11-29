@@ -87,11 +87,25 @@ for my $evil ('https%3A%2F%2Fevil.example%2F', '%2F%2Fevil.example',
                                   cookies => \%jar);
         push @states, ($h->{location} =~ /[?&]state=([A-Za-z0-9_-]+)/);
     }
-    # complete the FIRST (evicted) flow: must fail
+    # complete the FIRST (evicted) flow: must fail, and for want of its
+    # state. A 400 alone says nothing here: the code is not one the provider
+    # issued, so a flow that was never evicted ends in a 400 as well.
     my ($sr) = POTest::hit($app,
         GET => "/auth/idp/callback?code=x&state=$states[0]",
         cookies => \%jar);
     is $sr, 400, 'oldest flow evicted at the concurrency cap';
+    is_deeply [login_log()], ['login expired or state mismatch'],
+        'the session no longer holds its state';
+    # the three begun after it are all there: each gets as far as the
+    # provider, which refuses the code
+    for my $n (1 .. 3) {
+        POTest::hit($app,
+            GET => "/auth/idp/callback?code=x&state=$states[$n]",
+            cookies => \%jar);
+        is_deeply [login_log()],
+            ['oauth2 idp: token endpoint refused (400: invalid_grant)'],
+            "flow @{[$n + 1]} of the four was kept";
+    }
     # the newest still lives: complete it properly through the IdP
     my ($s2, $h2) = POTest::hit($app, GET => '/auth/idp',
                                 cookies => \%jar);

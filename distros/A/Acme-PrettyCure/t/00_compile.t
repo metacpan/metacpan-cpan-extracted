@@ -1,4 +1,6 @@
-use strict;
-use Test::More tests => 1;
+use v5.44;
+use Test2::V0;
 
-BEGIN { use_ok 'Acme::PrettyCure' }
+ok(lives { require Acme::PrettyCure }, 'Acme::PrettyCure loads') or diag $@;
+
+done_testing;

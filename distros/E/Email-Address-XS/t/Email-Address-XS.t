@@ -19,7 +19,7 @@ use Carp;
 $Carp::Internal{'Test::Builder'} = 1;
 $Carp::Internal{'Test::More'} = 1;
 
-use Test::More tests => 516;
+use Test::More tests => 524;
 use Test::Builder;
 
 local $SIG{__WARN__} = sub {
@@ -60,7 +60,7 @@ require overload;
 my $obj_to_origstr = overload::Method 'Email::Address::XS', '""';
 my $obj_to_hashstr = \&obj_to_hashstr;
 
-# set stringify and eq operators for comparision used in is_deeply
+# set stringify and eq operators for comparison used in is_deeply
 {
 	local $SIG{__WARN__} = sub { };
 	overload::OVERLOAD 'Email::Address::XS', '""' => $obj_to_hashstr;
@@ -871,6 +871,54 @@ my $obj_to_hashstr = \&obj_to_hashstr;
 	);
 
 	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=? <admin@bank.test>, x', user => 'attacker', host => 'evil.test')),
+		'"=? <admin@bank.test>, x" <attacker@evil.test>',
+		'test function format_email_addresses() with CVE-2026-120362 phrase',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=?US-ASCII?Q?word?=', address => 'user@host')),
+		'=?US-ASCII?Q?word?= <user@host>',
+		'test function format_email_addresses() with one MIME word',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?=', address => 'user@host')),
+		'=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?= <user@host>',
+		'test function format_email_addresses() with two MIME words',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?= =?US-ASCII?Q?word3?=', address => 'user@host')),
+		'=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?= =?US-ASCII?Q?word3?= <user@host>',
+		'test function format_email_addresses() with three MIME words',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=?US-ASCII?Q?word1?= word2', address => 'user@host')),
+		'=?US-ASCII?Q?word1?= word2 <user@host>',
+		'test function format_email_addresses() with one MIME word and one non-MIME word',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => 'word1 =?US-ASCII?Q?word2?=', address => 'user@host')),
+		'word1 =?US-ASCII?Q?word2?= <user@host>',
+		'test function format_email_addresses() with one non-MIME word and one MIME word',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => '=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?= word3 word4 =?US-ASCII?Q?word5?=', address => 'user@host')),
+		'=?US-ASCII?Q?word1?= =?US-ASCII?Q?word2?= word3 word4 =?US-ASCII?Q?word5?= <user@host>',
+		'test function format_email_addresses() with more MIME and non-MIME words',
+	);
+
+	is(
+		format_email_addresses(Email::Address::XS->new(phrase => 'word1 =?US-ASCII?Q?word2?= =?US-ASCII?Q?word3?= word4 word5 =?US-ASCII?Q?word6?= word7', address => 'user@host')),
+		'word1 =?US-ASCII?Q?word2?= =?US-ASCII?Q?word3?= word4 word5 =?US-ASCII?Q?word6?= word7 <user@host>',
+		'test function format_email_addresses() with even more MIME and non-MIME words',
+	);
+
+	is(
 		format_email_addresses(
 			Email::Address::XS->new(phrase => 'Winston Smith', address => 'winston.smith@recdep.minitrue'),
 			Email::Address::XS->new(phrase => 'Julia', address => 'julia@ficdep.minitrue'),
@@ -1015,7 +1063,7 @@ my $obj_to_hashstr = \&obj_to_hashstr;
 	is_deeply(
 		[ parse_email_addresses('Winston Smith <winston   .smith  @  recdep(comment).      minitrue>' ) ],
 		[ Email::Address::XS->new(phrase => 'Winston Smith', address => 'winston.smith@recdep.minitrue', comment => 'comment') ],
-		'test function parse_email_addresses() on string with obsolate white spaces',
+		'test function parse_email_addresses() on string with obsolete white spaces',
 	);
 
 	is_deeply(
@@ -1277,21 +1325,21 @@ my $obj_to_hashstr = \&obj_to_hashstr;
 		'',
 		'test function format_email_groups() with magic scalar which is undef',
 	);
-	is(tied($str1)->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-	is(tied($str2)->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-	is(tied($str3)->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-	is(tied($str4)->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
+	is(tied($str1)->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+	is(tied($str2)->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+	is(tied($str3)->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+	is(tied($str4)->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
 	is(tied($str1)->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 	is(tied($str2)->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 	is(tied($str3)->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 	is(tied($str4)->{store}, 0, 'test function format_email_groups() that did not call SET magic');
-	is(tied($str5)->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
+	is(tied($str5)->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
 	is(tied($str5)->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 	foreach ( @{$list1}, @{$list2}, @{$list3}, @{$list4} ) {
-		is(tied($_->{user})->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-		is(tied($_->{host})->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-		is(tied($_->{phrase})->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
-		is(tied($_->{comment})->{fetch}, 1, 'test function format_email_groups() that called GET magic exacly once');
+		is(tied($_->{user})->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+		is(tied($_->{host})->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+		is(tied($_->{phrase})->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
+		is(tied($_->{comment})->{fetch}, 1, 'test function format_email_groups() that called GET magic exactly once');
 		is(tied($_->{user})->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 		is(tied($_->{host})->{store}, 0, 'test function format_email_groups() that did not call SET magic');
 		is(tied($_->{phrase})->{store}, 0, 'test function format_email_groups() that did not call SET magic');
@@ -1473,7 +1521,7 @@ my $obj_to_hashstr = \&obj_to_hashstr;
 		],
 		'test function parse_email_groups() with magic scalar',
 	);
-	is(tied($input)->{fetch}, 1, 'test function parse_email_groups() that called GET magic exacly once');
+	is(tied($input)->{fetch}, 1, 'test function parse_email_groups() that called GET magic exactly once');
 	is(tied($input)->{store}, 0, 'test function parse_email_groups() that did not call SET magic');
 }
 

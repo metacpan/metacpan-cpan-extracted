@@ -242,10 +242,10 @@ ok $@ =~ /startup failed/, "startup hook exception closes the server and propaga
 
 {
    local @ARGV = ("--auto-deny=*,write", "--auto-allow=read_lines,read",
-      "--auto-deny=*,*,*");
+      "--auto-deny=*,*,*", "--auto-allow=*,*,");
    my $options = mcp_getoptions ({ name => "auto-test" });
    ok JSON::XS::encode_json ($options->{auto_rules}) eq JSON::XS::encode_json ([
-      ["deny", "*,write"], ["allow", "read_lines,read"], ["deny", "*,*,*"],
+      ["deny", "*,write"], ["allow", "read_lines,read"], ["deny", "*,*,*"], ["allow", "*,*,"],
    ]), "CLI collects repeatable allow/deny rules in original order";
 
    my $perm = AnyEvent::MCP::Server::Permissions->new (

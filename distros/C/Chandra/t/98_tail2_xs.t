@@ -106,18 +106,18 @@ sub settle { select(undef, undef, undef, 0.05) }
     is(scalar @{ $cm->{_items} }, 3, 'leaving the odd entries');
     $cm->attach('.a');
     $cm->attach('.b');
-    like($cm->js_code, qr/'\.a'.*'\.b'|'\.b'.*'\.a'/s, 'js_code lists every attachment');
+    like($cm->js_code, qr/"\.a".*"\.b"|"\.b".*"\.a"/s, 'js_code lists every attachment, as JSON');
     delete $cm->{_actions};
     $cm->attach('.c');
     $cm->detach('.c');
     pass('attach and detach with no action table');
     my $chk = Chandra::ContextMenu->new;
-    $chk->add_item({ label => 'Tick', action => sub { } });
-    push @{ $chk->{_items} }, { label => 'other', _id => 999 };
-    my $id = $chk->{_items}[0]{_id};
+    $chk->add_item({ label => 'Tick', checkable => 1, action => sub { } });   # 0.32: only a checkable item has a state
+    push @{ $chk->{_items} }, { label => 'other', id => 999 };
+    my $id = $chk->{_items}[0]{id};
     $chk->_dispatch(qq({"type":"action","id":$id,"chk":true}));
     is($chk->{_items}[0]{checked}, 1, 'the checked state finds the item among others with other ids');
-    $chk->{_items}[0]{_id} = 555;
+    $chk->{_items}[0]{id} = 555;
     $chk->_dispatch(qq({"type":"action","id":$id,"chk":false}));
     pass('and when no item carries the id the loop ends without a match');
 }

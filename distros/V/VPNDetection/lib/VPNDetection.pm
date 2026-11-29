@@ -19,7 +19,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '3.20.0';
+our $VERSION = '3.21.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -117,7 +117,7 @@ my $ABUSE = [fields => [
     [validated => ['boolean']],
 ]];
 our $LOOKUP = [fields => [
-    [ip => ['string'], 1], [is_vpn => ['boolean'], 1], [is_bogon => ['boolean']],
+    [ip => ['string'], 1], [is_vpn => ['boolean'], NOT_NULL], [is_bogon => ['boolean']],
     (map { [$_ => ['boolean']] } qw(
         is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy is_pubproxy
         is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
@@ -906,10 +906,12 @@ before writing an C<if>.
 
 =item api_key
 
-Your API key. Without one a lookup is on Unlimited, the free plan: C<ip>,
-C<is_vpn>, the Tor and relay members, C<location> and C<asn>, with no daily or
-monthly cap.
-The Data plan answers every field, and a batch needs a paid plan. An empty or blank key is the same as none, and
+Your API key. Lookups need no API key to try: the free plan answers each
+address's first lookups of the day without one, with C<ip>, C<is_vpn>, the Tor
+and relay members, C<location> and C<asn>. A free API key answers your
+organization's first lookups each day with every field, and the basics with no
+cap. The Data plan answers every field on every lookup, and a batch needs a paid
+plan. An empty or blank key is the same as none, and
 sends no C<Authorization> header. The key is trimmed, so one read from
 a file with its newline works; a key still holding a control character, or a
 character past U+00FF, croaks here.
@@ -972,7 +974,7 @@ C<user_agent> is the C<User-Agent> header of the request you are deciding on:
     my $result = $client->lookup($ip, user_agent => $ua_header);
     $result->user_agent->{verdict};   # verified, spoofed, unverifiable or not_bot
 
-With every field, on a paid plan or the trial, the answer then carries
+With every field, on a paid plan or a free key's full answers, the answer then carries
 L<VPNDetection::Result/user_agent>: the agent it names, and whether this address
 bears that out. An empty one is none, and one longer than 1024 characters is sent
 whole, since the API reads its first 1024. An answer to an agent is cached apart
@@ -1014,8 +1016,8 @@ without an API key gets an unauthorized error rather than a partial one.
 
 Usage counts against the allowance window - on a paid plan the anniversary of
 the subscription, not the calendar month and not the billing period, and on a
-free plan its trial of every field - and it is the same number a lookup is gated
-on.
+free plan the UTC day's lookups answered with every field - and it is the same
+number a lookup is gated on.
 C<hard_limit> is C<undef> when we never stop serving, which is not the same as a
 limit of zero.
 

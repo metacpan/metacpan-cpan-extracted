@@ -7,7 +7,7 @@ use Object::Proto::Sugar -types;
 
 use Game::Reversi::Board;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 has phase => (
 	is  => 'ro',
@@ -83,7 +83,7 @@ Game::Reversi::Move - one placement or one play, and what it turned
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

@@ -139,14 +139,17 @@ my $json = Cpanel::JSON::XS->new->canonical;
     delete $tray->{_items}[2]{submenu}[1]{id};
     push @{ $tray->{_items} }, { label => undef };
     my $got = $json->decode($tray->_menu_json);
+    # 0.32: the menu is the canonical item tree, submenus nested, not flattened
+    # into indented labels, and what is not an item is left out
     is_deeply($got, [
-        { id => 1, label => 'Open', disabled => 1, checked => 1 },
-        { separator => 1 },
-        { id => 0, label => 'More' },
-        { id => 2, label => '  ' },
-        { id => 0, label => '  b' },
-        { id => 0, label => '' },
-    ], 'the flattened menu with every shape');
+        { id => 1, type => 'normal', label => 'Open', disabled => 1, checked => 1, has_handler => 1 },
+        { type => 'separator', separator => 1 },
+        { id => 2, type => 'submenu', label => 'More', disabled => 0, checked => 0, submenu => [
+            { id => 3, type => 'normal', label => undef, disabled => 0, checked => 0 },
+            { type => 'normal', label => 'b', disabled => 0, checked => 0 },
+        ] },
+        { label => undef },
+    ], 'the menu with every shape, its submenu nested');
 }
 
 # --- _make_dispatch_callback ---

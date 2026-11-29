@@ -34,6 +34,7 @@ t/22-options.t
 t/23-cursor-order.t
 t/24-round-trip.t
 t/25-history.t
+t/26-save.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t

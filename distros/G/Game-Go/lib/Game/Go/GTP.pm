@@ -11,7 +11,7 @@ use Game::Go::Bot;
 use Game::Go::Rules;
 use Game::Go::Notation;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 my $B = Game::Go::Rules::BLACK;
 my $W = Game::Go::Rules::WHITE;
@@ -234,7 +234,7 @@ Game::Go::GTP - the Go Text Protocol, so another engine can be the oracle
 
 =head1 VERSION
 
-Version 0.04
+Version 0.05
 
 =head1 SYNOPSIS
 

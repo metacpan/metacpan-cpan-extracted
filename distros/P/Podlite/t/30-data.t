@@ -68,9 +68,7 @@ views( 'the last data block keeps its trailing bytes', '41204220200a',
 prints( 'data directly inside a comment is data', "hidden\n",
     'use Podlite;', '=begin comment', '=data hidden', '', '=end comment', 'print while <DATA>;' );
 
-prints( 'an indented code run inside pod hides its lines', "real\n",
-    'use Podlite;', '=begin pod', '    my $sample;', '    =data example', '', '=end pod', '=data real', '',
-    'print while <DATA>;' );
+
 
 views( 'three forms in source order', '410a420a430a',
     program( 'use Podlite;', '=begin data', 'A', '=end data', '=for data', 'B', '', '=data C', '', $VIEWS ) );
@@ -103,5 +101,57 @@ prints( 'BEGIN sees data declared below', "early=later\n",
 
 prints( 'a native data section owns the handle', "[native\n]embedded\n",
     'use Podlite;', '=data embedded', '', 'print "[", scalar(<DATA>), "]$DATA";', '__DATA__', 'native' );
+
+# Test blocks of specification 3.0
+
+prints( 'data in a fixture body is not data', "real\n",
+    'use Podlite;', '=begin test', '=begin fixture', '=data inside-fixture', '=end fixture', '=end test', '=data real',
+    '', 'print join("|", @DATA);' );
+
+prints( 'an indented abbreviated fixture ends at the next directive', "real\n",
+    'use Podlite;', '=begin pod', '    =fixture', '    =data real', '', '=end pod', 'print join("|", @DATA);' );
+
+prints( 'data in a test outside a fixture is data', "kept\n",
+    'use Podlite;', '=begin test', '=data kept', '', '=end test', 'print join("|", @DATA);' );
+
+# Specification 3.0: a directive ends an implicit code block
+
+prints( 'an indented directive ends an indented code run inside pod', "example\n|real\n",
+    'use Podlite;', '=begin pod', '    my $sample;', '    =data example', '', '=end pod', '=data real', '',
+    'print join("|", @DATA);' );
+
+prints( 'an indented directive after an indented line in a para', "in-para\n",
+    'use Podlite;', '=begin para', '    sample', '    =data in-para', '', '=end para', 'print join("|", @DATA);' );
+
+prints( 'an indented directive after an indented line in a comment', "in-comment\n",
+    'use Podlite;', '=begin comment', '    sample', '    =data in-comment', '', '=end comment', 'print join("|", @DATA);' );
+
+views( 'an indented user block name stays in the data', '7265616c0a202020203d466f6f206261720a',
+    program( 'use Podlite;', '=begin pod', '=data real', '    =Foo bar', '', '=end pod', $VIEWS ) );
+
+# Continuation lines of =begin data carry configuration, not data
+
+views( 'continuation lines of =begin data are configuration', '41413d3d0a',
+    program( 'use Podlite;', q{=begin data :key<d> :filename<x.png> :mime-type('image/png')},
+        '= :access-time<2022-01-01T00:00:00Z> :modify-time<2022-01-02T10:00:00Z>', '= :encoding<base64>', 'AA==',
+        '=end data', $VIEWS ) );
+
+views( 'a value in braces continues on a continuation line', '410a',
+    program( 'use Podlite;', '=begin data :m{a=>1,', '= b=>2}', 'A', '=end data', $VIEWS ) );
+
+views( 'a continuation-like line after the body is data', '410a3d20780a',
+    program( 'use Podlite;', '=begin data', 'A', '= x', '=end data', $VIEWS ) );
+
+views( 'a continuation-like line at another margin is data', '20203d20780a',
+    program( 'use Podlite;', '=begin data', '  = x', '=end data', $VIEWS ) );
+
+views( 'a bare = is data', '3d0a3d203a63617074696f6e3c583e0a410a',
+    program( 'use Podlite;', '=begin data', '=', '= :caption<X>', 'A', '=end data', $VIEWS ) );
+
+views( 'a continuation with a no-break space is data', '3dc2a03a783c313e0a410a',
+    program( 'use Podlite;', '=begin data', "=\x{c2}\x{a0}:x<1>", 'A', '=end data', $VIEWS ) );
+
+views( 'a continuation after a tab is configuration', '410a',
+    program( 'use Podlite;', '=begin data', "=\t:x<1>", 'A', '=end data', $VIEWS ) );
 
 done_testing();

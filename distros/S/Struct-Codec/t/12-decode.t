@@ -9,13 +9,9 @@ use B qw(SVf_IOK SVf_NOK SVf_POK SVf_ROK);
 use Struct::Codec qw(struct_encode struct_decode);
 use re ();   # re::regexp_pattern is not loaded for us on every perl
 
-# THE SAME STRUCTURE BACK.
-#
-# is_deeply is not enough: a "5" that came back as 5 passes it, and so does a
-# utf8 string that lost its flag. So every scalar is also checked by its
-# flags through B, and every fixture is round-tripped through Storable as well
-# and the two results compared - Storable is the thing this contract claims
-# to match, so it is the second opinion.
+# THE SAME STRUCTURE BACK. is_deeply is not enough ("5" and 5 pass it), so
+# scalars are checked by their flags through B, and each fixture is compared
+# with Storable's round trip.
 
 sub rt { struct_decode(struct_encode($_[0])) }
 
@@ -74,6 +70,13 @@ sub kind {
 
     my $wide = "\x{263a}\x{1F600}";
     is(rt($wide), $wide, 'wide characters round-trip');
+
+    # the empty string can carry the flag too, as one that had characters does
+    my $empty = "\x{263a}";
+    chop $empty;
+    my $oe = rt($empty);
+    is($oe, '', 'an empty character string round-trips');
+    ok(utf8::is_utf8($oe), 'and keeps its flag');
 
     # A wide key: perl stores a key that fits in Latin-1 as bytes whatever the
     # string's flag, so "k\x{e9}" upgraded and "k\xe9" are ONE key to it.
@@ -232,13 +235,8 @@ SKIP: {
 }
 
 # ---- the kinds that are not data ------------------------------------------------------------
-#
-# Each comes back as what it was, and where Storable carries the same kind the
-# two are compared. Nothing is read through on the way in and nothing runs on
-# the way out, except a sub by source, which runs only when asked.
-#
-# Below 5.12 a regexp has no SV type of its own and the codec refuses the
-# kind outright, so the section is skipped there rather than case by case.
+# Each comes back as what it was, compared with Storable where it carries the
+# kind. Skipped below 5.12, where the codec refuses regexps.
 SKIP: {
     skip 'a regexp needs perl 5.12 or later', 1 if $] < 5.012;
     my $r = rt(qr/a.b/msix);
@@ -332,7 +330,10 @@ SKIP: {
 
     my $bytes = struct_encode(sub { 42 });
     my $err = q{};
-    { local $Struct::Codec::Eval = 0; eval { struct_decode($bytes); 1 } or $err = $@; }
+    {
+        local $Struct::Codec::Eval = 0;
+        eval { struct_decode($bytes); 1 } or $err = $@;
+    }
     like($err, qr/a sub by source needs \$Struct::Codec::Eval/, q{with $Struct::Codec::Eval false a sub by source is refused});
     {
         local $Struct::Codec::Eval = 1;

@@ -1,5 +1,12 @@
 Revision history for Chandra
 
+0.32 2026-11-28
+  - Chandra::Menu: native menu bars on GTK, Windows and macOS, for the app ($app->menu) and for child windows ($window->menu), with accelerators, checkbox and radio items, submenus, standard File/Edit/View/Window/Help menus and roles done by the platform; every item dispatches to a Perl handler (examples/menu_example.pl)
+  - Chandra::Tray and Chandra::ContextMenu share the new menu model and dispatch (include/chandra/chandra_menu.h); fixed on the way: separators, disabled and checked state and submenus never reached the native tray menu, the 64-item limit, labels with quotes or escapes, a quote breaking the context menu's script, actions registered twice, update_item(handler => undef) keeping the handler
+  - Chandra::App: on_close was never called; run and exit call it now
+  - Chandra::Shortcut: a long chord of aliases overflowed a stack buffer in _normalize_combo
+  - A Chandra object destroyed while its window was open, or with a dispatched call still queued, left callbacks running on freed memory; DESTROY now lets the window go (webview_forget) and drops its queued calls
+
 0.31 2026-11-06
   - xs/tray.xs: a stale stack after eval_pv in the dispatch callback, and a stray PUSHMARK
   - xs/form.xs: six hash slots held the immortal undef, attach pushed a reference to the code reference

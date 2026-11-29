@@ -15,6 +15,7 @@
 #define BLK_IF     1
 #define BLK_UNLESS 2
 #define BLK_FOR    3
+#define BLK_SWITCH 4
 
 #define STENCIL_MAX_DEPTH 64
 #define STENCIL_MAX_SEGS  8
@@ -22,9 +23,13 @@
 
 typedef struct stencil_blk {
     uint8_t  kind;
-    uint8_t  has_else;
+    uint8_t  has_else;         /* IF/UNLESS: else seen; SWITCH: default seen */
+    uint32_t arms;             /* SWITCH: case and default arms so far */
+    uint32_t arm_head, arm_tail; /* SWITCH: its case arms as a linked list
+                                  in c->armrec (nested switches interleave) */
     uint32_t line, col;        /* opener position for errors */
-    uint32_t cond_patch;       /* pending TEST_JF/JT operand offset */
+    uint32_t cond_patch;       /* pending TEST_JF/JT operand offset
+                                  (SWITCH: the last SOP_CASE's miss) */
     uint32_t jump_chain;       /* end-jump patch sites, chained through
                                   the operand slots themselves */
     uint32_t body_start;       /* FOR: back-jump target */
@@ -40,18 +45,25 @@ typedef struct stencil_compiler {
 
     stencil_arena  code, pool, names, paths, segs, incs, filts, lines;
     stencil_arena  pend;         /* pending literal run */
+    stencil_arena  cases, cvals, rxs; /* switch tables, made on first use */
+    stencil_arena  ctabs, ctents;     /* switch dispatch tables, likewise */
+    stencil_arena  armrec;            /* compile-time only: case arms */
     stencil_intern lit_intern;   /* long literals + strings, into pool */
 
     uint32_t n_names, n_paths, n_segs, n_incs, n_filts, n_lines;
+    uint32_t n_cases, n_cvals, n_ctabs, n_ctents, n_armrec;
 
     stencil_blk blk[STENCIL_MAX_DEPTH];
     uint32_t    n_blk;
+    uint32_t    open_switches;   /* switch blocks among blk[]: case and
+                                    default are keywords only when > 0 */
 
     int32_t cur_stack, max_stack;
     int32_t cur_frames, max_frames;
     int32_t cur_binds, max_binds;
 
     uint32_t flags;
+    int      no_files;   /* files => 0: include and content refused */
     uint32_t last_line_rec;
 
 #ifdef PERL_IMPLICIT_CONTEXT
@@ -68,8 +80,10 @@ typedef struct stencil_compiler {
  * cannot be a for/set binding name (is_keyword guards those). */
 static const char *const kw_list[] = {
     "if", "unless", "elsif", "else", "end", "for", "set",
-    "include", "raw", "content", "in", NULL
+    "include", "raw", "content", "in", "switch", NULL
 };
+/* 'case' and 'default' are not in the list: they are keywords only inside
+ * a switch, so outside one they stay ordinary data names. */
 
 /* ---- error helpers ------------------------------------------------- */
 
@@ -462,6 +476,161 @@ static int parse_path_push(stencil_compiler *c)
 }
 
 /* ====================================================================
+ * Literal lexers (shared by expressions and, later, case patterns)
+ * ==================================================================== */
+
+/* A quoted string literal at c->p ('...' or "..."). The only escapes
+ * are \<quote> and \\; any other backslash is kept as written. The bytes
+ * land in the pool - interned (deduplicated) when there was nothing to
+ * unescape, copied otherwise - and *off_out, *len_out describe them; an empty
+ * string is (0, 0). Newlines inside the literal advance the line count.
+ * On return c->p is past the closing quote. */
+static int lex_string(stencil_compiler *c, uint32_t *off_out,
+                      uint32_t *len_out)
+{
+    char        quote = *c->p;
+    const char *q     = c->p + 1;
+    int         esc   = 0;
+    uint32_t    off, len;
+    while (q < c->end && *q != quote) {
+        if (*q == '\\' && q + 1 < c->end
+            && (q[1] == quote || q[1] == '\\')) {
+            esc = 1;
+            q += 2;
+        } else {
+            if (*q == '\n') {
+                c->line++;
+                c->line_start = q + 1;
+            }
+            q++;
+        }
+    }
+    if (q >= c->end)
+        return cerror(c, c->p, "unterminated string literal");
+    if (!esc) {
+        len = (uint32_t)(q - (c->p + 1));
+        off = len ? stencil_intern_get(&c->lit_intern, &c->pool,
+                                       c->p + 1, len)
+                  : 0;
+    } else {
+        /* copy with unescaping straight into the pool (no dedup) */
+        const char *r = c->p + 1;
+        char       *w;
+        off = stencil_arena_alloc(&c->pool, (size_t)(q - r), 1);
+        if (off == STENCIL_ARENA_NULL)
+            return coom(c);
+        w = c->pool.base + off;
+        while (r < q) {
+            if (*r == '\\' && (r[1] == quote || r[1] == '\\'))
+                r++;
+            *w++ = *r++;
+        }
+        len = (uint32_t)(w - (c->pool.base + off));
+        c->pool.used = (size_t)(w - c->pool.base);
+    }
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    c->p = q + 1;
+    *off_out = off;
+    *len_out = len;
+    return 1;
+}
+
+/* A number literal at c->p, in one of two spellings.
+ *   expression: -?digits(.digits)?  The caller saw a digit, or '-' then a
+ *               digit; a '.' must be followed by digits.
+ *   case (LEXNUM_CASE, Switch::Declare's): also +5, .5 and 1e3 / 2.5E-3; a
+ *               '.' with no digit after it ends the number, so [1..9] lexes
+ *               as 1, '..', 9.
+ * The span is converted by perl's own my_atof, so a literal is bit-for-bit
+ * what perl makes of the same digits (summing digit * 0.1^k rounded
+ * differently for a fifth of all two-decimal values), at full NV width. An
+ * integer spelling that fits an IV or UV is also kept exactly. my_atof
+ * wants a NUL-terminated string, so the span is copied first: onto the
+ * stack when short, into a mortal otherwise, never reading past c->end. */
+#define STENCIL_NUM_STACKBUF 64
+#define LEXNUM_CASE 0x1
+
+typedef struct stencil_lexnum {
+    NV  nv;
+    IV  iv;       /* is_int: the exact value (a UV when is_uv) */
+    int is_int;
+    int is_uv;
+} stencil_lexnum;
+
+static int lex_number(stencil_compiler *c, int flags, stencil_lexnum *out)
+{
+    const char *start = c->p, *q = c->p, *digits;
+    char        buf[STENCIL_NUM_STACKBUF];
+    char       *z;
+    size_t      n;
+    int         int_spelling = 1;   /* no '.', no exponent */
+#ifdef PERL_IMPLICIT_CONTEXT
+    dTHXa(c->perl);
+#endif
+    if (q < c->end && (*q == '-' || *q == '+'))
+        q++;                /* '+' only reaches here in case spelling */
+    digits = q;
+    while (q < c->end && isDIGIT(*q))
+        q++;
+    if (q < c->end && *q == '.') {
+        if (q + 1 < c->end && isDIGIT(q[1])) {
+            q++;
+            while (q < c->end && isDIGIT(*q))
+                q++;
+            int_spelling = 0;
+        } else if (!(flags & LEXNUM_CASE)) {
+            return cerror(c, q, "expected digits after '.'");
+        }
+    }
+    if (q == digits)
+        return cerror(c, c->p, "expected a number");
+    if ((flags & LEXNUM_CASE) && q < c->end && (*q == 'e' || *q == 'E')) {
+        const char *e = q + 1;
+        if (e < c->end && (*e == '+' || *e == '-'))
+            e++;
+        if (e < c->end && isDIGIT(*e)) {
+            while (e < c->end && isDIGIT(*e))
+                e++;
+            q = e;
+            int_spelling = 0;
+        }
+    }
+    n = (size_t)(q - start);
+    if (n < STENCIL_NUM_STACKBUF) {
+        memcpy(buf, start, n);
+        buf[n] = '\0';
+        z = buf;
+    } else {
+        z = SvPVX(sv_2mortal(newSVpvn(start, n)));
+    }
+    out->nv     = my_atof(z);
+    out->iv     = 0;
+    out->is_int = out->is_uv = 0;
+    if (int_spelling) {
+        UV  uv = 0;
+        int g  = grok_number(z, n, &uv);
+        if ((g & IS_NUMBER_IN_UV) && !(g & IS_NUMBER_GREATER_THAN_UV_MAX)) {
+            if (g & IS_NUMBER_NEG) {
+                if (uv <= (UV)IV_MAX) {
+                    out->iv     = -(IV)uv;
+                    out->is_int = 1;
+                } else if (uv == (UV)IV_MAX + 1) {
+                    out->iv     = IV_MIN;
+                    out->is_int = 1;
+                }
+            } else {
+                out->iv     = (IV)uv;
+                out->is_int = 1;
+                out->is_uv  = uv > (UV)IV_MAX;
+            }
+        }
+    }
+    c->p = q;
+    return 1;
+}
+
+/* ====================================================================
  * Expression parser
  * precedence: or < and < not < comparison < primary
  * ==================================================================== */
@@ -486,76 +655,20 @@ static int parse_primary(stencil_compiler *c)
     }
 
     if (*c->p == '\'' || *c->p == '"') {
-        char        quote = *c->p;
-        const char *q     = c->p + 1;
-        int         esc   = 0;
-        uint32_t    off, len;
-        while (q < c->end && *q != quote) {
-            if (*q == '\\' && q + 1 < c->end
-                && (q[1] == quote || q[1] == '\\')) {
-                esc = 1;
-                q += 2;
-            } else {
-                if (*q == '\n') {
-                    c->line++;
-                    c->line_start = q + 1;
-                }
-                q++;
-            }
-        }
-        if (q >= c->end)
-            return cerror(c, c->p, "unterminated string literal");
-        if (!esc) {
-            len = (uint32_t)(q - (c->p + 1));
-            off = len ? stencil_intern_get(&c->lit_intern, &c->pool,
-                                           c->p + 1, len)
-                      : 0;
-        } else {
-            /* copy with unescaping straight into the pool (no dedup) */
-            const char *r = c->p + 1;
-            char       *w;
-            off = stencil_arena_alloc(&c->pool, (size_t)(q - r), 1);
-            if (off == STENCIL_ARENA_NULL)
-                return coom(c);
-            w = c->pool.base + off;
-            while (r < q) {
-                if (*r == '\\' && (r[1] == quote || r[1] == '\\'))
-                    r++;
-                *w++ = *r++;
-            }
-            len = (uint32_t)(w - (c->pool.base + off));
-            c->pool.used = (size_t)(w - c->pool.base);
-        }
-        if (off == STENCIL_ARENA_NULL)
-            return coom(c);
-        c->p = q + 1;
+        uint32_t off = 0, len = 0;
+        if (!lex_string(c, &off, &len))
+            return 0;
         return emit_op(c, SOP_PUSH_LIT_STR, +1)
             && emit_u32(c, off) && emit_u32(c, len);
     }
 
     if (isDIGIT(*c->p)
         || (*c->p == '-' && c->p + 1 < c->end && isDIGIT(c->p[1]))) {
-        double val = 0.0, frac = 0.1;
-        int    neg = 0;
-        if (*c->p == '-') {
-            neg = 1;
-            c->p++;
-        }
-        while (c->p < c->end && isDIGIT(*c->p))
-            val = val * 10.0 + (*c->p++ - '0');
-        if (c->p < c->end && *c->p == '.') {
-            if (c->p + 1 >= c->end || !isDIGIT(c->p[1]))
-                return cerror(c, c->p, "expected digits after '.'");
-            c->p++;
-            while (c->p < c->end && isDIGIT(*c->p)) {
-                val += (*c->p++ - '0') * frac;
-                frac *= 0.1;
-            }
-        }
-        if (neg)
-            val = -val;
+        stencil_lexnum num;
+        if (!lex_number(c, 0, &num))
+            return 0;
         return emit_op(c, SOP_PUSH_LIT_NUM, +1)
-            && emit_bytes(c, &val, sizeof val);
+            && emit_bytes(c, &num.nv, sizeof num.nv);
     }
 
     {
@@ -928,13 +1041,18 @@ static stencil_blk *blk_open(stencil_compiler *c, uint8_t kind,
     b->col            = col;
     b->cond_patch     = STENCIL_PATCH_END;
     b->jump_chain     = STENCIL_PATCH_END;
+    b->arm_head       = STENCIL_PATCH_END;
+    b->arm_tail       = STENCIL_PATCH_END;
     b->binds_at_entry = c->cur_binds;
     return b;
 }
 
 static const char *blk_kind_name(uint8_t kind)
 {
-    return kind == BLK_FOR ? "for" : kind == BLK_UNLESS ? "unless" : "if";
+    return kind == BLK_FOR    ? "for"
+         : kind == BLK_UNLESS ? "unless"
+         : kind == BLK_SWITCH ? "switch"
+         : "if";
 }
 
 /* A branch's set-binds are popped at run time when the branch's code
@@ -995,6 +1113,9 @@ static int stmt_else(stencil_compiler *c, uint32_t line, uint32_t col)
     b = &c->blk[c->n_blk - 1];
     if (b->kind == BLK_FOR)
         return cerror_at(c, line, col, "'else' inside 'for' block");
+    if (b->kind == BLK_SWITCH)
+        return cerror_at(c, line, col,
+                         "'else' inside 'switch' block (use 'default')");
     if (b->has_else)
         return cerror_at(c, line, col, "duplicate 'else'");
     if (!expect_close(c))
@@ -1008,6 +1129,8 @@ static int stmt_else(stencil_compiler *c, uint32_t line, uint32_t col)
     b->has_else   = 1;
     return 1;
 }
+
+static int switch_tables(stencil_compiler *c, const stencil_blk *b);
 
 static int stmt_end(stencil_compiler *c, uint32_t line, uint32_t col)
 {
@@ -1027,9 +1150,18 @@ static int stmt_end(stencil_compiler *c, uint32_t line, uint32_t col)
         patch_u32(c, b->for_end_patch, code_pos(c));
         c->cur_frames--;
     } else {
+        if (b->kind == BLK_SWITCH && !b->arms)
+            return cerror_at(c, b->line, b->col, "empty switch body");
         if (b->cond_patch != STENCIL_PATCH_END)
             patch_u32(c, b->cond_patch, code_pos(c));
         patch_chain(c, b->jump_chain, code_pos(c));
+        if (b->kind == BLK_SWITCH) {
+            /* every arm's end jump and the last case's miss land here,
+             * where the topic is released */
+            c->open_switches--;
+            if (!emit_op(c, SOP_POP, -1) || !switch_tables(c, b))
+                return 0;
+        }
     }
     return 1;
 }
@@ -1174,6 +1306,622 @@ static int stmt_include(stencil_compiler *c, uint32_t line, uint32_t col)
 }
 
 /* ====================================================================
+ * {% switch EXPR %} {% case PATTERN %} ... {% default %} ... {% end %}
+ *
+ * The topic is pushed once and stays on the value stack for the whole
+ * block (every statement inside leaves the stack as it found it), so each
+ * SOP_CASE tests stack[sp-1] without popping it. Arms chain like if/elsif:
+ * a miss jumps to the next arm's test, an arm's end jumps past the block,
+ * and {% end %} pops the topic where they all meet. The pattern grammar
+ * and its semantics are Switch::Declare's.
+ *
+ *   SOP_CASE       u8 op, u32 case id, u32 miss target   (9 bytes)
+ *   SOP_CASE_TABLE u8 op, u32 table id, u32 miss target  (the same shape)
+ * ==================================================================== */
+
+#define CASE_OP_ID_AT   1   /* operand offsets within a SOP_CASE */
+#define CASE_OP_MISS_AT 5
+#define CASE_OP_LEN     9
+
+/* the compile-time arenas for switch tables are made on first use, so a
+ * template without a switch pays nothing for them */
+static int arena_on_demand(stencil_arena *a)
+{
+    return a->base || stencil_arena_init(a, 64);
+}
+
+static int case_store(stencil_compiler *c, const stencil_ccase *cs,
+                      uint32_t *id)
+{
+    uint32_t off;
+    if (!arena_on_demand(&c->cases))
+        return coom(c);
+    off = stencil_arena_alloc(&c->cases, sizeof *cs, sizeof(uint32_t));
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    memcpy(c->cases.base + off, cs, sizeof *cs);
+    *id = c->n_cases++;
+    return 1;
+}
+
+static int cval_store(stencil_compiler *c, const stencil_cval *v)
+{
+    uint32_t off;
+    if (!arena_on_demand(&c->cvals))
+        return coom(c);
+    off = stencil_arena_alloc(&c->cvals, sizeof *v, STENCIL_CVAL_ALIGN);
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    memcpy(c->cvals.base + off, v, sizeof *v);
+    c->n_cvals++;
+    return 1;
+}
+
+/* a number can start here, in case spelling: 5 -5 +5 .5 -.5 */
+static int case_number_start(const stencil_compiler *c)
+{
+    const char *q = c->p;
+    if (q < c->end && (*q == '-' || *q == '+'))
+        q++;
+    if (q < c->end && *q == '.')
+        q++;
+    return q < c->end && isDIGIT(*q);
+}
+
+/* One case literal into *v: a number (compared with ==) or a quoted
+ * string (compared with eq) - typed by its spelling, as in Switch::Declare.
+ * Strings follow the template's own quoting rules (\' \" \\ only). */
+static int case_literal(stencil_compiler *c, stencil_cval *v)
+{
+    memset(v, 0, sizeof *v);
+    if (c->p < c->end && (*c->p == '\'' || *c->p == '"'))
+        return lex_string(c, &v->str_off, &v->str_len);
+    if (case_number_start(c)) {
+        stencil_lexnum num;
+        if (!lex_number(c, LEXNUM_CASE, &num))
+            return 0;
+        v->is_num = 1;
+        v->is_int = (uint8_t)num.is_int;
+        v->is_uv  = (uint8_t)num.is_uv;
+        v->iv     = num.iv;
+        v->nv     = num.nv;
+        return 1;
+    }
+    return cerror(c, c->p, "expected a number or a quoted string");
+}
+
+/* [LO .. HI] (inclusive range) or [a, b, c] (membership); c->p at '[' */
+static int case_bracket(stencil_compiler *c, stencil_ccase *cs)
+{
+    stencil_cval v;
+    c->p++;
+    skip_ws(c);
+    if (c->p < c->end && *c->p == ']')
+        return cerror(c, c->p, "empty list in case pattern");
+    if (!case_literal(c, &v))
+        return 0;
+    cs->a = c->n_cvals;
+    if (!cval_store(c, &v))
+        return 0;
+    skip_ws(c);
+    if (c->p < c->end && *c->p == '.') {
+        if (!(c->p + 1 < c->end && c->p[1] == '.'))
+            return cerror(c, c->p, "expected '..' in range case pattern");
+        c->p += 2;
+        skip_ws(c);
+        if (!case_literal(c, &v) || !cval_store(c, &v))
+            return 0;
+        skip_ws(c);
+        if (c->p >= c->end || *c->p != ']')
+            return cerror(c, c->p, "expected ']' to close the range");
+        c->p++;
+        cs->kind = STENCIL_CASE_RANGE;
+        return 1;
+    }
+    cs->kind = STENCIL_CASE_LIST;
+    cs->b    = 1;
+    for (;;) {
+        skip_ws(c);
+        if (c->p < c->end && *c->p == ']')
+            break;
+        if (c->p >= c->end || *c->p != ',')
+            return cerror(c, c->p, "expected ',' or ']' in case list");
+        c->p++;
+        skip_ws(c);
+        if (c->p < c->end && *c->p == ']')
+            break;                          /* trailing comma */
+        if (!case_literal(c, &v) || !cval_store(c, &v))
+            return 0;
+        cs->b++;
+    }
+    c->p++;
+    return 1;
+}
+
+/* Compile the pattern and copy the program into the rx region. Its own
+ * function so the 19 KB work area lives only for the duration of the call. */
+static int case_regex_compile(stencil_compiler *c, stencil_ccase *cs,
+                              const char *pat, size_t plen, unsigned flags,
+                              uint32_t line0, const char *ls0)
+{
+    stencil_rx_work   w;
+    stencil_rx_err    err;
+    const stencil_rx *rx;
+    uint32_t          off;
+    rx = stencil_rx_compile(pat, plen,
+                            (c->flags & STENCIL_PROG_SRC_UTF8) ? 1 : 0,
+                            flags, &w, &err);
+    if (!rx) {
+        /* point at the offending byte, which may be lines into the pattern */
+        const char *at = pat + err.at, *q;
+        uint32_t    line = line0;
+        const char *ls   = ls0;
+        for (q = pat; q < at; q++)
+            if (*q == '\n') {
+                line++;
+                ls = q + 1;
+            }
+        return cerror_at(c, line, (uint32_t)(at - ls) + 1, "regex: %s",
+                         err.msg);
+    }
+    if (!arena_on_demand(&c->rxs))
+        return coom(c);
+    off = stencil_arena_alloc(&c->rxs, rx->size, sizeof(uint32_t));
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    memcpy(c->rxs.base + off, rx, rx->size);
+    cs->kind = STENCIL_CASE_RX;
+    cs->a    = off;
+    cs->b    = flags;
+    cs->str_off = plen ? stencil_intern_get(&c->lit_intern, &c->pool, pat,
+                                           (uint32_t)plen)
+                      : 0;
+    if (cs->str_off == STENCIL_ARENA_NULL)
+        return coom(c);
+    cs->str_len = (uint32_t)plen;
+    return 1;
+}
+
+/* /PATTERN/flags; c->p at the opening '/'. The pattern runs to the next
+ * unescaped '/' ('\/' for a literal slash, as in perl) and may span lines;
+ * a "%}" inside it is pattern text, not the end of the tag. */
+static int case_regex(stencil_compiler *c, stencil_ccase *cs)
+{
+    const char *open = c->p, *pat = c->p + 1, *q = c->p + 1;
+    uint32_t    line0 = c->line;
+    const char *ls0   = c->line_start;
+    unsigned    flags = 0;
+    while (q < c->end && *q != '/')
+        q += (*q == '\\' && q + 1 < c->end) ? 2 : 1;
+    if (q >= c->end)
+        return cerror(c, open, "unterminated regex in case pattern");
+    advance_lines(c, pat, q);
+    c->p = q + 1;
+    while (c->p < c->end && isALPHA(*c->p)) {
+        switch (*c->p) {
+        case 'i': flags |= STENCIL_RX_I; break;
+        case 'm': flags |= STENCIL_RX_M; break;
+        case 's': flags |= STENCIL_RX_S; break;
+        case 'x': flags |= STENCIL_RX_X; break;
+        default:
+            return cerror(c, c->p,
+                "unsupported regex flag '%c' (only i, m, s and x)", *c->p);
+        }
+        c->p++;
+    }
+    return case_regex_compile(c, cs, pat, (size_t)(q - pat), flags,
+                              line0, ls0);
+}
+
+/* the data path operand of == / eq / =~ */
+static int case_path_operand(stencil_compiler *c, stencil_ccase *cs,
+                             uint32_t kind, const char *op)
+{
+    uint32_t pid;
+    skip_ws(c);
+    if (!word_len(c->p, c->end))
+        return cerror(c, c->p, "expected a data path after '%s'", op);
+    pid = path_parse(c);
+    if (pid == STENCIL_ARENA_NULL)
+        return 0;
+    cs->kind = kind;
+    cs->a    = pid;
+    return 1;
+}
+
+/* The optional (TYPE) after ref / reftype, required (Class) after isa:
+ * a bareword, package-qualified with '::', or a quoted string. Sets
+ * cs->b = 1 and cs->str_* when present. */
+static int case_type_arg(stencil_compiler *c, stencil_ccase *cs,
+                         const char *kw, int required)
+{
+    skip_ws(c);
+    if (c->p >= c->end || *c->p != '(') {
+        if (required)
+            return cerror(c, c->p, "'%s' needs a class: isa(My::Class)", kw);
+        return 1;
+    }
+    c->p++;
+    skip_ws(c);
+    if (c->p < c->end && (*c->p == '\'' || *c->p == '"')) {
+        if (!lex_string(c, &cs->str_off, &cs->str_len))
+            return 0;
+        if (!cs->str_len)
+            return cerror(c, c->p, "empty name in '%s(...)'", kw);
+    } else {
+        const char *s = c->p;
+        size_t      wl;
+        for (;;) {
+            wl = word_len(c->p, c->end);
+            if (!wl)
+                return cerror(c, c->p, "expected a name inside '%s(...)'",
+                              kw);
+            c->p += wl;
+            if (c->end - c->p >= 3 && c->p[0] == ':' && c->p[1] == ':'
+                && IS_WORD_START(c->p[2])) {
+                c->p += 2;
+                continue;
+            }
+            break;
+        }
+        cs->str_len = (uint32_t)(c->p - s);
+        cs->str_off = stencil_intern_get(&c->lit_intern, &c->pool, s,
+                                        cs->str_len);
+        if (cs->str_off == STENCIL_ARENA_NULL)
+            return coom(c);
+    }
+    skip_ws(c);
+    if (c->p >= c->end || *c->p != ')')
+        return cerror(c, c->p, "expected ')' after the name in '%s(...)'",
+                      kw);
+    c->p++;
+    cs->b = 1;
+    return 1;
+}
+
+/* \&name: a user filter registered on the engine, used as a predicate. It
+ * goes in the filter table like any other user filter, so the engine's
+ * validate_filters refuses an unregistered name at compile time. */
+static int case_predicate(stencil_compiler *c, stencil_ccase *cs)
+{
+    const char   *name;
+    size_t        nl;
+    stencil_cfilt f;
+    uint32_t      foff;
+    c->p++;                                   /* '\' */
+    if (c->p >= c->end || *c->p != '&')
+        return cerror(c, c->p, "expected '&' after '\\' in case predicate");
+    c->p++;
+    nl = word_len(c->p, c->end);
+    if (!nl)
+        return cerror(c, c->p, "expected a filter name after '\\&'");
+    name = c->p;
+    if (filter_builtin(name, (uint32_t)nl) != STENCIL_FILT_USER)
+        return cerror(c, name, "'%.*s' is a built-in filter; a case "
+                      "predicate must be a registered filter", (int)nl,
+                      name);
+    c->p += nl;
+    memset(&f, 0, sizeof f);
+    f.name_off = stencil_intern_get(&c->lit_intern, &c->pool, name,
+                                    (uint32_t)nl);
+    if (f.name_off == STENCIL_ARENA_NULL)
+        return coom(c);
+    f.name_len   = (uint32_t)nl;
+    f.builtin_id = STENCIL_FILT_USER;
+    foff = stencil_arena_alloc(&c->filts, sizeof(stencil_cfilt),
+                               sizeof(double));
+    if (foff == STENCIL_ARENA_NULL)
+        return coom(c);
+    memcpy(c->filts.base + foff, &f, sizeof f);
+    cs->kind = STENCIL_CASE_PRED;
+    cs->a    = c->n_filts++;
+    return 1;
+}
+
+/* One case PATTERN at c->p into *cs. */
+static int case_pattern(stencil_compiler *c, stencil_ccase *cs)
+{
+    size_t wl;
+    memset(cs, 0, sizeof *cs);
+    skip_ws(c);
+    if (c->p >= c->end)
+        return cerror(c, c->p, "expected a case pattern");
+    switch (*c->p) {
+    case '/':
+        return case_regex(c, cs);
+    case '[':
+        return case_bracket(c, cs);
+    case '\\':
+        return case_predicate(c, cs);
+    case '=':
+        if (c->p + 1 < c->end && c->p[1] == '=') {
+            c->p += 2;
+            return case_path_operand(c, cs, STENCIL_CASE_PATH_NUM, "==");
+        }
+        if (c->p + 1 < c->end && c->p[1] == '~') {
+            c->p += 2;
+            return case_path_operand(c, cs, STENCIL_CASE_PATH_RX, "=~");
+        }
+        return cerror(c, c->p, "expected '==' or '=~' in case pattern");
+    case '\'': case '"': {
+        stencil_cval v;
+        cs->kind = STENCIL_CASE_VALUE;
+        cs->a    = c->n_cvals;
+        return case_literal(c, &v) && cval_store(c, &v);
+    }
+    }
+    if (case_number_start(c)) {
+        stencil_cval v;
+        cs->kind = STENCIL_CASE_VALUE;
+        cs->a    = c->n_cvals;
+        return case_literal(c, &v) && cval_store(c, &v);
+    }
+    wl = word_len(c->p, c->end);
+    if (!wl)
+        return cerror(c, c->p, "expected a case pattern");
+    if (word_is(c->p, wl, "undef")) {
+        c->p += wl;
+        cs->kind = STENCIL_CASE_UNDEF;
+        return 1;
+    }
+    if (word_is(c->p, wl, "eq")) {
+        c->p += wl;
+        return case_path_operand(c, cs, STENCIL_CASE_PATH_STR, "eq");
+    }
+    if (word_is(c->p, wl, "ref")) {
+        c->p += wl;
+        cs->kind = STENCIL_CASE_REF;
+        return case_type_arg(c, cs, "ref", 0);
+    }
+    if (word_is(c->p, wl, "reftype")) {
+        c->p += wl;
+        cs->kind = STENCIL_CASE_REFTYPE;
+        return case_type_arg(c, cs, "reftype", 0);
+    }
+    if (word_is(c->p, wl, "isa")) {
+        c->p += wl;
+        cs->kind = STENCIL_CASE_ISA;
+        return case_type_arg(c, cs, "isa", 1);
+    }
+    if (word_is(c->p, wl, "sub"))
+        return cerror(c, c->p, "a case cannot contain Perl code; register "
+                      "a filter and use \\&name");
+    return cerror(c, c->p, "unexpected '%.*s' in case pattern (to compare "
+                  "with data, use == %.*s or eq %.*s)", (int)wl, c->p,
+                  (int)wl, c->p, (int)wl, c->p);
+}
+
+/* ---- dispatch tables for runs of string arms ------------------------ */
+
+/* A case arm, recorded for the dispatch-table pass at {% end %}. */
+typedef struct stencil_armrec {
+    uint32_t op_at;     /* offset of the arm's SOP_CASE */
+    uint32_t case_id;
+    uint32_t next;      /* next arm of the same switch, or STENCIL_PATCH_END */
+} stencil_armrec;
+
+#define ARMREC(c, i) (((stencil_armrec *)(c)->armrec.base) + (i))
+
+/* Runs of at least this many consecutive string arms become a table. Below
+ * it, a chain of direct comparisons is as fast (measured: bench/switch.pl). */
+#define STENCIL_CASE_TABLE_MIN 6
+
+static int arm_record(stencil_compiler *c, stencil_blk *b, uint32_t op_at,
+                      uint32_t case_id)
+{
+    uint32_t        off;
+    stencil_armrec *arm;
+    if (!arena_on_demand(&c->armrec))
+        return coom(c);
+    off = stencil_arena_alloc(&c->armrec, sizeof *arm, sizeof(uint32_t));
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    arm = (stencil_armrec *)(c->armrec.base + off);
+    arm->op_at   = op_at;
+    arm->case_id = case_id;
+    arm->next    = STENCIL_PATCH_END;
+    if (b->arm_tail != STENCIL_PATCH_END)
+        ARMREC(c, b->arm_tail)->next = c->n_armrec;
+    else
+        b->arm_head = c->n_armrec;
+    b->arm_tail = c->n_armrec;
+    c->n_armrec++;
+    return 1;
+}
+
+/* the arm's string literal, if it is a `case "string"` arm (one that can
+ * join a dispatch table), else NULL */
+static const stencil_cval *arm_string_key(const stencil_compiler *c,
+                                          const stencil_armrec *arm)
+{
+    const stencil_ccase *cs = ((const stencil_ccase *)c->cases.base)
+                              + arm->case_id;
+    const stencil_cval  *v;
+    if (cs->kind != STENCIL_CASE_VALUE)
+        return NULL;
+    v = ((const stencil_cval *)c->cvals.base) + cs->a;
+    return v->is_num ? NULL : v;
+}
+
+/* qsort over (key, arm order): equal keys keep their first arm first */
+typedef struct stencil_tabkey {
+    const char *pv;
+    uint32_t    len, off, order, target;
+} stencil_tabkey;
+
+static int tabkey_cmp(const void *pa, const void *pb)
+{
+    const stencil_tabkey *a = (const stencil_tabkey *)pa;
+    const stencil_tabkey *b = (const stencil_tabkey *)pb;
+    uint32_t n = a->len < b->len ? a->len : b->len;
+    int      r = n ? memcmp(a->pv, b->pv, n) : 0;
+    if (r)
+        return r;
+    if (a->len != b->len)
+        return a->len < b->len ? -1 : 1;
+    return a->order < b->order ? -1 : a->order > b->order;
+}
+
+/* Build one table from the run of n string arms starting at arm `first`
+ * and rewrite the run's first SOP_CASE into a SOP_CASE_TABLE that jumps
+ * straight to the matching arm's body, or to where the run's last arm
+ * missed to. The other arms' SOP_CASEs stay in place, unreached. Keys are
+ * bytes in the template's one encoding, so memcmp order is code-point
+ * order, the order the VM's binary search compares in. */
+static int table_from_run(stencil_compiler *c, uint32_t first, uint32_t n)
+{
+    stencil_arena   tmp;           /* compile-time scratch, as everywhere */
+    stencil_tabkey *keys;
+    stencil_ctab    tab;
+    uint32_t        i, arm, last = first, kept = 0, off, miss;
+    if (!stencil_arena_init(&tmp, n * sizeof *keys)
+        || stencil_arena_alloc(&tmp, n * sizeof *keys, sizeof(void *))
+           == STENCIL_ARENA_NULL) {
+        stencil_arena_free(&tmp);
+        return coom(c);
+    }
+    keys = (stencil_tabkey *)tmp.base;
+    for (i = 0, arm = first; i < n; i++, arm = ARMREC(c, arm)->next) {
+        const stencil_cval *v = arm_string_key(c, ARMREC(c, arm));
+        keys[i].pv     = c->pool.base + v->str_off;
+        keys[i].off    = v->str_off;
+        keys[i].len    = v->str_len;
+        keys[i].order  = i;
+        keys[i].target = ARMREC(c, arm)->op_at + CASE_OP_LEN;
+        last = arm;
+    }
+    qsort(keys, n, sizeof *keys, tabkey_cmp);
+    if (!arena_on_demand(&c->ctents) || !arena_on_demand(&c->ctabs)) {
+        stencil_arena_free(&tmp);
+        return coom(c);
+    }
+    tab.first = c->n_ctents;
+    for (i = 0; i < n; i++) {
+        stencil_ctent ent;
+        if (kept && keys[i].len == keys[i - 1].len
+            && memcmp(keys[i].pv, keys[i - 1].pv, keys[i].len) == 0)
+            continue;                               /* a duplicate key */
+        ent.str_off = keys[i].off;
+        ent.str_len = keys[i].len;
+        ent.target  = keys[i].target;
+        off = stencil_arena_alloc(&c->ctents, sizeof ent, sizeof(uint32_t));
+        if (off == STENCIL_ARENA_NULL) {
+            stencil_arena_free(&tmp);
+            return coom(c);
+        }
+        memcpy(c->ctents.base + off, &ent, sizeof ent);
+        c->n_ctents++;
+        kept++;
+    }
+    stencil_arena_free(&tmp);
+    tab.n = kept;
+    off = stencil_arena_alloc(&c->ctabs, sizeof tab, sizeof(uint32_t));
+    if (off == STENCIL_ARENA_NULL)
+        return coom(c);
+    memcpy(c->ctabs.base + off, &tab, sizeof tab);
+    /* the run's first op becomes the table, missing where its last arm did */
+    miss = read_code_u32(c, ARMREC(c, last)->op_at + CASE_OP_MISS_AT);
+    c->code.base[ARMREC(c, first)->op_at] = (char)SOP_CASE_TABLE;
+    patch_u32(c, ARMREC(c, first)->op_at + CASE_OP_ID_AT, c->n_ctabs);
+    patch_u32(c, ARMREC(c, first)->op_at + CASE_OP_MISS_AT, miss);
+    c->n_ctabs++;
+    return 1;
+}
+
+/* At {% end %} (all jumps patched): turn every maximal run of at least
+ * STENCIL_CASE_TABLE_MIN consecutive string arms into a table. Only
+ * consecutive arms, so first-match-wins across other kinds of case holds. */
+static int switch_tables(stencil_compiler *c, const stencil_blk *b)
+{
+    uint32_t arm = b->arm_head, run_first = STENCIL_PATCH_END, run_len = 0;
+    for (;;) {
+        int in_run = arm != STENCIL_PATCH_END
+                     && arm_string_key(c, ARMREC(c, arm)) != NULL;
+        if (in_run) {
+            if (!run_len)
+                run_first = arm;
+            run_len++;
+        } else {
+            if (run_len >= STENCIL_CASE_TABLE_MIN
+                && !table_from_run(c, run_first, run_len))
+                return 0;
+            run_len = 0;
+            if (arm == STENCIL_PATCH_END)
+                return 1;
+        }
+        arm = ARMREC(c, arm)->next;
+    }
+}
+
+static int stmt_switch(stencil_compiler *c, uint32_t line, uint32_t col)
+{
+    stencil_blk *b = blk_open(c, BLK_SWITCH, line, col);
+    if (!b)
+        return 0;
+    c->open_switches++;
+    /* the topic: evaluated once, and left on the stack for every case */
+    return parse_expr(c) && expect_close(c);
+}
+
+/* close the running arm (if any) and aim the last case's miss here */
+static int switch_next_arm(stencil_compiler *c, stencil_blk *b)
+{
+    if (!b->arms)
+        return 1;
+    if (!emit_pop_binds(c, b)
+        || !emit_jump_chained(c, SOP_JUMP, 0, &b->jump_chain))
+        return 0;
+    if (b->cond_patch != STENCIL_PATCH_END) {
+        patch_u32(c, b->cond_patch, code_pos(c));
+        b->cond_patch = STENCIL_PATCH_END;
+    }
+    return 1;
+}
+
+static int stmt_case(stencil_compiler *c, stencil_blk *b, uint32_t line,
+                     uint32_t col)
+{
+    stencil_ccase cs;
+    uint32_t      id = 0;
+    if (b->has_else)
+        return cerror_at(c, line, col,
+                         "'case' after 'default' is not allowed");
+    if (!case_pattern(c, &cs) || !expect_close(c))
+        return 0;
+    if (!switch_next_arm(c, b) || !case_store(c, &cs, &id))
+        return 0;
+    if (!arm_record(c, b, code_pos(c), id))
+        return 0;
+    if (!emit_op(c, SOP_CASE, 0) || !emit_u32(c, id))
+        return 0;
+    b->cond_patch = code_pos(c);
+    b->arms++;
+    return emit_u32(c, STENCIL_PATCH_END);
+}
+
+static int stmt_default(stencil_compiler *c, stencil_blk *b, uint32_t line,
+                        uint32_t col)
+{
+    if (b->has_else)
+        return cerror_at(c, line, col, "multiple 'default' in one switch");
+    if (!expect_close(c) || !switch_next_arm(c, b))
+        return 0;
+    b->has_else = 1;
+    b->arms++;
+    return 1;
+}
+
+/* a pending literal run of nothing but whitespace? */
+static int pend_is_blank(const stencil_compiler *c)
+{
+    size_t i;
+    for (i = 0; i < c->pend.used; i++)
+        if (!isSPACE(c->pend.base[i]))
+            return 0;
+    return 1;
+}
+
+/* ====================================================================
  * Main scan loop
  * ==================================================================== */
 
@@ -1234,15 +1982,48 @@ static int scan_template(stencil_compiler *c)
                 continue;
             }
 
-            if (!lit_flush(c))
-                return 0;
-
             {
-                size_t wl = word_len(c->p, c->end);
+                size_t       wl = word_len(c->p, c->end);
+                int          is_case = wl && word_is(c->p, wl, "case");
+                int          is_dflt = wl && word_is(c->p, wl, "default");
+                stencil_blk *inner = c->n_blk ? &c->blk[c->n_blk - 1] : NULL;
+
+                /* between {% switch x %} and its first arm: whitespace
+                 * only, and it is dropped rather than rendered */
+                if (inner && inner->kind == BLK_SWITCH && !inner->arms) {
+                    if (!pend_is_blank(c))
+                        return cerror_at(c, inner->line, inner->col,
+                            "only whitespace may come between 'switch' and "
+                            "its first 'case'");
+                    c->pend.used = 0;
+                    if (!is_case && !is_dflt
+                        && !(wl && word_is(c->p, wl, "end")))
+                        return cerror_at(c, tag_line, tag_col,
+                            "expected 'case' or 'default' after 'switch'");
+                }
+
+                if (!lit_flush(c))
+                    return 0;
                 if (!wl)
                     return cerror(c, c->p, "expected a name or keyword");
 
-                if (word_is(c->p, wl, "if")) {
+                if ((is_case || is_dflt) && c->open_switches) {
+                    /* keywords only inside a switch; elsewhere they are
+                     * data names, as they always were */
+                    if (inner->kind != BLK_SWITCH)
+                        return cerror_at(c, tag_line, tag_col,
+                            "'%s' inside '%s' block",
+                            is_case ? "case" : "default",
+                            blk_kind_name(inner->kind));
+                    c->p += wl;
+                    if (!(is_case ? stmt_case(c, inner, tag_line, tag_col)
+                                  : stmt_default(c, inner, tag_line, tag_col)))
+                        return 0;
+                } else if (word_is(c->p, wl, "switch")) {
+                    c->p += wl;
+                    if (!stmt_switch(c, tag_line, tag_col))
+                        return 0;
+                } else if (word_is(c->p, wl, "if")) {
                     c->p += wl;
                     if (!stmt_if(c, BLK_IF, tag_line, tag_col))
                         return 0;
@@ -1271,10 +2052,16 @@ static int scan_template(stencil_compiler *c)
                     if (!stmt_set(c))
                         return 0;
                 } else if (word_is(c->p, wl, "include")) {
+                    if (c->no_files)
+                        return cerror_at(c, tag_line, tag_col,
+                            "include is refused: this engine reads no files (files => 0)");
                     c->p += wl;
                     if (!stmt_include(c, tag_line, tag_col))
                         return 0;
                 } else if (word_is(c->p, wl, "content")) {
+                    if (c->no_files)
+                        return cerror_at(c, tag_line, tag_col,
+                            "content is refused: this engine reads no files (files => 0)");
                     c->p += wl;
                     if (!expect_close(c))
                         return 0;
@@ -1327,6 +2114,12 @@ static void compiler_free_temps(stencil_compiler *c)
     stencil_arena_free(&c->filts);
     stencil_arena_free(&c->lines);
     stencil_arena_free(&c->pend);
+    stencil_arena_free(&c->cases);
+    stencil_arena_free(&c->cvals);
+    stencil_arena_free(&c->rxs);
+    stencil_arena_free(&c->ctabs);
+    stencil_arena_free(&c->ctents);
+    stencil_arena_free(&c->armrec);
     stencil_intern_free(&c->lit_intern);
 }
 
@@ -1352,6 +2145,7 @@ stencil_program *stencil_compile(pTHX_ const char *src, STRLEN len,
 
     memset(&c, 0, sizeof c);
     c.flags = flags & STENCIL_PROG_SRC_UTF8;
+    c.no_files = (flags & STENCIL_COMPILE_NO_FILES) ? 1 : 0;
     c.src  = c.p = c.line_start = src;
     c.end  = src + len;
     c.name = name;
@@ -1389,7 +2183,9 @@ stencil_program *stencil_compile(pTHX_ const char *src, STRLEN len,
     if (ok) {
         size_t total = c.code.used + c.pool.used + c.names.used
                      + c.paths.used + c.segs.used + c.incs.used
-                     + c.filts.used + c.lines.used + 128;
+                     + c.filts.used + c.lines.used + c.cases.used
+                     + c.cvals.used + c.rxs.used + c.ctabs.used
+                     + c.ctents.used + 224;
         if (!stencil_arena_init(&prog->arena, total)) {
             free(prog);
             prog = NULL;
@@ -1412,6 +2208,16 @@ stencil_program *stencil_compile(pTHX_ const char *src, STRLEN len,
                                       sizeof(double));
         prog->lines_off = pack_region(&prog->arena, &c.lines,
                                       sizeof(uint32_t));
+        prog->cases_off = pack_region(&prog->arena, &c.cases,
+                                      sizeof(uint32_t));
+        prog->cvals_off = pack_region(&prog->arena, &c.cvals,
+                                      STENCIL_CVAL_ALIGN);
+        prog->rxs_off   = pack_region(&prog->arena, &c.rxs,
+                                      sizeof(uint32_t));
+        prog->ctabs_off  = pack_region(&prog->arena, &c.ctabs,
+                                       sizeof(uint32_t));
+        prog->ctents_off = pack_region(&prog->arena, &c.ctents,
+                                       sizeof(uint32_t));
         if (prog->code_off == STENCIL_ARENA_NULL
             || prog->pool_off == STENCIL_ARENA_NULL
             || prog->names_off == STENCIL_ARENA_NULL
@@ -1419,7 +2225,12 @@ stencil_program *stencil_compile(pTHX_ const char *src, STRLEN len,
             || prog->segs_off == STENCIL_ARENA_NULL
             || prog->incs_off == STENCIL_ARENA_NULL
             || prog->filts_off == STENCIL_ARENA_NULL
-            || prog->lines_off == STENCIL_ARENA_NULL) {
+            || prog->lines_off == STENCIL_ARENA_NULL
+            || prog->cases_off == STENCIL_ARENA_NULL
+            || prog->cvals_off == STENCIL_ARENA_NULL
+            || prog->rxs_off == STENCIL_ARENA_NULL
+            || prog->ctabs_off == STENCIL_ARENA_NULL
+            || prog->ctents_off == STENCIL_ARENA_NULL) {
             stencil_program_free(prog);
             prog = NULL;
             ok   = 0;
@@ -1435,6 +2246,11 @@ stencil_program *stencil_compile(pTHX_ const char *src, STRLEN len,
         prog->n_incs     = c.n_incs;
         prog->n_filts    = c.n_filts;
         prog->n_lines    = c.n_lines;
+        prog->n_cases    = c.n_cases;
+        prog->n_cvals    = c.n_cvals;
+        prog->rxs_len    = (uint32_t)c.rxs.used;
+        prog->n_ctabs    = c.n_ctabs;
+        prog->n_ctents   = c.n_ctents;
         prog->max_stack  = (uint32_t)c.max_stack;
         prog->max_frames = (uint32_t)c.max_frames;
         prog->max_binds  = (uint32_t)c.max_binds;
@@ -1488,6 +2304,88 @@ static SV *name_to_sv(pTHX_ const stencil_program *pr, uint32_t id)
     return newSVpvn(stencil_prog_pool(pr) + n->off, n->len);
 }
 
+static const char *const case_kind_names[STENCIL_CASE__MAX] = {
+    "value", "range", "list", "regex", "path_num", "path_str", "path_rx",
+    "pred", "undef", "ref", "reftype", "isa"
+};
+
+static SV *pool_sv(pTHX_ const stencil_program *pr, uint32_t off,
+                   uint32_t len)
+{
+    SV *sv = newSVpvn(stencil_prog_pool(pr) + off, len);
+    if (pr->flags & STENCIL_PROG_SRC_UTF8)
+        SvUTF8_on(sv);
+    return sv;
+}
+
+/* a case literal: { num => NV [, int => exact integer] } or { str => ... } */
+static SV *cval_to_sv(pTHX_ const stencil_program *pr, uint32_t idx)
+{
+    const stencil_cval *v = &stencil_prog_cvals(pr)[idx];
+    HV *h = newHV();
+    if (v->is_num) {
+        hv_store_lit(h, "num", newSVnv(v->nv));
+        if (v->is_int)
+            hv_store_lit(h, "int", v->is_uv ? newSVuv((UV)v->iv)
+                                            : newSViv(v->iv));
+    } else {
+        hv_store_lit(h, "str", pool_sv(aTHX_ pr, v->str_off, v->str_len));
+    }
+    return newRV_noinc((SV *)h);
+}
+
+/* the decoded case descriptor, stored into the op's hash */
+static void case_to_hv(pTHX_ const stencil_program *pr, uint32_t id, HV *h)
+{
+    const stencil_ccase *cs = &stencil_prog_cases(pr)[id];
+    hv_store_lit(h, "case_id", newSVuv(id));
+    hv_store_lit(h, "kind", newSVpv(cs->kind < STENCIL_CASE__MAX
+                                    ? case_kind_names[cs->kind] : "?", 0));
+    switch (cs->kind) {
+    case STENCIL_CASE_VALUE: case STENCIL_CASE_RANGE:
+    case STENCIL_CASE_LIST: {
+        AV      *vals = newAV();
+        uint32_t i, n = cs->kind == STENCIL_CASE_VALUE ? 1
+                      : cs->kind == STENCIL_CASE_RANGE ? 2 : cs->b;
+        for (i = 0; i < n; i++)
+            av_push(vals, cval_to_sv(aTHX_ pr, cs->a + i));
+        hv_store_lit(h, "values", newRV_noinc((SV *)vals));
+        break;
+    }
+    case STENCIL_CASE_RX: {
+        const stencil_rx *rx = stencil_prog_rx(pr, cs->a);
+        char fl[5];
+        int  n = 0;
+        if (cs->b & STENCIL_RX_I) fl[n++] = 'i';
+        if (cs->b & STENCIL_RX_M) fl[n++] = 'm';
+        if (cs->b & STENCIL_RX_S) fl[n++] = 's';
+        if (cs->b & STENCIL_RX_X) fl[n++] = 'x';
+        fl[n] = '\0';
+        hv_store_lit(h, "pattern", pool_sv(aTHX_ pr, cs->str_off, cs->str_len));
+        hv_store_lit(h, "flags", newSVpv(fl, 0));
+        hv_store_lit(h, "states", newSVuv(rx->n_insts));
+        hv_store_lit(h, "rx_bytes", newSVuv(rx->size));
+        hv_store_lit(h, "anchored", newSViv(rx->anchored));
+        break;
+    }
+    case STENCIL_CASE_PATH_NUM: case STENCIL_CASE_PATH_STR:
+    case STENCIL_CASE_PATH_RX:
+        hv_store_lit(h, "path", path_to_sv(aTHX_ pr, cs->a));
+        break;
+    case STENCIL_CASE_PRED: {
+        const stencil_cfilt *f = &stencil_prog_filts(pr)[cs->a];
+        hv_store_lit(h, "filter",
+            newSVpvn(stencil_prog_pool(pr) + f->name_off, f->name_len));
+        break;
+    }
+    case STENCIL_CASE_REF: case STENCIL_CASE_REFTYPE: case STENCIL_CASE_ISA:
+        if (cs->b)
+            hv_store_lit(h, "type",
+                         pool_sv(aTHX_ pr, cs->str_off, cs->str_len));
+        break;
+    }
+}
+
 SV *stencil_program_inspect(pTHX_ const stencil_program *pr)
 {
     HV *top = newHV();
@@ -1522,8 +2420,8 @@ SV *stencil_program_inspect(pTHX_ const stencil_program *pr)
             break;
         }
         case SOP_PUSH_LIT_NUM: {
-            double d;
-            memcpy(&d, code + pc, 8); pc += 8;
+            NV d;
+            memcpy(&d, code + pc, sizeof d); pc += sizeof d;
             hv_store_lit(h, "num", newSVnv(d));
             break;
         }
@@ -1579,6 +2477,33 @@ SV *stencil_program_inspect(pTHX_ const stencil_program *pr)
             hv_store_lit(h, "file",
                 newSVpvn(stencil_prog_pool(pr) + inc->name_off,
                          inc->name_len));
+            break;
+        }
+        case SOP_CASE: {
+            uint32_t id, t;
+            memcpy(&id, code + pc, 4); pc += 4;
+            memcpy(&t,  code + pc, 4); pc += 4;
+            hv_store_lit(h, "target", newSVuv(t));
+            case_to_hv(aTHX_ pr, id, h);
+            break;
+        }
+        case SOP_CASE_TABLE: {
+            uint32_t            id, t, i;
+            const stencil_ctab *tab;
+            AV                 *keys = newAV();
+            memcpy(&id, code + pc, 4); pc += 4;
+            memcpy(&t,  code + pc, 4); pc += 4;
+            tab = &stencil_prog_ctabs(pr)[id];
+            hv_store_lit(h, "target", newSVuv(t));
+            hv_store_lit(h, "table_id", newSVuv(id));
+            for (i = 0; i < tab->n; i++) {
+                const stencil_ctent *e = &stencil_prog_ctents(pr)[tab->first + i];
+                HV *eh = newHV();
+                hv_store_lit(eh, "str", pool_sv(aTHX_ pr, e->str_off, e->str_len));
+                hv_store_lit(eh, "target", newSVuv(e->target));
+                av_push(keys, newRV_noinc((SV *)eh));
+            }
+            hv_store_lit(h, "keys", newRV_noinc((SV *)keys));
             break;
         }
         case SOP_FILTER: {
@@ -1650,6 +2575,8 @@ SV *stencil_program_inspect(pTHX_ const stencil_program *pr)
     hv_store_lit(top, "max_stack",  newSVuv(pr->max_stack));
     hv_store_lit(top, "max_frames", newSVuv(pr->max_frames));
     hv_store_lit(top, "max_binds",  newSVuv(pr->max_binds));
+    hv_store_lit(top, "n_cases",    newSVuv(pr->n_cases));
+    hv_store_lit(top, "n_tables",   newSVuv(pr->n_ctabs));
     hv_store_lit(top, "code_len",   newSVuv(pr->code_len));
     hv_store_lit(top, "n_lines",    newSVuv(pr->n_lines));
     hv_store_lit(top, "is_wrapper",

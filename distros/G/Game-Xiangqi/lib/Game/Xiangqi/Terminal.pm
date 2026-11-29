@@ -14,11 +14,13 @@ use Game::Xiangqi::Bot;
 use Getopt::Long ();
 use Game::Terminal::Kit::History;
 use Game::Terminal::Kit::Keys;
+use Game::Terminal::Kit::Replay;
 use Game::Terminal::Kit::Run;
+use Game::Terminal::Kit::Save;
 use Game::Terminal::Kit::Screen;
 use Game::Terminal::Kit::Steer;
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 my $N = 'Game::Xiangqi::Notation';
 
@@ -90,6 +92,8 @@ has _rewind => (is => 'rw', isa => Any, init_arg => 'rewind');
 
 has history => (is => 'rw');
 
+has save_file => (is => 'rw');
+
 sub BUILD {
     my ($self) = @_;
 
@@ -110,11 +114,20 @@ sub BUILD {
         ascii       => $self->_ascii ? 1 : 0,
     )) unless $self->screen;
     $self->screen->utf8;
-    $self->history(Game::Terminal::Kit::History->new(
-        save => sub { $_[0]->to_text },
-        load => sub { Game::Xiangqi->from_text($_[0]) },
-    )) unless $self->history;
+    $self->history(_new_history()) unless $self->history;
+    $self->history->name('xiangqi') unless defined $self->history->name;
+    $self->history->version($VERSION);
+    $self->history->file($self->save_file) if defined $self->save_file;
     return;
+}
+
+sub _new_history {
+    return Game::Terminal::Kit::History->new(
+        name    => 'xiangqi',
+        version => $VERSION,
+        save    => sub { $_[0]->to_text },
+        load    => sub { Game::Xiangqi->from_text($_[0]) },
+    );
 }
 
 sub in        { my $s = shift; $s->keyboard->in(shift) if @_; $s->keyboard->in }
@@ -380,7 +393,7 @@ sub pick_move {
             : $self->piece_line($pos, $from->[$at]));
         push @lines, ' ' . (defined $held
             ? 'arrows to choose, enter or space to play, escape to pick another'
-            : 'arrows to choose a piece, enter or space to take it, ? for the keys');
+            : 'arrows to choose a piece, enter or space to take it, S to save, ? for the keys');
 
         $self->screen->interactive($self->rewind);
         $self->screen->rewind($drawn);
@@ -408,6 +421,7 @@ sub pick_move {
         }
         return 'undo' if $key eq 'u';
         return 'redo' if $key eq 'r';
+        return 'save' if $key eq 'S';
         if ($key eq '?') { $self->_keys;        $drawn = 0; next }
         if ($key eq 'l') { $self->_legal($g);   $drawn = 0; next }
         if ($key eq 'f') { $self->_say($pos->to_fen); $drawn = 0; next }
@@ -426,6 +440,7 @@ sub _keys {
         'h       the strongest move this engine can find',
         'l f g   every move you have, the FEN, the moves so far',
         'u r     take your last move back, play it again',
+        'S       save the game, to carry on with --resume or watch with --replay',
         'q       give up and leave',
     );
     return $self;
@@ -476,6 +491,7 @@ sub start {
             last if !defined $chosen || $chosen eq 'quit';
             $self->take_back,  next if $chosen eq 'undo';
             $self->play_again, next if $chosen eq 'redo';
+            $self->_ask_save,  next if $chosen eq 'save';
             my $refusal = $g->play($chosen);
             $self->_say('no: ' . $refusal->message . ' (' . $refusal->code . ')')
                 if $refusal;
@@ -493,6 +509,10 @@ sub start {
         $self->_history($g), next  if $line eq 'log';
         $self->draw(flip => ($seat eq 'p2')), next if $line eq 'board';
         $self->_hint($g, $seat), next if $line eq 'hint';
+        if (my (undef, $file) = Game::Terminal::Kit::Save::command($line)) {
+            $self->_say($self->save($file));
+            next;
+        }
         if ($line eq 'undo' || $line eq 'redo') {
             $self->draw(flip => ($seat eq 'p2'))
                 if $line eq 'undo' ? $self->take_back : $self->play_again;
@@ -572,6 +592,7 @@ sub _help {
         'hint    the strongest move this engine can find',
         "undo    take your last move back, and the bot's reply with it",
         'redo    play again what undo took back',
+        'save    save the game, to carry on with --resume; save FILE to that file',
         'quit    give up and leave',
     );
     return $self;
@@ -689,6 +710,55 @@ sub _ucci_go {
     return $N->iccs_of($mv);
 }
 
+sub _ask_save {
+    my ($self) = @_;
+    my $file = Game::Terminal::Kit::Save::ask_file($self->keyboard, $self->screen,
+        default => $self->save_default,
+        head    => [ $self->board_lines(flip => ($self->seat eq 'p2')), '' ]);
+    $self->_say($self->save($file)) if defined $file;
+    return $self;
+}
+
+sub settings {
+    my ($self) = @_;
+    return {
+        seat => $self->seat,
+        wxf  => $self->wxf ? 1 : 0,
+        (defined $self->level ? (level => $self->level) : ()),
+    };
+}
+
+sub save_default {
+    my ($self) = @_;
+    my $file = $self->history->file;
+    return defined $file ? $file : Game::Terminal::Kit::Save::default_file('xiangqi');
+}
+
+sub save {
+    my ($self, $file) = @_;
+    $file = $self->save_default unless defined $file && length $file;
+    my $history = $self->history;
+    $history->settings($self->settings);
+    $history->version($VERSION);
+    my $path = eval { $history->saved($self->game)->write_file($file) };
+    return 'not saved: ' . Game::Terminal::Kit::Save::why($@) unless $path;
+    $history->file($path);
+    return "saved to $path";
+}
+
+sub read_save {
+    my ($class, $file) = @_;
+    return Game::Terminal::Kit::Save->read_game($file, 'xiangqi');
+}
+
+sub replay_lines {
+    my ($self, $game) = @_;
+    my @moves = @{ $game->log };
+    return ($self->board_lines(position => $game->position, flip => ($self->seat eq 'p2')),
+        ' ' . (@moves ? scalar(@moves) . ' moves, the last ' . $moves[-1] : 'no moves yet')
+            . ($game->status eq 'active' ? '' : ', and the game is over'));
+}
+
 sub _usage {
     return <<'USAGE';
 xiangqi - Chinese chess on a terminal
@@ -706,6 +776,10 @@ usage: xiangqi [options]
   --ansi         colour; --no-ansi turns it off (NO_COLOR beats both)
   --pick         choose a move with the arrow keys; --no-pick to type it
   --ucci         speak UCCI on stdin and stdout, and draw nothing
+  --save FILE    where S, or "save", writes the game: FILE, else the file it
+                 was resumed from, else xiangqi.save
+  --resume FILE  carry on a saved game, with its undo and redo
+  --replay FILE  watch a saved game a turn at a time; enter plays on
   --help         this
 
 exit status:
@@ -735,17 +809,35 @@ sub options {
 
 sub run {
     my ($class, @argv) = @_;
-    my %opt = (seat => 'p1', red => 'p1');
+    my %opt;
 
     my $ok = eval {
         local $SIG{__WARN__} = sub { print STDERR "xiangqi: $_[0]" };
         Getopt::Long::GetOptionsFromArray(\@argv, \%opt,
             'level=i', 'red=s', 'seat=s', 'seed=s', 'fen=s', 'moves=s',
-            'wxf', 'ascii', 'ansi!', 'pick!', 'ucci', 'help');
+            'wxf', 'ascii', 'ansi!', 'pick!', 'ucci', 'help',
+            Game::Terminal::Kit::Save::flags());
     };
     if (!$ok) { print STDERR _usage(); return 2 }
     if ($opt{help}) { print _usage(); return 0 }
     if (@argv)      { print STDERR "xiangqi: not an option: $argv[0]\n", _usage(); return 2 }
+    if (my $why = Game::Terminal::Kit::Save::check_flags(\%opt)) { print STDERR "xiangqi: $why.\n"; return 2 }
+
+    my $from = defined $opt{resume} ? $opt{resume} : $opt{replay};
+    my $save;
+    if (defined $from) {
+        for my $new (grep { defined $opt{$_} } qw(fen moves ucci seed red)) {
+            print STDERR "xiangqi: --$new begins a new game, and --"
+                . (defined $opt{resume} ? 'resume' : 'replay') . " starts from a saved one.\n";
+            return 2;
+        }
+        ($save, my $why) = $class->read_save($from);
+        unless ($save) { print STDERR "xiangqi: $why.\n"; return 2 }
+        my $settings = $save->settings;
+        defined $opt{$_} or $opt{$_} = $settings->{$_} for grep { defined $settings->{$_} } qw(level seat wxf);
+    }
+    $opt{seat} = 'p1' unless defined $opt{seat};
+    $opt{red}  = 'p1' unless defined $opt{red};
 
     for my $k (qw(red seat)) {
         next if $opt{$k} eq 'p1' || $opt{$k} eq 'p2';
@@ -774,29 +866,57 @@ sub run {
         picking => $opt{pick},
         level   => $level,
         seat    => $opt{seat},
+        (defined $opt{save} ? (save_file => $opt{save}) : ()),
     );
 
     return $terminal->ucci if $opt{ucci};
 
-    my $seed = defined $opt{seed} ? $opt{seed} : 'xiangqi-terminal-default-seed32';
-    $seed = substr($seed . ('.' x 32), 0, 32);
-
-    my %new = (seed => $seed, red => $opt{red});
-    if (defined $opt{fen}) {
-        my ($pos, $err) = Game::Xiangqi::Engine->of_fen($opt{fen});
-        if (!$pos) { print STDERR "xiangqi: --fen refused, code $err\n"; return 2 }
-        $new{position} = $pos;
+    if (defined $opt{replay}) {
+        my $replay = Game::Terminal::Kit::Replay->new(
+            save   => $save,
+            load   => sub { Game::Xiangqi->from_text($_[0]) },
+            draw   => sub { $terminal->replay_lines($_[0]) },
+            head   => [ 'xiangqi, a replay of ' . $save->file
+                . (defined $save->saved_at ? ', saved ' . $save->saved_at : ''), '' ],
+            screen => $terminal->screen,
+        );
+        my ($event, $step) = Game::Terminal::Kit::Run::guard(
+            sub { $replay->play($terminal->keyboard, $terminal->screen) }, $terminal->keyboard, $terminal->screen);
+        return 0 unless $event eq 'chosen';
+        $save = $save->from_step($step);
     }
 
-    my $game = eval { Game::Xiangqi->new(%new) };
-    if (!$game) { print STDERR "xiangqi: could not start a game\n"; return 2 }
-
-    if (defined $opt{moves}) {
-        for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
-            my $refusal = $game->play($mv);
-            next unless $refusal;
-            print STDERR "xiangqi: --moves refused at '$mv': ", $refusal->code, "\n";
+    my $game;
+    if ($save) {
+        $game = eval { $terminal->history->resume($save) };
+        unless ($game) {
+            print STDERR "xiangqi: '" . $save->file . "' cannot be carried on: "
+                . Game::Terminal::Kit::Save::why($@) . ".\n";
             return 2;
+        }
+        $terminal->history->file($opt{save}) if defined $opt{save};
+    }
+    else {
+        my $seed = defined $opt{seed} ? $opt{seed} : 'xiangqi-terminal-default-seed32';
+        $seed = substr($seed . ('.' x 32), 0, 32);
+
+        my %new = (seed => $seed, red => $opt{red});
+        if (defined $opt{fen}) {
+            my ($pos, $err) = Game::Xiangqi::Engine->of_fen($opt{fen});
+            if (!$pos) { print STDERR "xiangqi: --fen refused, code $err\n"; return 2 }
+            $new{position} = $pos;
+        }
+
+        $game = eval { Game::Xiangqi->new(%new) };
+        if (!$game) { print STDERR "xiangqi: could not start a game\n"; return 2 }
+
+        if (defined $opt{moves}) {
+            for my $mv (grep { length } split /[\s,]+/, $opt{moves}) {
+                my $refusal = $game->play($mv);
+                next unless $refusal;
+                print STDERR "xiangqi: --moves refused at '$mv': ", $refusal->code, "\n";
+                return 2;
+            }
         }
     }
 
@@ -924,6 +1044,25 @@ C<redo>, plays it again. Each turn of yours is one step, kept from your first
 turn on, so a move the bot made before you had a turn is never taken back. A
 move played after an undo forgets what could have been played again. With
 nothing to take back or play again a line says so and the game is unchanged.
+
+=head2 Saving, carrying on, and watching again
+
+C<S>, or the typed C<save>, writes the game to a file: the game itself, every
+turn that could be taken back or played again, and your seat, the level and whether WXF is shown it is played
+with. On the keys it asks where, with the file already typed. The colours, the seed, the position it started from and every move are in the game itself; C<--fen>, C<--moves>, C<--seed>, C<--red> and C<--ucci> begin a new game and are refused with C<--resume> and C<--replay>. The file is the one given by C<--save>, or the one the game
+was carried on from or last saved to, or F<xiangqi.save>; C<save FILE> typed
+writes that file. Nothing is written unless it is asked for.
+
+C<xiangqi --resume FILE> carries a saved game on as it was left: a turn played
+before it was saved can still be taken back, and the settings are the ones it
+was saved with unless the command line gives others. C<xiangqi --replay FILE>
+shows it a turn at a time from the first: the arrow keys step, space plays
+the turns on their own, and enter carries the game on from the turn shown,
+with the turns after it there to play again. Off a terminal every turn is
+written out in turn, and the replay returns 0. A file that cannot be read,
+or is a save of another game, is refused with exit status 2.
+
+The file is L<Game::Terminal::Kit::Save>'s.
 
 =head1 METHODS
 
@@ -1159,6 +1298,43 @@ Plays on with C<$game> in place of the game being played. Returns the terminal.
 =head2 ucci
 
 Speaks UCCI on C<in> and C<out> and draws nothing. Returns C<0>.
+
+=head2 save
+
+    my $said = $terminal->save($file);
+    my $said = $terminal->save;
+
+Writes the game, with its history and settings, to the file given or to
+L</save_default>, as a L<Game::Terminal::Kit::Save>. Returns the sentence
+that says where it went, or why it did not.
+
+=head2 save_file
+
+The file C<S> and C<save> write to before the game has been saved anywhere
+else: C<--save>.
+
+=head2 save_default
+
+The file a save with no file goes to: the one last saved to or carried on
+from, or L</save_file>, or F<xiangqi.save>.
+
+=head2 settings
+
+What a save keeps of how the game is played, as a hash of your seat, the level and whether WXF is shown.
+
+=head2 read_save
+
+    my ($save, $why) = Game::Xiangqi::Terminal->read_save($file);
+
+A L<Game::Terminal::Kit::Save> of xiangqi from a file, or undef and a sentence
+saying why not.
+
+=head2 replay_lines
+
+    my @lines = $terminal->replay_lines($game);
+
+The board of a game, for C<--replay> to draw.
+
 
 =head1 UCCI
 

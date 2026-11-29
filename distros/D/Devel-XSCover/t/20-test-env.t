@@ -3,6 +3,7 @@ use strict;
 use warnings;
 use lib 't/lib';
 use Test::More;
+use Cwd ();
 use File::Path ();
 use File::Spec ();
 use File::Temp ();
@@ -28,23 +29,34 @@ sub log_lines { open my $fh, '<', $log or return (); my @l = <$fh>; chomp @l; un
 
 my $db_dir = File::Spec->rel2abs($dir);
 my $db = File::Spec->catdir($db_dir, 'cover_db');
+my $real = Cwd::abs_path("$dir");
 my $t = Devel::XSCover::Test->new(dir => "$dir", make => $make, prove => $prove, silent => 1);
 is($t->db_path, $db, 'the db path is absolute under the dir');
 my $dep = Devel::XSCover::Test->new->deparse_switch;
 like($dep, qr/(?:^|\s)-MDevel::XSCover::Deparse$/, 'the deparse switch loads the module');
-my $sw = "$dep -MDevel::Cover=-db,$db,-dir,$db_dir,-ignore,^/,-ignore,/Install/Files\\.pm\$,-silent,1";
+my $sw = "$dep -MDevel::Cover=-db,$db,-dir,$real,-ignore,^/,-ignore,/Install/Files\\.pm\$,-silent,1";
 is($t->switches, $sw, 'the switches, silent since the object is');
-is(Devel::XSCover::Test->new(dir => "$dir")->switches, "$dep -MDevel::Cover=-db,$db,-dir,$db_dir,-ignore,^/,-ignore,/Install/Files\\.pm\$", 'the switches without silent, with the ignores of absolute paths and of the ExtUtils::Depends file');
-is(Devel::XSCover::Test->new(dir => "$dir", no_deparse => 1)->switches, "-MDevel::Cover=-db,$db,-dir,$db_dir,-ignore,^/,-ignore,/Install/Files\\.pm\$", 'and without the deparse module when told');
+is(Devel::XSCover::Test->new(dir => "$dir")->switches, "$dep -MDevel::Cover=-db,$db,-dir,$real,-ignore,^/,-ignore,/Install/Files\\.pm\$", 'the switches without silent, with the ignores of absolute paths and of the ExtUtils::Depends file');
+is(Devel::XSCover::Test->new(dir => "$dir", no_deparse => 1)->switches, "-MDevel::Cover=-db,$db,-dir,$real,-ignore,^/,-ignore,/Install/Files\\.pm\$", 'and without the deparse module when told');
 {
     local $ENV{DEVEL_COVER_TEST_OPTS} = '-Ilocal';
     is($t->switches, "-Ilocal $sw", 'DEVEL_COVER_TEST_OPTS comes first');
 }
 like(Devel::XSCover::Test->new(dir => "$dir", silent => 1)->switches, qr/,-silent,1$/, 'silent silences Devel::Cover');
+SKIP: {
+    my $link = File::Spec->catdir($dir, 'link');
+    skip 'no symbolic links here', 1 unless eval { symlink "$dir", $link };
+    like(Devel::XSCover::Test->new(dir => $link, no_deparse => 1)->switches, qr/,-dir,\Q$real\E,-ignore/, 'a dist reached through a symbolic link is named as Devel::Cover names its files, the link followed');
+}
+{
+    no warnings 'redefine';
+    local *Cwd::abs_path = sub { die "no such directory\n" };
+    like(Devel::XSCover::Test->new(dir => "$dir", no_deparse => 1)->switches, qr/,-dir,\Q$db_dir\E,-ignore/, 'a directory that cannot be resolved is named as given, made absolute');
+}
 {
     local $^O = 'MSWin32';
     (my $win = File::Spec->rel2abs('a\\b', $db_dir)) =~ s/\\/\\\\/g;
-    is(Devel::XSCover::Test->new(dir => "$dir", db => 'a\\b', no_deparse => 1)->switches, "-MDevel::Cover=-db,$win,-dir,$db_dir,-ignore,^[A-Za-z]:,-ignore,/Install/Files\\.pm\$", 'on Windows the backslashes of the path are doubled and the ignore is of drive paths');
+    is(Devel::XSCover::Test->new(dir => "$dir", db => 'a\\b', no_deparse => 1)->switches, "-MDevel::Cover=-db,$win,-dir,$real,-ignore,^[A-Za-z]:,-ignore,/Install/Files\\.pm\$", 'on Windows the backslashes of the path are doubled and the ignore is of drive paths');
 }
 {
     delete local $INC{'Devel/XSCover/Test.pm'};

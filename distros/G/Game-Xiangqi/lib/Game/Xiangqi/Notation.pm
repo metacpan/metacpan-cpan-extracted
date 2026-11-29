@@ -6,7 +6,7 @@ use warnings;
 
 use Game::Xiangqi::Engine ':all';
 
-our $VERSION = '0.05';
+our $VERSION = '0.06';
 
 my $E = 'Game::Xiangqi::Engine';
 
