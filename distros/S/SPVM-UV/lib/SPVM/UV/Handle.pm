@@ -48,6 +48,10 @@ Exceptions:
 
 If uv_close fails, an exception is thrown.
 
+=head2 close
+
+Same as L</"close_safe">.
+
 =head2 get_type
 
 C<method get_type : int ();>
@@ -55,6 +59,24 @@ C<method get_type : int ();>
 Returns the handle type.
 
 This method calls the L<uv_handle_get_type|https://docs.libuv.org/en/v1.x/handle.html#c.uv_handle_get_type> function.
+
+=head2 is_closing
+
+C<method is_closing : int ();>
+
+Checks whether the handle is closing or already closed.
+
+This method calls the L<uv_is_closing|https://docs.libuv.org/en/v1.x/handle.html#c.uv_is_closing> function.
+
+=head2 close_raw
+
+C<method close_raw : void ($close_cb : L<UV::Callback::Close|SPVM::UV::Callback::Close> = undef);>
+
+Closes the handle directly by calling the L<uv_close|https://docs.libuv.org/en/v1.x/handle.html#c.uv_close> function without checking L</"is_closing">.
+
+The callback $close_cb is invoked when the handle has been closed.
+
+The callback $close_cb is stored in L</"close_cb"> field.
 
 =head1 Well Known Child Classes
 

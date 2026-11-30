@@ -336,8 +336,8 @@ do_for_pg {
         is($orm->find(posts => $post_id, cache => 0)->field('views'), 6, "cas_update wrote, and so did update after a refresh");
         my $stale = $orm->find(posts => $post_id);
         $orm->txn(sub {
-            like(dies { $stale->update({views => 7}) }, qr/is not canon/, "update croaks on a row read before the transaction");
-            like(dies { $stale->delete },               qr/is not canon/, "and so does delete");
+            like(dies { $stale->update({views => 7}) }, qr/is no longer canonical/, "update croaks on a row read before the transaction");
+            like(dies { $stale->delete },               qr/is no longer canonical/, "and so does delete");
             ok(lives { $stale->update({views => 7}, enforce_canon => 0) }, "unless the call passes enforce_canon => 0");
             $stale->refresh;
             ok($stale->cas_update({views => 7}), "cas_update writes it while the database holds what it read");

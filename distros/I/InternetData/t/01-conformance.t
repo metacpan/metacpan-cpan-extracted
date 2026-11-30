@@ -306,49 +306,93 @@ subtest 'a bogon is answered locally in the widest shape' => sub {
     is_deeply(\%got, { %want, ip => '10.0.0.1' }, 'the whole answer is the corpus answer, the address filled in');
 };
 
+# Every present member reads as served, and what the case lists absent is a missing key.
+sub check_answer {
+    my ($name, $result, $expect, $body) = @_;
+    for my $field (sort keys %{ $expect->{present} || {} }) {
+        ok($result->has($field), "$name: $field was served");
+        is($result->$field, reads_as($expect->{present}{$field}), "$name: $field as served");
+    }
+    for my $field (@{ $expect->{objects} || [] }) {
+        ok($result->has($field), "$name: $field was served");
+        like(ref $result->$field, qr/\A(?:HASH|ARRAY)\z/, "$name: $field is an object or a list");
+    }
+    for my $field (@{ $expect->{empty} || [] }) {
+        my $value = $result->$field;
+        ok(ref $value eq 'HASH' ? !%$value : ref $value eq 'ARRAY' && !@$value,
+            "$name: $field is present and empty");
+    }
+    for my $field (@{ $expect->{absent} || [] }) {
+        is($result->has($field), 0, "$name: $field is ABSENT, not false");
+        is($result->$field, undef, "$name: $field reads as undef");
+        ok(!exists $result->{$field}, "$name: $field has no key at all");
+    }
+    for my $object (sort keys %{ $expect->{absentIn} || {} }) {
+        for my $member (@{ $expect->{absentIn}{$object} }) {
+            ok(!exists $result->$object->{$member}, "$name: $object.$member is ABSENT, not empty");
+        }
+    }
+    # Nothing served is lost or reshaped on the way to the caller.
+    for my $field (sort keys %$body) {
+        is_deeply($result->$field, reads_as($body->{$field}), "$name: $field reads as served");
+    }
+}
+
+# A capped answer is an error: quota_exceeded, never retried, carrying the status the answer had.
+sub check_raised {
+    my ($name, $error, $raises) = @_;
+    isa_ok($error, 'InternetData::Error', "$name: it raised");
+    return unless ref $error && $error->isa('InternetData::Error');
+    is($error->kind, $raises->{kind}, "$name: kind");
+    is($error->retryable, $raises->{retryable} ? 1 : 0, "$name: retryable");
+    is($error->status, $raises->{status}, "$name: status");
+    is($error->message, $raises->{message}, "$name: message");
+}
+
 subtest 'a lookup keeps absent apart from false across every plan shape' => sub {
     my %calls = (
-        lookup => ['', sub { $_[0]->lookup($_[1]) }],
-        lookupAsn => ['/asn', sub { $_[0]->lookup_asn($_[1]) }],
-        lookupDomain => ['/domain', sub { $_[0]->lookup_domain($_[1]) }],
+        lookup => ['', sub { $_[0]->lookup($_[1]) }, 'InternetData::Result'],
+        lookupAsn => ['/asn', sub { $_[0]->lookup_asn($_[1]) }, 'InternetData::AsnResult'],
+        lookupDomain => ['/domain', sub { $_[0]->lookup_domain($_[1]) }, 'InternetData::DomainResult'],
     );
     ok(@{ $corpus->{lookup} }, 'the corpus carries lookup cases at all');
+    # A corpus that grew a capped case this suite does not read must fail, not pass by saying nothing.
+    my @raising = grep { $_->{expect}{raises} } @{ $corpus->{lookup} };
+    ok(@raising >= 5, 'the corpus carries the capped lookups') or diag(scalar @raising);
     for my $case (@{ $corpus->{lookup} }) {
-        my ($prefix, $run) = @{ $calls{ $case->{call} } || [] };
+        my ($prefix, $run, $class) = @{ $calls{ $case->{call} } || [] };
         ok($run, "$case->{name}: this suite knows the call $case->{call}") or next;
-        answer({ path => "$prefix/$case->{target}", status => $case->{status}, body => $case->{body} });
-        my $result = eval { $run->(lookups(), $case->{target}) };
-        ok($result, "$case->{name}: answered") or do { diag("$@"); next };
         my $expect = $case->{expect};
+        is(!!$expect->{raises}, !!$case->{body}{cap_reached}, "$case->{name}: raises exactly when cap_reached is true");
+        answer({ path => "$prefix/$case->{target}", status => $case->{status}, body => $case->{body} });
 
-        is_deeply([$lookups->paths], ["$prefix/$case->{target}"], "$case->{name}: asked once, on its route");
-        for my $field (sort keys %{ $expect->{present} || {} }) {
-            ok($result->has($field), "$case->{name}: $field was served");
-            is($result->$field, reads_as($expect->{present}{$field}), "$case->{name}: $field as served");
-        }
-        for my $field (@{ $expect->{objects} || [] }) {
-            ok($result->has($field), "$case->{name}: $field was served");
-            like(ref $result->$field, qr/\A(?:HASH|ARRAY)\z/, "$case->{name}: $field is an object or a list");
-        }
-        for my $field (@{ $expect->{empty} || [] }) {
-            my $value = $result->$field;
-            ok(ref $value eq 'HASH' ? !%$value : ref $value eq 'ARRAY' && !@$value,
-                "$case->{name}: $field is present and empty");
-        }
-        for my $field (@{ $expect->{absent} || [] }) {
-            is($result->has($field), 0, "$case->{name}: $field is ABSENT, not false");
-            is($result->$field, undef, "$case->{name}: $field reads as undef");
-            ok(!exists $result->{$field}, "$case->{name}: $field has no key at all");
-        }
-        for my $object (sort keys %{ $expect->{absentIn} || {} }) {
-            for my $member (@{ $expect->{absentIn}{$object} }) {
-                ok(!exists $result->$object->{$member}, "$case->{name}: $object.$member is ABSENT, not empty");
+        # One client for every repeat, so a repeat is a cache hit.
+        my $client = lookups();
+        my $result;
+        for my $call (1 .. ($case->{repeat} || 1)) {
+            my $answered = eval { $run->($client, $case->{target}) };
+            my $error = $@;
+            if (my $raises = $expect->{raises}) {
+                my $name = "$case->{name} (call $call)";
+                ok(!defined $answered, "$name: no answer came back");
+                check_raised($name, $error, $raises);
+                $result = ref $error ? $error->result : undef;
+                isa_ok($result, $class, "$name: the error's result") or last;
+            }
+            else {
+                ok($answered, "$case->{name}: answered") or do { diag("$error"); last };
+                $result = $answered;
             }
         }
-        # Nothing served is lost or reshaped on the way to the caller.
-        for my $field (sort keys %{ $case->{body} }) {
-            is_deeply($result->$field, reads_as($case->{body}{$field}), "$case->{name}: $field reads as served");
+        next unless $result;
+
+        if (defined $expect->{httpRequests}) {
+            is($lookups->count, $expect->{httpRequests}, "$case->{name}: $expect->{httpRequests} request(s) reached the stub");
         }
+        else {
+            is_deeply([$lookups->paths], ["$prefix/$case->{target}"], "$case->{name}: asked once, on its route");
+        }
+        check_answer($case->{name}, $result, $expect->{raises} ? $expect->{result} : $expect, $case->{body});
     }
 };
 
@@ -380,6 +424,41 @@ subtest 'one bad address does not lose the rest of the batch' => sub {
     }
     is($answers->{'1.1.1.1'}->ip, '1.1.1.1', 'the good address still answered');
 };
+
+# An entry answered with cap_reached is that entry's quota_exceeded, carrying its answer, and the batch
+# returns; the next batch within the minute takes it from the cache and it raises again.
+for my $name ('a-capped-entry-raises-and-the-batch-returns', 'a-capped-entry-cache-hit-raises-again') {
+    subtest $name => sub {
+        my $case = InternetDataTest::batch_case($name);
+        answer(map {
+            my $ip = $_;
+            exists $case->{serve}{$ip} ? { ip => $ip, body => $case->{serve}{$ip} } : plain($ip)
+        } @{ $case->{input} });
+        my $client = lookups(retries => 2);
+        for my $call (1 .. ($case->{repeat} || 1)) {
+            my $answers = $client->lookup_batch($case->{input});
+            is_deeply([sort keys %$answers], [sort @{ $case->{expect}{keys} }], "call $call: every address is keyed");
+            my %errors = map { ($_ => 1) } @{ $case->{expect}{errorKeys} };
+            for my $ip (@{ $case->{input} }) {
+                next if $errors{$ip};
+                isa_ok($answers->{$ip}, 'InternetData::Result', "call $call: $ip answered");
+            }
+            for my $ip (@{ $case->{expect}{errorKeys} }) {
+                my $entry = $answers->{$ip};
+                my $label = "call $call: $ip";
+                check_raised($label, $entry, $case->{expect}{errorRaises}{$ip});
+                next unless Scalar::Util::blessed($entry) && $entry->isa('InternetData::Error');
+                is($entry->kind, $case->{expect}{errorKinds}{$ip}, "$label: its error's kind");
+                isa_ok($entry->result, 'InternetData::Result', "$label: the error's result") or next;
+                for my $field (sort keys %{ $case->{expect}{errorResults}{$ip}{present} }) {
+                    is($entry->result->$field, reads_as($case->{expect}{errorResults}{$ip}{present}{$field}),
+                        "$label: the result's $field");
+                }
+            }
+        }
+        is($lookups->count, $case->{expect}{httpRequests}, 'the requests that reached the stub');
+    };
+}
 
 subtest 'a cache hit issues no second request' => sub {
     my $case = InternetDataTest::batch_case('cache-hit-issues-no-second-request');

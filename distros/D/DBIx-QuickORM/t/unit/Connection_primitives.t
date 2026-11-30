@@ -3,6 +3,8 @@ use Test2::V0;
 
 use DBI;
 use DBIx::QuickORM;
+use DBIx::QuickORM::Connection;
+use DBIx::QuickORM::Map;
 use DBIx::QuickORM::Source::Table;
 
 # Row classes are loaded at construction unless they already have a new().
@@ -71,8 +73,43 @@ subtest default_fields => sub {
     is($conn->_default_fields('things'), ['id', 'name', 'other'], "or every field");
 
     my $row = $orm->insert(trimmed => {id => 1, a => 'x', b => 'y'});
-    is($row, {id => 1, a => 'x'}, "RETURNING lists the default fields");
-    is($orm->refresh_row('trimmed', {id => 1}, fields => ['b'], cache => 0), {id => 1, a => 'x', b => 'y'}, "fields reads others, ingested into the canon hash");
+    is($row, {id => 1, a => 'x', b => 'y'}, "RETURNING lists the default fields and the written ones");
+    my $two = $orm->insert(trimmed => {id => 2, a => 'z'});
+    is($two, {id => 2, a => 'z'}, "and no field the write left alone");
+
+    my $more = $orm->refresh_row('trimmed', {id => 2}, fields => ['a', 'b'], cache => 0);
+    ref_is($more, $two, "A read of every field the canon hash holds, and more, adds to it");
+    is($two, {id => 2, a => 'z', b => undef}, "with the new field");
+
+    my $less = $orm->refresh_row('trimmed', {id => 2}, fields => ['b'], cache => 0);
+    is($less, {id => 2, b => undef}, "A read lacking a field the canon hash holds replaces it");
+    ok(!$orm->is_canon(trimmed => $two), "leaving the old hash, with its fields, not canon");
+};
+
+subtest update_read_back => sub {
+    my $orm  = orm();
+    my $conn = $orm->connection;
+    my @sql;
+    $conn->dbh->{Callbacks} = {ChildCallbacks => {}, prepare => sub { push @sql => $_[1] if $_[1] =~ m/^UPDATE/; return }, prepare_cached => sub { push @sql => $_[1] if $_[1] =~ m/^UPDATE/; return }};
+
+    ref_is($conn->_default_fields('trimmed'), $conn->_default_fields('trimmed'), "The default fields are worked out once per table");
+    is($conn->_default_field_set('trimmed'), {a => 1, id => 1}, "with a set of them");
+
+    my $plain = $orm->insert(trimmed => {id => 10, a => 'x'});
+    $orm->update_row(trimmed => $plain, {a => 'y'});
+    is($sql[-1], 'UPDATE "trimmed" SET "a" = ? WHERE "id" = ? RETURNING "a", "id"', "An update of a row holding only default fields reads back the default fields");
+
+    my $wide = $orm->insert(trimmed => {id => 11, a => 'x', b => 'held'});
+    $orm->update_row(trimmed => $wide, {a => 'y'});
+    is($sql[-1], 'UPDATE "trimmed" SET "a" = ? WHERE "id" = ? RETURNING "a", "id", "b"', "One holding a field beyond them reads it back too");
+
+    my $writes = $orm->insert(trimmed => {id => 12, a => 'x'});
+    $orm->update_row(trimmed => $writes, {b => 'new'});
+    is($sql[-1], 'UPDATE "trimmed" SET "b" = ? WHERE "id" = ? RETURNING "a", "id", "b"', "And so does one writing such a field");
+
+    my $other = orm(default_fields => {trimmed => ['b']});
+    is($other->connection->_default_fields('trimmed'), ['b', 'id'], "Each ORM's Connection keeps its own default fields");
+    is($conn->_default_fields('trimmed'),              ['a', 'id'], "leaving the others' alone");
 };
 
 subtest enforce_canon_defaults => sub {
@@ -80,12 +117,12 @@ subtest enforce_canon_defaults => sub {
     my $row = $orm->insert(things => {id => 1, name => 'a'});
 
     ok($orm->update_row('things', {id => 1}, {name => 'b'}), "With the ORM's enforce_canon off, stale row data is accepted outside a transaction");
-    like(dies { $orm->update_row('things', {id => 1}, {name => 'c'}, enforce_canon => 1) }, qr/^The row data for 'things' is not canon/, "enforce_canon => 1 overrides it");
+    like(dies { $orm->update_row('things', {id => 1}, {name => 'c'}, enforce_canon => 1) }, qr/^The row data for 'things' is no longer canonical/, "enforce_canon => 1 overrides it");
 
     my $txn = $orm->txn;
-    like(dies { $orm->update_row('things', {id => 1}, {name => 'c'}) }, qr/^The row data for 'things' is not canon/, "Inside a transaction the default is to enforce");
+    like(dies { $orm->update_row('things', {id => 1}, {name => 'c'}) }, qr/^The row data for 'things' is no longer canonical/, "Inside a transaction the default is to enforce");
     ok($orm->update_row('things', {id => 1}, {name => 'c'}, enforce_canon => 0), "enforce_canon => 0 still bypasses it");
-    like(dies { $orm->delete_row('things', {id => 1}) }, qr/^The row data for 'things' is not canon/, "delete_row too");
+    like(dies { $orm->delete_row('things', {id => 1}) }, qr/^The row data for 'things' is no longer canonical/, "delete_row too");
     $txn->rollback;
 };
 
@@ -114,6 +151,23 @@ subtest row_class_resolution => sub {
     $orm = orm(row_class => 'My::Default', row_classes => {trimmed => undef});
     is($orm->_row_class('trimmed'),  undef, "A table's undef means hashrefs");
     is($orm->_row('trimmed', undef), undef, "No row data, no row");
+};
+
+subtest key_field_not_in_map => sub {
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)");
+    my $map  = DBIx::QuickORM::Map->new(tables => {t => {name => 't', pk => ['id'], fields => {name => {name => 'name', type => 'text'}}}});
+    my $conn = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $map);
+    like(dies { $conn->refresh_row(t => 1) }, qr/^The table 't' has no field 'id'/, "A key field missing from a given map croaks for a plain key too");
+    is([sort keys %{$map->table('t')->{fields}}], ['name'], "and adds no field record for it");
+
+    for my $case ([absent => {}], [undef => {fields => undef}]) {
+        my ($name, $extra) = @$case;
+        my $bare = DBIx::QuickORM::Map->new(tables => {t => {name => 't', pk => ['id'], %$extra}});
+        my $c    = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $bare);
+        like(dies { $c->refresh_row(t => 1) }, qr/^The table 't' has no field 'id'/, "A table record with its fields $name croaks for a plain key");
+        is($bare->table('t'), {name => 't', pk => ['id'], %$extra}, "and is left as it was");
+    }
 };
 
 done_testing;

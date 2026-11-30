@@ -5,6 +5,7 @@ use Test::More;
 use open qw(:std :encoding(utf-8));
 
 use File::Temp qw(tempdir);
+use File::Path qw(make_path);
 
 use lib '.';
 use t::Util;
@@ -38,6 +39,11 @@ for (my $i = 0; $i < @ARGV; $i++) {
 open my $log, '>>', $ENV{STUB_LOG} or die;
 print $log "@ARGV\n";
 close $log;
+if ($ENV{STUB_CWD}) {
+    require Cwd;
+    open my $cwd, ">", $ENV{STUB_CWD} or die;
+    print $cwd Cwd::getcwd(), "\n", ($ENV{HOME} // ''), "\n";
+}
 $opt{-i} =~ /\.(mmd|md)$/ or exit 2;
 my $md = $1 eq 'md';
 my $text = do { open my $in, '<', $opt{-i} or die; local $/; <$in> };
@@ -171,12 +177,74 @@ my $doc = md('doc.md', join '',
     open my $fh, '>', "$dir/chrome" or die; close $fh; chmod 0755, "$dir/chrome";
     local @App::Greple::md::Mermaid::BROWSERS = ("$dir/none/chrome", "$dir/chrome");
     local $ENV{PUPPETEER_EXECUTABLE_PATH};
+    local $ENV{PUPPETEER_CACHE_DIR} = "$dir/none";
     is(App::Greple::md::Mermaid::browser(), "$dir/chrome", 'browser: the first found');
     local @App::Greple::md::Mermaid::BROWSERS = ('chrome');
     local $ENV{PATH} = "$dir/none:$dir";
     is(App::Greple::md::Mermaid::browser(), "$dir/chrome", 'browser: a name in PATH');
     $ENV{PUPPETEER_EXECUTABLE_PATH} = '/my/chrome';
     is(App::Greple::md::Mermaid::browser(), undef, 'browser: none with PUPPETEER_EXECUTABLE_PATH');
+}
+
+# the newest chrome-headless-shell of puppeteer comes before @BROWSERS
+{
+    require App::Greple::md::Mermaid;
+    my $cache = "$dir/pptr";
+    my $shell = sub {
+	my($build, $mode) = @_;
+	my $d = "$cache/chrome-headless-shell/$build/chrome-headless-shell-mac-arm64";
+	make_path($d);
+	open my $fh, '>', "$d/chrome-headless-shell" or die; close $fh;
+	chmod $mode // 0755, "$d/chrome-headless-shell";
+	"$d/chrome-headless-shell";
+    };
+    $shell->('mac_arm-9.0.0.1');
+    my $new = $shell->('mac_arm-131.0.6778.204');
+    $shell->('mac_arm-143.0.7499.40', 0644);	# not executable
+    $shell->('linux-150.0.0.1');			# of another platform
+    local $App::Greple::md::Mermaid::PLATFORM = 'mac_arm';
+    local @App::Greple::md::Mermaid::BROWSERS = ("$dir/chrome");
+    local $ENV{PUPPETEER_EXECUTABLE_PATH};
+    local $ENV{PUPPETEER_CACHE_DIR} = $cache;
+    is(App::Greple::md::Mermaid::browser(), $new, 'browser: the newest headless shell');
+    {
+	local $ENV{PUPPETEER_CACHE_DIR};
+	local $ENV{HOME} = "$dir/home";
+	make_path("$dir/home/.cache");
+	symlink $cache, "$dir/home/.cache/puppeteer" or die;
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$dir\/home\/.cache\/puppeteer/r,
+	   'browser: the headless shell in ~/.cache/puppeteer');
+	local $ENV{PUPPETEER_CACHE_DIR} = '';
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$dir\/home\/.cache\/puppeteer/r,
+	   'browser: an empty PUPPETEER_CACHE_DIR is not set');
+    }
+    {
+	require Cwd;
+	my $cwd = Cwd::getcwd();
+	chdir $dir or die;
+	local $ENV{PUPPETEER_CACHE_DIR} = 'pptr';
+	my $got = App::Greple::md::Mermaid::browser();
+	chdir $cwd or die;
+	# the same file, by an absolute path (/var is /private/var on macOS)
+	ok(defined $got && File::Spec->file_name_is_absolute($got)
+	   && (stat $got)[1] == (stat $new)[1],
+	   'browser: the headless shell by an absolute path');
+    }
+    {
+	# a cache directory with the characters of a pattern in its name
+	my $odd = "$dir/p[t]{r}*?~";
+	make_path("$odd/chrome-headless-shell");
+	symlink "$cache/chrome-headless-shell/mac_arm-131.0.6778.204",
+	    "$odd/chrome-headless-shell/mac_arm-131.0.6778.204" or die;
+	local $ENV{PUPPETEER_CACHE_DIR} = $odd;
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$odd/r,
+	   'browser: the headless shell in a directory of an odd name');
+	local $App::Greple::md::Mermaid::PLATFORM;
+	is(App::Greple::md::Mermaid::browser(), "$dir/chrome",
+	   'browser: no headless shell on an unknown platform');
+    }
+    $ENV{PUPPETEER_EXECUTABLE_PATH} = '/my/chrome';
+    is(App::Greple::md::Mermaid::browser(), undef, 'browser: no headless shell with PUPPETEER_EXECUTABLE_PATH');
 }
 
 # without a command, the first of mmdc and mmdr found in PATH
@@ -193,5 +261,46 @@ my $doc = md('doc.md', join '',
     local $ENV{PATH} = "$dir/none";
     is(App::Greple::md::Mermaid::default_command(), 'mmdc', 'PATH: mmdc when none is found');
 }
+
+# the command is run in a fresh directory of its own with an empty
+# configuration file of puppeteer; the home directory is not changed
+{
+    require Cwd;
+    my $realcache = Cwd::realpath($cache);
+    my $cwd = "$dir/cwd";
+    local $ENV{STUB_CWD} = $cwd;
+    my $new = md('cwd.md', "```mermaid\nflowchart LR\n  C --> D\n```\n");
+    mdee_out("$base,image_types=mermaid,$img", $new);
+    open my $fh, '<', $cwd or die;
+    chomp(my $ran  = <$fh>);
+    chomp(my $rhom = <$fh>);
+    like(Cwd::realpath($ran), qr{^\Q$realcache\E/}, 'mmdc runs under the cache, not in the document dir');
+    is($rhom, $ENV{HOME}, 'its home directory is not changed');
+
+    require App::Greple::md::Mermaid;
+    my $here = Cwd::getcwd();
+    mkdir "$dir/repo";
+    chdir "$dir/repo" or die;
+    my $pwd = "$dir/pwd";
+    my @pwd = ($^X, '-MCwd', '-e', <<'PERL');
+opendir my $d, ".";
+my @e = sort grep !/^\.\.?$/, readdir $d;
+my $c = do { local(@ARGV, $/) = ".puppeteerrc.json"; <> } // "";
+print Cwd::getcwd(), "\n", $ENV{HOME}, "\n", "@e", "\n", $c;
+PERL
+    local $ENV{HOME} = "$dir/home";
+    App::Greple::md::Mermaid::run({ out => $pwd }, @pwd);
+    my($rcwd, $rhome, $entries, $config) = split /\n/, slurp($pwd);
+    like(Cwd::realpath($rcwd), qr{^\Q$realcache\E/}, 'run: in a directory under the cache');
+    isnt(Cwd::realpath($rcwd), Cwd::realpath("$dir/repo"), 'run: not the current directory');
+    is($rhome, "$dir/home", 'run: the home directory is kept');
+    is($entries, '.puppeteerrc.json', 'run: only the configuration file is there');
+    is($config, '{}', 'run: and it is empty');
+    symlink $^X, "$dir/repo/perl-here" or die;
+    ok(App::Greple::md::Mermaid::run({ out => $pwd }, './perl-here', '-e', 'print 1'),
+       'run: a command by a relative path is found');
+    chdir $here or die;
+}
+sub slurp { open my $fh, '<', shift or die; local $/; <$fh> }
 
 done_testing;

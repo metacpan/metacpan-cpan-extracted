@@ -71,6 +71,7 @@ Music-.*
 typescript
 mutation.json
 ^xt/mutant_\d
+\B\.freebuff\b
 CLAUDE.md
 \.claude
 \.circleci

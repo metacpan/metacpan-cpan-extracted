@@ -42,6 +42,7 @@
             "Config::Abstraction" : "0.41",
             "Cwd" : "0",
             "Digest::SHA" : "0",
+            "Errno" : "0",
             "Exporter" : "0",
             "Fcntl" : "0",
             "File::Basename" : "0",
@@ -68,21 +69,30 @@
             "Sub::Protected" : "0.03",
             "Sys::Hostname" : "0",
             "Time::HiRes" : "0",
-            "Time::Local" : "0",
+            "Time::Local" : "1.27",
             "autodie" : "2.37",
-            "perl" : "5.014",
+            "parent" : "0",
+            "perl" : "5.026",
             "version" : "0.77"
          }
       },
       "test" : {
          "requires" : {
-            "Errno" : "0",
+            "Encode" : "0",
             "File::Find" : "0",
             "File::Temp" : "0",
-            "Test::Exception" : "0",
+            "IPC::Open2" : "0",
+            "Math::BigInt" : "0",
+            "Storable" : "0",
+            "Test::Exception" : "0.43",
+            "Test::Memory::Cycle" : "1.06",
+            "Test::Mockingbird" : "0.14",
             "Test::Mockingbird::TimeTravel" : "0.14",
+            "Test::More" : "0.96",
             "Test::Most" : "0",
-            "Test::Permissions" : "0",
+            "Test::Permissions" : "v0.1.3",
+            "Test::Returns" : "0.05",
+            "Test::Without::Module" : "0",
             "Tie::Hash" : "0"
          }
       }
@@ -98,6 +108,6 @@
          "web" : "https://github.com/nigelhorne/App-FileSync"
       }
    },
-   "version" : "0.002.2",
+   "version" : "0.003.0",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

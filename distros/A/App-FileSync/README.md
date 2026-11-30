@@ -4,7 +4,7 @@ App::FileSync - cron-driven file synchronisation without a daemon
 
 ## Version
 
-0.002.2
+0.003.0
 
 ## Synopsis
 
@@ -49,9 +49,9 @@ Purpose: encode a structure as one line of canonical JSON.
 
 Args: `$data`, any JSON-encodable value.
 
-Returns: the JSON text, keys sorted, with no trailing newline.
-
-Side Effects: none.
+Returns: the JSON text, keys sorted, with no trailing newline.  The text never
+holds a character above 255, so it can be printed to a byte stream: when the
+data holds one, every non-ASCII character is written as a `\u` escape instead.
 
 Usage:
 
@@ -85,13 +85,6 @@ The JSON backend's own error for a value it cannot encode (a code reference,
 say).  [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS) chooses the backend: [Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS), else
 [JSON::XS](https://metacpan.org/pod/JSON%3A%3AXS), else [JSON::PP](https://metacpan.org/pod/JSON%3A%3APP).
 
-#### Formal Specification
-
-```
-    json_encode : VALUE → TEXT
-    json_decode(json_encode(v)) = v
-```
-
 ### Json\_Decode
 
 Purpose: decode one JSON document, keeping strings as byte strings.
@@ -100,8 +93,6 @@ Args: `$text`.
 
 Returns: the decoded structure.  Strings that fit in bytes are downgraded, so a
 path read back from JSON names the same file as the bytes it was written from.
-
-Side Effects: none.
 
 Usage:
 
@@ -136,13 +127,6 @@ The JSON backend's own error for malformed JSON, so its wording depends on
 which backend [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS) chose ([Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS), else [JSON::XS](https://metacpan.org/pod/JSON%3A%3AXS),
 else [JSON::PP](https://metacpan.org/pod/JSON%3A%3APP)).
 
-#### Formal Specification
-
-```
-    json_decode : TEXT ↛ VALUE
-    ∀ s : STRING in result • ¬ utf8_flag(s) ∨ ∃ c ∈ s • ord c > 255
-```
-
 ### Validate\_Relpath
 
 Purpose: decide whether a path is safe to join to a sync root.
@@ -153,8 +137,6 @@ Returns: a two-element list `(1, undef)` for a usable path, or
 `(0, $reason)` where `$reason` is a translated explanation.  (A list rather
 than a reference because every caller destructures it at once, and it is
 called once per path in the tree.)
-
-Side Effects: none.
 
 Usage:
 
@@ -175,6 +157,26 @@ Usage:
 
 ```perl
     [ { name => 'path', type => 'scalar', optional => 1 } ]
+```
+
+Domain.  Limits are in bytes as the filesystem stores them; a character
+string is measured by its encoded length (Latin-1 when every character fits,
+otherwise UTF-8), so 63 four-byte emoji fit a component and 64 do not.
+
+```
+    Partition          Values                                   Result
+    valid              1 .. 4096 bytes, "/"-separated            (1, undef)
+                       components of 1 .. 255 bytes; any
+                       other bytes, including UTF-8, RTL
+                       overrides and combining marks
+    invalid            undef; a reference; ""                   path.missing,
+                                                                path.not_text,
+                                                                path.empty
+    invalid            4097 bytes or more                       path.too_long
+    invalid            a component of 256 bytes or more         path.component_too_long
+    invalid            leading "/", "X:", any "\", NUL,          the key in MESSAGES
+                       \x01-\x1f or \x7f; an empty, "." or
+                       ".." component
 ```
 
 ##### Output
@@ -239,8 +241,6 @@ Args: `$value`.
 Returns: `(1, undef)`, or `(0, $reason)` with a translated reason.  The
 alphabet is `[A-Za-z0-9][A-Za-z0-9._-]*`, at most 64 characters.
 
-Side Effects: none.
-
 Usage:
 
 ```perl
@@ -260,6 +260,20 @@ Usage:
 
 ```perl
     [ { name => 'value', type => 'scalar', optional => 1 } ]
+```
+
+Domain (repo names and client ids alike):
+
+```
+    Partition   Values                                         Result
+    valid       1 .. 64 characters of [A-Za-z0-9._-], the      (1, undef)
+                first a letter or digit
+    invalid     undef; a reference; ""                         id.missing,
+                                                               id.not_text, id.empty
+    invalid     65 characters or more (checked first)          id.too_long
+    invalid     a leading ".", "_" or "-"; a space, "/",       id.bad
+                ":" or "@"; any non-ASCII character or
+                byte (umlauts, emoji, other scripts' digits)
 ```
 
 ##### Output
@@ -296,8 +310,6 @@ command-line option for the error message (default `--since`).
 Returns: the epoch, or `undef` when `$value` is undef.  A date means
 midnight UTC that day.
 
-Side Effects: none.
-
 Usage:
 
 ```perl
@@ -321,6 +333,21 @@ Usage:
     ]
 ```
 
+Domain of `value`:
+
+```
+    Partition   Values                                         Result
+    valid       undef                                          undef
+    valid       1 .. 15 ASCII digits ("0" included)            that epoch
+    valid       YYYY-MM-DD, a real date, 1970-01-01 to         its midnight UTC
+                9999-12-31 (leap days included)
+    invalid     16 digits or more; "", a sign, a point,        when.bad
+                an exponent, a blank, another script's digits
+    invalid     a date before 1970, a year under 1000, a       when.bad
+                day or month out of range (2026-02-30),
+                fewer digits (2026-1-01), other separators
+```
+
 ##### Output
 
 ```perl
@@ -331,7 +358,8 @@ Usage:
 
 ```perl
     Key        Meaning                              Resolution
-    when.bad   neither a date nor an epoch          use YYYY-MM-DD or digits
+    when.bad   neither a date nor an epoch of at most   use YYYY-MM-DD or digits
+               15 ASCII digits
 ```
 
 #### Formal Specification
@@ -349,8 +377,6 @@ Args: as for ["parse\_since"](#parse_since) (default option name `--until`).
 
 Returns: the epoch, or `undef`.  A date means the last second of that day, so
 `--until 2026-10-22` includes that day's runs.
-
-Side Effects: none.
 
 Usage:
 
@@ -375,6 +401,9 @@ Usage:
     ]
 ```
 
+Domain of `value`: as for ["parse\_since"](#parse_since).  A date maps to its last second
+(1970-01-01 gives 86399); an epoch is returned as given.
+
 ##### Output
 
 ```perl
@@ -385,7 +414,8 @@ Usage:
 
 ```perl
     Key        Meaning                              Resolution
-    when.bad   neither a date nor an epoch          use YYYY-MM-DD or digits
+    when.bad   neither a date nor an epoch of at most   use YYYY-MM-DD or digits
+               15 ASCII digits
 ```
 
 #### Formal Specification
@@ -401,8 +431,6 @@ Purpose: a compact UTC timestamp.
 Args: optional `$epoch` (default now).
 
 Returns: `YYYYMMDDTHHMMSSZ`.
-
-Side Effects: none.
 
 Usage:
 
@@ -427,7 +455,7 @@ Usage:
 ##### Output
 
 ```perl
-    { type => 'string', matches => qr/\A\d{8}T\d{6}Z\z/ }
+    { type => 'string', matches => qr/\A\d{8}T\d{6}Z\z/a }
 ```
 
 #### Messages
@@ -441,6 +469,68 @@ None.
     format_utc(e) = yyyy mm dd 'T' HH MM SS 'Z' of gmtime(e)
 ```
 
+### Printable
+
+Purpose: make text safe to print on a terminal.  Names and error texts can
+come from another machine (a client's file name, the path a hostile client
+sent and the server journalled), and a terminal acts on control sequences in
+what it prints: ESC sequences retitle the window, move the cursor or rewrite
+earlier lines, CR overwrites the line, and bidirectional overrides make
+`invoice\x{202E}fdp.exe` display as `invoiceexe.pdf`.
+
+Args: `$text`, a byte or character string.
+
+Returns: the text with each such character replaced by `\x{HEX}` (its code
+point): C0 controls except tab and newline, DEL, C1 controls (as characters,
+UTF-8 bytes, or lone bytes), and U+202A..U+202E and U+2066..U+2069.  Every
+other character, including all other UTF-8, is unchanged, and the result is
+in the same form (bytes or characters) as the argument.  undef is returned
+as undef.
+
+Usage:
+
+```
+    print printable($message), "\n";
+```
+
+#### Example
+
+```
+    print printable("a\e[2Jb"), "\n";       # a\x{1b}[2Jb
+```
+
+#### Api Specification
+
+##### Input
+
+```perl
+    [ { name => 'text', type => 'string', optional => 1 } ]
+```
+
+Domain: any string.  Partitions: plain text (returned unchanged); text with
+C0, DEL or C1 controls or bidi controls (each escaped); bytes that are not
+UTF-8 (unchanged unless a control byte).
+
+##### Output
+
+```perl
+    { type => 'string', optional => 1 }
+```
+
+#### Messages
+
+None.
+
+#### Formal Specification
+
+```
+    UNSAFE == {0..8} ∪ {11..31} ∪ {127..159} ∪ {0x202A..0x202E} ∪ {0x2066..0x2069}
+    printable(t) = ⁀/ ⟨ esc(c) | c ← t ⟩
+    esc(c) = "\x{" ⁀ hex(c) ⁀ "}"  if c ∈ UNSAFE
+    esc(c) = c                     otherwise
+    ∀ t • ran(printable(t)) ∩ UNSAFE = ∅
+```
+
 ### Split\_Name
 
 Purpose: split a relative path into directory, stem and extension.
@@ -450,8 +540,6 @@ Args: `$path`.
 Returns: an arrayref `[ $dir, $stem, $ext ]`; `$dir` has no trailing slash
 and is empty at the top level, `$ext` includes its dot and is empty when there
 is none.  A leading dot (`.profile`) is part of the stem.
-
-Side Effects: none.
 
 Usage:
 
@@ -498,8 +586,6 @@ Args: `$path`, `$suffix` (a number).
 
 Returns: `report-2.txt` for `report.txt` and 2, keeping the directory.
 
-Side Effects: none.
-
 Usage:
 
 ```perl
@@ -533,13 +619,6 @@ Usage:
 
 None.
 
-#### Formal Specification
-
-```
-    let (d, s, e) = split_name(p)
-    name_with_suffix(p, n) = join(d, s ⁀ "-" ⁀ n ⁀ e)
-```
-
 ### Conflict\_Name
 
 Purpose: the name a losing version is kept under.
@@ -547,9 +626,10 @@ Purpose: the name a losing version is kept under.
 Args: `$path`, `$client_id` (may be undef), `$epoch` (default now).
 
 Returns: the original name with `.conflict-CLIENT-TIMESTAMP` inserted before
-the extension, kept within 200 bytes so it fits common filesystems.
-
-Side Effects: none.
+the extension, kept within 200 bytes so it fits common filesystems.  An
+extension too long to keep is trimmed as part of the stem, and the marker goes
+at the end.  A stem is never cut part-way through a UTF-8 character, so a
+name that was valid UTF-8 stays valid (macOS refuses one that is not).
 
 Usage:
 
@@ -576,6 +656,14 @@ Usage:
     ]
 ```
 
+Domain.  `path`: any non-empty relative path, as bytes or characters; the
+result is in the same form.  `client_id`: any string; characters outside
+`[A-Za-z0-9._-]` become `_`, and undef or nothing left gives a placeholder.
+`epoch`: at least 0; undef means now.  The base name produced is at most 200
+bytes (measured as on disk) and is cut only between UTF-8 characters; a stem
+is never cut below 16 bytes, and an extension too long to keep is cut with
+the stem.
+
 ##### Output
 
 ```perl
@@ -585,14 +673,6 @@ Usage:
 #### Messages
 
 None.
-
-#### Formal Specification
-
-```
-    let (d, s, e) = split_name(p) ; id = sanitise(c) ; t = format_utc(when)
-    let room = max(16, 200 − #(".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e))
-    conflict_name(p, c, when) = join(d, s[1..room] ⁀ ".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e)
-```
 
 ### Write\_Atomic
 
@@ -822,7 +902,8 @@ until an administrator points them at a rebuilt master.
 per file and the server answers with the whole plan as a single JSON line, so
 a run costs O(files) in time, memory and bandwidth even when nothing changed.
 A tree of a million files means a plan message of the order of a hundred
-megabytes.  JSON goes through [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS), which installs and uses
+megabytes; a control line over 256 MiB (some 2.5 million files) is refused,
+so a larger tree must be split into several repos.  JSON goes through [JSON::MaybeXS](https://metacpan.org/pod/JSON%3A%3AMaybeXS), which installs and uses
 [Cpanel::JSON::XS](https://metacpan.org/pod/Cpanel%3A%3AJSON%3A%3AXS) wherever there is a compiler: it decodes about 70 times
 faster than the core [JSON::PP](https://metacpan.org/pod/JSON%3A%3APP) (0.2 seconds against 15 for a 100,000-file
 manifest).  A pure-Perl install (`PUREPERL_ONLY=1`) falls back to JSON::PP.  A change journal or Merkle summary would remove that, at the cost
@@ -873,6 +954,39 @@ plural forms and gender, but only the English catalogue ships.
 
 - [App::FileSync::I18N](https://metacpan.org/pod/App%3A%3AFileSync%3A%3AI18N) - the message catalogue
 - [Test Dashboard](https://nigelhorne.github.io/App-FileSync/coverage/)
+
+## Formal Specification
+
+### Json\_Encode
+
+```
+    json_encode : VALUE → TEXT
+    json_decode(json_encode(v)) = v
+```
+
+### Json\_Decode
+
+```
+    json_decode : TEXT ↛ VALUE
+    ∀ s : STRING in result • ¬ utf8_flag(s) ∨ ∃ c ∈ s • ord c > 255
+```
+
+### Name\_With\_Suffix
+
+```
+    let (d, s, e) = split_name(p)
+    name_with_suffix(p, n) = join(d, s ⁀ "-" ⁀ n ⁀ e)
+```
+
+### Conflict\_Name
+
+```
+    let (d, s, e) = split_name(p) ; id = sanitise(c) ; t = format_utc(when)
+    let room = max(16, 200 − #(".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e))
+    utf8_prefix(s, n) = the longest prefix of s[1..n] that does not end part-way
+                       through a UTF-8 sequence
+    conflict_name(p, c, when) = join(d, utf8_prefix(s, room) ⁀ ".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e)
+```
 
 ## Author
 

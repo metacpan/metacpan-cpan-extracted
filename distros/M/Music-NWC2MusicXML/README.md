@@ -4,7 +4,7 @@ Music::NWC2MusicXML - Convert NoteWorthy Composer 2 `.nwc` score files to MusicX
 
 ## Version
 
-0.003.1
+0.003.2
 
 ## Synopsis
 
@@ -187,7 +187,17 @@ for recursive mode (optional).
 
 #### Returns
 
-Hashref: `{ processed => N, successful => N, warnings => N, failed => N }`.
+Hashref: `{ processed => N, successful => N, warnings => N, failed => N,
+results => \@results }`.
+
+`results` is an arrayref with one entry per input file, in input order.  Each
+entry is a hashref:
+
+- `input` -- the input path as supplied by the caller.
+- `output` -- the output path that was attempted, or `undef` when the
+output path could not be computed (for example, a rejected path traversal).
+- `ok` -- true when the file was converted, or skipped because its output
+already existed and `overwrite` was not set.
 
 #### Side Effects
 
@@ -221,12 +231,53 @@ base_dir   : SCALAR (optional)
 ##### Output
 
 ```
-HASHREF { processed:int, successful:int, warnings:int, failed:int }
+HASHREF { processed:int, successful:int, warnings:int, failed:int,
+          results:ARRAYREF of { input:SCALAR, output:SCALAR|undef, ok:BOOL } }
 ```
 
 ### Diagnostics
 
 Return the `Music::NWC2MusicXML::Diagnostics` instance.
+
+### Last\_Exit\_Code
+
+Return the exit code for the most recent `convert` or `batch_convert` call.
+
+#### Purpose
+
+Lets a caller -- the `nwc2musicxml` script, or an application embedding this
+module -- map a conversion outcome onto a process exit status without parsing
+diagnostic text.
+
+#### Arguments
+
+None.
+
+#### Returns
+
+Integer: `EXIT_OK`, `EXIT_WARNINGS`, `EXIT_BAD_INPUT`, `EXIT_OUTPUT` or
+`EXIT_INTERNAL` (see ["EXIT CODES"](#exit-codes)).
+
+`convert` records `EXIT_BAD_INPUT` for a missing or unparsable input and
+`EXIT_OUTPUT` when the output file cannot be written.  `batch_convert`
+records `EXIT_BAD_INPUT` when any input failed, otherwise `EXIT_WARNINGS`
+when warnings were collected, otherwise `EXIT_OK`.  A call that croaks
+records its code before throwing, so the accessor is meaningful in an
+`eval` handler.
+
+#### Api Specification
+
+##### Input
+
+```
+(none)
+```
+
+##### Output
+
+```
+SCALAR (integer exit code)
+```
 
 ## Diagnostics
 
@@ -241,13 +292,34 @@ Return the `Music::NWC2MusicXML::Diagnostics` instance.
 | error\_generate       | MusicXML generation failed          | See embedded error                |
 | error\_write          | Cannot write output                 | Check disk space and permissions  |
 | error\_mkdir          | Cannot create output directory      | Check parent directory permissions|
+| error\_no\_output      | No output path could be determined   | Supply an explicit output path    |
+| error\_traversal      | Recursive output path escapes base\_dir | Keep inputs under `base_dir`   |
+| error\_internal       | Internal error                       | Report this as a bug              |
+
+`Music::NWC2MusicXML::Diagnostics` raises a further set of keys
+(`error_open_warn_file`, `warn_unsupported_obj`, `warn_approx_feature`,
+`warn_no_equivalent`, `info_file_start`, `info_file_done`,
+`info_file_failed`, `info_summary`); see that module's `DIAGNOSTICS`
+section.
+
+## Exit Codes
+
+The command line script `nwc2musicxml` returns these values.  They are also
+available to callers as package constants:
+
+- `$EXIT_OK` (0) -- success, no warnings recorded.
+- `$EXIT_WARNINGS` (1) -- success, but warnings were recorded.
+- `$EXIT_BAD_INPUT` (2) -- an input was rejected (missing, not an NWC
+file, corrupt or unparsable), or one or more batch inputs failed.
+- `$EXIT_OUTPUT` (3) -- the output file or the warnings file could not be
+written.
+- `$EXIT_INTERNAL` (4) -- unexpected internal error.
 
 ## Limitations
 
 - Parallel batch processing is not implemented; files are converted sequentially.
 - MusicXML validation against the official DTD/XSD is not performed
 internally; use an external validator with `--validate`.
-- Multi-voice `RestChord` records are not yet emitted (Phase 4 item).
 
 ## Dependencies
 

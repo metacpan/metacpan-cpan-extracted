@@ -6,7 +6,7 @@ use strict;
 use warnings;
 # use diagnostics;
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 # TODO: Try Log::Any::Adapter::Abstraction instead of Log::Any
 
@@ -29,6 +29,7 @@ use Class::Simple;
 use Config::Abstraction;
 use Database::Abstraction;
 # use Devel::Confess;
+use Fcntl qw(:flock);
 use File::Basename;
 # The address is always defined: CGI::Alert warns about an undefined one, which
 # fails the B::Lint/warnings::unused check in CI and, in a FastCGI worker where
@@ -193,7 +194,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 SYNOPSIS
 
@@ -274,6 +275,101 @@ for the rest of the search order.
 A site that used to carry a renamed copy of VWF of its own deletes that copy,
 installs this distribution, renames C<VWF::> to C<Web::VWF::> in its own code,
 and moves its templates from C<.../VWF/Display/> to C<.../Web/VWF/Display/>.
+
+=head1 SETTING UP A NEW WEBSITE
+
+First install this distribution on the web server.  The framework and its pages
+(C<index>, C<meta_data> and C<captcha>) are then found in C<@INC>, so a new site
+needs only a page script, a configuration file and templates.  From the
+distribution's directory, with C<SITE> set to the new site's directory:
+
+	mkdir -p $SITE/cgi-bin $SITE/conf $SITE/databases $SITE/templates/web/Web/VWF/Display
+	cp example/cgi-bin/page.fcgi $SITE/cgi-bin/
+	cp example/databases/index.csv $SITE/databases/
+	cp example/templates/web/Web/VWF/Display/index.tmpl \
+		example/templates/web/Web/VWF/Display/meta_data.tmpl \
+		example/templates/web/Web/VWF/Display/captcha.tmpl \
+		$SITE/templates/web/Web/VWF/Display/
+	chmod +x $SITE/cgi-bin/page.fcgi
+
+Then write F<$SITE/conf/default>.  This is enough to start with:
+
+	<?xml version="1.0"?>
+	<config>
+		<root_dir>/path/to/the/site</root_dir>
+		<vwflog>/var/log/example.com/vwf.log</vwflog>
+		<display>
+			<page>
+				<name>index</name>
+				<description>The home page</description>
+			</page>
+		</display>
+		<SiteTitle>
+			<Default>My Site</Default>
+		</SiteTitle>
+		<security>
+			<csrf>
+				<secret>the output of: openssl rand -hex 32</secret>
+			</csrf>
+		</security>
+	</config>
+
+The web server must be able to write the C<vwflog> file.  To show a CAPTCHA to
+a client that makes too many requests, add L</C<recaptcha>>.  F<example/conf/default>
+shows more settings, but do not use it unchanged: it names the example's own
+C<states> page and data, and its keys and secrets are placeholders.
+
+Test the site from the command line before pointing the web server at it:
+
+	CONFIG_DIR=$SITE/conf root_dir=$SITE perl $SITE/cgi-bin/page.fcgi page=index
+
+C<CONFIG_DIR> stops configuration found elsewhere on the machine, such as in
+F<~/lib/conf>, being mixed in.
+
+Some things to bear in mind:
+
+=over 4
+
+=item *
+
+If the configuration has a C<< <display><directory> >>, page modules are loaded
+from there and I<not> from C<@INC>, so copy them into it:
+
+	cp lib/Web/VWF/Display/index.pm lib/Web/VWF/Display/meta_data.pm /that/directory/
+
+C<captcha.pm> is always taken from the installed distribution.  A copied module
+must be copied again after an upgrade.
+
+=item *
+
+A module and its template go together.  After copying a newer F<meta_data.pm>,
+copy F<meta_data.tmpl> too, or the charts will be missing.
+
+=item *
+
+Templates may be under F<templates/default/web/> instead of F<templates/web/>.
+Copy to whichever the site already uses.
+
+=item *
+
+The contact form on the home page needs F<databases/index.csv>, which lists
+who it can send to.  Replace the example's entries with your own.  The rest of
+the site works without it.
+
+=item *
+
+The configuration above leaves out the C<meta_data> dashboard, because it shows
+details of the server and its traffic to anyone who asks for it.  If you want it
+to be public, add it inside C<< <display> >>:
+
+	<page>
+		<name>meta_data</name>
+		<description>Charts of the server and its traffic</description>
+	</page>
+
+and test it with C<page=meta_data>.
+
+=back
 
 =head1 CONFIGURATION
 
@@ -514,6 +610,12 @@ The secret the CSRF tokens are signed with.  Without one a random secret is
 made for each process and the tokens do not outlive it.  See
 L<Web::VWF::Display>.
 
+=item C<security.content_security_policy>
+
+Sources to add to the C<Content-Security-Policy> header, for scripts, images and
+so on that your own templates load from elsewhere.  See
+L<Web::VWF::Display/Content-Security-Policy>.
+
 =back
 
 =head2 C<throttle>
@@ -659,6 +761,10 @@ language from C<LANG> and prints debug logging to STDOUT among the response.
 C<run> refuses to run again from inside itself, and to run while the script is
 still being compiled, which happens when something reads the page script as if
 it were a configuration file.  It prints a message on STDERR and returns.
+
+If the access log (the C<vwflog> setting) does not exist or is empty, it is
+created with its header row before the page is rendered.  A log that cannot be
+written is reported to the logger; the request is still served.
 
 =head3 API SPECIFICATION
 
@@ -1561,6 +1667,12 @@ sub _doit
 	}
 
 	if(defined($display)) {
+		# A request is logged after its page is made, so on a new site, or after
+		# the log has been rotated away, there is no file for meta_data to read.
+		# Failing to make one must not stop pages that never look at it.
+		eval { _create_vwflog($vwflog) };
+		$logger->warn("Can't create $vwflog: $@") if($@);
+
 		# Pass in handles to the databases: the site's own data handles, under
 		# the name each was declared with, and the access log, which the
 		# framework reads from the log it writes.
@@ -2167,6 +2279,25 @@ sub _csv_escape
 
 # Write one access record to vwf.log (CSV format) and optionally to syslog.
 # All user-influenced fields are escaped through _csv_escape before output.
+# Create the log file, with its header row, if there isn't one yet.  Several
+# workers can get here at once, so it is opened for appending, which cannot
+# truncate another's rows, and the header is written under a lock only while the
+# file is empty.  An empty file left by logrotate is given its header too.
+sub _create_vwflog
+{
+	my ($vwflog) = @_;
+
+	return if(-s $vwflog);
+
+	open(my $fout, '>>', $vwflog);
+	flock($fout, LOCK_EX);
+	unless(-s $fout) {
+		print $fout '"domain_name","time","IP","country","type","language","http_code","template","args","messages","error","duration_ms"',
+			"\n";
+	}
+	close $fout;
+}
+
 sub _vwflog
 {
 	my $self = shift;
@@ -2194,14 +2325,6 @@ sub _vwflog
 	}
 	$message ||= '';
 
-	# Create the log file with a header row on first use.
-	if(!-e $vwflog) {
-		open(my $fout, '>', $vwflog);
-		print $fout '"domain_name","time","IP","country","type","language","http_code","template","args","messages","error","duration_ms"',
-			"\n";
-		close $fout;
-	}
-
 	# Collect any warn/notice-level messages emitted during this request.
 	my $warnings;
 	if(my $messages = $info->messages()) {
@@ -2213,9 +2336,12 @@ sub _vwflog
 
 	my $country = $lingua->country() || 'unknown';
 
-	# Open the log in append mode.  If the open fails we skip logging silently
-	# so that a disk-full or permissions error does not crash the live request.
-	if(open(my $fout, '>>', $vwflog)) {
+	# Append the record.  autodie makes a failed open fatal, even inside an if,
+	# so catch it: a full disc or wrong permissions must not crash a live request,
+	# nor lose the syslog copy below.
+	eval {
+		_create_vwflog($vwflog);
+		open(my $fout, '>>', $vwflog);
 		# SECURITY - CSV injection defence:
 		#   Every user-visible field is passed through _csv_escape so that
 		#   embedded double-quotes cannot break the CSV column structure, and
@@ -2236,7 +2362,8 @@ sub _vwflog
 			$duration_ms,
 			"\n";
 		close($fout);
-	}
+	};
+	$logger->warn("Can't write to $vwflog: $@") if($@ && $logger);
 
 	# Optionally mirror the record to syslog (configured via the syslog stanza).
 	if($syslog) {

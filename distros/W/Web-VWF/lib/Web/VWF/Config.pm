@@ -30,11 +30,11 @@ Web::VWF::Config - Site-independent configuration file for the Versatile Web Fra
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =cut
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 # Where the server keeps one configuration directory per site, named after the
 # site - see Web::VWF::directory()
@@ -87,6 +87,25 @@ B<Directory Search Order:>
 B<Returns:> Blessed Web::VWF::Config object
 
 B<Throws:> Error::Simple on configuration errors
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{
+		info => { type => 'object', optional => 1 },
+		logger => { type => 'object', optional => 1 },	# with a debug() method
+		directory => { type => 'string', optional => 1 },
+		config_directory => { type => 'string', optional => 1 },	# must exist
+		config_file => { type => 'string', optional => 1 },
+		config => { type => 'hashref', optional => 1 },
+		lingua => { type => 'object', optional => 1 },
+		debug => { type => 'boolean', optional => 1 },
+	}
+
+=head4 OUTPUT
+
+	{ type => 'object', isa => 'Web::VWF::Config' }
 
 =head3 FORMAL SPECIFICATION
 

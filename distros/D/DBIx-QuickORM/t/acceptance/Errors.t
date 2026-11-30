@@ -101,7 +101,7 @@ do_for_all_dbs {
     subtest sqlite_foreign_keys => sub {
         skip_all "SQLite only" unless $family eq 'SQLite';
 
-        my $fresh = DBIx::QuickORM->new(connect => sub { $db->connect });                   # its map sees the tables
+        my $fresh = DBIx::QuickORM->new(rescan => 1, connect => sub { $db->connect });                   # its map sees the tables
         my $err   = dies { $fresh->delete_row(parent => {id => 1}, enforce_canon => 0) };
         isa_ok($err, [$EXC], "Deleting a referenced row croaks");
         is($err->kind, 'foreign_key_violation', "with the foreign key error");

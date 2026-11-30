@@ -143,7 +143,7 @@ subtest settable_settings => sub {
     my $file = __FILE__;
     my $copy = sub { +{%{$orm->find(events => 1)->row_data}} };
     $orm->insert(events => {id => 1, at => 'soon'});
-    like(dies { $orm->update_row(events => $copy->(), {at => 'later'}) }, qr/is not canon/, "Non-canonical data croaks by default");
+    like(dies { $orm->update_row(events => $copy->(), {at => 'later'}) }, qr/is no longer canonical/, "Non-canonical data croaks by default");
 
     $orm->set_enforce_canon(0);
     is($orm->enforce_canon, 0, "set_enforce_canon(0) turns it off");
@@ -152,8 +152,8 @@ subtest settable_settings => sub {
     $orm->insert(events => {id => 1, at => 'soon'});
 
     $orm->set_enforce_canon(1);
-    like(dies { $orm->update_row(events => $copy->(), {at => 'later'}) }, qr/is not canon/, "set_enforce_canon(1) turns it back on for update_row");
-    like(dies { $orm->delete_row(events => $copy->()) },                  qr/is not canon/, "and delete_row");
+    like(dies { $orm->update_row(events => $copy->(), {at => 'later'}) }, qr/is no longer canonical/, "set_enforce_canon(1) turns it back on for update_row");
+    like(dies { $orm->delete_row(events => $copy->()) },                  qr/is no longer canonical/, "and delete_row");
 
     my $first  = sub { DateTime->new(year => 2001) };
     my $second = sub { DateTime->new(year => 2002) };
@@ -211,9 +211,11 @@ subtest find => sub {
 
     my $mock = mock 'DBIx::QuickORM::Map' => (around => [normalize_pk => sub { my $orig = shift; $main::NORMALIZED++; $orig->(@_) }]);
     local $main::NORMALIZED = 0;
+    $orm->find(users => {id => 1});
+    $orm->handle('users')->find({id => 1});
+    is($main::NORMALIZED, 2, "The key is normalized once per find");
     $orm->find(users => 1);
-    $orm->handle('users')->find(1);
-    is($main::NORMALIZED,                        2,                        "The key is normalized once per find");
+    is($main::NORMALIZED,                        2,                        "A plain value for a single untyped key needs no normalizing");
     is($orm->refresh_row(users => 1, data => 1), {id => 1, name => 'bob'}, "refresh_row takes a key in any form too");
 };
 
@@ -245,6 +247,22 @@ subtest in_memory_fork => sub {
     }
     waitpid($pid, 0);
     is($?, 0, "A forked child cannot reconnect to an in-memory database, and croaks instead of opening an empty one");
+};
+
+subtest field_read_after_fork => sub {
+    skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+    my $orm = DBIx::QuickORM->new(connect => sub { $dbh });
+    my $row = $orm->insert(users => {id => 1});
+    $row->field('id');
+    my $pid = fork // die "Could not fork: $!";
+    unless ($pid) {
+        my $err = (dies { $row->field('id') }) // '';
+        POSIX::_exit($err =~ m/^This ORM's database cannot be opened by a second connection/ ? 0 : 1);
+    }
+    waitpid($pid, 0);
+    is($?, 0, "A forked child's first field read goes through the connection, though the parent read the field before forking");
 };
 
 subtest no_cycle => sub {

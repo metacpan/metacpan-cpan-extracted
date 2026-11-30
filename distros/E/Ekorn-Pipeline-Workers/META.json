@@ -1,0 +1,111 @@
+{
+   "abstract" : "stages that run each value in a worker process",
+   "author" : [
+      "Iain Campbell <cpanic@cpan.org>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Minilla/v3.3.2",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : "2"
+   },
+   "name" : "Ekorn-Pipeline-Workers",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "xt",
+         "inc",
+         "share",
+         "eg",
+         "examples",
+         "author",
+         "builder"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "Module::Build::Tiny" : "0.035"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "DBD::SQLite" : "0",
+            "DBIx::Squirrel" : "0",
+            "Devel::Cover" : "0",
+            "Future::AsyncAwait" : "0",
+            "IO::Async" : "0",
+            "JSON::PP" : "4.18",
+            "Minilla" : "0",
+            "Perl::Critic" : "0",
+            "Perl::Tidy" : "0",
+            "Pod::Coverage" : "0",
+            "Pod::Markdown::Github" : "0",
+            "Software::License" : "0",
+            "Test::CPAN::Meta" : "0",
+            "Test::MinimumVersion::Fast" : "0.04",
+            "Test::PAUSE::Permissions" : "0.07",
+            "Test::Pod" : "1.41",
+            "Test::Spellunker" : "v0.2.7"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "0",
+            "Ekorn::Pipeline" : ">= v0.5.0, < v0.6.0",
+            "Exporter" : "0",
+            "IO::Select" : "0",
+            "IO::Socket::INET" : "0",
+            "POSIX" : "0",
+            "Storable" : "0",
+            "Sub::Util" : "0",
+            "Time::HiRes" : "0",
+            "perl" : "v5.36.0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "FindBin" : "0",
+            "Test2::Plugin::NoWarnings" : "0",
+            "Test2::V0" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "Ekorn::Pipeline::Workers" : {
+         "file" : "lib/Ekorn/Pipeline/Workers.pm",
+         "version" : "v0.1.0"
+      },
+      "Ekorn::Pipeline::Workers::Pool" : {
+         "file" : "lib/Ekorn/Pipeline/Workers/Pool.pm",
+         "version" : "v0.1.0"
+      },
+      "Ekorn::Pipeline::Workers::Wire" : {
+         "file" : "lib/Ekorn/Pipeline/Workers/Wire.pm",
+         "version" : "v0.1.0"
+      },
+      "Ekorn::Pipeline::Workers::Worker" : {
+         "file" : "lib/Ekorn/Pipeline/Workers/Worker.pm",
+         "version" : "v0.1.0"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/nukopian/Ekorn-Pipeline-Workers/issues"
+      },
+      "homepage" : "https://github.com/nukopian/Ekorn-Pipeline-Workers",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/nukopian/Ekorn-Pipeline-Workers.git",
+         "web" : "https://github.com/nukopian/Ekorn-Pipeline-Workers"
+      }
+   },
+   "version" : "v0.1.0",
+   "x_serialization_backend" : "JSON::PP version 4.18",
+   "x_static_install" : 1
+}

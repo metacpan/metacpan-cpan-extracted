@@ -53,6 +53,87 @@ subtest fields => sub {
     like(dies { $row->raw_field('bogus') }, qr/^The aggregate row has no column 'bogus'/, "in the raw form too");
 };
 
+subtest direct_reads => sub {
+    my $row = agg_row({n => 3, doc => '{"a":1}', nothing => undef}, n => {}, doc => {orm_type => $JSON, affinity => 'string'}, nothing => {orm_type => $JSON});
+    ok(DBIx::QuickORM::AggregateRow->_direct_columns, "The class keeps its own reads, so field reads directly");
+    is($row->field('n'),       3,        "An untyped column is read as fetched");
+    is($row->field('doc'),     {a => 1}, "A typed column still inflates");
+    is($row->field('nothing'), undef,    "NULL in a typed column stays undef");
+    my $warned = warnings {
+        like(dies { $row->field(undef) }, qr/^The aggregate row has no column 'undef'/, "A missing name croaks as before")
+    };
+    is(scalar(@$warned), 1, "with the same uninitialized-value warning as before");
+
+    {
+
+        package My::Test::TrimSelf;
+        our @ISA = ('DBIx::QuickORM::Type::JSON');
+        sub inflate { my ($class, $raw) = @_; $_ = 'clobbered'; return $class->SUPER::inflate($raw) }
+    }
+    my $trim  = agg_row({doc => '{"a":1}'}, doc => {orm_type => 'My::Test::TrimSelf', affinity => 'string'});
+    my @items = ('keep');
+    $trim->field('doc') for @items;
+    is(\@items, ['keep'], "A type's methods cannot change the caller's \$_ through a typed read");
+
+    my @kept = ('keep');
+    {
+        local $SIG{__WARN__} = sub { $_ = 'clobbered' };
+        for (@kept) {
+            eval { $row->field(undef) }
+        }
+    }
+    is(\@kept, ['keep'], "nor can a warning handler during a read");
+
+    {
+
+        package My::Agg::OwnInflate;
+        our @ISA = ('DBIx::QuickORM::AggregateRow');
+
+        sub inflated_fields {
+            my $self = shift;
+            map { "via:$_" } (ref($_[0]) ? @{$_[0]} : @_);
+        }
+    }
+    my $own = My::Agg::OwnInflate->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 3});
+    ok(!My::Agg::OwnInflate->_direct_columns, "A subclass overriding inflated_fields turns direct reads off");
+    is($own->field('n'), 'via:n', "so field goes through its own method");
+
+    {
+
+        package My::Agg::Init;
+        our @ISA   = ('DBIx::QuickORM::AggregateRow');
+        our $INITS = 0;
+        sub init { $INITS++; my $self = shift; $self->SUPER::init(@_) }
+    }
+    {
+
+        package My::Agg::OwnData;
+        our @ISA = ('DBIx::QuickORM::AggregateRow');
+        sub row_data { {n => 77} }
+    }
+    my $data = My::Agg::OwnData->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 5});
+    ok(!My::Agg::OwnData->_direct_columns, "Overriding row_data turns direct reads off");
+    is($data->field('n'), $data->inflated_field('n'), "so field reads what inflated_field reads");
+
+    is($row->field(['n']),      3,     "An arrayref of names goes through inflated_field, as before");
+    is(scalar($row->field([])), undef, "an empty one reads undef");
+    like(dies { $row->field(['n', 'bogus']) }, qr/^The aggregate row has no column 'bogus'/, "and a missing name in it croaks by name");
+
+    {
+
+        package My::Test::TwoValues;
+        our @ISA = ('DBIx::QuickORM::Type::JSON');
+        sub inflate_on_each_read { 0 }
+        sub clone_inflated       { my ($class, $v) = @_; return ({%$v}, 'meta') }
+    }
+    my $two = agg_row({doc => '{"a":1}'}, doc => {orm_type => 'My::Test::TwoValues', affinity => 'string'});
+    is([$two->field('doc')], [{a => 1}], "A typed field returns one value in list context, as before");
+
+    my $made = My::Agg::Init->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 4});
+    is($My::Agg::Init::INITS, 1, "A row built by hand still runs init");
+    is($made->field('n'),     4, "and reads directly, since init is not a read method");
+};
+
 subtest follow_fk => sub {
     my $row = agg_row({cid => 1, other => 2, code => 'b', none => undef}, cid => {fk => {c => [{cid => 'id'}]}}, other => {fk => {c => [{other => 'id'}]}}, code => {fk => {c => [{code => 'code'}]}}, none => {fk => {gone => [{none => 'id'}]}});
 
@@ -92,6 +173,49 @@ subtest no_pk => sub {
     my $row = agg_row({n => 1}, n => {});
     like(dies { $row->update({n => 2}) }, qr/^Cannot update a row without a primary key/, "update croaks");
     like(dies { $row->$_ },               qr/^Cannot $_ a row without a primary key/,     "$_ croaks") for qw/delete refresh is_canon/;
+};
+
+# Last: a replaced method or registered hook stays for the rest of the file.
+subtest replaced_before_first_read => sub {
+    no warnings 'redefine', 'once';
+    local *DBIx::QuickORM::AggregateRow::row_data = sub { {n => 77} };
+    {
+
+        package My::Agg::Late;
+        our @ISA = ('DBIx::QuickORM::AggregateRow');
+    }
+    my $late = My::Agg::Late->new(orm => $orm, source => undef, columns => {n => {}}, row_data => {n => 3});
+    is($late->field('n'), 77, "A read method replaced on AggregateRow before a class's first read is seen");
+};
+
+subtest replaced_constructor => sub {
+    no warnings 'redefine', 'once';
+    my $h = sub { $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']}) };
+
+    my ($inits, $orig_init) = (0, \&DBIx::QuickORM::AggregateRow::init);
+    {
+        local *DBIx::QuickORM::AggregateRow::init = sub { $inits++; $orig_init->(@_) };
+        $h->()->first;
+    }
+    is($inits, 1, "A replaced init makes a handle build its rows through new");
+
+    my ($news, $orig_new) = (0, DBIx::QuickORM::AggregateRow->can('new'));
+    {
+        local *DBIx::QuickORM::AggregateRow::new = sub { $news++; $orig_new->(@_) };
+        $h->()->first;
+    }
+    is($news, 1, "and so does a replaced new");
+};
+
+subtest init_hooks => sub {
+    my $h = $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']});
+    ok(!exists $h->first->{hooked}, "Without HashBase init hooks a handle blesses its aggregate rows");
+
+    ok(DBIx::QuickORM::AggregateRow->_bless_ok, "Rows may be blessed while new, init, and the hooks are as shipped");
+    DBIx::QuickORM::AggregateRow::add_post_init(sub { $_[0]->{hooked} = 1 });
+    ok(!DBIx::QuickORM::AggregateRow->_bless_ok, "not once a hook is registered");
+    my $h2 = $orm->handle('c')->group_by('code')->fields({code => 'code', n => [count => 'id']});
+    ok($h2->first->{hooked}, "With a post-init hook registered, handle-built rows go through new and run it");
 };
 
 done_testing;

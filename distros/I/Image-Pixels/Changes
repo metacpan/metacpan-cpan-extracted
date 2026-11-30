@@ -1,0 +1,11 @@
+Revision history for Image-Pixels
+
+0.02    2026-11-30
+        - Fix t/50-inflate.t and t/60-abi.t on perls with 32-bit integers.
+        - Fix t/70-encode.t and t/72-encode-file.t before perl 5.18.
+        - Fix t/72-encode-file.t on Cygwin and DragonFly BSD.
+        - Fix t/60-abi.t and t/61-abi-before.t on Haiku.
+        - Fix: the Makefile stopped dmake on Windows under ExtUtils::Depends 0.8000 and older.
+
+0.01    2026-11-29
+        First version.

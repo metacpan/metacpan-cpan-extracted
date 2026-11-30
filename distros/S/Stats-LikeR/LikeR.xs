@@ -10759,6 +10759,24 @@ static void wt_frame_write(pTHX_ WtFrame *restrict F, const WtOpts *restrict O, 
 	F->n_no_label = n_no_label;
 }
 
+/*warn() for a message holding the caller's text (a sheet name, row_names),
+encoded to UTF-8 first, as _warn_text() in LikeR.pm does for the perl side.
+
+warn() of a message holding characters past U+00FF makes perl's own print of
+it warn "Wide character in subroutine entry", which a caller's
+use warnings FATAL => 'all' turns into a die: up to 0.3501 write_table() died
+that way after writing the file, and the real warning was lost.  A message of
+Latin-1 characters, such as a sheet name SvPVutf8 upgraded, reached STDERR as
+Latin-1 bytes.  A __WARN__ handler now gets the UTF-8 bytes either way.*/
+static void wt_warn(pTHX_ const char *restrict pat, ...) {
+	va_list args;
+	va_start(args, pat);
+	SV *msg = sv_2mortal(vnewSVpvf(pat, &args));
+	va_end(args);
+	if (SvUTF8(msg)) sv_utf8_encode(msg);
+	warn("%" SVf, SVfARG(msg));
+}
+
 // The warnings writing one table gave cause for.
 static void wt_frame_warn(pTHX_ const WtFrame *restrict F, const WtOpts *restrict O) {
 	SV *who = F->who;
@@ -10777,16 +10795,16 @@ static void wt_frame_warn(pTHX_ const WtFrame *restrict F, const WtOpts *restric
   layout -- and nothing can name it, so warning there could not be silenced.
   write_table() calls this last, for the reason given there.*/
 	if (is_hoh && inc_rownames && !rn_named)
-		warn("%" SVf ": the row-name column (column 1) of '%s' has no name in "
+		wt_warn(aTHX_ "%" SVf ": the row-name column (column 1) of '%s' has no name in "
 			"the header; name it with row_names => 'name', or drop it with "
 			"row_names => 0\n", SVfARG(who), file);
 	if (n_unnamed)
-		warn("%" SVf ": %" UVuf " column%s of '%s' ha%s no name in the header "
+		wt_warn(aTHX_ "%" SVf ": %" UVuf " column%s of '%s' ha%s no name in the header "
 			"(the first is column %" UVuf ")\n", SVfARG(who), (UV)n_unnamed,
 			n_unnamed == 1 ? "" : "s", file, n_unnamed == 1 ? "s" : "ve",
 			(UV)first_unnamed);
 	if (n_long)
-		warn("%" SVf ": %" UVuf " data row%s of '%s' ha%s more cells than the "
+		wt_warn(aTHX_ "%" SVf ": %" UVuf " data row%s of '%s' ha%s more cells than the "
 			"header's %" UVuf " (the first is row %" UVuf ", with %" UVuf "); the "
 			"extra cells are written under empty header cells\n", SVfARG(who), (UV)n_long,
 			n_long == 1 ? "" : "s", file, n_long == 1 ? "s" : "ve",
@@ -10794,7 +10812,7 @@ static void wt_frame_warn(pTHX_ const WtFrame *restrict F, const WtOpts *restric
 /* An AoH row without the row_names column has no label, and is written with
   undef_val in its place; one warning for the file, not one per row. */
 	if (n_no_label)
-		warn("%" SVf ": %" UVuf " row%s of '%s' ha%s no '%" SVf "' (row_names); "
+		wt_warn(aTHX_ "%" SVf ": %" UVuf " row%s of '%s' ha%s no '%" SVf "' (row_names); "
 			"%s label is written as undef_val\n", SVfARG(who), (UV)n_no_label,
 			n_no_label == 1 ? "" : "s", file, n_no_label == 1 ? "s" : "ve",
 			SVfARG(row_names_sv), n_no_label == 1 ? "its" : "their");
@@ -37748,7 +37766,7 @@ PPCODE:
 	if (long_names) {
 		for (SSize_t i = 0; i <= av_len(long_names); i++) {
 			if (book)
-				warn("write_table: worksheet name '%" SVf "' is more than 31 characters, which "
+				wt_warn(aTHX_ "write_table: worksheet name '%" SVf "' is more than 31 characters, which "
 					"some applications, Excel among them, cannot read\n", SVfARG(AvARRAY(long_names)[i]));
 			else
 				warn("write_table: 'xlsx_sheet' is more than 31 characters, which some "
@@ -46614,8 +46632,13 @@ CODE:
 	croak("Dimensions must be greater than 0");
 	}
 	/*sv_count_arg() bounds each dimension by SV_COUNT_MAX, but not their
-	product, which could wrap a size_t: nrow * ncol is checked here, by
-	division so that the check cannot itself overflow.
+	product, which could wrap a size_t: nrow * ncol is checked here, against
+	SV_COUNT_MAX in NV and against SIZE_MAX by division, so that neither check
+	can itself overflow.  The NV product is exact wherever it is near 2**48.
+	Up to 0.3501 the bound was (size_t)SV_COUNT_MAX, which does not fit a
+	32-bit size_t; the cast is undefined there, and on 5.44.0-i686 the bound
+	came out too small for a 2 x 3 matrix, so matrix() croaked "too many
+	cells" on every call.
 
 	A product that is in range can still be more than this machine will
 	give, and perl's own allocator answers that with "Out of memory!" and an
@@ -46626,7 +46649,8 @@ CODE:
 	from Newx(): Newx() would abort on the failure that this exists to turn
 	into a croak.  On a system that overcommits without limit the probe
 	succeeds and proves nothing, which is no worse than before.*/
-	if (nrow > (size_t)SV_COUNT_MAX / ncol || nrow * ncol > SIZE_MAX / SV_COUNT_CELL)
+	if ((NV)nrow * (NV)ncol > SV_COUNT_MAX || nrow > SIZE_MAX / ncol
+	    || nrow * ncol > SIZE_MAX / SV_COUNT_CELL)
 		croak("matrix: %" UVuf " x %" UVuf " is too many cells", (UV)nrow, (UV)ncol);
 	if (!alloc_probe_ok(aTHX_ nrow * ncol * SV_COUNT_CELL))
 		croak("matrix: cannot allocate a %" UVuf " x %" UVuf " matrix", (UV)nrow, (UV)ncol);

@@ -73,6 +73,8 @@ C<method stop : void ();>
 
 Stops the file system event handle.
 
+The callback in L</"fs_event_cb"> field is set to C<undef>.
+
 This method calls the L<uv_fs_event_stop|https://docs.libuv.org/en/v1.x/fs_event.html#c.uv_fs_event_stop> function.
 
 Exceptions:
@@ -91,33 +93,16 @@ Exceptions:
 
 If uv_fs_event_getpath fails, an exception is thrown.
 
-=head1 Details
+=head2 close
 
+C<method close : void ($close_cb : L<UV::Callback::Close|SPVM::UV::Callback::Close> = undef);>
 
-
-=head1 Interfaces
-
-
-
-=head1 Enumerations
-
-
-
-=head1 Well Known Child Classes
-
-
+Calls L</"stop"> and then calls the C<close> method of the super class L<UV::Handle|SPVM::UV::Handle>.
 
 =head1 See Also
 
 L<UV::Handle|SPVM::UV::Handle>, L<UV::Callback::FsEvent|SPVM::UV::Callback::FsEvent>, L<UV::Constant|SPVM::UV::Constant>
 
-=head1 Repository
-
-
-
-=head1 Author
-
-Yuki Kimoto C<kimoto.yuki@gmail.com>
 
 =head1 Copyright & License
 

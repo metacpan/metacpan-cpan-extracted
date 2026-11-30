@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limits — Music::NWC2MusicXML</title>
-<meta name="description" content="What Music::NWC2MusicXML does not convert yet: multiple voices on one staff, custom page sizes, and lyrics and flow control that are not yet validated.">
+<meta name="description" content="What Music::NWC2MusicXML does not convert yet: custom page sizes, and lyrics and flow control that are not yet validated.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="limitations.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Music::NWC2MusicXML">
 <meta property="og:title" content="Limits — Music::NWC2MusicXML">
-<meta property="og:description" content="What Music::NWC2MusicXML does not convert yet: multiple voices on one staff, custom page sizes, and lyrics and flow control that are not yet validated.">
+<meta property="og:description" content="What Music::NWC2MusicXML does not convert yet: custom page sizes, and lyrics and flow control that are not yet validated.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -41,17 +41,8 @@
 	<h1>Limits</h1>
 	<p class="lead">
 		What the conversion cannot do yet, and what it leaves behind on purpose.
-		Everything here is a known gap rather than a surprise, and the first three
+		Everything here is a known gap rather than a surprise, and the first two
 		are the ones most likely to be noticed.
-	</p>
-
-	<h2>More than one voice on a staff</h2>
-	<p>
-		Every event is written to voice 1. A staff that holds two independent
-		melodic lines — the usual way of notating a passage that needs
-		different rhythms at once — comes out as one line, in time order. Split
-		such a staff into two staves in NoteWorthy Composer before converting if
-		the voices have to survive.
 	</p>
 
 	<h2>Page size</h2>
@@ -112,7 +103,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>Music::NWC2MusicXML 0.003.1 — Copyright 2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>Music::NWC2MusicXML 0.003.2 — Copyright 2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/pod/Music::NWC2MusicXML">MetaCPAN</a> ·
 			<a href="https://metacpan.org/pod/nwc2musicxml">nwc2musicxml</a> ·

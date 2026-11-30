@@ -13,7 +13,7 @@ use File::Spec;
 use JSON::PP ();
 use Sub::Private { mode => 'enforce' };
 
-use App::FileSync qw(json_encode json_decode read_text write_atomic);
+use App::FileSync qw(json_encode json_decode read_text write_atomic validate_repo_name);
 use App::FileSync::Args qw(positional);
 use App::FileSync::Constants qw(
 	$ROOT_MARKER $TEMP_PREFIX $SNAPSHOT_DIR
@@ -22,7 +22,7 @@ use App::FileSync::Constants qw(
 use App::FileSync::I18N qw(throw strip_location);
 use App::FileSync::IO qw(ensure_dir);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Patterns that must never enter a manifest; they are excluded on both sides.
 our @DEFAULT_IGNORE = (
@@ -76,7 +76,7 @@ Purpose: the client's state directory.
 Args: none.
 
 Returns: C<FILESYNC_HOME>, else F<~/.filesync> (using C<HOME>, then
-C<USERPROFILE>).
+C<USERPROFILE>).  An empty variable counts as unset.
 
 Side Effects: none.
 
@@ -130,7 +130,8 @@ Purpose: where the client's repo list is stored.
 
 Args: none.
 
-Returns: C<FILESYNC_CONFIG>, else F<HOME_DIR/config.json>.
+Returns: C<FILESYNC_CONFIG>, else F<HOME_DIR/config.json>.  An empty
+C<FILESYNC_CONFIG> counts as unset.
 
 Side Effects: none.
 
@@ -314,8 +315,10 @@ Usage:
 
 =head3 MESSAGES
 
-	Key        Meaning                       Resolution
-	io.write   the file cannot be written    check permissions and space
+	Key         Meaning                             Resolution
+	io.temp     no temporary file can be made       check permissions and space
+	io.write    the file cannot be written          check permissions and space
+	io.rename   the new file cannot replace the old check permissions
 
 =head3 FORMAL SPECIFICATION
 
@@ -428,7 +431,8 @@ Usage:
 =head3 MESSAGES
 
 	Key            Meaning                 Resolution
-	args.invalid   no name was given       pass the repo name
+	args.missing   no name was given       pass the repo name
+	args.too_short the name is empty       pass the repo name
 
 =head3 FORMAL SPECIFICATION
 
@@ -491,9 +495,11 @@ Usage:
 =head3 MESSAGES
 
 	Key                 Meaning                        Resolution
+	config.bad_repo     the name is not a valid id     use letters, digits, . _ -
 	config.no_repo      no such repo under the root    filesync-admin repo create
 	config.parse        the file is not valid JSON     fix it by hand
 	config.not_object   the JSON is not an object      fix it by hand
+	io.read             the file cannot be read        check permissions
 
 =head3 FORMAL SPECIFICATION
 
@@ -505,6 +511,7 @@ Usage:
 sub load_repo {
 	my $args = positional(\@_, [qw(root repo)], {%ROOT_REPO}, 'load_repo');
 	my ($root, $repo) = @{$args}{qw(root repo)};
+	_check_repo($repo);
 
 	my $path = repo_config_path($root, $repo);
 	throw('config.no_repo', { repo => $repo, root => $root }) unless -e $path;
@@ -553,9 +560,13 @@ Usage:
 
 =head3 MESSAGES
 
-	Key        Meaning                       Resolution
-	io.mkdir   the directory cannot be made  check permissions
-	io.write   the file cannot be written    check permissions and space
+	Key               Meaning                       Resolution
+	config.bad_repo   the name is not a valid id    use letters, digits, . _ -
+	io.mkdir          the directory cannot be made  check permissions
+	io.temp           no temporary file can be made check permissions and space
+	io.write          the file cannot be written    check permissions and space
+	io.rename         the new file cannot replace   check permissions
+	                  the old one
 
 =head3 FORMAL SPECIFICATION
 
@@ -570,12 +581,27 @@ sub save_repo {
 		config => { type => 'hashref' },
 	}, 'save_repo');
 	my ($root, $repo) = @{$args}{qw(root repo)};
+	_check_repo($repo);
 
 	ensure_dir(repo_meta_dir($root, $repo));
 	my $path = repo_config_path($root, $repo);
 	write_atomic($path, json_encode($args->{config}) . "\n");
 
 	return $path;
+}
+
+# _check_repo
+# Purpose:     refuse a repo name that is not a plain id.
+# Entry:       $repo is the caller's name.
+# Exit:        returns 1, or raises config.bad_repo: the name becomes a
+#              directory under the server root, so "../x" would leave it.
+# Side effects: none.
+sub _check_repo :Private {
+	my ($repo) = @_;
+
+	my ($ok, $reason) = validate_repo_name($repo);
+	throw('config.bad_repo', { reason => $reason }) unless $ok;
+	return 1;
 }
 
 # _load_object
@@ -585,6 +611,7 @@ sub save_repo {
 # Side effects: raises config.parse or config.not_object.
 sub _load_object :Private {
 	my ($path) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $text = read_text($path);
 	my $data = eval { json_decode($text) };

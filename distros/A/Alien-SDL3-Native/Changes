@@ -1,0 +1,21 @@
+Revision history for Alien::SDL3::Native
+
+0.02  2026-11-29
+    - Disable unavailable optional X11 extensions using SDL's own checks.
+      Addresses CPAN Testers report 5c0d11bc-ec3e-11f1-a38c-7ef96d8775ea.
+    - Preserve the normal desktop requirement and improve missing-dependency
+      diagnostics (reports 55ffc5e8-ec17-11f1-8f1c-f3f6e8475fe9 and
+      75bf653e-ec15-11f1-a518-b8f882830fec).
+    - Run pkg-config relocation only after a successful native build.
+    - Allow explicitly requested headless builds and test real desktop
+      driver enumeration without requiring an active display.
+    - Expand CI for old Perl, ARM64 and partial/minimal Linux dependencies.
+
+0.01  2026-11-29
+    - Initial release.
+    - Discover SDL >= 3.2 through pkg-config or build official SDL 3.4.20
+      using CMake and a verified SHA-256 source archive.
+    - Provide static PIC libraries and native development headers.
+    - Verify native C++ XS linking, SDL initialization, video driver
+      enumeration and OpenGL entry points without requiring a display.
+    - Linux source and independent pkg-config installation paths tested.

@@ -45,7 +45,7 @@ subtest results => sub {
     ref_is($rows->[0], $held, "Rows of a table with a primary key are ingested");
     ok($orm->is_canon(users => $rows->[1]), "every one of them");
     isa_ok($build->($rows->[0]), ['DBIx::QuickORM::Row'], "and built with the table's row class");
-    is(($source->results($orm, $rows, 1, undef))[1], undef, "or the handle's: undef has no build, so the row data is handed out");
+    is(($source->results($orm, $rows, 1, row_class => undef))[1], undef, "or the handle's: undef has no build, so the row data is handed out");
 
     my $fresh = [{id => 3, name => 'c'}];
     my ($kept) = $source->results($orm, $fresh, 0);

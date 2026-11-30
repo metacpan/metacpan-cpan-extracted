@@ -12,6 +12,7 @@ class UV::Handle : pointer {
   
   use Resource::UV;
   use UV::Resource::UV;
+  use UV::Constant as UV_C;
   
   # Fields
   has close_cb : rw UV::Callback::Close;
@@ -19,9 +20,23 @@ class UV::Handle : pointer {
   has loop : ro UV::Loop;
   
   # Instance Methods
-  native method close_safe : void ($close_cb : UV::Callback::Close = undef);
+  method close_safe : void ($close_cb : UV::Callback::Close = undef) {
+    
+    $self->close($close_cb);
+  }
+  
+  method close : void ($close_cb : UV::Callback::Close = undef) {
+    
+    unless ($self->is_closing) {
+      $self->close_raw($close_cb);
+    }
+  }
   
   native method get_type : int ();
+  
+  native method is_closing : int ();
+  
+  native method close_raw : void ($close_cb : UV::Callback::Close = undef);
   
   native method DESTROY : void ();
 }

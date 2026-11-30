@@ -4,7 +4,7 @@ Web::VWF - Versatile Web Framework - easily build a website to support different
 
 ## Version
 
-Version 0.004.1
+Version 0.004.2
 
 ## Synopsis
 
@@ -83,6 +83,94 @@ for the rest of the search order.
 A site that used to carry a renamed copy of VWF of its own deletes that copy,
 installs this distribution, renames `VWF::` to `Web::VWF::` in its own code,
 and moves its templates from `.../VWF/Display/` to `.../Web/VWF/Display/`.
+
+## Setting Up a New Website
+
+First install this distribution on the web server.  The framework and its pages
+(`index`, `meta_data` and `captcha`) are then found in `@INC`, so a new site
+needs only a page script, a configuration file and templates.  From the
+distribution's directory, with `SITE` set to the new site's directory:
+
+```
+    mkdir -p $SITE/cgi-bin $SITE/conf $SITE/databases $SITE/templates/web/Web/VWF/Display
+    cp example/cgi-bin/page.fcgi $SITE/cgi-bin/
+    cp example/databases/index.csv $SITE/databases/
+    cp example/templates/web/Web/VWF/Display/index.tmpl \
+            example/templates/web/Web/VWF/Display/meta_data.tmpl \
+            example/templates/web/Web/VWF/Display/captcha.tmpl \
+            $SITE/templates/web/Web/VWF/Display/
+    chmod +x $SITE/cgi-bin/page.fcgi
+```
+
+Then write `$SITE/conf/default`.  This is enough to start with:
+
+```
+    <?xml version="1.0"?>
+    <config>
+            <root_dir>/path/to/the/site</root_dir>
+            <vwflog>/var/log/example.com/vwf.log</vwflog>
+            <display>
+                    <page>
+                            <name>index</name>
+                            <description>The home page</description>
+                    </page>
+            </display>
+            <SiteTitle>
+                    <Default>My Site</Default>
+            </SiteTitle>
+            <security>
+                    <csrf>
+                            <secret>the output of: openssl rand -hex 32</secret>
+                    </csrf>
+            </security>
+    </config>
+```
+
+The web server must be able to write the `vwflog` file.  To show a CAPTCHA to
+a client that makes too many requests, add ["`recaptcha`"](#recaptcha).  `example/conf/default`
+shows more settings, but do not use it unchanged: it names the example's own
+`states` page and data, and its keys and secrets are placeholders.
+
+Test the site from the command line before pointing the web server at it:
+
+```
+    CONFIG_DIR=$SITE/conf root_dir=$SITE perl $SITE/cgi-bin/page.fcgi page=index
+```
+
+`CONFIG_DIR` stops configuration found elsewhere on the machine, such as in
+`~/lib/conf`, being mixed in.
+
+Some things to bear in mind:
+
+- If the configuration has a `<display><directory>`, page modules are loaded
+from there and _not_ from `@INC`, so copy them into it:
+
+    ```
+        cp lib/Web/VWF/Display/index.pm lib/Web/VWF/Display/meta_data.pm /that/directory/
+    ```
+
+    `captcha.pm` is always taken from the installed distribution.  A copied module
+    must be copied again after an upgrade.
+
+- A module and its template go together.  After copying a newer `meta_data.pm`,
+copy `meta_data.tmpl` too, or the charts will be missing.
+- Templates may be under `templates/default/web/` instead of `templates/web/`.
+Copy to whichever the site already uses.
+- The contact form on the home page needs `databases/index.csv`, which lists
+who it can send to.  Replace the example's entries with your own.  The rest of
+the site works without it.
+- The configuration above leaves out the `meta_data` dashboard, because it shows
+details of the server and its traffic to anyone who asks for it.  If you want it
+to be public, add it inside `<display>`:
+
+    ```
+        <page>
+                <name>meta_data</name>
+                <description>Charts of the server and its traffic</description>
+        </page>
+    ```
+
+    and test it with `page=meta_data`.
 
 ## Configuration
 
@@ -312,6 +400,12 @@ being refused.  When it is not, the hard limit refuses with a plain-text `429`.
     made for each process and the tokens do not outlive it.  See
     [Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay).
 
+- `security.content_security_policy`
+
+    Sources to add to the `Content-Security-Policy` header, for scripts, images and
+    so on that your own templates load from elsewhere.  See
+    ["Content-Security-Policy" in Web::VWF::Display](https://metacpan.org/pod/Web%3A%3AVWF%3A%3ADisplay#Content-Security-Policy).
+
 ### `Throttle`
 
 The per-address throttle used by [Web::VWF::Allow](https://metacpan.org/pod/Web%3A%3AVWF%3A%3AAllow) and by
@@ -429,6 +523,10 @@ language from `LANG` and prints debug logging to STDOUT among the response.
 `run` refuses to run again from inside itself, and to run while the script is
 still being compiled, which happens when something reads the page script as if
 it were a configuration file.  It prints a message on STDERR and returns.
+
+If the access log (the `vwflog` setting) does not exist or is empty, it is
+created with its header row before the page is rendered.  A log that cannot be
+written is reported to the logger; the request is still served.
 
 #### Api Specification
 

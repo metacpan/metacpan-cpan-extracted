@@ -22,6 +22,7 @@ t/30-musicxml.t
 t/40-input.t
 t/50-events.t
 t/cgi_security.t
+t/cli.t
 t/data-flow.t
 t/domain.t
 t/edge_cases.t
@@ -34,6 +35,7 @@ t/no404s.t
 t/path.t
 t/transaction.t
 t/triplets.t
+t/voices.t
 t/unit.t
 website/css/site.css
 website/html/api.html

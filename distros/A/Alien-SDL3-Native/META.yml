@@ -1,0 +1,58 @@
+---
+abstract: 'Find or build SDL3 native development libraries'
+author:
+  - 'Joshua S. Day'
+build_requires:
+  Alien::Build::MM: '0.25'
+  Alien::cmake3: '0.02'
+  Archive::Tar: '0'
+  Config: '0'
+  HTTP::Tiny: '0.044'
+  IO::Socket::SSL: '1.56'
+  IO::Zlib: '0'
+  Mozilla::CA: '0'
+  Net::SSLeay: '1.49'
+  Test2::V0: '0'
+  Test::Alien::CPP: '1.04'
+  URI: '0'
+configure_requires:
+  Alien::Build: '2.57'
+  Alien::Build::MM: '2.84'
+  Alien::Build::Plugin::Build::CMake: '0.99'
+  Alien::Build::Plugin::Digest::Negotiate: '0'
+  Alien::Build::Plugin::PkgConfig::Negotiate: '1.53'
+  ExtUtils::MakeMaker: '7.12'
+dynamic_config: 1
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: mit
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Alien-SDL3-Native
+no_index:
+  directory:
+    - t
+    - inc
+requires:
+  Alien::Base: '2.84'
+  Alien::Build: '0.25'
+  perl: '5.016'
+resources:
+  bugtracker: https://github.com/haxmeister/perl-Alien-SDL3-Native/issues
+  repository: https://github.com/haxmeister/perl-Alien-SDL3-Native.git
+version: '0.02'
+x_alienfile:
+  generated_by: 'Alien::Build::MM version 2.84'
+  requires:
+    share:
+      Alien::cmake3: '0.02'
+      Archive::Tar: '0'
+      Config: '0'
+      HTTP::Tiny: '0.044'
+      IO::Socket::SSL: '1.56'
+      IO::Zlib: '0'
+      Mozilla::CA: '0'
+      Net::SSLeay: '1.49'
+      URI: '0'
+    system: {}
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

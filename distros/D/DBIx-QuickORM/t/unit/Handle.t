@@ -144,9 +144,12 @@ subtest where_builders => sub {
 subtest fields => sub {
     is($orm->handle('t')->fields(['name'])->where({id => 2})->only, {id => 2, name => 'n2'}, "fields selects a subset, always with the primary key");
 
-    my $full = $orm->handle('t')->where({id => 2})->only;
     my $part = $orm->handle('t')->fields(['name'])->where({id => 2})->only;
-    ref_is($part, $full, "Rows from a subset are ingested like any other: an unchanged row keeps the held hash");
+    my $full = $orm->handle('t')->where({id => 2})->only;
+    ref_is($full, $part, "A read of every field the held hash has, and more, adds to it");
+    my $less = $orm->handle('t')->fields(['name'])->where({id => 2})->only;
+    ref_is_not($less, $full, "A subset lacking fields the held hash has replaces it, even unchanged");
+    ok(!$orm->is_canon(t => $full), "so the fuller hash is no longer canon");
 };
 
 subtest row_class => sub {

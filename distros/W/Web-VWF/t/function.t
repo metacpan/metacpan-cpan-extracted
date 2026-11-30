@@ -30,6 +30,7 @@ use Test::Memory::Cycle;
 
 use Cwd qw(abs_path);
 use File::Spec;
+use Time::Piece;
 use File::Temp qw(tempdir);
 use FindBin qw($Bin);
 use POSIX qw(strftime);
@@ -1114,7 +1115,34 @@ subtest 'Web::VWF' => sub {
 	};
 };
 
-# ===========================================================================
+subtest 'Web::VWF - the access log' => sub {
+	my $dir = File::Temp::tempdir(CLEANUP => 1);
+	my $slurp = sub { open(my $fh, '<', $_[0]) or die "$_[0]: $!"; local $/; return <$fh> };
+	my $log = File::Spec->catfile($dir, 'vwf.log');
+
+	Web::VWF::_create_vwflog($log);
+	like($slurp->($log), qr/\A"domain_name",[^\n]*"duration_ms"\n\z/, 'a new log is a header row');
+	Web::VWF::_create_vwflog($log);
+	is(() = $slurp->($log) =~ /\n/g, 1, 'written once');
+
+	# logrotate's "create" leaves an empty file behind
+	open(my $fh, '>', $log) or die "$log: $!";
+	close($fh);
+	Web::VWF::_create_vwflog($log);
+	like($slurp->($log), qr/\A"domain_name"/, 'an empty log is given its header');
+
+	open($fh, '>', $log) or die "$log: $!";
+	print $fh "kept\n";
+	close($fh);
+	Web::VWF::_create_vwflog($log);
+	is($slurp->($log), "kept\n", 'what is there is never overwritten');
+
+	lives_ok {
+		Web::VWF::_vwflog(bless({}, 'Web::VWF'), File::Spec->catfile($dir, 'missing', 'vwf.log'),
+			Local::Info->new(), Local::Lingua->new(country => 'gb', language => 'en'))
+	} 'a log that cannot be written does not stop the request';
+};
+
 subtest 'Web::VWF::CAPTCHA' => sub {
 	fresh();
 	my $json_reply = sub { HTTP::Response->new(200, 'OK', ['Content-Type' => 'application/json'], shift) };
@@ -1767,6 +1795,23 @@ subtest 'Web::VWF::Display' => sub {
 			"Content-Security-Policy: default-src 'self'", 'Strict-Transport-Security: max-age=31536000; includeSubDomains') {
 			like($headers, qr/^\Q$h\E/m, "has $h");
 		}
+		# A script the policy does not list is blocked by the browser, which
+		# leaves the meta_data charts as empty frames and the captcha page
+		# with nothing to solve
+		my ($script_src) = $headers =~ /script-src ([^;\n]+)/;
+		# A source ending in / covers everything below it
+		my @sources = split(/ /, $script_src);
+		foreach my $page (qw(meta_data captcha)) {
+			my $template = File::Spec->catfile($Bin, File::Spec->updir(), qw(example templates web Web VWF Display), "$page.tmpl");
+			open(my $fh, '<', $template) or die "$template: $!";
+			my @scripts = do { local $/; <$fh> } =~ /<script\b[^>]*\bsrc="(https:[^"]+)"/g;
+			close($fh);
+			ok(scalar(@scripts), "the $page template loads a script");
+			foreach my $url (@scripts) {
+				ok((grep { $url eq $_ || (m{/\z} && index($url, $_) == 0) } @sources), "the policy allows $url");
+			}
+		}
+		like($headers, qr{frame-src [^;\n]*https://www\.google\.com/recaptcha/}, 'the policy allows the reCAPTCHA frame');
 		like($printed, qr/^Link: <\/a\.css>; rel=preload; as=style$/m, 'preload header');
 		like($printed, qr/^Link: <\/f\.woff>; rel=preload; as=font; crossorigin$/m, 'font preload is crossorigin');
 		like($printed, qr/^Set-Cookie: session=abc; path=\/; HttpOnly; SameSite=Strict; Secure$/m, 'secure cookie over https');
@@ -1783,6 +1828,34 @@ subtest 'Web::VWF::Display' => sub {
 			$printable =~ s/\n/\\n/g;
 			croaks_with(sub { $display->http('Retry-After' => $bad) }, "Retry-After must be a number of seconds, not '$bad'", "Retry-After '$printable'");
 		}
+	};
+
+	subtest 'http - sources the site adds to the policy' => sub {
+		my $policy = sub {
+			my ($csp) = @_;
+			my $display = make_display(
+				_filename => '/t/page.tmpl',
+				config => { security => { content_security_policy => $csp } },
+				logger => Local::Logger->new(),
+			);
+			my ($rc) = $display->http() =~ /^Content-Security-Policy: (.*)$/m;
+			return { map { split(/ /, $_, 2) } split(/; /, $rc) };
+		};
+		my $default = $policy->(undef);
+		ok(!exists($default->{'connect-src'}), 'no connect-src unless asked for');
+
+		my $got = $policy->({
+			'script-src' => 'https://a.example.com/a.js, https://b.example.com/',
+			'connect-src' => ['https://c.example.com', 'https://c.example.com'],
+		});
+		is($got->{'script-src'}, "$default->{'script-src'} https://a.example.com/a.js https://b.example.com/", 'added to the defaults');
+		is($got->{'connect-src'}, "'self' https://c.example.com", q{a new directive keeps 'self'});
+		is($got->{'default-src'}, "'self'", 'default-src is as it was');
+
+		# These go straight into a header, so nothing may end a directive or a line
+		$got = $policy->({ 'script-src' => "https://d.example.com;object-src", 'img-src' => "x\0y", 'default-src' => '*' });
+		is_deeply($got, $default, 'unusable sources and directives are ignored');
+		is_deeply($policy->('https://e.example.com'), $default, 'a setting of the wrong shape is ignored');
 	};
 
 	subtest 'html - templates' => sub {
@@ -2063,7 +2136,7 @@ subtest 'Web::VWF::Display::index' => sub {
 		my $display = $page->();
 		delete $display->{'_info'};
 		croaks_with(sub { $display->html() }, 'Missing _info in object', 'no info');
-		croaks_with(sub { $page->(params => { name => 'x' })->html() }, "Missing 'index' handle", 'no database');
+		croaks_with(sub { $page->(params => { name => 'x' }, person => 'alice')->html() }, "Missing 'index' handle", 'no database to find a person in');
 		croaks_with(sub { $page->(params => { name => 'x' }, person => 'mallory')->html(index => $index_db) },
 			'No email entry assigned to mallory', 'unknown person');
 		restore_all();
@@ -2215,7 +2288,7 @@ subtest 'Web::VWF::Display::meta_data' => sub {
 
 	subtest 'get_request_rate_24h' => sub {
 		my $t = $stamp->($minute);
-		my $hour = substr($t, 11, 2) . ':00';
+		my $hour = Time::Piece->strptime($t, '%Y-%m-%d %H:%M:%S')->strftime('%a %H:00');
 		my $rows = $log->(
 			{ time => $t, http_code => 200 },
 			{ time => $t, http_code => 503 },
@@ -2233,7 +2306,7 @@ subtest 'Web::VWF::Display::meta_data' => sub {
 
 	subtest 'get_latency_24h' => sub {
 		my $t = $stamp->($minute);
-		my $hour = substr($t, 11, 2) . ':00';
+		my $hour = Time::Piece->strptime($t, '%Y-%m-%d %H:%M:%S')->strftime('%a %H:00');
 		my $r = $display->get_latency_24h($log->(map { { time => $t, duration_ms => $_ } } 10, 20, 30, 40), 'x');
 		is_deeply($r->{'avg'}, [[$hour, 25]], 'average');
 		is_deeply($r->{'p95'}, [[$hour, 30]], '95th percentile');

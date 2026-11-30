@@ -1,0 +1,58 @@
+---
+abstract: 'Perl wrapper for PhysicsFS'
+author:
+  - 'Sanko Robinson'
+build_requires:
+  Affix: v1.4.3
+  File::Temp: '0'
+  Test2::V0: '0'
+configure_requires:
+  Alien::Xrepo::MB: v1.0.10
+  Alien::Xrepo::Runtime: v1.0.10
+  CPAN::Meta: '0'
+  ExtUtils::Install: '0'
+  ExtUtils::InstallPaths: '0.002'
+  File::ShareDir: '1.00'
+  JSON::PP: '2'
+  Module::Build: '0'
+  Path::Tiny: '0.144'
+dynamic_config: 1
+generated_by: 'App::mii v1.0.0, CPAN::Meta::Converter version 2.150015'
+keywords: []
+license: artistic_2
+meta-spec:
+  url: http://module-build.sourceforge.net/META-spec-v1.4.html
+  version: '1.4'
+name: Alien-PhysFS
+no_index:
+  directory: []
+  file: []
+  namespace: []
+  package: []
+provides:
+  Alien::PhysFS:
+    file: lib/Alien/PhysFS.pm
+    version: v0.0.1
+  Game::PhysicsFS:
+    file: lib/Game/PhysicsFS.pm
+    version: v0.0.1
+recommends:
+  Acme::Parataxis: '0'
+requires:
+  Affix: v1.4.3
+  Alien::Xrepo::Runtime: v1.0.10
+  File::ShareDir: '1.00'
+  perl: v5.40.0
+resources:
+  bugtracker: https://github.com/FakeGamerPerl/Game-PhysFS/issues
+  homepage: https://github.com/FakeGamerPerl/Game-PhysFS
+  license: http://www.perlfoundation.org/artistic_license_2_0
+  repository: git://github.com/FakeGamerPerl/Game-PhysFS.git
+version: v0.0.1
+x_ignore:
+  - .tidyallrc
+  - .gitignore
+  - .clang-format
+  - .github/**
+x_readme_from: lib/Game/PhysicsFS.pm
+x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

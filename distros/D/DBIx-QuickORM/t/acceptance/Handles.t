@@ -52,7 +52,7 @@ do_for_all_dbs {
         while (my $r = $it->next) { push @seen => $r->{id} }
         is(\@seen, [1 .. 5], "iter walks every row");
 
-        is($people->fields(['name'])->where({id => 1})->only, {id => 1, name => 'p1', age => 10}, "A subset of fields is ingested into the held row");
+        is($people->fields(['name'])->where({id => 1})->only, {id => 1, name => 'p1'}, "A subset lacking fields the held row has replaces it");
         $orm->clear_cache;
         is($people->fields(['bio'])->where({id => 1})->only, {id => 1, bio => 'bio 1'}, "fields selects only those, with the primary key");
     };
@@ -239,13 +239,13 @@ do_for_all_dbs {
         ok(!$orm->is_canon(people => $row),  "which are not current");
         ok($orm->is_canon(people  => $held), "and leaves the held row current");
         is($held->{name}, 'p2', "and unchanged");
-        like(dies { $people->update_row($row, {age => 1}) }, qr/is not canon/, "Writing with a no_cache row croaks under enforce_canon");
+        like(dies { $people->update_row($row, {age => 1}) }, qr/is no longer canonical/, "Writing with a no_cache row croaks under enforce_canon");
 
         my $obj = $people->row_class('DBIx::QuickORM::Row')->no_cache->where({id => 2})->only;
         isa_ok($obj, ['DBIx::QuickORM::Row'], "Row objects work too");
         is($obj->field('name'), 'changed', "over the fetched data");
         ok(!$orm->is_canon(people => $obj), "and are not current either");
-        like(dies { $obj->update({age => 1}) }, qr/is not canon/, "so they cannot write");
+        like(dies { $obj->update({age => 1}) }, qr/is no longer canonical/, "so they cannot write");
 
         like(dies { $people->no_cache(1) }, qr/^no_cache\(\) takes no arguments/,                                 "no_cache takes no argument");
         like(dies { $people->no_cache; 1 }, qr/^no_cache\(\) returns a new handle and leaves this one unchanged/, "and croaks in void context");
@@ -266,6 +266,43 @@ do_for_all_dbs {
         like(dies { $people->cache(1) }, qr/^cache\(\) takes no arguments/,                                 "cache takes no argument");
         like(dies { $people->cache; 1 }, qr/^cache\(\) returns a new handle and leaves this one unchanged/, "and croaks in void context");
         $orm->clear_cache;
+    };
+
+    subtest data_only_caches => sub {
+        my $objects = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']});
+        my $row     = $objects->handle('people')->data_only->where({id => 4})->only;
+        is(ref($row), 'HASH', "data_only gives hashrefs");
+        ok($objects->is_canon(people => $row), "that went through the row cache");
+        is($objects->refresh_row(people => {id => 4}, db => 0, data => 1), exact_ref($row), "and are the cache's own copies");
+    };
+
+    subtest bare => sub {
+        my $objects = DBIx::QuickORM->new(dbh => $dbh, omit => {people => ['bio']});
+        my $users   = $objects->handle('people');
+        my $held    = $users->find(5);
+        my $before  = $held->field('name');
+        $dbh->do("UPDATE people SET name = 'bared' WHERE id = 5");
+
+        my $row = $users->bare->where({id => 5})->only;
+        is(ref($row),         'HASH',            "bare gives hashrefs, even where row objects are the default");
+        is([sort keys %$row], [qw/age id name/], "with the default fields");
+        is($row->{name},      'bared',           "as fetched");
+        ok(!$objects->is_canon(people => $row), "which are not canonical");
+        is($held->field('name'), $before, "and leaves the held row unchanged");
+        ok($objects->is_canon(people => $held), "and canonical");
+        like(dies { $users->update_row($row, {age => 1}) }, qr/is no longer canonical/, "Writing with one croaks under enforce_canon");
+
+        my @some = $users->bare->where({id => {'<=' => 3}})->fields(['name'])->order_by({-desc => 'id'})->all;
+        is([map { [sort keys %$_] } @some], [([qw/id name/]) x 3], "It composes with fields");
+        is([map { $_->{id} } @some],        [3, 2, 1],             "and order_by");
+
+        my $bare = $users->bare;
+        is($bare->row_class, undef, "It sets row_class(undef)");
+        isa_ok($bare->row_class('DBIx::QuickORM::Row')->where({id => 5})->only, ['DBIx::QuickORM::Row'], "row_class(\$class) brings back row objects");
+        ok($objects->is_canon(people => $bare->cache->where({id => 5})->only), "cache brings back the row cache");
+
+        like(dies { $users->bare(1) }, qr/^bare\(\) takes no arguments/,                                 "bare takes no argument");
+        like(dies { $users->bare; 1 }, qr/^bare\(\) returns a new handle and leaves this one unchanged/, "and croaks in void context");
     };
 
     subtest binary => sub {

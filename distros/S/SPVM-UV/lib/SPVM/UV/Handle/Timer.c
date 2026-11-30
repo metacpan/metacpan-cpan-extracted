@@ -75,6 +75,9 @@ int32_t SPVM__UV__Handle__Timer__stop(SPVM_ENV* env, SPVM_VALUE* stack) {
     return env->die(env, stack, "uv_timer_stop failed. status=%d.", __func__, FILE_NAME, __LINE__, status);
   }
   
+  env->set_field_object_by_name(env, stack, obj_uv_timer, "timer_cb", NULL, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  
   return 0;
 }
 

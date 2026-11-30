@@ -1,0 +1,29 @@
+Revision history for Text-MediaWiki-Parser
+
+0.003  2026-11-29
+        - Add GitHub repository and bugtracker metadata.
+        - Add GitHub Actions CI for Perl 5.36 and newer.
+        - Make LICENSE a standard MIT text recognized by GitHub.
+
+0.002  2026-11-29
+        - Fix CPAN metadata: MIT license URL, complete provides list and the
+          Module::Metadata configure dependency.
+        - Add mutable Template name; Tag attrs/tag/closing_tag/wiki_markup/
+          self_closing/invalid/implicit/padding; Heading title/level.
+        - Add filter_arguments, filter_comments, filter_external_links,
+          filter_headings, filter_html_entities and RECURSE_OTHERS.
+        - Add README/POD examples and tests for executable examples and
+          all-node editing.
+
+0.001  2026-11-29
+        - First release: alpha.
+        - Port of the mwparserfromhell 0.7.2 tokenizer and builder to Perl 5.36.
+        - Parses templates, arguments, wikilinks, external links, HTML
+          entities, headings, comments, HTML tags and wiki tables into a
+          node tree that round-trips back to the original wikicode.
+        - Verified against mwparserfromhell on 3676 real wiki pages: identical
+          token streams, identical round-trip and identical strip_code output
+          for every page.
+        - Mutating API: template add/remove/has/get, Wikicode replace/remove,
+          editable links (title/text) and get_sections with sections that
+          share their nodes with the page.

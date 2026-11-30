@@ -1,6 +1,6 @@
 package Data::Random::String::Matches;
 
-use 5.010;
+use 5.014;
 
 use strict;
 use warnings;
@@ -9,7 +9,7 @@ use Carp qw(carp croak);
 use Params::Get;
 use utf8;
 
-our $VERSION = '0.04';
+our $VERSION = '0.05';
 
 =head1 NAME
 
@@ -96,6 +96,8 @@ a wide range of regex features.
 
 =item * C<\t>, C<\n>, C<\r> - tab, newline, carriage return
 
+=item * C<\p{L}>, C<\p{Lu}>, C<\p{Ll}>, C<\p{N}>, C<\p{Nd}>, C<\p{P}>, C<\p{S}>, C<\p{Z}> - Unicode properties
+
 =back
 
 =head2 Quantifiers
@@ -114,6 +116,8 @@ a wide range of regex features.
 
 =item * C<?> - zero or one
 
+=item * C<++>, C<*+>, C<?+>, C<{n,m}+> - possessive quantifiers
+
 =back
 
 =head2 Grouping and Alternation
@@ -126,7 +130,30 @@ a wide range of regex features.
 
 =item * C<|> - alternation (e.g., C<cat|dog|bird>)
 
-=item * C<\1>, C<\2>, etc. - backreferences
+=item * C<(?<name>...)> - named capturing group
+
+=item * C<\1> to C<\9> - backreferences, with groups numbered by their opening parenthesis
+
+=item * C<\k<name>> - named backreference
+
+=back
+
+=head2 Lookaheads and Lookbehinds
+
+C<(?=...)>, C<(?!...)>, C<(?<=...)> and C<(?<!...)> are supported.
+Generated strings match the regex, and are accepted by C<validate()>.
+
+=over 4
+
+=item * A lookahead at the end of the pattern, or a lookbehind at the start,
+needs text next to the match, so that text is included in the string.
+C<qr/\d{3}(?=[A-Z])/> generates strings such as C<123A>,
+and C<qr/(?<=\$)\d{2}/> strings such as C<$42>.
+C<validate()> requires that text too.
+
+=item * Elsewhere they restrict what may be generated,
+as in C<qr/^(?!000)\d{3}$/>.
+Candidates are generated until one matches.
 
 =back
 
@@ -146,13 +173,16 @@ a wide range of regex features.
 
 =over 4
 
-=item * Lookaheads and lookbehinds ((?=...), (?!...)) are not supported
+=item * Lookarounds are satisfied by trial and error,
+so a very restrictive one, such as C<qr/(?=XYZ)\w{3}/>,
+can fail after the maximum number of attempts.
+Only a lookbehind at the very start, or a lookahead at the very end,
+of the pattern or of one of its top level alternatives adds text;
+one inside a group does not.
 
-=item * Named groups ((?<name>...)) are not supported
+=item * Negated Unicode properties (C<\P{...}>) are not supported
 
-=item * Possessive quantifiers (*+, ++) are not supported
-
-=item * Unicode properties (\p{L}, \p{N}) are not supported
+=item * Other Unicode properties are treated as ASCII letters
 
 =item * Some complex nested patterns may not work correctly with smart parsing
 
@@ -193,11 +223,74 @@ sub new {
 		regex	 => $regex_obj,
 		regex_str => "$regex",
 		length	=> $length || 10,
-		backrefs	=> {},  # Store backreferences
+		backrefs	=> {},	# Store backreferences
 		named_refs => {},	 # Store named captures
 	};
 
-	return bless $self, $class;
+	bless $self, $class;
+	$self->_prepare_pattern();
+
+	return $self;
+}
+
+# Work out what to parse, and what generated strings must be checked against
+sub _prepare_pattern {
+	my $self = $_[0];
+
+	# Remove regex delimiters and modifiers, e.g. (?^:...) or (?^i:...)
+	my ($flags, $body) = "$self->{regex}" =~ /^\(\?(\^?[a-z-]*):(.*)\)$/s;
+
+	$self->{has_lookaround} = $body =~ /\(\?<?[=!]/ ? 1 : 0;
+	$self->{parse_str} = $body;
+	$self->{full_regex} = $self->{regex};
+
+	return unless $self->{has_lookaround};
+
+	my $expanded = join('|', map { $self->_consume_edge_lookarounds($_) } $self->_split_alternatives($body));
+	if ($expanded ne $body) {
+		$self->{parse_str} = $expanded;
+		$self->{full_regex} = qr/(?$flags:$expanded)/;
+	}
+}
+
+# A lookbehind at the start, or a lookahead at the end, asks for text outside
+# of the match, so turn it into an ordinary group to include that text
+sub _consume_edge_lookarounds {
+	my ($self, $branch) = @_;
+
+	$branch =~ s/^\(\?<=/(?:/;
+
+	# Find where the group which ends the branch starts, if there is one
+	my @tokens = $self->_tokenize($branch);
+	my (@open, $last_start);
+	my $offset = 0;
+
+	for my $i (0 .. $#tokens) {
+		if ($tokens[$i] eq '(') {
+			push @open, $offset;
+		} elsif ($tokens[$i] eq ')') {
+			my $start = pop @open;
+			$last_start = $start if $i == $#tokens;
+		}
+		$offset += length($tokens[$i]);
+	}
+
+	if (defined($last_start) && substr($branch, $last_start, 3) eq '(?=') {
+		substr($branch, $last_start, 3) = '(?:';
+	}
+
+	return $branch;
+}
+
+# Does the whole string match the pattern?
+sub _matches {
+	my ($self, $string) = @_;
+
+	my $regex = $self->{full_regex};
+
+	return $string =~ /^$regex$/ unless $self->{has_lookaround};
+
+	return $string =~ /^$regex$/ && $string =~ $self->{regex};
 }
 
 =head2 generate($max_attempts)
@@ -212,13 +305,16 @@ sub generate {
 	my ($self, $max_attempts) = @_;
 	$max_attempts //= 1000;
 
-	my $regex = $self->{regex};
 	my $length = $self->{length};
 
-	# First try the smart approach
-	my $str = eval { $self->_build_from_pattern($self->{regex_str}) };
-	if (defined $str && $str =~ /^$regex$/) {
-		return $str;
+	# First try the smart approach.  Lookarounds are satisfied by trying
+	# again until a candidate matches
+	my $smart_attempts = $self->{has_lookaround} ? ($max_attempts || 1) : 1;
+	my $str;
+
+	for (1 .. $smart_attempts) {
+		$str = eval { $self->_build_from_pattern() };
+		return $str if defined $str && $self->_matches($str);
 	}
 
 	# If smart approach failed, show warning in debug mode
@@ -229,7 +325,7 @@ sub generate {
 	# Fall back to brute force with character set matching
 	for (1 .. $max_attempts) {
 		$str = $self->_random_string_smart($length);
-		return $str if $str =~ /^$regex$/;
+		return $str if $self->_matches($str);
 	}
 
 	croak "Failed to generate matching string after $max_attempts attempts. Pattern: $self->{regex_str}";
@@ -270,12 +366,23 @@ sub _random_string_smart {
 
 Parses the regex and builds a matching string directly. Faster and more reliable
 than brute force, but may not handle all edge cases.
+For patterns with lookarounds it tries up to 1000 times to build a string which
+matches, then croaks.
 
 =cut
 
 sub generate_smart {
 	my $self = $_[0];
-	return $self->_build_from_pattern($self->{regex_str});
+
+	return $self->_build_from_pattern() unless $self->{has_lookaround};
+
+	my $max_attempts = 1000;
+	for (1 .. $max_attempts) {
+		my $str = $self->_build_from_pattern();
+		return $str if $self->_matches($str);
+	}
+
+	croak "Failed to generate matching string after $max_attempts attempts. Pattern: $self->{regex_str}";
 }
 
 =head2 generate_many($count, $unique)
@@ -535,8 +642,7 @@ sub validate {
 
 	croak('String must be defined') unless defined $string;
 
-	my $regex = $self->{regex};
-	return $string =~ /^$regex$/;
+	return $self->_matches($string);
 }
 
 =head2 pattern_info()
@@ -664,22 +770,14 @@ sub _calculate_complexity {
 }
 
 sub _build_from_pattern {
-	my ($self, $pattern) = @_;
+	my $self = $_[0];
 
 	# Reset backreferences for each generation
 	$self->{backrefs} = {};
 	$self->{named_refs} = {};
 	$self->{group_counter} = 0;
 
-	# Remove regex delimiters and modifiers
-	# Handle (?^:...), (?i:...), (?-i:...) etc
-	$pattern =~ s/^\(\?\^?[iumsx-]*:(.*)\)$/$1/;
-
-	# Remove anchors (they're handled by the regex match itself)
-	$pattern =~ s/^\^//;
-	$pattern =~ s/\$//;
-
-	return $self->_parse_sequence($pattern);
+	return $self->_handle_alternation($self->{parse_str});
 }
 
 sub _parse_sequence {
@@ -753,14 +851,13 @@ sub _parse_sequence {
 				});
 				$result .= $generated;
 				$i = $new_i;
-			} elsif ($next eq 't') {
-				$result .= "\t";
-			} elsif ($next eq 'n') {
-				$result .= "\n";
-			} elsif ($next eq 'r') {
-				$result .= "\r";
 			} else {
-				$result .= $next;
+				# \t, \n, \r or an escaped literal
+				my %controls = (t => "\t", n => "\n", r => "\r");
+				my $literal = exists($controls{$next}) ? $controls{$next} : $next;
+				my ($generated, $new_i) = $self->_handle_quantifier($pattern, $i, sub { $literal });
+				$result .= $generated;
+				$i = $new_i;
 			}
 			$i++;
 		} elsif ($char eq '[') {
@@ -785,13 +882,12 @@ sub _parse_sequence {
 			my $is_capturing = 1;
 			my $is_lookahead = 0;
 			my $is_lookbehind = 0;
-			my $is_negative = 0;
 			my $group_name = undef;
 
-			if ($group_content =~ /^\?:/) {
-				# Non-capturing group
+			if ($group_content =~ /^(\?\^?[a-z-]*:)/) {
+				# Non-capturing group, including an embedded qr//
 				$is_capturing = 0;
-				$group_content = substr($group_content, 2);
+				$group_content = substr($group_content, length($1));
 			} elsif ($group_content =~ /^\?<([^>]+)>/) {
 				# Named capture (?<name>...)
 				$group_name = $1;
@@ -804,7 +900,6 @@ sub _parse_sequence {
 			} elsif ($group_content =~ /^\?!/) {
 				# Negative lookahead (?!...)
 				$is_lookahead = 1;
-				$is_negative = 1;
 				$is_capturing = 0;
 				$group_content = substr($group_content, 2);
 			} elsif ($group_content =~ /^\?<=/) {
@@ -815,41 +910,27 @@ sub _parse_sequence {
 			} elsif ($group_content =~ /^\?<!/) {
 				# Negative lookbehind (?<!...)
 				$is_lookbehind = 1;
-				$is_negative = 1;
 				$is_capturing = 0;
 				$group_content = substr($group_content, 3);
 			}
 
-			# Handle lookaheads/lookbehinds
-			if ($is_lookahead) {
-				# For positive lookahead, generate the pattern but don't advance
-				# For negative lookahead, avoid the pattern
-				if (!$is_negative) {
-					# Generate what the lookahead expects but don't consume it
-					# This is a simplification - we just note the constraint
-				}
-				# Lookaheads don't add to the result
-				$i = $end + 1;
-				next;
-			} elsif ($is_lookbehind) {
-				# Lookbehinds check what came before
-				# For generation, we can mostly ignore them
+			# Lookaheads and lookbehinds are skipped: they add nothing to the
+			# result, but any groups within them still take a number
+			if ($is_lookahead || $is_lookbehind) {
+				$self->{group_counter} += $self->_count_captures($group_content);
 				$i = $end + 1;
 				next;
 			}
 
-			# Check for alternation
-			my $generated;
-			if ($group_content =~ /\|/) {
-				$generated = $self->_handle_alternation($group_content);
-			} else {
-				$generated = $self->_parse_sequence($group_content);
-			}
+			# Groups are numbered by their opening parenthesis, so take
+			# the number before parsing any nested groups
+			my $group_num = $is_capturing ? ++$self->{group_counter} : undef;
+
+			my $generated = $self->_handle_alternation($group_content);
 
 			# Store backreference if capturing
 			if ($is_capturing) {
-				$self->{group_counter}++;
-				$self->{backrefs}{$self->{group_counter}} = $generated;
+				$self->{backrefs}{$group_num} = $generated;
 
 				if (defined $group_name) {
 					$self->{named_refs}{$group_name} = $generated;
@@ -868,22 +949,14 @@ sub _parse_sequence {
 			});
 			$result .= $generated;
 			$i = $new_i + 1;
-		} elsif ($char eq '|') {
-			# Alternation at top level - just return what we have
-			# (This is handled by _handle_alternation for groups)
-			last;
 		} elsif ($char =~ /[+*?]/ || $char eq '{') {
 			# Quantifier without preceding element - shouldn't happen in valid regex
 			croak "$pattern: Quantifier '$char' without preceding element";
-		} elsif ($char =~ /[\w ]/) {
+		} else {
 			# Literal character
 			my ($generated, $new_i) = $self->_handle_quantifier($pattern, $i, sub { $char });
 			$result .= $generated;
 			$i = $new_i + 1;
-		} else {
-			# Other literal characters
-			$result .= $char;
-			$i++;
 		}
 	}
 
@@ -892,7 +965,7 @@ sub _parse_sequence {
 
 sub _handle_quantifier {
 	my ($self, $pattern, $pos, $generator, $check_possessive) = @_;
-	$check_possessive //= 1;  # Default to checking for possessive
+	$check_possessive //= 1;	# Default to checking for possessive
 
 	my $next = substr($pattern, $pos + 1, 1);
 	my $is_possessive = 0;
@@ -967,30 +1040,69 @@ sub _handle_quantifier {
 sub _handle_alternation {
 	my ($self, $pattern) = @_;
 
-	# Split on | but respect groups
-	my @alternatives;
-	my $current = '';
-	my $depth = 0;
-
-	for my $char (split //, $pattern) {
-		if ($char eq '(') {
-			$depth++;
-			$current .= $char;
-		} elsif ($char eq ')') {
-			$depth--;
-			$current .= $char;
-		} elsif ($char eq '|' && $depth == 0) {
-			push @alternatives, $current;
-			$current = '';
-		} else {
-			$current .= $char;
-		}
-	}
-	push @alternatives, $current if length($current);
+	my @alternatives = $self->_split_alternatives($pattern);
 
 	# Choose one alternative randomly
-	my $chosen = $alternatives[int(rand(@alternatives))];
-	return $self->_parse_sequence($chosen);
+	my $choice = int(rand(@alternatives));
+	my $chosen = $alternatives[$choice];
+
+	# Remove anchors (they're handled by the regex match itself)
+	$chosen =~ s/^\^//;
+	$chosen =~ s/(?<!\\)((?:\\\\)*)\$$/$1/;
+
+	# Groups in the alternatives not chosen still take a number
+	$self->{group_counter} += $self->_count_captures($_) for @alternatives[0 .. $choice - 1];
+	my $result = $self->_parse_sequence($chosen);
+	$self->{group_counter} += $self->_count_captures($_) for @alternatives[$choice + 1 .. $#alternatives];
+
+	return $result;
+}
+
+# Split a pattern into tokens: escapes, whole character classes and
+# single characters, so that metacharacters can be reliably found
+sub _tokenize {
+	my ($self, $pattern) = @_;
+
+	return $pattern =~ /\G(\\.|\[\^?\]?(?:\\.|\[:\^?\w+:\]|[^\]\\])*\]|.)/gs;
+}
+
+# Split on those | which are not within a group or a character class
+sub _split_alternatives {
+	my ($self, $pattern) = @_;
+
+	my @alternatives = ('');
+	my $depth = 0;
+
+	for my $token ($self->_tokenize($pattern)) {
+		if ($token eq '|' && $depth == 0) {
+			push @alternatives, '';
+			next;
+		}
+		if ($token eq '(') {
+			$depth++;
+		} elsif ($token eq ')') {
+			$depth--;
+		}
+		$alternatives[-1] .= $token;
+	}
+
+	return @alternatives;
+}
+
+# Count the capturing groups, plain and named, within a pattern
+sub _count_captures {
+	my ($self, $pattern) = @_;
+
+	my @tokens = $self->_tokenize($pattern);
+	my $count = 0;
+
+	for my $i (0 .. $#tokens) {
+		next unless $tokens[$i] eq '(';
+		my $rest = join('', @tokens[$i + 1 .. $#tokens]);
+		$count++ if $rest !~ /^\?/ || $rest =~ /^\?<(?![=!])/;
+	}
+
+	return $count;
 }
 
 sub _find_matching_bracket {
@@ -1083,7 +1195,7 @@ sub _random_from_class {
 				my $start_ord = ord($char);
 				my $end_ord = ord($end_char);
 				push @chars, map { chr($_) } ($start_ord .. $end_ord);
-				$i += 2;  # Will be incremented again by loop, total +3
+				$i += 2;	# Will be incremented again by loop, total +3
 			} else {
 				# Invalid range order
 				push @chars, $char;
@@ -1172,7 +1284,7 @@ Nigel Horne, C<< <njh at nigelhorne.com> >>
 
 =over 4
 
-=item * Test coverage report: L<https://nigelhorne.github.io/Data-Random-String-Matches/coverage/>
+=item * L<Test Dashboard|https://nigelhorne.github.io/Data-Random-String-Matches/coverage/>
 
 =item * L<String::Random>
 
@@ -1182,21 +1294,11 @@ Nigel Horne, C<< <njh at nigelhorne.com> >>
 
 =head1 LICENCE AND COPYRIGHT
 
-Copyright 2025 Nigel Horne.
+Copyright 2025-2026 Nigel Horne.
 
-Usage is subject to licence terms.
-
-The licence terms of this software are as follows:
-
-=over 4
-
-=item * Personal single user, single computer use: GPL2
-
-=item * All other users (including Commercial, Charity, Educational, Government)
-  must apply in writing for a licence for use from Nigel Horne at the
-  above e-mail.
-
-=back
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 =cut
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -104,6 +104,12 @@ lock timeouts.
 
 L<DBIx::QuickORM::Manual::Keys> - Primary key forms, typed keys that match
 in any form, the C<format> hint, and generated keys.
+
+=head2 OPTIMIZATIONS
+
+L<DBIx::QuickORM::Manual::Optimizations> - What is fast, what is slow, and
+the faster forms (C<bare>, C<no_cache>, C<raw_field>, leaving fields out,
+bulk writes), with timings next to DBIx::Class.
 
 =head2 VALUES
 

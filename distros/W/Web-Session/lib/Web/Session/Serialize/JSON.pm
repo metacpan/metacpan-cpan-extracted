@@ -4,7 +4,7 @@ package Web::Session::Serialize::JSON;
 use strict;
 use JSON;
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 my $json     = JSON->new->allow_nonref;
 my $utf8Json = JSON->new->utf8->allow_nonref;

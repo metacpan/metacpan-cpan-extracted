@@ -18,7 +18,7 @@ use Readonly;
 use Sub::Private { mode => 'enforce' };
 use Sys::Hostname ();
 
-use App::FileSync qw(json_encode format_utc validate_repo_name validate_client_id parse_since parse_until write_atomic);
+use App::FileSync qw(json_encode format_utc validate_repo_name validate_client_id parse_since parse_until printable write_atomic);
 use App::FileSync::Admin;
 use App::FileSync::Args qw(with_options);
 use App::FileSync::Client;
@@ -35,7 +35,7 @@ use App::FileSync::Server;
 use App::FileSync::Settings;
 use App::FileSync::Transport::SSH;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # What the marker file says to anyone who finds it.  File content, not a
 # message: it must not change with the reader's language.
@@ -159,16 +159,19 @@ Usage:
 
 =head3 MESSAGES
 
-	Key                 Meaning                                   Resolution
-	cli.unknown_command the command is not known                  run "filesync help"
-	cli.usage.*         the options could not be parsed           see the usage line
-	cli.unexpected      extra arguments were given                remove them
-	cli.required        a required argument is missing            supply it
-	cli.no_repos        no repos are configured                   filesync init
-	cli.no_repo         the named repo is not configured          check --repo
-	cli.need_repo       several repos and no --repo               pass --repo
-	cli.init.*          init was given an unusable value          see the message
-	cli.server.*        the server was started wrongly            fix authorized_keys
+	Key                     Meaning                                   Resolution
+	cli.unknown_command     the command is not known                  run "filesync help"
+	cli.unknown_snapshot    snapshot was given an unknown verb        run "filesync help"
+	cli.admin.unknown_verb  a repo or client verb is not known        run "filesync-admin help"
+	cli.admin.root_value    --root was given no value                 give the directory
+	cli.usage.*             the options could not be parsed           see the usage line
+	cli.unexpected          extra arguments were given                remove them
+	cli.required            a required argument is missing            supply it
+	cli.no_repos            no repos are configured                   filesync init
+	cli.no_repo             the named repo is not configured          check --repo
+	cli.need_repo           several repos and no --repo               pass --repo
+	cli.init.*              init was given an unusable value          see the message
+	cli.server.*            the server was started wrongly            fix authorized_keys
 
 =head3 FORMAL SPECIFICATION
 
@@ -205,6 +208,7 @@ sub run_server {
 # Side effects: reports the error without its Perl location.
 sub _run :Private {
 	my ($code, @args) = @_;
+	local $@;	# its eval must not clear the caller's $@
 
 	# A handler returns its exit code; one that died returns nothing.
 	my $exit = eval { $code->(@args) };
@@ -225,6 +229,9 @@ sub _run :Private {
 #              never hidden.
 sub _report_error :Private {
 	my ($error) = @_;
+
+	# An error can quote a path or id from another machine; see printable().
+	$error = printable($error);
 
 	my $logger = eval { App::FileSync::Settings::logger() };
 	if ($logger) {
@@ -253,11 +260,13 @@ sub _dispatch :Private {
 # Purpose:     print one catalogued line.
 # Entry:       $key and its arguments.
 # Exit:        returns 1.
-# Side effects: prints to standard output.
+# Side effects: prints to standard output, with any terminal control
+#              sequences in the arguments (names and errors from other
+#              machines) made visible by printable().
 sub _say :Private {
 	my ($key, $args) = @_;
 
-	print message($key, $args), "\n";
+	print printable(message($key, $args)), "\n";
 	return 1;
 }
 
@@ -433,6 +442,7 @@ sub _client_init :Private {
 		'port=i'          => \$opt{port},
 		'accept-host-key' => \$opt{accept},
 	}, 'init');
+	_no_more(\@args, 'init');
 
 	my $repo = _require($opt{repo}, 'init', '--repo');
 	my $root = _require($opt{root}, 'init', '--root');
@@ -535,6 +545,8 @@ sub _client_sync :Private {
 		(map { ($_ => \$opt{$_}) } qw(dry-run force verbose quiet json no-prune no-delta)),
 		'config=s' => \$opt{config},
 	}, 'sync');
+	# A repo named without --repo would otherwise sync every repo.
+	_no_more(\@args, 'sync');
 
 	my $config = App::FileSync::Config::load_client($opt{config});
 	my $names = _repos($config, \@given, 1);
@@ -637,6 +649,7 @@ sub _client_status :Private {
 
 	my (@given, %opt);
 	_options(\@args, { 'repo=s@' => \@given, json => \$opt{json}, 'config=s' => \$opt{config} }, 'status');
+	_no_more(\@args, 'status');
 
 	my $config = App::FileSync::Config::load_client($opt{config});
 	my @status;
@@ -956,7 +969,8 @@ sub _client_snapshot_create :Private {
 	my %opt;
 	_options(\@args, { 'repo=s' => \$opt{repo}, 'keep=i' => \$opt{keep}, 'config=s' => \$opt{config} }, 'snapshot');
 	_no_more(\@args, 'snapshot');
-	throw('cli.positive', { command => 'snapshot', option => '--keep' }) if defined $opt{keep} && $opt{keep} < 1;
+	# 0 keeps every snapshot, as Client::snapshot_create documents.
+	throw('cli.not_negative', { command => 'snapshot', option => '--keep' }) if defined $opt{keep} && $opt{keep} < 0;
 
 	my $config = App::FileSync::Config::load_client($opt{config});
 	my $name = _one_repo($config, $opt{repo}, 'snapshot');
@@ -1074,7 +1088,7 @@ sub _format_bytes :Private {
 sub _bytes_exact :Private {
 	my ($bytes) = @_;
 
-	$bytes = 0 unless defined $bytes && $bytes =~ /\A\d+\z/;
+	$bytes = 0 unless defined $bytes && $bytes =~ /\A\d+\z/a;
 	1 while $bytes =~ s/(\d)(\d{3})(?!\d)/$1,$2/;
 	return message('cli.size.exact', { value => $bytes });
 }
@@ -1203,7 +1217,9 @@ sub _admin_repo_create :Private {
 }
 
 sub _admin_repo_list :Private {
-	my ($admin) = @_;
+	my ($admin, @args) = @_;
+
+	_no_more(\@args, 'repo list');
 
 	my $repos = $admin->repo_list();
 	if (@{$repos}) {
@@ -1218,7 +1234,9 @@ sub _admin_repo_list :Private {
 sub _admin_repo_show :Private {
 	my ($admin, @args) = @_;
 
-	my $info = $admin->repo_show(_require(shift @args, 'repo show', 'NAME'));
+	my $name = _require(shift @args, 'repo show', 'NAME');
+	_no_more(\@args, 'repo show');
+	my $info = $admin->repo_show($name);
 	my $config = $info->{config};
 	# A missing setting means its default, as in Store::prune_trash and
 	# Merge::check_delete_limit; 0 keeps the trash forever or switches a
@@ -1413,6 +1431,7 @@ sub _admin_client_allow :Private {
 	_options(\@args, { 'repo=s' => \$opt{repo}, 'role=s' => \$opt{role} }, 'client_allow');
 	my $client = _require(shift @args, 'client allow', 'ID');
 	my $repo = _require($opt{repo}, 'client allow', '--repo');
+	_no_more(\@args, 'client allow');
 
 	my $result = $admin->client_allow(repo => $repo, client => $client, role => $opt{role});
 	_say('cli.client.allowed', { %{$result}, repo => $repo });
@@ -1425,6 +1444,7 @@ sub _admin_client_list :Private {
 	my %opt;
 	_options(\@args, { 'repo=s' => \$opt{repo} }, 'client_list');
 	my $repo = _require($opt{repo}, 'client list', '--repo');
+	_no_more(\@args, 'client list');
 
 	my $clients = $admin->client_list($repo);
 	if (@{$clients}) {
@@ -1443,6 +1463,7 @@ sub _admin_client_forget :Private {
 	_options(\@args, { 'repo=s' => \$opt{repo} }, 'client_forget');
 	my $repo = _require($opt{repo}, 'client forget', '--repo');
 	my $client = _require(shift @args, 'client forget', 'ID');
+	_no_more(\@args, 'client forget');
 
 	my $result = $admin->client_forget(repo => $repo, client => $client);
 	_say($result->{removed} ? 'cli.client.forgot' : 'cli.client.nothing', { client => $client, path => $result->{path} });

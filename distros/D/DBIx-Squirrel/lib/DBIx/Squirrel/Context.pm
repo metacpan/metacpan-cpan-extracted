@@ -11,7 +11,7 @@ use Ekorn::Pipeline::Context qw();
 
 use namespace::clean -except => 'import';
 
-our $VERSION = 'v4.3.0';
+our $VERSION = 'v4.3.1';
 
 our @EXPORT_OK = qw(iterator kept_origin result_number result_original);
 

@@ -1120,7 +1120,7 @@ subtest '_resolve_part_names BVA -- all generic names: all get positional fallba
 
 Readonly::Scalar my $ASCII_TITLE    => 'Simple ASCII Title';
 Readonly::Scalar my $UMLAUT_TITLE   => "Geig\x{e9} und Kl\x{e4}vier";  # UTF-8
-Readonly::Scalar my $EMOJI_TITLE    => "Music \x{1F3B5}";               # 🎵 U+1F3B5
+	Readonly::Scalar my $EMOJI_TITLE    => "Music \x{1F3B5}";               # U+1F3B5 (musical note)
 Readonly::Scalar my $RTL_TITLE      => "\x{202E}Reversed Text";          # U+202E RTL override
 Readonly::Scalar my $ZALGO_TITLE    => "Z\x{324}\x{354}alg\x{6F}\x{32A}"; # combining chars
 Readonly::Scalar my $NULL_IN_TITLE  => "Before\x{00}After";              # NUL (stripped)
@@ -1144,7 +1144,7 @@ subtest 'Unicode EP -- ASCII title (valid: pure 7-bit partition)' => sub {
 subtest 'Unicode EP -- Latin-1/UTF-8 accented chars in title (multibyte partition)' => sub {
     my $xml = Music::NWC2MusicXML::MusicXML->new->generate(
         Music::NWC2MusicXML::Parser->new->parse(_meta_nwc($UMLAUT_TITLE)));
-    # Non-ASCII chars are entity-escaped: &#233; for é, &#228; for ä
+    	# Non-ASCII chars are entity-escaped: &#233; for e-acute, &#228; for a-umlaut
     like $xml, qr/&#\d+;/, 'accented chars: entity-escaped in XML output';
     unlike $xml, qr/[\x80-\xFF]/, 'no raw non-ASCII bytes in output (pure ASCII output)';
 };
@@ -1187,7 +1187,7 @@ subtest 'Unicode EP -- NUL byte in title (XML 1.0 illegal: stripped partition)' 
 
 subtest 'Unicode EP -- multibyte staff name in part-list' => sub {
     my $score = Music::NWC2MusicXML::Score->new;
-    my $staff = _named_staff("Klarinette \x{e4}");   # ä
+    	my $staff = _named_staff("Klarinette \x{e4}");   # a-umlaut
     $score->add_staff($staff);
     my $xml = Music::NWC2MusicXML::MusicXML->new->generate($score);
     like $xml, qr/&#\d+;/, 'multibyte staff name: entity-escaped in part-name';

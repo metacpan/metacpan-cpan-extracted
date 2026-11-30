@@ -18,10 +18,10 @@ use Time::HiRes ();
 
 use App::FileSync::Args qw(named);
 use App::FileSync::Constants qw($MODE_MASK $TEMP_PREFIX $STALE_TEMP_SECONDS $TYPE_FILE $TYPE_DIR $STAT_MODE $STAT_SIZE $STAT_MTIME $SHA_BITS);
-use App::FileSync::I18N qw(message os_error);
+use App::FileSync::I18N qw(message os_error strip_location);
 use App::FileSync::IO qw(list_dir);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # A cached mtime within this much of the file's is the same mtime: JSON
 # round-trips the fractional part with float noise.
@@ -54,7 +54,20 @@ my $file_entry = sub {
 	} else {
 		my $sha = Digest::SHA->new($SHA_BITS);
 		unless (eval { $sha->addfile($abs, 'b'); 1 }) {
-			$context->{skipped}{$rel} = message('scan.unreadable', { error => $@ =~ s/\s+\z//r });
+			# Digest::SHA croaks with its own location; people see the reason only.
+			$context->{skipped}{$rel} = message('scan.unreadable', { error => strip_location($@) });
+			$context->{unreadable}{$rel} = 1;
+			$context->{stats}{skipped}++;
+			return undef;	## no critic (Subroutines::ProhibitExplicitReturnUndef)
+		}
+		# A writer between the lstat and the read would pair the old size and
+		# mtime with the new contents' hash, an entry no upload can satisfy.
+		# Such a file is unknown this run, like an unreadable one: neither
+		# pushed nor taken for a deletion.
+		my @after = Time::HiRes::lstat($abs);
+		unless (@after && $after[$STAT_SIZE] == $size && $after[$STAT_MTIME] == $mtime) {
+			$context->{skipped}{$rel} = message('scan.changed');
+			$context->{unreadable}{$rel} = 1;
 			$context->{stats}{skipped}++;
 			return undef;	## no critic (Subroutines::ProhibitExplicitReturnUndef)
 		}
@@ -92,12 +105,15 @@ Purpose: walk a tree and describe every regular file and empty directory.
 Args: C<root> (required), C<ignore> (an L<App::FileSync::Ignore>), C<cache>
 (a previous manifest whose entries are reused when size and mtime still match).
 
-Returns: a hashref with three hashrefs:
+Returns: a hashref with four hashrefs:
 
 	manifest  path => { t => 'f', s => size, m => mtime, h => sha256, mode => bits }
 	          path => { t => 'd' }    (only directories empty after ignores)
 	stats     { files, dirs, bytes, hashed, cached, skipped }
 	skipped   path => reason, for symlinks, special files and unreadable entries
+	unreadable path => 1, the skipped paths that exist but could not be read
+	          ('.' when the root itself cannot be listed).  Whatever is at
+	          or below them is unknown, not deleted.
 
 Side Effects: reads every file that is not cached.  Never writes.
 
@@ -128,6 +144,7 @@ Usage:
 			manifest => { type => 'hashref' },
 			stats    => { type => 'hashref' },
 			skipped  => { type => 'hashref' },
+			unreadable => { type => 'hashref' },
 		},
 	}
 
@@ -141,6 +158,7 @@ Skip reasons (in C<skipped>, not raised):
 	scan.cannot_list    a directory cannot be read
 	scan.symlink        symbolic links are not synced
 	scan.special        devices, sockets and fifos are not synced
+	scan.changed        the file changed while it was being hashed
 
 	Key            Meaning               Resolution
 	args.invalid   no root was given     pass root
@@ -169,12 +187,14 @@ sub scan {
 		ignore => { type => 'object', optional => 1 },
 		cache  => { type => 'hashref', optional => 1 },
 	}, 'Scan::scan');
+	local $@;	# the per-file evals must not clear the caller's $@
 
 	my $context = {
 		ignore   => $args->{ignore},
 		cache    => $args->{cache} || {},
 		manifest => {},
 		skipped  => {},
+		unreadable => {},
 		stats    => { map { $_ => 0 } qw(files dirs bytes hashed cached skipped) },
 	};
 
@@ -184,6 +204,7 @@ sub scan {
 		manifest => $context->{manifest},
 		stats    => $context->{stats},
 		skipped  => $context->{skipped},
+		unreadable => $context->{unreadable},
 	};
 }
 
@@ -243,7 +264,8 @@ sub clean_stale_temps {
 	return 0 unless defined $root && length $root && -d $root;
 
 	my $max_age = defined $args->{max_age} ? $args->{max_age} : $STALE_TEMP_SECONDS;
-	my $now = time;
+	# Sub-second, to compare like with like: lstat below is Time::HiRes's.
+	my $now = Time::HiRes::time();
 	my $removed = 0;
 
 	# Breadth first with an explicit queue: no recursion depth limit, and
@@ -271,7 +293,8 @@ sub clean_stale_temps {
 # Entry:       $context is the scan state; $abs/$rel name the directory
 #              ($rel is '' at the root).
 # Exit:        returns how many entries inside were recorded, so the caller
-#              knows whether to record this directory as empty.
+#              knows whether to record this directory as empty; undef when
+#              the directory could not be listed, which is not empty.
 # Side effects: fills $context->{manifest}, {skipped} and {stats}.
 sub _walk :Private {
 	my ($context, $abs, $rel) = @_;
@@ -279,7 +302,7 @@ sub _walk :Private {
 	my $names = list_dir($abs);
 	unless ($names) {
 		_skip($context, length $rel ? $rel : '.', 'scan.cannot_list', os_error());
-		return 0;
+		return undef;	## no critic (Subroutines::ProhibitExplicitReturnUndef)
 	}
 
 	my $entries = 0;
@@ -293,9 +316,11 @@ sub _walk :Private {
 			_skip($context, $child_rel, 'scan.cannot_stat', os_error());
 		} elsif (-d _) {
 			# An empty directory is worth syncing; a non-empty one is implied
-			# by the files inside it.
+			# by the files inside it.  One that cannot be listed is neither:
+			# recording it as empty would describe its files as deleted.
 			$entries++;
-			if (_walk($context, $child_abs, $child_rel) == 0) {
+			my $inside = _walk($context, $child_abs, $child_rel);
+			if (defined $inside && $inside == 0) {
 				$context->{manifest}{$child_rel} = { t => $TYPE_DIR };
 				$context->{stats}{dirs}++;
 			}
@@ -318,11 +343,14 @@ sub _walk :Private {
 # Entry:       $key names the reason in the catalogue; $error is the OS
 #              reason where there is one.
 # Exit:        returns 1.
-# Side effects: updates $context->{skipped} and the skipped count.
+# Side effects: updates $context->{skipped} and the skipped count, and
+#              $context->{unreadable} for a path that exists but could not
+#              be read (anything with an OS error, unlike a symlink).
 sub _skip :Private {
 	my ($context, $rel, $key, $error) = @_;
 
 	$context->{skipped}{$rel} = message($key, { error => $error });
+	$context->{unreadable}{$rel} = 1 if defined $error;
 	$context->{stats}{skipped}++;
 	return 1;
 }

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;
@@ -258,7 +258,7 @@ sub from_sql {
 
 =over 4
 
-=item (\@rows, \&build) = $join->results($orm, \@raw, $ingest, @class)
+=item (\@rows, \&build) = $join->results($orm, \@raw, $ingest, %opts)
 
 Splits each fetched row into its components' row data and builds each into a
 L<DBIx::QuickORM::JoinRow>.
@@ -268,8 +268,8 @@ left-joined component that matched nothing (its primary key, or every field
 without one, NULL) is undef.
 
 Component rows use their tables' row classes, the same canon row data giving
-the same row object for the whole result. With C<@class> undef, each row is
-the join row's raw C<data> instead. Croaks for any other C<@class>.
+the same row object for the whole result. With C<row_class> undef, each row is
+the join row's raw C<data> instead. Croaks for any other C<row_class>.
 
 =back
 
@@ -277,8 +277,8 @@ the join row's raw C<data> instead. Croaks for any other C<@class>.
 
 sub results {
     my $self = shift;
-    my ($orm, $raw, $ingest, @class) = @_;
-    confess "A join handle's row_class can only be undef (for each row's raw data); its components use their tables' row classes" if @class && defined $class[0];
+    my ($orm, $raw, $ingest, %opts) = @_;
+    confess "A join handle's row_class can only be undef (for each row's raw data); its components use their tables' row classes" if defined $opts{row_class};
 
     my $components = $self->{+COMPONENTS};
     my $labels     = $self->{+LABELS};
@@ -308,7 +308,7 @@ sub results {
         push @rows => [\%data, \@parts];
     }
 
-    return (\@rows, sub { $_[0]->[0] }) if @class;
+    return (\@rows, sub { $_[0]->[0] }) if exists $opts{row_class};
 
     my @aliases  = map { $_->{as} } @$components;
     my @builders = map { $orm->_row_builder($_->{table}) } @$components;

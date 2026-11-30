@@ -1,0 +1,377 @@
+# Written by tools/pixel-corpus.pl. Do not edit: run the tool again.
+# The second set of pictures the decoders are held to, small ones of every
+# kind that is read. A line a picture, as in t/data/pictures: its file, its
+# kind, and either the word refused, or the word drawn with its width, its
+# height, the SHA-256 of its pixels at four bytes a pixel, and where those
+# pixels were read from: a program from outside, a twin of the file read by
+# one, or the numbers the file was written from. "-shown" after that says
+# the two agree wherever anything shows, and not on what lies under a pixel
+# that is wholly clear. The line above each picture says how it was made. No
+# pixel behind any digest came from this dist: the tool's own head says how
+# each was had.
+# cjpeg -sample 1x1, colour at full size. Its pixels are to the bit what djpeg gives.
+jpeg-444.jpg jpeg drawn 61 43 6cf84a58cd885208a0ebcc9f527b0efbada186a87f994e4d5d0b9d5ab3360a71 djpeg
+# cjpeg -sample 2x2, colour at half size each way. Its pixels are to the bit what djpeg gives.
+jpeg-420.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -sample 2x1, colour at half width. Its pixels are to the bit what djpeg gives.
+jpeg-422.jpg jpeg drawn 61 43 09fee22f39d98289ddde665f92055f872deaf0139a963f6f0e055bcf070f1fb7 djpeg
+# cjpeg -sample 1x2, colour at half height. Its pixels are to the bit what djpeg gives.
+jpeg-440.jpg jpeg drawn 61 43 77eef76b7e2755ddf4b7d4d2087099580958e0776698ecaf0c52e336b0177476 djpeg
+# cjpeg -sample 4x1, colour at a quarter of the width. Its pixels are to the bit what djpeg gives.
+jpeg-411.jpg jpeg drawn 61 43 cef15461be911989bd530ce0e0a9016a0b902f42378753af9d473ed79e384e47 djpeg
+# cjpeg -progressive. Its pixels are to the bit what djpeg gives.
+jpeg-progressive.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -progressive -sample 1x1. Its pixels are to the bit what djpeg gives.
+jpeg-progressive-444.jpg jpeg drawn 61 43 6cf84a58cd885208a0ebcc9f527b0efbada186a87f994e4d5d0b9d5ab3360a71 djpeg
+# cjpeg -restart 3B, a restart marker every three blocks. Its pixels are to the bit what djpeg gives.
+jpeg-restart.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -restart 1, a restart marker every row of blocks. Its pixels are to the bit what djpeg gives.
+jpeg-restart-rows.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -progressive -restart 2B. Its pixels are to the bit what djpeg gives.
+jpeg-progressive-restart.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -quality 5, tables of 16 bit numbers. Its pixels are to the bit what djpeg gives.
+jpeg-coarse.jpg jpeg drawn 61 43 e6162fd1d2b8a6cddc8b9dda920fab1981b2b9352f600c5893d819297616e9ec djpeg
+# cjpeg -quality 100. Its pixels are to the bit what djpeg gives.
+jpeg-fine.jpg jpeg drawn 61 43 4e2c3c2883aa2e6ef10336b83ab33500652b10ddc9f2215a5bd1e3e60eda4eba djpeg
+# cjpeg -optimize, codes fitted to the picture. Its pixels are to the bit what djpeg gives.
+jpeg-optimised.jpg jpeg drawn 61 43 88bd9ce161d99e696d3148b4efa71063b0a116438a92780d4e342f5683dfd41c djpeg
+# cjpeg -rgb, red, green and blue as they are. Its pixels are to the bit what djpeg gives.
+jpeg-rgb.jpg jpeg drawn 61 43 47c3e27fa00ac9b2f5b63e6e1c40451b11bc3cbe3506996d26a01ee2bbed1448 djpeg
+# cjpeg -grayscale, one part. Its pixels are to the bit what djpeg gives.
+jpeg-grey.jpg jpeg drawn 61 43 425c7f755e34bc1c8d16045b8cbc23fa38d3e6bbe2646e53cf5a8ca0422e868d djpeg
+# cjpeg -grayscale -progressive. Its pixels are to the bit what djpeg gives.
+jpeg-grey-progressive.jpg jpeg drawn 61 43 425c7f755e34bc1c8d16045b8cbc23fa38d3e6bbe2646e53cf5a8ca0422e868d djpeg
+# cjpeg, one pixel. Its pixels are to the bit what djpeg gives.
+jpeg-1x1.jpg jpeg drawn 1 1 f083dd8458e610a6b9650ac3f9c98822968eede9219c3424be5fc457a290c50c djpeg
+# cjpeg, sides that are no multiple of a block. Its pixels are to the bit what djpeg gives.
+jpeg-17x33.jpg jpeg drawn 17 33 f6dec489ef4d08321962b126cfffb996734152ee801521a5fede08409e92617f djpeg
+# magick -colorspace CMYK: four inks, three of them written as light and colour. Its pixels are to the bit what djpeg gives.
+jpeg-inks-ycck.jpg jpeg drawn 61 43 6710625ba43215e476344d80c33961f8bdbc6a3c940878b3a5dbcd03ced7caf8 djpeg
+# the same with its mark changed to say the four inks are written as they are. Its pixels are to the bit what djpeg gives.
+jpeg-inks-cmyk.jpg jpeg drawn 61 43 f812ee7f5a013c49eedbb3b1356d1ce6e4699663284dcb9cc93010e4d62f6ff0 djpeg
+# the same with its mark spoilt, so that nothing says how the four were written. Its pixels are to the bit what djpeg gives.
+jpeg-inks-unmarked.jpg jpeg drawn 61 43 f812ee7f5a013c49eedbb3b1356d1ce6e4699663284dcb9cc93010e4d62f6ff0 djpeg
+# cjpeg -arithmetic: coded arithmetically, which is not drawn.
+jpeg-arithmetic.jpg jpeg refused
+# cjpeg -lossless 1: the lossless kind, which is not drawn.
+jpeg-lossless.jpg jpeg refused
+# cjpeg -precision 12: twelve bits a sample, which is not drawn.
+jpeg-12bit.jpg jpeg refused
+# magick, grey at 1 bits. Its pixels are to the bit what magick gives.
+png-t0-d1.png png drawn 40 30 6ee0fae91721a0dce19e789ea61dd3582d50471aee73b4acea90394a7b0d1af6 magick
+# magick, grey at 1 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t0-d1-laced.png png drawn 40 30 6ee0fae91721a0dce19e789ea61dd3582d50471aee73b4acea90394a7b0d1af6 magick
+# magick, grey at 2 bits. Its pixels are to the bit what magick gives.
+png-t0-d2.png png drawn 40 30 4ccbd002ba50c5d905f292857b01673dd6f9d1c1e243336e2a30732b31767033 magick
+# magick, grey at 2 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t0-d2-laced.png png drawn 40 30 4ccbd002ba50c5d905f292857b01673dd6f9d1c1e243336e2a30732b31767033 magick
+# magick, grey at 4 bits. Its pixels are to the bit what magick gives.
+png-t0-d4.png png drawn 40 30 a472a1122d6a00d1248b6caf2056e49a13aa8680cf3ac31a0c59d79582f89a60 magick
+# magick, grey at 4 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t0-d4-laced.png png drawn 40 30 a472a1122d6a00d1248b6caf2056e49a13aa8680cf3ac31a0c59d79582f89a60 magick
+# magick, grey at 8 bits. Its pixels are to the bit what magick gives.
+png-t0-d8.png png drawn 40 30 d0e747b882016e03003128007c5aa84085c21b5d991de86c28171c1d14d9b8ab magick
+# magick, grey at 8 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t0-d8-laced.png png drawn 40 30 d0e747b882016e03003128007c5aa84085c21b5d991de86c28171c1d14d9b8ab magick
+# magick, grey at 16 bits. Its pixels are to the bit what magick gives.
+png-t0-d16.png png drawn 40 30 1387f4a5099680402130110ba1808ab9d7b5b3b0053ddc8619b999204447f0ef magick
+# magick, grey at 16 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t0-d16-laced.png png drawn 40 30 1387f4a5099680402130110ba1808ab9d7b5b3b0053ddc8619b999204447f0ef magick
+# magick, colour at 8 bits. Its pixels are to the bit what magick gives.
+png-t2-d8.png png drawn 40 30 7d8b940967e55559f775042058c6ee7904f5fd68f3ab10c3995939d47c3809bf magick
+# magick, colour at 8 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t2-d8-laced.png png drawn 40 30 7d8b940967e55559f775042058c6ee7904f5fd68f3ab10c3995939d47c3809bf magick
+# magick, colour at 16 bits. Its pixels are to the bit what magick gives.
+png-t2-d16.png png drawn 40 30 7d8b940967e55559f775042058c6ee7904f5fd68f3ab10c3995939d47c3809bf magick
+# magick, colour at 16 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t2-d16-laced.png png drawn 40 30 7d8b940967e55559f775042058c6ee7904f5fd68f3ab10c3995939d47c3809bf magick
+# magick, grey and how solid at 8 bits. Its pixels are to the bit what magick gives.
+png-t4-d8.png png drawn 40 30 5b27676ba2ed601379263af6438e884adf84045993fcabc2fab9454b2db5f5b8 magick
+# magick, grey and how solid at 8 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t4-d8-laced.png png drawn 40 30 5b27676ba2ed601379263af6438e884adf84045993fcabc2fab9454b2db5f5b8 magick
+# magick, grey and how solid at 16 bits. Its pixels are to the bit what magick gives.
+png-t4-d16.png png drawn 40 30 f54727ebd62b1d6439a5e55a6a0a86f4eafc16edbf849304668c11820eec70ad magick
+# magick, grey and how solid at 16 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t4-d16-laced.png png drawn 40 30 f54727ebd62b1d6439a5e55a6a0a86f4eafc16edbf849304668c11820eec70ad magick
+# magick, colour and how solid at 8 bits. Its pixels are to the bit what magick gives.
+png-t6-d8.png png drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb magick
+# magick, colour and how solid at 8 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t6-d8-laced.png png drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb magick
+# magick, colour and how solid at 16 bits. Its pixels are to the bit what magick gives.
+png-t6-d16.png png drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb magick
+# magick, colour and how solid at 16 bits, interlaced. Its pixels are to the bit what magick gives.
+png-t6-d16-laced.png png drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb magick
+# magick, a palette of two colours. Its pixels are to the bit what magick gives.
+png-palette-two.png png drawn 32 32 748dcab19f02594c685741bbfaa5b7d8e7b0c947e5bf22a4ddda1fa3188f2058 magick
+# magick, a palette of four colours. Its pixels are to the bit what magick gives.
+png-palette-four.png png drawn 48 32 05a98aa636234b2ef89655560179f06f1aa19f0598d1337fffa00a6929a5df83 magick
+# magick, a palette of twelve colours. Its pixels are to the bit what magick gives.
+png-palette-twelve.png png drawn 48 32 dc028e2dd477978766ff0564ac8beaf8ae414710ba8770a410bcb63690493b91 magick
+# magick, a palette of two hundred colours. Its pixels are to the bit what magick gives.
+png-palette-many.png png drawn 48 32 d447721c71899a7c04083337fa4db6679dd8fbbedd1a1dcf729078cf0015f7c4 magick
+# magick, a palette some of whose colours are see-through. Its pixels are wherever anything shows what magick gives.
+png-palette-clear.png png drawn 40 30 9fbea65df5f6bcc9af758ef602db406daff4159e795790ac08d3df719a5c9a5f magick-shown
+# magick, colour with one colour named as see-through. Its pixels are wherever anything shows what magick gives.
+png-colour-clear.png png drawn 61 43 99f723ae7903a4b851c5e253d20a4a347a17d79a0135c162b5d6ae388bbdb6f9 magick-shown
+# magick, a picture of an awkward size. Its pixels are to the bit what magick gives.
+png-one.png png drawn 1 1 05c68c9ac09fb4fd44cb2b106d167ee2a05018ba2fbceb6bfefefb2f4b525b94 magick
+# magick, the same interlaced. Its pixels are to the bit what magick gives.
+png-one-laced.png png drawn 1 1 05c68c9ac09fb4fd44cb2b106d167ee2a05018ba2fbceb6bfefefb2f4b525b94 magick
+# magick, a picture of an awkward size. Its pixels are to the bit what magick gives.
+png-thin.png png drawn 3 1 371c0e621b0968d377ee084504bd7c9c6ab28bea68ff16da1d0c381b63b3e153 magick
+# magick, the same interlaced. Its pixels are to the bit what magick gives.
+png-thin-laced.png png drawn 3 1 371c0e621b0968d377ee084504bd7c9c6ab28bea68ff16da1d0c381b63b3e153 magick
+# magick, a picture of an awkward size. Its pixels are to the bit what magick gives.
+png-tall.png png drawn 1 9 fc6152f601ccf0c8997043f7388d47c7ed217815e38e87cb645d882c1f6c4f73 magick
+# magick, the same interlaced. Its pixels are to the bit what magick gives.
+png-tall-laced.png png drawn 1 9 fc6152f601ccf0c8997043f7388d47c7ed217815e38e87cb645d882c1f6c4f73 magick
+# magick, a picture of an awkward size. Its pixels are to the bit what magick gives.
+png-odd.png png drawn 17 33 fa3753b8e1f9459b4e53254d9ab85fd615f9fb5ac62407836584a38bfc1df0c1 magick
+# magick, the same interlaced. Its pixels are to the bit what magick gives.
+png-odd-laced.png png drawn 17 33 fa3753b8e1f9459b4e53254d9ab85fd615f9fb5ac62407836584a38bfc1df0c1 magick
+# written here, every row filtered the way numbered 0. Its pixels are to the bit what it was written from.
+png-filter-0.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, every row filtered the way numbered 1. Its pixels are to the bit what it was written from.
+png-filter-1.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, every row filtered the way numbered 2. Its pixels are to the bit what it was written from.
+png-filter-2.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, every row filtered the way numbered 3. Its pixels are to the bit what it was written from.
+png-filter-3.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, every row filtered the way numbered 4. Its pixels are to the bit what it was written from.
+png-filter-4.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, rows filtered five ways in turn and the packed data cut into chunks of seven bytes, one of them empty. Its pixels are to the bit what it was written from.
+png-chunks.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, packed as stored blocks. Its pixels are to the bit what it was written from.
+png-stored.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, packed as fixed blocks. Its pixels are to the bit what it was written from.
+png-fixed.png png drawn 23 10 0231d92860e0dde800b73afafe30c2f2f8d91faea2a092a52c73d05c201d4de1 written
+# written here, a palette at 1 bits a pixel, all but the last of its colours given how solid they are. Its pixels are to the bit what it was written from.
+png-palette-d1.png png drawn 19 7 236db2b18b321811e569084c587d14ef83e2d487af467e422f5c36d170af6bc9 written
+# written here, a palette at 2 bits a pixel, all but the last of its colours given how solid they are. Its pixels are to the bit what it was written from.
+png-palette-d2.png png drawn 19 7 2937e5d0c476ca8164acf4901559e3bd717141e1acac56bc0c3d87eb8e700939 written
+# written here, a palette at 4 bits a pixel, all but the last of its colours given how solid they are. Its pixels are to the bit what it was written from.
+png-palette-d4.png png drawn 19 7 7b9cb5ce0de76831825e9ef250545ae93c92dced4fe08ca2753bbd2367906154 written
+# magick, 64 colours. Its pixels are to the bit what magick gives.
+gif-plain.gif gif drawn 61 43 934b874a23883193a362bd62ffc3a2af0f042e0190b0cb5ab27252243f1a414c magick
+# magick, interlaced. Its pixels are to the bit what magick gives.
+gif-laced.gif gif drawn 61 43 934b874a23883193a362bd62ffc3a2af0f042e0190b0cb5ab27252243f1a414c magick
+# magick, one colour see-through. Its pixels are wherever anything shows what magick gives.
+gif-clear.gif gif drawn 40 30 05888400ffc5f5e1ce135e1ddebeb763b6040daa394955d6fea1e9d98c7005df magick-shown
+# magick, two colours. Its pixels are to the bit what magick gives.
+gif-two.gif gif drawn 32 32 748dcab19f02594c685741bbfaa5b7d8e7b0c947e5bf22a4ddda1fa3188f2058 magick
+# magick, one colour. Its pixels are to the bit what magick gives.
+gif-flat.gif gif drawn 9 5 f5efe263971666e0c0513fb1ee4183f85da486a480a1e7ed2357618472dbac9a magick
+# magick, one pixel. Its pixels are to the bit what magick gives.
+gif-1x1.gif gif drawn 1 1 05c68c9ac09fb4fd44cb2b106d167ee2a05018ba2fbceb6bfefefb2f4b525b94 magick
+# magick, two frames: the first is what is drawn. Its pixels are to the bit what magick gives.
+gif-moving.gif gif drawn 61 43 f821c4aa033f5b6e6cffe5d06a0962aa601fcf1ab36e3af5aed4c30df9298395 magick
+# magick -page, a frame smaller than its screen and set in from the corner. Its pixels are wherever anything shows what magick gives.
+gif-inset.gif gif drawn 40 30 7faca0491d0218e7c748088734432f7c9473ee060fb53ebe4afc00053d058c0e magick-shown
+# written here, 24 bits. Its pixels are to the bit what it was written from.
+bmp-24.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 24 bits, its rows from the top. Its pixels are to the bit what it was written from.
+bmp-24-top.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 24 bits under the header of twelve bytes. Its pixels are to the bit what it was written from.
+bmp-24-core.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 24 bits under the header of 64 bytes. Its pixels are to the bit what it was written from.
+bmp-24-os2.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 32 bits with no masks: the fourth byte is nothing. Its pixels are to the bit what it was written from.
+bmp-32.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 32 bits with masks in a header of 108 bytes, one of them for how solid. Its pixels are to the bit what it was written from.
+bmp-32-v108.bmp bmp drawn 13 7 7a1d56e1fbef8dc15714d49623c293758f1cc448efd4f6ca0579da22af8054d0 written
+# written here, 32 bits with masks in a header of 124 bytes, one of them for how solid. Its pixels are to the bit what it was written from.
+bmp-32-v124.bmp bmp drawn 13 7 7a1d56e1fbef8dc15714d49623c293758f1cc448efd4f6ca0579da22af8054d0 written
+# written here, 32 bits with three masks after the header, in an order of their own. Its pixels are to the bit what it was written from.
+bmp-32-masks-after.bmp bmp drawn 13 7 af7d99bf6b013cff78eecf232f15a6b98c319559900ae2f3e91d1875e89f39fc written
+# written here, 32 bits with four masks after the header. Its pixels are to the bit what it was written from.
+bmp-32-alpha-masks.bmp bmp drawn 13 7 7a1d56e1fbef8dc15714d49623c293758f1cc448efd4f6ca0579da22af8054d0 written
+# written here, 16 bits with no masks: five bits a colour. Its pixels are to the bit what it was written from.
+bmp-16-555.bmp bmp drawn 13 7 a920db4841f74ebe376d855050a5ace72f3da25cc2c9019970e2d08999f8cc99 written
+# written here, 16 bits with masks: six bits of green. Its pixels are to the bit what it was written from.
+bmp-16-565.bmp bmp drawn 13 7 c8117ead9fdfda334a497baf47935e6b8df199f44c6917473a8186301482727d written
+# written here, 16 bits with four masks of four bits. Its pixels are to the bit what it was written from.
+bmp-16-4444.bmp bmp drawn 13 7 b474fd1d278e6c9ac68bfd9dd303b11f9b1ce9c80a0e0c4471dfdc8def041ab4 written
+# written here, 16 bits with one bit for how solid. Its pixels are to the bit what it was written from.
+bmp-16-1555.bmp bmp drawn 13 7 672aa3ed6043efaea0db2ce13f95ca9777abc74648475a4ea37e69907de1856a written
+# written here, a palette at 1 bits a pixel. Its pixels are to the bit what it was written from.
+bmp-1.bmp bmp drawn 13 7 d35a9c5fcd926b94bf74e1f1ff8b0300e52f1eef98f5469e708e56f0803e623b written
+# written here, a palette at 4 bits a pixel. Its pixels are to the bit what it was written from.
+bmp-4.bmp bmp drawn 13 7 f4216647268db526e5b25354d35554a499c19dae0cdcf1edc321f883f703a7ba written
+# written here, 4 bits a pixel in runs: runs of one colour, pixels as they are, a step over what is left clear, and both ends. Its pixels are to the bit what it was written from.
+bmp-4-runs.bmp bmp drawn 13 7 4f71163c9bc4d8a76600b54ee20af573f5e45c9d95c3b10e199ae4e5ee5706e5 written
+# written here, a palette at 8 bits a pixel, forty colours, and one pixel that names a colour past the last. Its pixels are to the bit what it was written from.
+bmp-8.bmp bmp drawn 13 7 698432d8390f6b253cae7ea1a7568d6fbbd881a65995650e7d47f3ec61a03ed4 written
+# written here, 8 bits a pixel in runs: runs of one colour, pixels as they are, a step over what is left clear, and both ends. Its pixels are to the bit what it was written from.
+bmp-8-runs.bmp bmp drawn 13 7 63f4979d55fe112fee76b22ce0b7acb9be8207ca5ae5a3f974380c341e9121e8 written
+# cwebp -lossless, the picture called scene. Its pixels are to the bit what dwebp gives.
+webp-lossless-scene.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# cwebp -lossless, the picture called plasma. Its pixels are to the bit what dwebp gives.
+webp-lossless-plasma.webp webp drawn 48 32 476a24a19a18c83f2b31e8302592125e30195a274541a0c7e9e862a4a38f4baf dwebp
+# cwebp -lossless, the picture called grey. Its pixels are to the bit what dwebp gives.
+webp-lossless-grey.webp webp drawn 61 43 bc47e3ed605eeb19cacb107ad6c48255082f28cf4ff377f56d4211f623167744 dwebp
+# cwebp -lossless, the picture called clear. Its pixels are to the bit what dwebp gives.
+webp-lossless-clear.webp webp drawn 40 30 2d5321f5f5345e028590a7d65384ca1443869fa9d3e879aacd8ce49ad362351b dwebp
+# cwebp -lossless, the picture called two. Its pixels are to the bit what dwebp gives.
+webp-lossless-two.webp webp drawn 32 32 748dcab19f02594c685741bbfaa5b7d8e7b0c947e5bf22a4ddda1fa3188f2058 dwebp
+# cwebp -lossless, the picture called four. Its pixels are to the bit what dwebp gives.
+webp-lossless-four.webp webp drawn 48 32 05a98aa636234b2ef89655560179f06f1aa19f0598d1337fffa00a6929a5df83 dwebp
+# cwebp -lossless, the picture called twelve. Its pixels are to the bit what dwebp gives.
+webp-lossless-twelve.webp webp drawn 48 32 dc028e2dd477978766ff0564ac8beaf8ae414710ba8770a410bcb63690493b91 dwebp
+# cwebp -lossless, the picture called many. Its pixels are to the bit what dwebp gives.
+webp-lossless-many.webp webp drawn 48 32 d447721c71899a7c04083337fa4db6679dd8fbbedd1a1dcf729078cf0015f7c4 dwebp
+# cwebp -lossless, the picture called one. Its pixels are to the bit what dwebp gives.
+webp-lossless-one.webp webp drawn 1 1 05c68c9ac09fb4fd44cb2b106d167ee2a05018ba2fbceb6bfefefb2f4b525b94 dwebp
+# cwebp -lossless, the picture called thin. Its pixels are to the bit what dwebp gives.
+webp-lossless-thin.webp webp drawn 3 1 371c0e621b0968d377ee084504bd7c9c6ab28bea68ff16da1d0c381b63b3e153 dwebp
+# cwebp -lossless, the picture called tall. Its pixels are to the bit what dwebp gives.
+webp-lossless-tall.webp webp drawn 1 9 fc6152f601ccf0c8997043f7388d47c7ed217815e38e87cb645d882c1f6c4f73 dwebp
+# cwebp -lossless, the picture called odd. Its pixels are to the bit what dwebp gives.
+webp-lossless-odd.webp webp drawn 17 33 fa3753b8e1f9459b4e53254d9ab85fd615f9fb5ac62407836584a38bfc1df0c1 dwebp
+# cwebp -z 0, lossless at that much effort. Its pixels are to the bit what dwebp gives.
+webp-lossless-z0.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# cwebp -z 3, lossless at that much effort. Its pixels are to the bit what dwebp gives.
+webp-lossless-z3.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# cwebp -z 6, lossless at that much effort. Its pixels are to the bit what dwebp gives.
+webp-lossless-z6.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# cwebp -z 9, lossless at that much effort. Its pixels are to the bit what dwebp gives.
+webp-lossless-z9.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# cwebp -lossless -exact, the colour under what is see-through kept. Its pixels are to the bit what dwebp gives.
+webp-lossless-exact.webp webp drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb dwebp
+# cwebp -near_lossless 40. Its pixels are to the bit what dwebp gives.
+webp-lossless-near.webp webp drawn 48 32 0a155a07b0d5a135a5ab2c22c131323378da7bd7f9732d0f849a998794170799 dwebp
+# cwebp, lossy, the picture called scene. Its pixels are to the bit what dwebp gives.
+webp-lossy-scene.webp webp drawn 61 43 89ae026635c550fa57f91ea0c6bfc81bcc1bb12aa34434fafd3678a3c83f9afb dwebp
+# cwebp, lossy, the picture called plasma. Its pixels are to the bit what dwebp gives.
+webp-lossy-plasma.webp webp drawn 48 32 a7ca083cf182d235d9ac58288b7fed5f49d1432754232cf49f9a40458e115746 dwebp
+# cwebp, lossy, the picture called grey. Its pixels are to the bit what dwebp gives.
+webp-lossy-grey.webp webp drawn 61 43 9bb2977608d21a3846d22a17936fb2c3d1788891270054661d55aad4eee38f0a dwebp
+# cwebp, lossy, the picture called two. Its pixels are to the bit what dwebp gives.
+webp-lossy-two.webp webp drawn 32 32 523657f3348914305a16ae309524b0eb588af1788028720b935440ac74bb60a4 dwebp
+# cwebp, lossy, the picture called one. Its pixels are to the bit what dwebp gives.
+webp-lossy-one.webp webp drawn 1 1 54645c373fe01dd82bd17e1c542f5925952818cb69fbf10f888b449bb334d172 dwebp
+# cwebp, lossy, the picture called thin. Its pixels are to the bit what dwebp gives.
+webp-lossy-thin.webp webp drawn 3 1 636a2f0bfab11279b5ed1adb7a87383590272938c8a09cff0ebe0c1086524e30 dwebp
+# cwebp, lossy, the picture called tall. Its pixels are to the bit what dwebp gives.
+webp-lossy-tall.webp webp drawn 1 9 dfeb8e9adaa6ef572e73a0cbfe85fe443dcef69b5fa67ff22facb2c62942f0dc dwebp
+# cwebp, lossy, the picture called odd. Its pixels are to the bit what dwebp gives.
+webp-lossy-odd.webp webp drawn 17 33 6da1f487a5bc16811eda5ad64126204ade97032aa3bce21aa271e37d6257dd9b dwebp
+# cwebp -q 0, lossy: the coarsest. Its pixels are to the bit what dwebp gives.
+webp-lossy-q0.webp webp drawn 61 43 971b14f3c211a6a1fa55dffb4179a20b56b6278390576cf859132468b510be89 dwebp
+# cwebp -q 100, lossy: the finest. Its pixels are to the bit what dwebp gives.
+webp-lossy-q100.webp webp drawn 61 43 33aa43ac61d079912bd5ead66527a4b3b292792324a765382ea9b122f275b9f2 dwebp
+# cwebp -m 0, lossy: the least effort. Its pixels are to the bit what dwebp gives.
+webp-lossy-m0.webp webp drawn 61 43 e30378893b47a234103e37dd2ce675f4be80fab40ce23099e24c567b4d4c7ae2 dwebp
+# cwebp -m 6, lossy: the most effort. Its pixels are to the bit what dwebp gives.
+webp-lossy-m6.webp webp drawn 61 43 0d8afcce874e2045b543bc2608dde76232f146fc85f5b467444759c54259bbca dwebp
+# cwebp -segments 1, lossy: one segment. Its pixels are to the bit what dwebp gives.
+webp-lossy-segments1.webp webp drawn 61 43 d2ec47b72c691e6c3faa0965a3f77dc5f87c5db3506f041ff5072c4ee854c643 dwebp
+# cwebp -segments 4 -sns 100, lossy: four segments, each with its own strength. Its pixels are to the bit what dwebp gives.
+webp-lossy-segments4.webp webp drawn 61 43 a9ea835cdd71a968e6a16bb126130cc5a247d61f761e41897738be53f9e6531d dwebp
+# cwebp -f 0, lossy: no smoothing of edges. Its pixels are to the bit what dwebp gives.
+webp-lossy-unsmoothed.webp webp drawn 61 43 4f529a0889875898ed7e212a5f53f2663fde647743713178d362594882299727 dwebp
+# cwebp -f 100 -strong, lossy: the strongest smoothing. Its pixels are to the bit what dwebp gives.
+webp-lossy-smooth.webp webp drawn 61 43 ef1ec06f4659fdf7853a8713d4c3aac549b542f907af5f00181b06b9997ce173 dwebp
+# cwebp -f 60 -nostrong, lossy: the simple smoothing. Its pixels are to the bit what dwebp gives.
+webp-lossy-simple.webp webp drawn 61 43 8f2b3804e4227ddd27c70e72a77b4c7fe5708165543db42ef62076d18b4acb95 dwebp
+# cwebp -f 80 -sharpness 5, lossy: smoothing held back at sharp edges. Its pixels are to the bit what dwebp gives.
+webp-lossy-sharp.webp webp drawn 61 43 88c9384df90b8fa5445ed7a43b34c58c5b43eed4c4feacaba09bc284962ed958 dwebp
+# cwebp -alpha_method 0 -alpha_filter none, lossy: how solid as bytes. Its pixels are to the bit what dwebp gives.
+webp-alpha-bare.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# cwebp -alpha_method 1 -alpha_filter none, lossy: how solid packed. Its pixels are to the bit what dwebp gives.
+webp-alpha-packed.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# cwebp -alpha_method 1 -alpha_filter best, lossy: how solid packed, the filter chosen for it. Its pixels are to the bit what dwebp gives.
+webp-alpha-packed-best.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# cwebp -alpha_method 1 -alpha_filter fast, lossy: how solid packed, the filter guessed for it. Its pixels are to the bit what dwebp gives.
+webp-alpha-packed-fast.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# cwebp -alpha_q 30, lossy: how solid in fewer levels. Its pixels are to the bit what dwebp gives.
+webp-alpha-levels.webp webp drawn 40 30 0b5bc82e843a810488572f173e4e85cd9319ec453004674abef871efda315668 dwebp
+# the same with how solid written as bytes, filtered the way numbered 1. Its pixels are to the bit what dwebp gives.
+webp-alpha-filter-1.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# the same with how solid written as bytes, filtered the way numbered 2. Its pixels are to the bit what dwebp gives.
+webp-alpha-filter-2.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# the same with how solid written as bytes, filtered the way numbered 3. Its pixels are to the bit what dwebp gives.
+webp-alpha-filter-3.webp webp drawn 40 30 c906096feb38d36c22d8f7b2138dd01cfa6ed7dd513ca879eb92ef2fb9ab0a8c dwebp
+# webpmux -set exif, the long form of the file around a lossy picture. Its pixels are to the bit what dwebp gives.
+webp-extended-lossy.webp webp drawn 61 43 89ae026635c550fa57f91ea0c6bfc81bcc1bb12aa34434fafd3678a3c83f9afb dwebp
+# webpmux -set exif, the long form around a lossless picture. Its pixels are to the bit what dwebp gives.
+webp-extended-lossless.webp webp drawn 61 43 623f6b59f4db6d207612738dc944f65f2b749136757a2d1a1429e8bf4c5c4d93 dwebp
+# webpmux, two frames, the first lossy and smaller than the canvas and set in from its corner. Its pixels are to the bit what it was written from.
+webp-moving-inset.webp webp drawn 61 43 7606aafacbd190f0fae58c86d6b9f554a26bc3900fee26a550f9bce32f22d0c9 written
+# webpmux, two frames, the first lossy and the size of the canvas. Its pixels are to the bit what it was written from.
+webp-moving-whole.webp webp drawn 61 43 89ae026635c550fa57f91ea0c6bfc81bcc1bb12aa34434fafd3678a3c83f9afb written
+# webpmux, two frames, the first lossy with a chunk for how solid. Its pixels are to the bit what it was written from.
+webp-moving-clear.webp webp drawn 61 43 55acd54c5bdf99331363437b5b4a3024fb40a232a21551b5492c960881aef6e9 written
+# webpmux, two frames, the first lossless. Its pixels are to the bit what it was written from.
+webp-moving-lossless.webp webp drawn 61 43 26ff75f655a214f1bb57f10fd8e06c6170951888e9bc13e88799eb96faf1fe57 written
+# tools/vp8-craft.pl seed=1: nothing but its seed. Its pixels are to the bit what dwebp gives.
+webp-crafted-plain.webp webp drawn 48 32 06dc476f41a50a41c5be879e8f5ff03542afba7fab0bbb14c46fe9fdbb66ff28 dwebp
+# tools/vp8-craft.pl seed=2 dense=60 most=20 q=20: most coefficients not zero. Its pixels are to the bit what dwebp gives.
+webp-crafted-dense.webp webp drawn 48 32 2a7ddb0572a27de653cadc0bfdc517e23f99e6830ef5ec0358103b7a42e18874 dwebp
+# tools/vp8-craft.pl seed=4 level=20 ref=5,0,0,0 mode=-8,0,0,0: the level of smoothing moved by what the header says of the frame and of small blocks. Its pixels are to the bit what dwebp gives.
+webp-crafted-deltas.webp webp drawn 48 32 54588a6f2e327dd0f1efd4c9a86678cf64093380915f61c741991355a8d7ecac dwebp
+# tools/vp8-craft.pl seed=5 level=10 ref=-20,0,0,0 mode=30,0,0,0: the same moved under none at all. Its pixels are to the bit what dwebp gives.
+webp-crafted-deltas-under.webp webp drawn 48 32 fe4443574179b91062a9844b6f2f590641a5ed24e9ff3ffc77f41d14b7096413 dwebp
+# tools/vp8-craft.pl seed=6 level=60 ref=10,0,0,0 mode=10,0,0,0: the same moved over the most there is. Its pixels are to the bit what dwebp gives.
+webp-crafted-deltas-over.webp webp drawn 48 32 c17f8b03904b97096475723e0c73b60a6a30758ad112eb67ae3263f54a167213 dwebp
+# tools/vp8-craft.pl seed=8 simple=1 level=40 sharpness=7: the simple smoothing at the sharpest setting. Its pixels are to the bit what dwebp gives.
+webp-crafted-simple-sharp.webp webp drawn 48 32 7417bf497d088f7102fb93433440e1d5186462a67d3602508a6508ab343c5a93 dwebp
+# tools/vp8-craft.pl seed=9 level=45 sharpness=3: smoothing at sharpness 3. Its pixels are to the bit what dwebp gives.
+webp-crafted-sharp3.webp webp drawn 48 32 a160322f0f49a800b953cf10b1f9fb90c8d4341961eaab3b4818e7e92a178826 dwebp
+# tools/vp8-craft.pl seed=10 level=63 sharpness=5: the strongest smoothing at sharpness 5. Its pixels are to the bit what dwebp gives.
+webp-crafted-sharp5.webp webp drawn 48 32 fe47e0aaec9ead8e0acbd5ab3cff42932d9244eed2e761d68bedad69b94758be dwebp
+# tools/vp8-craft.pl seed=11 parts=1 width=64 height=96 level=12: two partitions. Its pixels are to the bit what dwebp gives.
+webp-crafted-parts2.webp webp drawn 64 96 9e477e6d483916e9fa0dce150dd2e87e2d6f0d085af5f80901584f81c0546d72 dwebp
+# tools/vp8-craft.pl seed=12 parts=2 width=64 height=96: four partitions. Its pixels are to the bit what dwebp gives.
+webp-crafted-parts4.webp webp drawn 64 96 7f6c60bf22a06913811725c8bf19c87cacace25ee425414d416f7d8c09fa0471 dwebp
+# tools/vp8-craft.pl seed=13 parts=3 width=48 height=160 level=25: eight partitions over ten rows. Its pixels are to the bit what dwebp gives.
+webp-crafted-parts8.webp webp drawn 48 160 33dbe93fcdadb7184ecd2db16260efb05e137777021a45dc50497e01cb26800b dwebp
+# tools/vp8-craft.pl seed=14 parts=3 width=64 height=32: eight partitions and two rows, so six that nothing is read from. Its pixels are to the bit what dwebp gives.
+webp-crafted-parts8-short.webp webp drawn 64 32 662b3dde7924c3274080fc27e2c94395a96792774dfd8be171de7e0ac404ec1d dwebp
+# tools/vp8-craft.pl seed=15 segments=1 squant=10,40,80,127 sfilter=0,10,30,63 level=5 sprobs=100,150,200: four segments, each with its own strengths given outright. Its pixels are to the bit what dwebp gives.
+webp-crafted-segments.webp webp drawn 48 32 c40f1780ba2e645ea15cdee3b0a701114b6f0ff7143c5766510c42a5ff9c8f95 dwebp
+# tools/vp8-craft.pl seed=16 segments=1 absolute=0 squant=-20,0,20,50 sfilter=-10,0,10,40 level=20 sprobs=128,128,128: four segments, each with strengths given as a change. Its pixels are to the bit what dwebp gives.
+webp-crafted-segments-moved.webp webp drawn 48 32 5e18bbd5605d28f4495ada422cca0c17512f874a1bfe9bf0e30db68cfff67640 dwebp
+# tools/vp8-craft.pl seed=18 segments=1 map=0 squant=30,0,0,0 sfilter=20,0,0,0 level=5: segments with no map, so every macroblock is in the first. Its pixels are to the bit what dwebp gives.
+webp-crafted-segments-unmapped.webp webp drawn 48 32 450c64c64c2810e64e35f44756f518cc0e80d8d0a1490ecdd069fcf7795db4cc dwebp
+# tools/vp8-craft.pl seed=20 skipping=0: no macroblock may say it is empty. Its pixels are to the bit what dwebp gives.
+webp-crafted-noskip.webp webp drawn 48 32 7f766a300d24f70c0b7c097772b04ba0c28f4cb0261b2f500a36659defbaae94 dwebp
+# tools/vp8-craft.pl seed=21 skipped=100 level=30: every macroblock says it is empty. Its pixels are to the bit what dwebp gives.
+webp-crafted-allskip.webp webp drawn 48 32 1061a5651fbcb8469b394b6a6bb7e72ff6890357177c327dcc24a5caed965056 dwebp
+# tools/vp8-craft.pl seed=23 bpred=100 dense=0 width=80 height=64: every macroblock guessed a small block at a time, with nothing added. Its pixels are to the bit what dwebp gives.
+webp-crafted-small-blocks.webp webp drawn 80 64 9145f7ad2d7e2b868df29c56c06439dc28230f2819598330183712a6a8405221 dwebp
+# tools/vp8-craft.pl seed=24 bpred=100 dense=30 width=80 height=64 level=15: the same with coefficients, smoothed. Its pixels are to the bit what dwebp gives.
+webp-crafted-small-blocks-dense.webp webp drawn 80 64 15ad44e697e68cc766df029fdbd78016aca6e188c8bde546c1073fea9c38ff78 dwebp
+# tools/vp8-craft.pl seed=25 bpred=0 dense=10 width=80 height=64: every macroblock guessed whole. Its pixels are to the bit what dwebp gives.
+webp-crafted-whole-blocks.webp webp drawn 80 64 64e481d45621ffa764f46808824227fd86ca46152d228a0116cce4b4c8772c50 dwebp
+# tools/vp8-craft.pl seed=26 q=0 most=370 dense=15: coefficients as large as the longest token says. Its pixels are to the bit what dwebp gives.
+webp-crafted-large.webp webp drawn 48 32 75d42dd80d3d34d6562d488f9056e7cb9312e908e7d1494df5e6fb1e5063294c dwebp
+# tools/vp8-craft.pl seed=27 q=0 most=300 dense=30 bpred=0 y2dc=3 y2ac=-2: large coefficients in the block of firsts. Its pixels are to the bit what dwebp gives.
+webp-crafted-large-firsts.webp webp drawn 48 32 b854f6ed2a3b22f8c80302f4417239a587e1272e78b2ae0b13af36d0b89791df dwebp
+# tools/vp8-craft.pl seed=28 q=60 y1dc=15 y2dc=-15 y2ac=7 uvdc=-9 uvac=12: each of the five changes to the multipliers. Its pixels are to the bit what dwebp gives.
+webp-crafted-factors.webp webp drawn 48 32 65c372ced3bec362c31de1121d696d0c697b0eb258e32a5cc062ea355a3f2419 dwebp
+# tools/vp8-craft.pl seed=29 q=127 y1dc=15 uvdc=15 most=3: the largest multipliers, and changes that would pass them. Its pixels are to the bit what dwebp gives.
+webp-crafted-factors-top.webp webp drawn 48 32 da13c71aed6e40eae58673da0985227e185616d394e6f7d69e82ae1d9781e999 dwebp
+# tools/vp8-craft.pl seed=30 q=0 y1dc=-15 y2ac=-15 most=30: the smallest multipliers, and changes that would pass them. Its pixels are to the bit what dwebp gives.
+webp-crafted-factors-bottom.webp webp drawn 48 32 61dedd1e959b7568945f01ffe39b98795211e5856c1e079fed62de77b87cd69b dwebp
+# tools/vp8-craft.pl seed=32 probs=900 dense=40: nine hundred of the token probabilities given anew. Its pixels are to the bit what dwebp gives.
+webp-crafted-probabilities.webp webp drawn 48 32 e69c7e529d8b203d9045128a752fe356dd1cd5dc932736c098e27e75bea4c63d dwebp
+# tools/vp8-craft.pl seed=33 clamp=1: a header that promises no pixel needs holding to a byte. Its pixels are to the bit what dwebp gives.
+webp-crafted-unclamped.webp webp drawn 48 32 35d13f53c8c8f8ca157b37c8be230f5249325a27e566145b33e556987d53bc32 dwebp
+# tools/vp8-craft.pl seed=35 version=3 level=20: the fourth profile, which changes nothing in a key frame. Its pixels are to the bit what dwebp gives.
+webp-crafted-profile3.webp webp drawn 48 32 571c8c65449be104c60433d13820ca03cc0742a5672675a3440834ce5bbf2987 dwebp
+# tools/vp8-craft.pl seed=36 xscale=1 yscale=3: a header that asks to be shown larger, which is not done. Its pixels are to the bit what dwebp gives.
+webp-crafted-scaled.webp webp drawn 48 32 6344a5885a1cd7047d258d96b84dc15aad7a021ed3be19fa0b38cd04e36b5663 dwebp
+# tools/vp8-craft.pl seed=37 norun=1 dense=10: blocks written to their last place with no end said. Its pixels are to the bit what dwebp gives.
+webp-crafted-unended.webp webp drawn 48 32 eb9a79d36fb8a51c5de91d75208c8bfb7998bf7d1bbc4340c0246bb516bdd7bf dwebp
+# tools/vp8-craft.pl seed=38 width=37 height=23 level=20: sides that are no multiple of a macroblock. Its pixels are to the bit what dwebp gives.
+webp-crafted-odd.webp webp drawn 37 23 159162d390002f386cddef67090fd300f420c31a0254151d36b13f8d3c521c09 dwebp
+# tools/vp8-craft.pl seed=39 width=1 height=1: one pixel. Its pixels are to the bit what dwebp gives.
+webp-crafted-one.webp webp drawn 1 1 afdcda371809c5488bd12e38f13738d08aeecb30471a47232208215b928f4d4b dwebp
+# tools/vp8-craft.pl seed=40 width=200 height=17 level=30 parts=1: thirteen macroblocks in a row. Its pixels are to the bit what dwebp gives.
+webp-crafted-wide.webp webp drawn 200 17 ba66af99a86481764294d043c57dd4656c2714362f7864827443e71656ce637f dwebp
+# tools/vp8-craft.pl seed=41 width=17 height=200 level=30 parts=2: thirteen rows of one macroblock. Its pixels are to the bit what dwebp gives.
+webp-crafted-tall.webp webp drawn 17 200 91a16f393b5b333191a718cdf64507518c4764d6c7184abf8a540b2a618d2e0d dwebp
+# tools/vp8-craft.pl seed=17 segments=1 absolute=0 squant=0,0,0,0 sfilter=63,50,-63,0 level=40 ref=-10,0,0,0 mode=5,0,0,0 sprobs=128,128,128: a segment whose level is over the most there is before the header moves it down: the RFC holds it to the most first, and libwebp does not. Its pixels are to the bit what dwebp gives for a file that says the same.
+webp-crafted-level-held.webp webp drawn 48 32 6fffdac034cf839fa773e6384d299e2d466f78d3bc49cb147f93c62d8a753f28 twin
+# tools/vp8-craft.pl seed=19 segments=1 sprobs=60,255,90: segments whose strengths are not given: the RFC takes them as no change, and libwebp as strengths of nothing. Its pixels are to the bit what dwebp gives for a file that says the same.
+webp-crafted-segments-unsaid.webp webp drawn 48 32 8d625663a5ae03b7e4c4bd5859d08830d913240d613a93522b13e22cc31217a1 twin

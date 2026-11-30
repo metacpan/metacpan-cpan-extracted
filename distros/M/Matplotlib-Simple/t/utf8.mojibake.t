@@ -6,6 +6,15 @@ use Encode qw(encode_utf8);
 
 # Load your module
 use_ok('Matplotlib::Simple') or BAIL_OUT("Could not load Matplotlib::Simple");
+# plt prints "temp file is" and "will write" to STDERR for every figure
+# (tell_caller in Matplotlib::Simple), which a harness shows, and this file
+# draws one. They are left out here; block 7 of t/23.review.fixes.0.3345.t
+# checks them. An engine loaded later takes its alias of tell_caller from
+# Matplotlib::Simple, and so takes this one.
+{
+	no warnings qw(once redefine);
+	*Matplotlib::Simple::tell_caller = *Matplotlib::Simple::Matplotlib::tell_caller = sub { };
+}
 
 # 1. SETUP: Simulate the bug conditions.
 # By explicitly encoding to utf8 here (and NOT using 'use utf8' in this script),

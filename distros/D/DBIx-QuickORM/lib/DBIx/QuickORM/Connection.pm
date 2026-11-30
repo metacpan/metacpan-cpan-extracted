@@ -2,10 +2,11 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
+use List::Util qw/first/;
 
 use DBIx::QuickORM::Dialect();
 use DBIx::QuickORM::Exception::DB();
@@ -20,6 +21,7 @@ use Object::HashBase qw{
     <datetime_parsers
     <retain_cache
     <enforce_canon
+    <debug
     <isolation
     <dialect
     <namespace
@@ -29,7 +31,13 @@ use Object::HashBase qw{
     +txn_count
     +busy
     +statements
+    +find_keys
+    +defaults
+    +rescan
 };
+
+# Scans by scan_cache_key, as maps that are only ever cloned (see "The scan cache").
+my %SCAN_CACHE;
 
 # Connections with an async query pending, so a forked child can release them at exit (see END).
 my %PENDING;
@@ -99,6 +107,28 @@ In a forked child, a Connection that is freed, or still held at exit, lets go
 of its inherited handle (C<release_inherited>), so the parent's session
 survives.
 
+=head2 The scan cache
+
+Scanning the database is the slowest part of building a Connection. The first
+scan of a database in a process is kept, and later Connections built without a
+C<db_map> start from a copy of it, so the database is scanned once per
+process. The cache holds plain map data, never a handle, so a forked child
+uses it too.
+
+It is keyed by which database the handle reaches and what the session sees
+of it, as the dialect's C<scan_cache_key> says. By default that is the
+driver, the DSN, the user name, and the namespace. PostgreSQL adds the
+resolved host, port, database, and user, the server address, the current
+user, the search path, and C<quote_all_identifiers>, and caches nothing for a
+session that already has temporary tables. MySQL and MariaDB add the server, the resolved
+account, the active roles, and on MySQL 8.0.30 and later whether the catalog
+shows generated invisible primary keys. SQLite uses the
+database file's path, and DuckDB its path and namespace. An in-memory SQLite
+or DuckDB database is never cached.
+
+A table changed after the scan is not seen. Pass C<rescan> after changing
+tables in a running process, or restart it.
+
 =head1 SYNOPSIS
 
     my $conn = $orm->connection;    # the ORM's current Connection (a forked child gets a new one)
@@ -117,8 +147,14 @@ The database handle. Required.
 
 =item $map = $conn->db_map
 
-The L<DBIx::QuickORM::Map>. When none is given the database is scanned into a
-new one, which the ORM then adjusts in place.
+The L<DBIx::QuickORM::Map>. When none is given, a copy of the cached scan of
+the database is used, or the database is scanned (see L</"The scan cache">).
+The ORM then adjusts it in place.
+
+=item rescan => $bool
+
+A construction argument, not kept: when true and no C<db_map> is given, the
+database is scanned again and the cache refreshed.
 
 =item $tz = $conn->time_zone
 
@@ -137,6 +173,11 @@ Passed to the lookup table as C<retain>. 0 unless given.
 
 The default C<enforce_canon> for C<update_row> and C<delete_row> outside a
 transaction. 1 unless given. C<set_enforce_canon> changes it.
+
+=item $bool = $conn->debug
+
+Passed to the lookup table: whether it records which call made a hash stop
+being canon. 0 unless given.
 
 =item $level = $conn->isolation
 
@@ -179,6 +220,7 @@ sub init {
     $self->{+TIME_ZONE} //= 'UTC';
     $self->{+DATETIME_PARSERS} = exists($self->{+DATETIME_PARSERS}) ? $self->_check_datetime_parsers($self->{+DATETIME_PARSERS}) : [];
     $self->{+RETAIN_CACHE}  //= 0;
+    $self->{+DEBUG}         //= 0;
     $self->{+ENFORCE_CANON} //= 1;
     $self->{+ISOLATION} = $self->_isolation($self->{+ISOLATION}) if defined $self->{+ISOLATION};
 
@@ -192,7 +234,8 @@ sub init {
     my $ns = $self->{+NAMESPACE} = $dialect->namespace($dbh);
     croak "The connection has no current schema or database; select one in the DSN" unless defined $ns;
 
-    $self->{+DB_MAP} //= DBIx::QuickORM::Map->new(tables => $dialect->scan($dbh));
+    my $rescan = delete $self->{+RESCAN};
+    $self->{+DB_MAP} //= $self->_scanned_map($dialect, $dbh, $ns, $rescan);
     $self->{+PID} = $$;
 }
 
@@ -237,7 +280,7 @@ The Connection's L<DBIx::QuickORM::LookupTable>, built on first use.
 
 sub lookup {
     my $self = shift;
-    return $self->{+LOOKUP} //= DBIx::QuickORM::LookupTable->new(db_map => $self->{+DB_MAP}, connection => $self, retain => $self->{+RETAIN_CACHE});
+    return $self->{+LOOKUP} //= DBIx::QuickORM::LookupTable->new(db_map => $self->{+DB_MAP}, connection => $self, retain => $self->{+RETAIN_CACHE}, debug => $self->{+DEBUG});
 }
 
 =over 4
@@ -255,6 +298,23 @@ sub is_canon {
     my $self = shift;
     my ($table, $data) = @_;
     return $self->lookup->is_canon($table, $self->_row_data($data));
+}
+
+=over 4
+
+=item $status = $conn->canon_status($table, $row_or_data)
+
+The lookup table's C<canon_status> for the row data (or a row object's
+C<row_data>): undef while canonical, otherwise why not.
+
+=back
+
+=cut
+
+sub canon_status {
+    my $self = shift;
+    my ($table, $data) = @_;
+    return $self->lookup->canon_status($table, $self->_row_data($data));
 }
 
 =over 4
@@ -313,7 +373,7 @@ sub insert {
         $shape,
         sub {
             my $sql = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @names) . ') VALUES (' . join(', ' => @$places) . ')';
-            $returning ? $sql . $self->_returning_sql($table, $as_given ? $pk : undef) : $sql;
+            $returning ? $sql . $self->_returning_sql($as_given ? $pk : $self->_read_back_fields($table, @names)) : $sql;
         }
     );
     my $sth = $self->_run($t->{fields}, $sql, $binds, undef, defined $shape);
@@ -369,8 +429,14 @@ nothing useful. Neither sends C<RETURNING> or stores anything.
 An empty C<\@rows> sends nothing and returns an empty arrayref, or 0 with
 C<count>.
 
-The field list is checked once per call. Each value is deflated as
-C<deflate> would, through C<_deflate_value>.
+The field list and the keys to generate are decided once per call. Each
+value is deflated as C<deflate> would (C<_insert_many_chunks>, or
+C<_insert_many_hashes> for a column with a format hint). Plain rows go out in
+statements of as many rows as the bind limit allows, through C<_run_plain>.
+When a value is a marker or a column has bind attributes (a binary field),
+every row is batched by its actual binds through C<_batches>, and each
+statement goes through C<_run_plain> when it holds neither a C<sql()> marker
+nor a value needing bind attributes, else through C<_run>.
 
 =back
 
@@ -396,38 +462,62 @@ sub insert_many {
         confess "insert_many() into '$table' needs the same fields in every row, but row $i differs from the first" unless keys(%$v) == @names && !grep { !exists $v->{$_} } @names;
     }
 
-    # The fields are checked once, and each value deflated as deflate() would, with its field record at hand.
     $self->_check_fields($table, @names);
-    my ($fields, $raw) = ($t->{fields}, $params{raw});
-    @values = map {
-        my $v         = $_;
-        my $generated = $self->_generate_keys($t, $v);
-        my %out       = map { ($_ => $self->_deflate_value($table, $_, $fields->{$_}, $v->{$_}, $raw)) } @names;
-        $out{$_} = $self->_deflate_value($table, $_, $fields->{$_}, $generated->{$_}) for keys %$generated;
-        \%out;
-    } @values;
-    @names = sort keys %{$values[0]};
-
+    my $fields  = $t->{fields};
     my $dialect = $self->{+DIALECT};
+
+    # The keys to generate and the column list are decided once, since every row has the first row's fields. A
+    # format hint's result is used as it comes, so formatted columns keep the per-row deflate exactly as it was.
+    my @gen  = $self->_key_generators($t, $values[0]);
+    my @cols = sort(@names, @gen);
+    my $per  = int($dialect->bind_limit / @cols) || 1;
+    my ($chunks, $hashes, $marked);
+    if (grep { $fields->{$_}->{format} } @cols) {
+        $hashes = $self->_insert_many_hashes($table, $t, \@values, \@names, \@gen, $params{raw});
+        @cols   = sort keys %{$hashes->[0]};
+    }
+    else { ($chunks, $marked) = $self->_insert_many_chunks($table, $t, \@values, \@names, \@gen, \@cols, $per, $params{raw}) }
+
+    # A marker or a column with bind attributes (a binary field) batches every row by its actual binds, through
+    # _batches as before. Each statement then goes through _run_plain when it holds only plain values.
+    my $binary = grep { defined $dialect->bind_attrs($fields->{$_}) } @cols;
+    $hashes //= $self->_insert_many_rows($chunks, \@cols) if $marked || $binary;
+
     my $pk      = $t->{pk}   && @{$t->{pk}} ? $t->{pk} : undef;
     my $sql_ret = $returning && $dialect->supports_returning_insert;
+    my @keys;
     if ($returning && !$sql_ret) {
         confess "insert_many() into '$table' cannot return rows: the table has no primary key and the database cannot return them; pass count => 1 for how many went in" unless $pk;
-        my @short = grep {
-            my $v = $_;
-            grep { !defined($v->{$_}) || $self->_is_sql($v->{$_}) } @$pk
-        } @values;
-        confess "insert_many() into '$table' cannot return rows unless every row carries its whole primary key, since the database cannot return the keys it generates; pass count => 1 for how many went in" if @short;
+        @keys = map {
+            my $row = $_;
+            +{map { ($_ => $row->{$_}) } @$pk}
+        } @{$hashes // $self->_insert_many_rows($chunks, \@cols)};
+        confess "insert_many() into '$table' cannot return rows unless every row carries its whole primary key, since the database cannot return the keys it generates; pass count => 1 for how many went in"
+            if grep {
+            my $key = $_;
+            grep { !defined($_) || $self->_is_sql($_) } values %$key
+            } @keys;
     }
 
-    my $into    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @names) . ') VALUES ';
-    my @batches = $self->_batches(\@values, \@names);
-    my $send    = sub {
+    my $into    = 'INSERT INTO ' . $dialect->quote_identifier($table) . ' (' . join(', ' => map { $dialect->quote_identifier($_) } @cols) . ') VALUES ';
+    my $ret     = $sql_ret ? $self->_returning_sql($self->_read_back_fields($table, @cols)) : '';
+    my $place   = '(' . join(', ' => ('?') x @cols) . ')';
+    my @batches = $hashes
+        ? map {
+        my ($places, $binds, $marked) = @$_;
+        # A marker may leave a placeholder for _run's binding to treat as NULL, or need a bind attribute, so only
+        # statements without one go through _run_plain.
+        my $plain = !$binary && !$marked;
+        [$plain, $into . join(', ' => @$places) . $ret, $plain ? [map { $_->[1] } @$binds] : $binds]
+        } $self->_batches($hashes, \@cols)
+        : map { [1, $into . join(', ' => ($place) x (@$_ / @cols)) . $ret, $_] } @$chunks;
+
+    my $send = sub {
         my ($count, @got) = (0);
         for my $batch (@batches) {
-            my ($places, $binds) = @$batch;
-            my $sth = $self->_run($t->{fields}, $into . join(', ' => @$places) . ($sql_ret ? $self->_returning_sql($table) : ''), $binds);
-            if ($sql_ret) { push @got => @{$self->_fetch($t->{fields}, $sth)} }
+            my ($plain, $sql, $binds) = @$batch;
+            my $sth = $plain ? $self->_run_plain($sql, $binds) : $self->_run($fields, $sql, $binds);
+            if ($sql_ret) { push @got => @{$self->_fetch($fields, $sth)} }
             else          { $count += $sth->rows }
         }
         return $sql_ret ? \@got : $count;
@@ -438,15 +528,125 @@ sub insert_many {
     return $out unless $returning;
 
     # Without RETURNING each row is its primary key, taken from the given values.
-    my @got = $sql_ret ? @$out : map {
-        my $v = $_;
-        $self->_plain({map { ($_ => $v->{$_}) } @$pk})
-    } @values;
+    my @got = $sql_ret ? @$out : map { $self->_plain($_) } @keys;
 
     my $lookup = $self->lookup;
     @got = map { $lookup->store($table, $_) } @got if $pk;
     $lookup->mark_inserted(@got);
     return \@got;
+}
+
+=pod
+
+=over 4
+
+=item (\@chunks, $marked) = $conn->_insert_many_chunks($table, \%table, \@values, \@names, \@generate, \@columns, $per, $raw)
+
+The rows' deflated values, packed in column order into flat arrays of up to
+C<$per> rows each, one per statement. Each row's keys in C<@generate> are made
+first, in primary key order. Then its given fields deflate in name order, then
+its generated keys (without C<raw>). A plain value of an untyped column (with
+C<$raw>, any plain value, and undef always) is used as is, and every other
+value goes through C<_deflate_value>. C<$marked> is true when a deflated value
+is a marker.
+
+=item \@rows = $conn->_insert_many_hashes($table, \%table, \@values, \@names, \@generate, $raw)
+
+The rows deflated one hash at a time, each value through C<_deflate_value> in
+list context, for calls with a column that has a format hint, whose result is
+used as it comes. Each row's keys in C<@generate> are made first and deflated
+after its given fields.
+
+=item \@rows = $conn->_insert_many_rows(\@chunks, \@columns)
+
+The chunks' rows as hashes, for C<_batches> and for keys read back without
+C<RETURNING>.
+
+=back
+
+=cut
+
+sub _insert_many_chunks {
+    my $self = shift;
+    my ($table, $t, $values, $names, $gen, $cols, $per, $raw) = @_;
+
+    my $fields    = $t->{fields};
+    my $width     = @$cols;
+    my %slot      = map { ($cols->[$_] => $_) } 0 .. $#$cols;
+    my @given     = map { [$_, $fields->{$_}, $fields->{$_}->{orm_type} ? 1 : 0, $slot{$_}] } @$names;
+    my @generated = map { [$_, $fields->{$_}, $slot{$_}] } @$gen;
+
+    my ($marked, $in, @chunks) = (0, $per);
+    for (@$values) {    # $_ is this call's copy of the row while user code runs, as it was under the old map
+        my $v = $_;
+        push @chunks => [] and $in = 0 if $in == $per;
+        my $buf = $chunks[-1];
+        my $at  = @$buf;
+        my @made;
+        for my $name (@$gen) { push @made => scalar $fields->{$name}->{orm_type}->generate_key_value($fields->{$name}, $self) }
+        $#$buf = $at + $width - 1;
+
+        # While a type deflates, $_ is the field's name, as it was under the old map over the names.
+        for my $p (@given) {
+            my ($name, $field, $typed, $slot) = @$p;
+            my $value = $v->{$name};
+            if (ref($value) || (defined($value) && !$raw && $typed)) {
+                local $_ = $name;
+                $value  = $self->_deflate_value($table, $name, $field, $value, $raw);
+                $marked = 1 if ref($value) && $self->_is_marker($value);
+            }
+            $buf->[$at + $slot] = $value;
+        }
+
+        # Generated keys deflate in the order of a hash built as _generate_keys builds one, as they always did.
+        my @order = 0 .. $#generated;
+        if (@order > 1) {
+            my %made;
+            $made{$gen->[$_]} = $_ for @order;
+            @order = map { $made{$_} } keys %made;
+        }
+        for my $i (@order) {
+            my ($name, $field, $slot) = @{$generated[$i]};
+            local $_ = $name;
+            my $value = $self->_deflate_value($table, $name, $field, $made[$i]);
+            $marked = 1 if ref($value) && $self->_is_marker($value);
+            $buf->[$at + $slot] = $value;
+        }
+        $in++;
+    }
+
+    return (\@chunks, $marked);
+}
+
+sub _insert_many_hashes {
+    my $self = shift;
+    my ($table, $t, $values, $names, $gen, $raw) = @_;
+
+    my $fields = $t->{fields};
+    return [
+        map {
+            my $v = $_;
+            my %generated;
+            for my $name (@$gen) { $generated{$name} = $fields->{$name}->{orm_type}->generate_key_value($fields->{$name}, $self) }
+            my %out = map { ($_ => $self->_deflate_value($table, $_, $fields->{$_}, $v->{$_}, $raw)) } @$names;
+            $out{$_} = $self->_deflate_value($table, $_, $fields->{$_}, $generated{$_}) for keys %generated;
+            \%out;
+        } @$values
+    ];
+}
+
+sub _insert_many_rows {
+    my $self = shift;
+    my ($chunks, $cols) = @_;
+
+    my @rows;
+    for my $chunk (@$chunks) {
+        for (my $at = 0; $at < @$chunk; $at += @$cols) {
+            push @rows => {map { ($cols->[$_] => $chunk->[$at + $_]) } 0 .. $#$cols};
+        }
+    }
+
+    return \@rows;
 }
 
 =over 4
@@ -460,6 +660,9 @@ The new row data replaces the old in the lookup table, re-keyed when the
 primary key changed. Undef leaves the lookup table alone. At least one change
 is required. Setting a primary key field with C<sql()> croaks on a database
 without C<RETURNING> for C<UPDATE>, since the new key could not be known.
+
+With C<RETURNING>, the new row data holds the default fields, the fields
+changed, and the fields the old row data held, as the database returns them.
 
 The options C<enforce_canon>, C<cas>, and C<auto_cas> are as
 L<DBIx::QuickORM/"CRUD operations"> describes for C<update_row>. Each C<cas>
@@ -491,14 +694,22 @@ sub update_row {
     my @sql_pk    = grep { $self->_is_sql($changes->{$_}) } keys %$pk;
     confess "update_row() cannot set the primary key of '$table' with sql() on a database without RETURNING for UPDATE, since the new key could not be known" if @sql_pk && !$returning;
 
+    # Fields the row already holds come back too, so an update keeps what the row read (its JSON, say). When the
+    # row holds and writes only default fields, that is the default list itself.
+    my $back = [];
+    if ($returning) {
+        my $default = $self->_default_field_set($table);
+        $back = defined(first { !$default->{$_} } @set, keys %$data) ? $self->_read_back_fields($table, @set, sort grep { $t->{fields}->{$_} } keys %$data) : $self->_default_fields($table);
+    }
+
     my ($where_sql, $where_binds, $where_marked) = $self->_where_sql($where);
     my ($places, $set_binds, $marked)            = $self->_value_sql($changes, @set);
-    my $shape = $marked || $where_marked ? undef : join("\0" => 'update', $table, @set, $where_sql);
+    my $shape = $marked || $where_marked ? undef : join("\0" => 'update', $table, @set, $where_sql, 'returning', @$back);
     my $sql   = $self->_statement(
         $shape,
         sub {
             my $sql = 'UPDATE ' . $dialect->quote_identifier($table) . ' SET ' . join(', ' => map { $dialect->quote_identifier($set[$_]) . " = $places->[$_]" } 0 .. $#set) . " WHERE $where_sql";
-            $returning ? $sql . $self->_returning_sql($table) : $sql;
+            $returning ? $sql . $self->_returning_sql($back) : $sql;
         }
     );
     my $sth = $self->_run($t->{fields}, $sql, [@$set_binds, @$where_binds], undef, defined $shape);
@@ -512,10 +723,7 @@ sub update_row {
         $new = $self->_plain({map { $_ => exists($changes->{$_}) ? $changes->{$_} : $pk->{$_} } keys %$pk});
     }
 
-    my $lookup = $self->lookup;
-    $lookup->forget($table, $self->_plain($pk));
-    $lookup->carry_inserted($data, $new);
-    return $lookup->store($table, $new);
+    return $self->lookup->_update_entry($table, $self->_plain($pk), $data, $new);
 }
 
 =over 4
@@ -559,6 +767,9 @@ The canon row data for the primary key, or undef when there is no such row.
 C<$pk> is the key in any form C<_pk_values> takes, so row data works and its
 other fields are ignored. This is also C<find>.
 
+Without C<fields> it reads the default fields and the fields the given row
+data holds, so a refreshed row keeps what it read.
+
 C<fields> must be fields of the table. C<cache>, C<db>, and C<fields> are as
 L<DBIx::QuickORM/"CRUD operations"> describes for C<refresh_row>: the lookup
 table's entry when it holds every field asked for, otherwise those fields read
@@ -577,47 +788,114 @@ sub refresh_row {
     my $self = shift;
     my ($table, $data, %params) = @_;
 
-    $self->_check_params(refresh_row => \%REFRESH_ARGS, \%params);
-    my $t     = $self->_table($table);
-    my $pk    = $self->_pk_values($table, $data, $params{raw});
-    my $key   = $self->_plain($pk);
-    my $cache = $params{cache} // 1;
-    my $db    = $params{db}    // 1;
-    confess "refresh_row() needs 'cache' or 'db' to be true" unless $cache || $db;
-
-    my $fields = $params{fields};
-    confess "'fields' must be an arrayref of field names" if defined($fields) && ref($fields) ne 'ARRAY';
-    $self->_check_fields($table, @$fields)                if $fields;
-
-    my %seen;
-    my @select = $fields ? grep { !$seen{$_}++ } sort(@$fields, @{$t->{pk}}) : @{$self->_default_fields($table)};
-
+    my ($t, $pk, $given, @select);
+    my ($cache, $db) = (1, 1);
     my $lookup = $self->lookup;
+
+    # A plain value for a single untyped primary key, with no options: the lookup key is the value as given, so
+    # deflating the key, building the lookup key and building the SQL are skipped.
+    my $fast = !%params && defined($data) && !ref($data) ? $self->_find_key($table) : undef;
+    if ($fast) {
+        $t      = $fast->{table};
+        $pk     = {$fast->{field} => $data};
+        @select = @{$fast->{select}};
+    }
+    else {
+        $self->_check_params(refresh_row => \%REFRESH_ARGS, \%params);
+        $t     = $self->_table($table);
+        $pk    = $self->_pk_values($table, $data, $params{raw});
+        $cache = $params{cache} // 1;
+        $db    = $params{db}    // 1;
+        confess "refresh_row() needs 'cache' or 'db' to be true" unless $cache || $db;
+
+        my $fields = $params{fields};
+        confess "'fields' must be an arrayref of field names" if defined($fields) && ref($fields) ne 'ARRAY';
+        $self->_check_fields($table, @$fields)                if $fields;
+
+        # Without 'fields', the fields the given row data holds are read too, so a refresh keeps what the row read.
+        $given = blessed($data) && $data->can('row_data') ? $data->row_data : ref($data) eq 'HASH' ? $data : undef;
+        my %seen;
+        @select = $fields ? grep { !$seen{$_}++ } sort(@$fields, @{$t->{pk}}) : @{$self->_read_back_fields($table, sort grep { $t->{fields}->{$_} } keys %{$given // {}})};
+    }
+
     if ($cache) {
-        my $canon = $lookup->lookup($table, $key);
+        my $canon = $fast ? $lookup->_find($table, "$data") : $lookup->lookup($table, $self->_plain($pk));
         return $canon if $canon && (!$db || !grep { !exists $canon->{$_} } @select);
     }
     return undef unless $db;
 
-    my $dialect = $self->{+DIALECT};
-    my ($where_sql, $where_binds, $marked) = $self->_where_sql($pk);
-    my $sql = $self->_statement(
-        $marked ? undef : join("\0" => 'select', $table, @select, $where_sql),
-        sub {
-            'SELECT ' . join(', ' => map { $dialect->quote_identifier($_) } @select) . ' FROM ' . $dialect->quote_identifier($table) . " WHERE $where_sql";
-        }
-    );
+    my ($sql, $binds, $marked);
+    if ($fast) {
+        ($sql, $binds) = ($fast->{sql}, [[$fast->{field} => $data]]);
+    }
+    else {
+        my $where_sql;
+        ($where_sql, $binds, $marked) = $self->_where_sql($pk);
+        $sql = $self->_select_sql($table, \@select, $where_sql, $marked);
+    }
 
-    my $row   = $self->_fetch($t->{fields}, $self->_run($t->{fields}, $sql, $where_binds, undef, !$marked))->[0];
-    my $given = blessed($data) && $data->can('row_data') ? $data->row_data : ref($data) eq 'HASH' ? $data : undef;
+    my $row = $self->_fetch($t->{fields}, $self->_run($t->{fields}, $sql, $binds, undef, !$marked))->[0];
     if ($row) {
         my $canon = $lookup->ingest($table, $row);
         $lookup->carry_inserted($given, $canon) if $given;
         return $canon;
     }
 
-    $lookup->gone($table, $key, $given);
+    $lookup->gone($table, $self->_plain($pk), $given);
     return undef;
+}
+
+=pod
+
+=over 4
+
+=item $info = $conn->_find_key($table)
+
+For a table whose primary key is one field with no type, what C<refresh_row>
+needs to read a row by a plain key value: C<table> (the map's record),
+C<field>, C<select> (the default fields) and C<sql>. Kept per table, since the
+map does not change. Undef for any other table.
+
+=item $sql = $conn->_select_sql($table, \@fields, $where_sql, $marked)
+
+The C<SELECT> of those fields from the table with that C<WHERE> body, built
+once per shape unless C<$marked>.
+
+=back
+
+=cut
+
+sub _find_key {
+    my $self = shift;
+    my ($table) = @_;
+
+    return undef unless defined($table) && length($table);    # refresh_row's own checks report it
+
+    my $keys = $self->{+FIND_KEYS} //= {};
+    return $keys->{$table} if exists $keys->{$table};
+
+    my $t = $self->_map->table($table) or return undef;    # so does an unknown table
+
+    my $pk     = $t->{pk} // [];
+    my $fields = $t->{fields};
+    my $field  = @$pk == 1 && ref($fields) eq 'HASH' ? $fields->{$pk->[0]} : undef;
+    return $keys->{$table} = undef unless $field && !$t->{pk_types} && !$field->{orm_type};
+
+    my $select = $self->_default_fields($table);
+    my ($where_sql) = $self->_where_sql({$pk->[0] => ''});
+    return $keys->{$table} = {table => $t, field => $pk->[0], select => [@$select], sql => $self->_select_sql($table, $select, $where_sql)};
+}
+
+sub _select_sql {
+    my $self = shift;
+    my ($table, $fields, $where_sql, $marked) = @_;
+    my $dialect = $self->{+DIALECT};
+    return $self->_statement(
+        $marked ? undef : join("\0" => 'select', $table, @$fields, $where_sql),
+        sub {
+            'SELECT ' . join(', ' => map { $dialect->quote_identifier($_) } @$fields) . ' FROM ' . $dialect->quote_identifier($table) . " WHERE $where_sql";
+        }
+    );
 }
 
 =over 4
@@ -923,7 +1201,8 @@ sub rollback_txn {
 
 The values in a new hashref (under C<raw> with no marker, the one given),
 deflated as L<DBIx::QuickORM/"CRUD operations"> describes. The CRUD operations
-use it on every value they send. Row objects use it for the changes they send
+use it on every value they send, except the plain key of a C<refresh_row> with
+no options on a single untyped key field, which deflating would not change. Row objects use it for the changes they send
 raw.
 
 Value markers (L<DBIx::QuickORM::Value>) are handled even under C<raw>: a
@@ -982,6 +1261,32 @@ sub release_inherited {
 
 =head1 PRIVATE METHODS
 
+=pod
+
+=over 4
+
+=item $map = $conn->_scanned_map($dialect, $dbh, $namespace, $rescan)
+
+A new map of the database, from the scan cache (see L</"The scan cache">), or
+from a scan that refreshes it when C<$rescan> is true, nothing is cached for
+this database, or it cannot be shared (C<scan_cache_key> is undef).
+
+=back
+
+=cut
+
+sub _scanned_map {
+    my $self = shift;
+    my ($dialect, $dbh, $ns, $rescan) = @_;
+
+    my $key = $dialect->scan_cache_key($dbh, $ns);
+    return $SCAN_CACHE{$key}->clone if defined($key) && !$rescan && $SCAN_CACHE{$key};
+
+    my $map = DBIx::QuickORM::Map->new(tables => $dialect->scan($dbh));
+    $SCAN_CACHE{$key} = $map->clone if defined $key;
+    return $map;
+}
+
 =over 4
 
 =item $code = $conn->_error_handler($dialect, \@txns)
@@ -1032,6 +1337,12 @@ key (C<supports_returning_insert>). Fields without a type, or whose
 type cannot generate, are left out. The values are inflated. The caller
 deflates them, even for C<raw> inserts.
 
+=item @names = $conn->_key_generators(\%table, \%values)
+
+The primary key fields C<_generate_keys> would fill for C<%values>, decided
+from the field records and the dialect alone. Rows with the same fields get
+the same answer, so C<insert_many> asks once.
+
 =back
 
 =cut
@@ -1040,7 +1351,17 @@ sub _generate_keys {
     my $self = shift;
     my ($t, $values) = @_;
 
+    my $fields = $t->{fields};
     my %generated;
+    for my $name ($self->_key_generators($t, $values)) { $generated{$name} = $fields->{$name}->{orm_type}->generate_key_value($fields->{$name}, $self) }
+    return \%generated;
+}
+
+sub _key_generators {
+    my $self = shift;
+    my ($t, $values) = @_;
+
+    my @names;
     for my $name (@{$t->{pk} // []}) {
         next if exists $values->{$name};
         my $field = $t->{fields}->{$name};
@@ -1049,10 +1370,10 @@ sub _generate_keys {
 
         my $mode = $field->{generate} // 'prefer_db';
         next if $mode eq 'none' || ($mode eq 'prefer_db' && $field->{db_fills} && $self->{+DIALECT}->supports_returning_insert);
-        $generated{$name} = $type->generate_key_value($field, $self);
+        push @names => $name;
     }
 
-    return \%generated;
+    return @names;
 }
 
 =pod
@@ -1197,9 +1518,10 @@ sub _value_sql {
 
 =item @batches = $conn->_batches(\@values, \@names)
 
-The rows of a multi-row insert, as C<[\@places, \@binds]> pairs: each place is
-one row's C<(...)>, and each pair holds as many rows as fit in the dialect's
-C<bind_limit>, at least one.
+The rows of a multi-row insert, as C<[\@places, \@binds, $marked]>: each
+place is one row's C<(...)>, each batch holds as many rows as fit in the
+dialect's C<bind_limit>, at least one, and C<$marked> is true when one of its
+rows held a marker.
 
 =back
 
@@ -1211,12 +1533,13 @@ sub _batches {
 
     my $limit   = $self->{+DIALECT}->bind_limit;
     my $plain   = '(' . join(', ' => ('?') x @$names) . ')';
-    my @batches = ([[], []]);
+    my @batches = ([[], [], 0]);
     for my $row (@$values) {
         my ($places, $binds, $marked) = $self->_value_sql($row, @$names);
-        push @batches             => [[], []] if @{$batches[-1]->[0]} && @{$batches[-1]->[1]} + @$binds > $limit;
+        push @batches             => [[], [], 0] if @{$batches[-1]->[0]} && @{$batches[-1]->[1]} + @$binds > $limit;
         push @{$batches[-1]->[0]} => $marked ? '(' . join(', ' => @$places) . ')' : $plain;
         push @{$batches[-1]->[1]} => @$binds;
+        $batches[-1]->[2] ||= $marked ? 1 : 0;
     }
 
     return @batches;
@@ -1313,9 +1636,8 @@ sub _check_fields {
 
 The key-field hash from a primary key in any form C<normalize_pk> in
 L<DBIx::QuickORM::Map> takes, each value put through C<deflate> (with C<raw>
-when C<$raw> is true). Every key argument takes this path. A C<binary> marker
-is kept for binding. C<_plain> of the hash is the raw key the lookup table
-takes. Croaks as C<normalize_pk> does, and on an C<sql> marker.
+when C<$raw> is true). A C<binary> marker is kept for binding. C<_plain> of
+the hash is the raw key the lookup table takes. Croaks as C<normalize_pk> does, and on an C<sql> marker.
 
 =back
 
@@ -1374,6 +1696,8 @@ sub _check_datetime_parsers {
 =item $conn->_enforce_canon($table, \%data, $flag)
 
 Croaks unless the data is canon, when C<$flag> (or its default) says to check.
+The message gives the cause from C<canon_status>, the call behind it when
+known, and how to go on.
 
 =back
 
@@ -1386,8 +1710,41 @@ sub _enforce_canon {
     my $lookup = $self->lookup;
     $flag //= $lookup->in_txn ? 1 : $self->{+ENFORCE_CANON};
     return unless $flag;
-    return if $lookup->is_canon($table, $data);
-    confess "The row data for '$table' is not canon (not the ORM's current copy of that row); refresh the row, or pass enforce_canon => 0; for an update, a row's cas_update() writes only while the database still holds what the row read";
+    my $status = $lookup->canon_status($table, $data) or return;
+    confess "The row data for '$table' is no longer canonical: " . $self->_canon_reason($status) . " Refresh the row (\$row->refresh), update it with cas_update(), which writes only while the database still holds what the row read, or pass enforce_canon => 0";
+}
+
+=pod
+
+=over 4
+
+=item $text = $conn->_canon_reason(\%status)
+
+The cause in a C<canon_status> result as sentences for an error message, with
+the call behind it when known. Without C<debug>, no call is recorded, so it
+says how to record one instead.
+
+=back
+
+=cut
+
+my %CANON_REASON = (
+    replaced      => ['the row was fetched or written again elsewhere in the code, leaving this copy stale.', 'Last replaced by'],
+    cache_cleared => ['its cached copy was cleared.',                                                         'Last cleared by'],
+    deleted       => ['the row was deleted.',                                                                 'Deleted by'],
+    not_in_db     => ['the row is not in the database.'],
+    txn           => ['it was read before the open transaction began, and rows from before a transaction are not canonical in it.'],
+    not_cached    => ['the row cache holds no copy of it (it was read around the cache, its transaction rolled back, or the cache was cleared).', 'Last cache clear:'],
+);
+
+sub _canon_reason {
+    my $self = shift;
+    my ($status) = @_;
+    my ($text, $lead) = @{$CANON_REASON{$status->{cause}} // ["the cause is '$status->{cause}'."]};
+    my $frame = $status->{by} // $status->{last_clear};
+    return "$text $lead $frame->[3] call in $frame->[1] at line $frame->[2]."     if $lead && $frame;
+    return "$text Construct the ORM with debug => 1 to record which call did it." if $lead && !$self->{+DEBUG};
+    return $text;
 }
 
 =pod
@@ -1413,7 +1770,7 @@ sub _cas_values {
     $self->_check_fields($table, @fields);
 
     for my $field (@fields) {
-        confess "The 'cas' field '$field' is not in the row data" unless exists $data->{$field};
+        confess "The 'cas' field '$field' is not in the row data: read it first (\$row->field('$field')), or select it with fields" unless exists $data->{$field};
     }
 
     return map { $_ => $data->{$_} } @fields;
@@ -1439,39 +1796,72 @@ sub _map { $_[0]->{+DB_MAP} }
 
 =item \@fields = $conn->_default_fields($table)
 
-The fields a table's queries select: C<default_fields>, or every field.
+The fields a table's queries select: C<default_fields>, or every field. The
+list is shared, so callers never change it.
+
+=item \%set = $conn->_default_field_set($table)
+
+The same fields as a hash of field name to true.
 
 =back
 
+Both are worked out once per table, when first asked for. The map does not
+change once the ORM is built, and a forked child's new Connection works them
+out again.
+
 =cut
 
-sub _default_fields {
+sub _default_fields    { ($_[0]->{+DEFAULTS}->{$_[1]} // $_[0]->_defaults($_[1]))->[0] }
+sub _default_field_set { ($_[0]->{+DEFAULTS}->{$_[1]} // $_[0]->_defaults($_[1]))->[1] }
+
+sub _defaults {
     my $self    = shift;
     my ($table) = @_;
     my $t       = $self->_map->table($table);
-    return $t->{default_fields} // [sort keys %{$t->{fields}}];
+    my $list    = $t->{default_fields} // [sort keys %{$t->{fields}}];
+    return $self->{+DEFAULTS}->{$table} = [$list, {map { $_ => 1 } @$list}];
 }
 
 =pod
 
 =over 4
 
-=item $sql = $conn->_returning_sql($table)
+=item $sql = $conn->_returning_sql(\@fields)
 
-=item $sql = $conn->_returning_sql($table, \@fields)
-
-A C<RETURNING> clause, with a leading space, naming the fields, or the
-table's default fields, quoted.
+A C<RETURNING> clause, with a leading space, naming the fields, quoted.
 
 =back
 
 =cut
 
 sub _returning_sql {
+    my $self     = shift;
+    my ($fields) = @_;
+    my $dialect  = $self->{+DIALECT};
+    return ' RETURNING ' . join(', ' => map { $dialect->quote_identifier($_) } @$fields);
+}
+
+=pod
+
+=over 4
+
+=item \@fields = $conn->_read_back_fields($table, @names)
+
+What a write or refresh reads back: the table's default fields, then each of
+C<@names> they leave out. Writes pass the fields written, so a row holds what
+it just wrote (a JSON field, say). Updates and C<refresh_row> also pass the
+fields the row held.
+
+=back
+
+=cut
+
+sub _read_back_fields {
     my $self = shift;
-    my ($table, $fields) = @_;
-    my $dialect = $self->{+DIALECT};
-    return ' RETURNING ' . join(', ' => map { $dialect->quote_identifier($_) } @{$fields // $self->_default_fields($table)});
+    my ($table, @names) = @_;
+    my $default = $self->_default_fields($table);
+    my %seen    = map { $_ => 1 } @$default;
+    return [@$default, grep { !$seen{$_}++ } @names];
 }
 
 =pod
@@ -1552,9 +1942,9 @@ Prepares and executes the SQL, the one place the CRUD operations bind values.
 With C<$cached> the statement comes from C<prepare_cached>, for the
 single-row CRUD operations' fixed SQL only.
 
-Every statement the Connection sends comes through here, so here it croaks
-while an async query is pending (see C<select>), and while the innermost
-transaction is marked failed, unless the statement rolls it back. Each bind is
+Every statement the Connection sends comes through here or C<_run_plain>,
+so both croak while an async query is pending (see C<select>), and while the
+innermost transaction is marked failed, unless the statement rolls it back. Each bind is
 C<[$name, $value]>. The field record C<$fields{$name}> (none for an undef
 name) decides the bind attributes, except that a C<binary> marker is bound as
 binary. The SQL and every value not going to a binary field pass through the
@@ -1568,12 +1958,7 @@ sub _run {
     my $self = shift;
     my ($fields, $sql, $binds, $attrs, $cached) = @_;
 
-    $self->_check_idle;
-    if (my $txn = $self->{+TXNS}->[-1]) {
-        # RELEASE SAVEPOINT reaches a failed level only after ROLLBACK TO it: commit_txn rolls a failed level back first.
-        confess "A statement in the transaction opened at " . $txn->opened_at . " failed, so the transaction can only be rolled back; to recover from a failure and go on, run the work that may fail in a nested transaction.\nThe failure: " . $txn->failed . "\n"
-            if defined($txn->failed) && $sql !~ m/^(?:ROLLBACK|RELEASE SAVEPOINT)\b/;
-    }
+    $self->_run_guard($sql);
     my $dialect = $self->{+DIALECT};
 
     my (@values, @attrs, @text, %attrs_of);
@@ -1598,6 +1983,49 @@ sub _run {
     $sth->execute;
 
     return $sth;
+}
+
+=pod
+
+=over 4
+
+=item $sth = $conn->_run_plain($sql, \@values)
+
+C<_run> for values that need no bind attributes: no markers and no field
+whose C<bind_attrs> is defined. It runs the same checks, passes the SQL and
+every value through C<text_to_db>, and executes with the values in order.
+C<insert_many> uses it for batches of plain values.
+
+=item $conn->_run_guard($sql)
+
+The checks C<_run> and C<_run_plain> make before sending C<$sql>.
+
+=back
+
+=cut
+
+sub _run_plain {
+    my $self = shift;
+    my ($sql, $values) = @_;
+
+    $self->_run_guard($sql);
+    $self->{+DIALECT}->text_to_db($sql, @$values);
+    my $sth = $self->{+DBH}->prepare($sql);
+    $sth->execute(@$values);
+
+    return $sth;
+}
+
+sub _run_guard {
+    my $self = shift;
+    my ($sql) = @_;
+
+    $self->_check_idle;
+    my $txn = $self->{+TXNS}->[-1] or return;
+
+    # RELEASE SAVEPOINT reaches a failed level only after ROLLBACK TO it: commit_txn rolls a failed level back first.
+    confess "A statement in the transaction opened at " . $txn->opened_at . " failed, so the transaction can only be rolled back; to recover from a failure and go on, run the work that may fail in a nested transaction.\nThe failure: " . $txn->failed . "\n"
+        if defined($txn->failed) && $sql !~ m/^(?:ROLLBACK|RELEASE SAVEPOINT)\b/;
 }
 
 =pod
@@ -1654,13 +2082,23 @@ sub _fetch {
 
     my @names = @{$sth->{NAME}};
     $dialect->text_from_db(@names);
-    my @text = grep { (($fields->{$names[$_]} // {})->{affinity} // '') ne 'binary' } 0 .. $#names;
+
+    # Most dialects keep the base text_from_db, which does nothing, so their rows skip the call.
+    my $decodes = $dialect->can('text_from_db') != \&DBIx::QuickORM::Dialect::text_from_db;
+    my @text    = $decodes ? grep { (($fields->{$names[$_]} // {})->{affinity} // '') ne 'binary' } 0 .. $#names : ();
 
     my @rows;
     while (my $row = $sth->fetchrow_arrayref) {
-        my @values = @$row;
-        $dialect->text_from_db(@values[@text]);
-        push @rows => {map { $names[$_] => $values[$_] } 0 .. $#names};
+        my %row;
+        if (@text) {
+            my @values = @$row;
+            $dialect->text_from_db(@values[@text]);
+            @row{@names} = @values;
+        }
+        else {
+            @row{@names} = @$row;
+        }
+        push @rows => \%row;
     }
 
     return \@rows;

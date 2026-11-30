@@ -49,9 +49,9 @@ subtest fast_bless => sub {
     my $built = $orm->_row_builder('t')->($data);
     is($flat->($built), $flat->(DBIx::QuickORM::Row->new(row_data => $data, orm => $orm, table => 't')), "A fast-blessed row is the same as one from new");
 
-    my $init = $orm->_row_builder('t', 'My::Row::Init')->($data);
+    my $init = $orm->_row_builder('t', row_class => 'My::Row::Init')->($data);
     ok($init->{seen}, "A class with an init is built through new");
-    is($orm->_row_builder('t', undef), undef, "No class: no builder, rows stay hashrefs");
+    is($orm->_row_builder('t', row_class => undef), undef, "No class: no builder, rows stay hashrefs");
 };
 
 done_testing;

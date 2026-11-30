@@ -1,3 +1,7 @@
+0.028 2026-11-30
+  [Requirement Changes]
+    * Require SPVM::Go 0.057.
+
 0.027 2026-11-27
   [Requirement Changes]
     * Require SPVM::Go 0.055.

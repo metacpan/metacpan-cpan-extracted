@@ -5,7 +5,7 @@ use strict;
 use vars qw($VERSION);
 use Crypt::URandom;
 
-$VERSION = '1.0.0';
+$VERSION = '1.1.0';
 
 sub generate {
     my $session = shift;

@@ -80,11 +80,19 @@ C<method read_stop : void ();>
 
 Stops reading data from the stream.
 
+The callback in L</"read_cb"> field is set to C<undef>.
+
 This method calls the L<uv_read_stop|https://docs.libuv.org/en/v1.x/stream.html#c.uv_read_stop> function internally.
 
 Exceptions:
 
 If uv_read_stop fails, an exception is thrown.
+
+=head2 close
+
+C<method close : void ($close_cb : L<UV::Callback::Close|SPVM::UV::Callback::Close> = undef);>
+
+Calls L</"stop"> and then calls the C<close> method of the super class L<UV::Handle|SPVM::UV::Handle>.
 
 =head1 Copyright & License
 

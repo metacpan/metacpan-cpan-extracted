@@ -1,0 +1,49 @@
+Crypt-Symmetric-Primitives
+
+A hash, a password hash and a seal.
+
+Crypt::Symmetric::Primitives is for three jobs: hashing some bytes with
+BLAKE2b, turning a password into a key with Argon2id, and sealing a message
+with XChaCha20-Poly1305. Beside those are random bytes from the operating
+system and a comparison that does not tell where two strings differ.
+
+It links no library. An extension written in C can call all of it through a
+table of functions, with one installed header and nothing to link. It needs
+Ex::Op to run and ExtUtils::Depends to build.
+
+
+INSTALLATION
+
+To install this module, run the following commands:
+
+	perl Makefile.PL
+	make
+	make test
+	make install
+
+A C compiler is needed. `make ctest` builds and runs the engine with no perl.
+
+SUPPORT AND DOCUMENTATION
+
+After installing, you can find documentation for this module with the
+perldoc command.
+
+    perldoc Crypt::Symmetric::Primitives
+
+You can also look for information at:
+
+    RT, CPAN's request tracker (report bugs here)
+        https://rt.cpan.org/NoAuth/Bugs.html?Dist=Crypt-Symmetric-Primitives
+
+    Search CPAN
+        https://metacpan.org/release/Crypt-Symmetric-Primitives
+
+
+LICENSE AND COPYRIGHT
+
+This software is Copyright (c) 2026 by LNATION <email@lnation.org>.
+
+This is free software, licensed under:
+
+  The Artistic License 2.0 (GPL Compatible)
+

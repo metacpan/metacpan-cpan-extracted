@@ -23,4 +23,11 @@ class UV::Handle::Timer extends UV::Handle {
   
   native method again : void ();
   
+  method close : void ($close_cb : UV::Callback::Close = undef) {
+    
+    $self->stop;
+    
+    $self->SUPER::close($close_cb);
+  }
+  
 }

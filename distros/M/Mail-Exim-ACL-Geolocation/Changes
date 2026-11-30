@@ -1,5 +1,10 @@
 Revision history for Mail::Exim::ACL::Geolocation
 
+1.006  2026-11-29 17:05:20 CET
+
+  - Use the newest database file instead of the first found file
+  - Add headers only if the lookup result is defined
+
 1.005  2025-02-26 12:26:42 CET
 
   - Add asn_lookup

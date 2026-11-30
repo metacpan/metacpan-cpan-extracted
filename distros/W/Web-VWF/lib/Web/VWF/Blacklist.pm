@@ -3,7 +3,7 @@ package Web::VWF::Blacklist;
 # Which countries may not use the site.
 #
 # This list used to be written out three times, in page.fcgi for CGI::ACL, in
-# Web::VWF::Allow and in VWF::Display, and the copies had drifted apart (Display
+# Web::VWF::Allow and in Web::VWF::Display, and the copies had drifted apart (Display
 # was missing BY, UA and XH).  All three now ask this module.  Sites can set
 # their own list with blacklist_countries in the configuration file.
 
@@ -15,7 +15,7 @@ use Params::Get;
 use Params::Validate::Strict;
 use Readonly;
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 # Used when the configuration file has no blacklist_countries entry
 Readonly my @DEFAULT_COUNTRIES => qw(
@@ -33,7 +33,7 @@ Web::VWF::Blacklist - Country-based access control for VWF pages
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 SYNOPSIS
 

@@ -2399,9 +2399,8 @@ comma or a quote are quoted, so it reads back as it was:
     # "Girls & Boys",6100
 
 C<to_csv> gives how many rows it wrote, not counting the header. It
-needs L<Text::CSV|https://metacpan.org/pod/Text::CSV>, which
-DBIx::Squirrel recommends, rather than requires; it's loaded only when
-C<to_csv> or C<from_csv> is called. Rows may be arrays, as here, or
+writes with L<Text::CSV|https://metacpan.org/pod/Text::CSV>, which
+comes with Ekorn::Pipeline. Rows may be arrays, as here, or
 hashes, written in the header's order. After C<as_hash> with columns,
 as in C<as_hash(qw(name plays))>, name them in the header too,
 C<< header => [qw(name plays)] >>: C<< header => 1 >> names every column the

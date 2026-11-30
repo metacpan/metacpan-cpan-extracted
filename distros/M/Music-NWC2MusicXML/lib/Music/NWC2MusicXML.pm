@@ -4,15 +4,13 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-use version; our $VERSION = version->declare('0.003.1');
+use version; our $VERSION = version->declare('0.003.2');
 
 # ---------------------------------------------------------------------------
 # Post-release roadmap
 # ---------------------------------------------------------------------------
 # TODO: read custom page dimensions from PgSetup (Width/Height) instead of
 #       assuming A4 (210 x 297 mm) in _compute_page_layout
-# TODO: multi-voice staves -- split simultaneous RestChord streams into
-#       MusicXML voice 2+ with independent stem directions
 # TODO: verify lyrics end-to-end against a golden NWC file that contains
 #       Lyric records (_annotate_lyrics and emission code both exist)
 # TODO: verify FlowControl round-trip against a golden NWC file that contains
@@ -70,7 +68,7 @@ Music::NWC2MusicXML - Convert NoteWorthy Composer 2 C<.nwc> score files to Music
 
 =head1 VERSION
 
-0.003.1
+0.003.2
 
 =head1 SYNOPSIS
 
@@ -199,8 +197,9 @@ sub new {
 	);
 
 	return bless {
-		_diagnostics => $diag,
-		_validate    => $args->{validate},
+		_diagnostics    => $diag,
+		_validate       => $args->{validate},
+		_last_exit_code => $EXIT_OK,
 		_decoder     => Music::NWC2MusicXML::NWC->new(diagnostics => $diag),
 		_parser      => Music::NWC2MusicXML::Parser->new(diagnostics => $diag),
 		_generator   => Music::NWC2MusicXML::MusicXML->new(diagnostics => $diag),
@@ -285,17 +284,23 @@ sub convert {
 		},
 		input => \%input,
 	);
-	croak $@ unless defined $args;
+	unless (defined $args) {
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
+		croak $@;
+	}
 
 	my $in     = $args->{input};
 	my $output = $args->{output} // _default_output($in);
 	my $diag   = $self->{_diagnostics};
 
-	croak _fmt_msg('error_file_not_found', $in)
-		unless -f $in;
+	unless (-f $in) {
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
+		croak _fmt_msg('error_file_not_found', $in);
+	}
 
 	if (!$args->{overwrite} && -f $output) {
 		$diag->verbose(_fmt_msg('info_skipped', $output));
+		$self->{_last_exit_code} = $EXIT_OK;
 		return $output;
 	}
 
@@ -342,7 +347,23 @@ for recursive mode (optional).
 
 =head3 Returns
 
-Hashref: C<< { processed => N, successful => N, warnings => N, failed => N } >>.
+Hashref: C<< { processed => N, successful => N, warnings => N, failed => N,
+results => \@results } >>.
+
+C<results> is an arrayref with one entry per input file, in input order.  Each
+entry is a hashref:
+
+=over 4
+
+=item C<input> -- the input path as supplied by the caller.
+
+=item C<output> -- the output path that was attempted, or C<undef> when the
+output path could not be computed (for example, a rejected path traversal).
+
+=item C<ok> -- true when the file was converted, or skipped because its output
+already existed and C<overwrite> was not set.
+
+=back
 
 =head3 Side Effects
 
@@ -371,7 +392,8 @@ Does not croak on per-file failures.
 
 =head4 Output
 
-    HASHREF { processed:int, successful:int, warnings:int, failed:int }
+    HASHREF { processed:int, successful:int, warnings:int, failed:int,
+              results:ARRAYREF of { input:SCALAR, output:SCALAR|undef, ok:BOOL } }
 
 =cut
 
@@ -390,7 +412,10 @@ sub batch_convert {
 		},
 		input => \%input,
 	);
-	croak $@ unless defined $args;
+	unless (defined $args) {
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
+		croak $@;
+	}
 
 	my $diag = $self->{_diagnostics};
 	my @results;
@@ -433,6 +458,11 @@ sub batch_convert {
 
 	$diag->summary;
 
+	$self->{_last_exit_code} =
+		  $counts{failed}   ? $EXIT_BAD_INPUT
+		: $counts{warnings} ? $EXIT_WARNINGS
+		:                     $EXIT_OK;
+
 	return { %counts, results => \@results };
 }
 
@@ -443,6 +473,46 @@ Return the C<Music::NWC2MusicXML::Diagnostics> instance.
 =cut
 
 sub diagnostics { return $_[0]->{_diagnostics} }
+
+=head2 last_exit_code
+
+Return the exit code for the most recent C<convert> or C<batch_convert> call.
+
+=head3 Purpose
+
+Lets a caller -- the C<nwc2musicxml> script, or an application embedding this
+module -- map a conversion outcome onto a process exit status without parsing
+diagnostic text.
+
+=head3 Arguments
+
+None.
+
+=head3 Returns
+
+Integer: C<EXIT_OK>, C<EXIT_WARNINGS>, C<EXIT_BAD_INPUT>, C<EXIT_OUTPUT> or
+C<EXIT_INTERNAL> (see L</EXIT CODES>).
+
+C<convert> records C<EXIT_BAD_INPUT> for a missing or unparsable input and
+C<EXIT_OUTPUT> when the output file cannot be written.  C<batch_convert>
+records C<EXIT_BAD_INPUT> when any input failed, otherwise C<EXIT_WARNINGS>
+when warnings were collected, otherwise C<EXIT_OK>.  A call that croaks
+records its code before throwing, so the accessor is meaningful in an
+C<eval> handler.
+
+=head3 API SPECIFICATION
+
+=head4 Input
+
+    (none)
+
+=head4 Output
+
+    SCALAR (integer exit code)
+
+=cut
+
+sub last_exit_code { return $_[0]->{_last_exit_code} }
 
 # ---------------------------------------------------------------------------
 # Private helpers
@@ -457,6 +527,7 @@ sub _single_convert {
 	if ($@) {
 		carp _fmt_msg('error_decode', $input, $@);
 		$diag->count(outcome => 'failed');
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
 		return undef;
 	}
 
@@ -465,6 +536,7 @@ sub _single_convert {
 	if ($@) {
 		carp _fmt_msg('error_parse', $input, $@);
 		$diag->count(outcome => 'failed');
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
 		return undef;
 	}
 
@@ -481,6 +553,7 @@ sub _single_convert {
 	if ($@) {
 		carp _fmt_msg('error_generate', $input, $@);
 		$diag->count(outcome => 'failed');
+		$self->{_last_exit_code} = $EXIT_BAD_INPUT;
 		return undef;
 	}
 
@@ -489,11 +562,13 @@ sub _single_convert {
 	if ($@) {
 		carp _fmt_msg('error_write', $output, $@);
 		$diag->count(outcome => 'failed');
+		$self->{_last_exit_code} = $EXIT_OUTPUT;
 		return undef;
 	}
 
 	$diag->info(_fmt_msg('info_done', $output));
 	$diag->count(outcome => 'successful');
+	$self->{_last_exit_code} = $EXIT_OK;
 	return $output;
 }
 
@@ -577,6 +652,36 @@ __END__
 | error_generate       | MusicXML generation failed          | See embedded error                |
 | error_write          | Cannot write output                 | Check disk space and permissions  |
 | error_mkdir          | Cannot create output directory      | Check parent directory permissions|
+| error_no_output      | No output path could be determined   | Supply an explicit output path    |
+| error_traversal      | Recursive output path escapes base_dir | Keep inputs under C<base_dir>   |
+| error_internal       | Internal error                       | Report this as a bug              |
+
+C<Music::NWC2MusicXML::Diagnostics> raises a further set of keys
+(C<error_open_warn_file>, C<warn_unsupported_obj>, C<warn_approx_feature>,
+C<warn_no_equivalent>, C<info_file_start>, C<info_file_done>,
+C<info_file_failed>, C<info_summary>); see that module's C<DIAGNOSTICS>
+section.
+
+=head1 EXIT CODES
+
+The command line script C<nwc2musicxml> returns these values.  They are also
+available to callers as package constants:
+
+=over 4
+
+=item C<$EXIT_OK> (0) -- success, no warnings recorded.
+
+=item C<$EXIT_WARNINGS> (1) -- success, but warnings were recorded.
+
+=item C<$EXIT_BAD_INPUT> (2) -- an input was rejected (missing, not an NWC
+file, corrupt or unparsable), or one or more batch inputs failed.
+
+=item C<$EXIT_OUTPUT> (3) -- the output file or the warnings file could not be
+written.
+
+=item C<$EXIT_INTERNAL> (4) -- unexpected internal error.
+
+=back
 
 =head1 LIMITATIONS
 
@@ -586,8 +691,6 @@ __END__
 
 =item * MusicXML validation against the official DTD/XSD is not performed
 internally; use an external validator with C<--validate>.
-
-=item * Multi-voice C<RestChord> records are not yet emitted (Phase 4 item).
 
 =back
 

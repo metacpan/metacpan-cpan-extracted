@@ -27,6 +27,17 @@ sub build_schema {
     $dbh->do("CREATE TABLE plain (id INTEGER NOT NULL PRIMARY KEY, val VARCHAR(20))");
     $dbh->do("CREATE TABLE nopk (msg VARCHAR(20))");
     $dbh->do("CREATE TABLE bin (id INTEGER NOT NULL PRIMARY KEY, data $BLOB{$family})");
+    $dbh->do("CREATE TABLE uuids (id CHAR(36) NOT NULL PRIMARY KEY, val VARCHAR(20))");
+}
+
+{
+
+    # Deflation prefixes 'x', so a deflated value never equals the stored one under any collation.
+    package My::Test::PrefixText;
+    use parent 'DBIx::QuickORM::Type::JSON';
+    sub inflate     { $_[1] }
+    sub deflate     { "x$_[1]" }
+    sub is_inflated { defined $_[1] }
 }
 
 {
@@ -121,7 +132,7 @@ do_for_all_dbs {
 
         like(
             dies { $orm->update_row('widgets', $w, {note => 'n2'}) },
-            qr/^The row data for 'widgets' is not canon/,
+            qr/^The row data for 'widgets' is no longer canonical/,
             "Stale row data croaks by default"
         );
         my $again = $orm->update_row('widgets', {id => $w->{id}}, {note => 'n2'}, enforce_canon => 0);
@@ -165,6 +176,56 @@ do_for_all_dbs {
         like(dies { $orm->update_row('widgets', {id => $w->{id}}, {note => 1}, cas => ['note'], enforce_canon => 0) }, qr/^The 'cas' field 'note' is not in the row data/, "A cas field missing from the row data croaks");
     };
 
+    subtest cas_update => sub {
+        my $w = $orm->refresh_row('widgets', $orm->insert(widgets => {name => 'casu', note => 'c1'}), cache => 0);
+
+        my $stale = {%$w};    # a plain copy: never canonical
+        ok($orm->cas_update(widgets => $stale, {note => 'c2'}), "cas_update writes from a plain hashref that is not canonical");
+        is($dbh->selectrow_array('SELECT note FROM widgets WHERE id = ?', undef, $w->{id}), 'c2', "and the change is made");
+        is($orm->cas_update(widgets => $stale, {note => 'c3'}), undef, "It returns undef once the compared field changed");
+        is($dbh->selectrow_array('SELECT note FROM widgets WHERE id = ?', undef, $w->{id}), 'c2', "leaving the row alone");
+
+        # Without RETURNING for UPDATE the written row data holds only its key, so read it again.
+        my $new = $orm->refresh_row('widgets', $w, cache => 0);
+        ok($orm->cas_update(widgets => $new, {qty => 8}, cas => ['note']), "cas names the fields to compare");
+        is($orm->cas_update(widgets => {id => $w->{id}, note => 'nope'}, {qty => 9}, cas => ['note']), undef, "and misses on another value");
+
+        my ($bare) = $orm->handle('widgets')->where({id => $w->{id}})->bare->all;
+        my $back = $orm->cas_update(widgets => $bare, {note => 'c4'});
+        is(ref($back), 'HASH', "a bare hashref works, and gives back row data");
+        is($dbh->selectrow_array('SELECT note FROM widgets WHERE id = ?', undef, $w->{id}), 'c4', "with the change made");
+
+        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, cas => []) },     qr/^cas_update\(\) needs a field to compare/,           "An empty cas list croaks");
+        like(dies { $orm->cas_update(widgets => $bare, {note => 1}, data => 1) }, qr/^Unknown argument\(s\) to cas_update\(\): data/, "Unknown options croak");
+        like(dies { $orm->cas_update(widgets => $bare, 'x') },                       qr/^cas_update\(\) needs a hashref of changes/,        "The changes must be a hashref");
+        like(dies { $orm->cas_update(widgets => {id => $w->{id}}, {note => 1}) },    qr/^The 'cas' field 'note' is not in the row data/,     "A compared field missing from the row data croaks");
+
+        my $viv = $orm->vivify(widgets => {name => 'viv', note => 'c4'});
+        like(dies { $orm->cas_update(widgets => $viv, {note => 1}) }, qr/^Cannot cas_update a row that is not in the database/, "Vivified row data croaks, as a row's cas_update does");
+
+        # The row data is compared as fetched: a type that changes values on deflation must not hide a conflict.
+        my $prefixed = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {widgets => {note => '+My::Test::PrefixText'}});
+        $dbh->do("INSERT INTO widgets (name, note) VALUES ('prefixed', 'v1')");
+        my ($snap) = $prefixed->handle('widgets')->where({name => 'prefixed'})->bare->all;
+        $dbh->do("UPDATE widgets SET note = 'xv1' WHERE name = 'prefixed'");
+        is($prefixed->cas_update(widgets => $snap, {qty => 1}, cas => ['note']), undef, "A stale snapshot misses although its value deflates to the new one");
+        ok($prefixed->cas_update(widgets => $snap, {note => 'm'}, cas => ['qty']), "The changes are deflated");
+        is($dbh->selectrow_array("SELECT note FROM widgets WHERE name = 'prefixed'"), 'xm', "through the field's type");
+
+        # With the default row class a hashref still gives row data back, and a mark that the row was inserted in an
+        # open transaction carries over through a bare hashref.
+        my $rows = DBIx::QuickORM->new(dbh => $dbh);
+        my $replacement;
+        $rows->txn(sub {
+            my $in = $rows->insert(widgets => {name => 'txn_cas', note => 'a'});
+            my ($bare_in) = $rows->handle('widgets')->where({id => $in->field('id')})->bare->all;
+            is(ref($rows->cas_update(widgets => $bare_in, {note => 'b'})), 'HASH', "A hashref gives row data back with the default row class");
+            $replacement = $rows->find(widgets => $in->field('id'));
+            $_[0]->rollback;
+        });
+        ok(!$replacement->is_in_db, "and after a rollback the row written through a bare hashref is not in the database");
+    };
+
     subtest pk_change => sub {
         my $p   = $orm->insert(plain => {id => 1, val => 'v'});
         my $new = $orm->update_row('plain', $p, {id => 2});
@@ -180,7 +241,7 @@ do_for_all_dbs {
 
     subtest delete_row => sub {
         my $p = $orm->insert(plain => {id => 10, val => 'v'});
-        like(dies { $orm->delete_row('plain', {id => 10}) }, qr/^The row data for 'plain' is not canon/, "Deleting with stale row data croaks");
+        like(dies { $orm->delete_row('plain', {id => 10}) }, qr/^The row data for 'plain' is no longer canonical/, "Deleting with stale row data croaks");
         is($orm->delete_row('plain', $p),                             1,     "Deletes one row");
         is($orm->refresh_row('plain', {id => 10}, db => 0),           undef, "and removes it from the lookup table");
         is($orm->refresh_row('plain', {id => 10}),                    undef, "and from the database");
@@ -206,13 +267,80 @@ do_for_all_dbs {
         $orm->clear_cache;
         my $part = $orm->refresh_row('widgets', {id => 100}, fields => ['name']);
         is($part, {id => 100, name => 'given'}, "fields reads only those fields and the primary key");
-        my $more = $orm->refresh_row('widgets', {id => 100}, fields => ['qty']);
+        my $more = $orm->refresh_row('widgets', {id => 100}, fields => ['name', 'qty']);
         ref_is($more, $part, "Asking for a field the cache lacks reads it, and an unchanged row keeps its hash");
         is($more, {id => 100, name => 'given', qty => 7}, "with the field added");
+        my $less = $orm->refresh_row('widgets', {id => 100}, fields => ['qty'], cache => 0);
+        is($less, {id => 100, qty => 7}, "A read lacking a field the cache holds replaces its hash");
+        ok(!$orm->is_canon(widgets => $more), "so the fuller hash is no longer canon");
 
         is($orm->refresh_row('widgets', {id => 99999}, db => 0), undef, "db => 0 with nothing cached returns undef");
         like(dies { $orm->refresh_row('plain', {id => 20}, cache => 0, db => 0) }, qr/^refresh_row\(\) needs 'cache' or 'db' to be true/, "Both false croaks");
         like(dies { $orm->refresh_row('plain', {id => 20}, fields => ['nope']) }, qr/^The table 'plain' has no field 'nope'/, "Unknown fields croak");
+    };
+
+    subtest find_by_key => sub {
+        my $queries = 0;
+        my $count   = on_execute { $queries++ };
+        my $reads   = sub { my ($code) = @_; $queries = 0; my @out = $code->(); return ($queries, @out) };
+
+        $orm->clear_cache;
+        my ($n, $miss) = $reads->(sub { $orm->find(plain => 20) });
+        is($n,    1,                            "A plain key the cache lacks reads the row");
+        is($miss, {id => 20, val => 'changed'}, "and returns it");
+        ok($orm->is_canon(plain => $miss), "as the canon hash");
+
+        ($n, my $hit) = $reads->(sub { $orm->find(plain => 20) });
+        is($n, 0, "A plain key the cache holds reads nothing");
+        ref_is($hit,                                   $miss, "and returns the canon hash");
+        ref_is(scalar $orm->handle('plain')->find(20), $miss, "So does a handle's find");
+
+        ($n) = $reads->(sub { $orm->find(plain => 20, cache => 0) });
+        is($n, 1, "cache => 0 still reads");
+        is($orm->find(plain => 20, db => 0), $miss, "db => 0 takes the cache");
+        is($orm->find(plain => 99999),       undef, "A key with no row finds nothing");
+
+        my $part = $orm->refresh_row('widgets', {id => 100}, fields => ['name'], cache => 0);
+        ($n, my $full) = $reads->(sub { $orm->find(widgets => 100) });
+        is($n,    1,                                  "A cached row lacking a default field is read again");
+        is($full, {%all, id => 100, name => 'given'}, "with every default field");
+
+        my $gone = $orm->insert(plain => {id => 21, val => 'g'});
+        $orm->delete_row('plain', $gone);
+        ($n, my $none) = $reads->(sub { $orm->find(plain => 21) });
+        is([$n, $none], [1, undef], "A deleted row is looked for in the database, and is not there");
+
+        my $viv = $orm->vivify(plain => {id => 22, val => 'v'});    # held, so a cache entry for it would show
+        is($orm->find(plain => 22), undef, "A vivified row is not found before its insert");
+
+        my $txn = $orm->txn;
+        $orm->insert(plain => {id => 23, val => 't'});
+        my $new = $orm->find(plain => 23);
+        ($n, my $in) = $reads->(sub { $orm->find(plain => 23) });
+        is($n, 0, "Inside a transaction, a row it wrote and read comes from the cache");
+        ref_is($in, $new, "as its canon hash");
+        $txn->rollback;
+        ($n, my $after) = $reads->(sub { $orm->find(plain => 23) });
+        is([$n, $after], [1, undef], "After a rollback it is looked for in the database, and is not there");
+
+        $orm->insert(pairs => {a => 5, b => 'k', val => 'p'});
+        my $held = $orm->find(pairs => {a => 5, b => 'k'});    # read once (no RETURNING keeps only the key), and held
+        ($n, my $pair) = $reads->(sub { $orm->find(pairs => {a => 5, b => 'k'}) });
+        is($n, 0, "A compound key the cache holds reads nothing");
+        ref_is($pair, $held, "and returns the canon hash");
+        like(dies { $orm->find(pairs => 5) }, qr/has a compound primary key/, "A plain value for a compound key croaks");
+
+        my $typed = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {uuids => {id => 'UUID'}});
+        my $uuid  = '0D8F5A2E-3C1B-4B7A-9E2F-6A1D4C3B2A10';
+        $typed->insert(uuids => {id => lc($uuid), val => 'u'});
+        my $u     = $typed->find(uuids => lc($uuid));
+        my $hits  = 0;
+        my $check = on_execute { $hits++ };
+        ref_is($typed->find(uuids => $uuid), $u, "A typed key in another form finds the cached row");
+        is($hits, 0, "without reading");
+
+        like(dies { $orm->find(plain => [1, 2]) }, qr/primary key field\(s\)/, "A key of the wrong shape still croaks");
+        like(dies { $orm->find(plain => undef) },  qr/missing or undefined/,   "So does an undefined key");
     };
 
     subtest select => sub {
@@ -223,8 +351,10 @@ do_for_all_dbs {
         ok(!$orm->is_canon(plain => $raw->[0]), "as fetched, not ingested");
         my ($first) = @{($plain->results($orm, $raw, 1))[0]};
         ok($orm->is_canon(plain => $first), "The table source's results ingests them");
-        my ($second) = @{($plain->results($orm, $conn->select($plain, "SELECT id FROM plain WHERE id = ?", [[id => 20]]), 1))[0]};
+        my ($second) = @{($plain->results($orm, $conn->select($plain, "SELECT id, val FROM plain WHERE id = ?", [[id => 20]]), 1))[0]};
         ref_is($second, $first, "An unchanged row keeps its canon hash");
+        my ($third) = @{($plain->results($orm, $conn->select($plain, "SELECT id FROM plain WHERE id = ?", [[id => 20]]), 1))[0]};
+        ref_is_not($third, $first, "A read of fewer fields replaces it");
 
         my $query = DBIx::QuickORM::Source::Query->new(sql => 'SELECT id FROM plain WHERE id = ?', binds => [20]);
         my $rows  = $conn->select($query, $query->query_sql);
@@ -373,7 +503,7 @@ do_for_all_dbs {
         is($wr->field('qty'), 7, "A missing field is fetched by primary key");
         ok(!$wr->is_canon, "and the row stays not canon: the fetch skips the row cache");
 
-        like(dies { $row->update({val => ['c']}) }, qr/^The row data for 'plain' is not canon/, "A copy follows enforce_canon on update");
+        like(dies { $row->update({val => ['c']}) }, qr/^The row data for 'plain' is no longer canonical/, "A copy follows enforce_canon on update");
         ok($row->update({val => ['c']}, enforce_canon => 0), "and updates with enforce_canon => 0");
 
         my $n = $orm->insert(nopk => {msg => 'ag'}, as_given => 1);

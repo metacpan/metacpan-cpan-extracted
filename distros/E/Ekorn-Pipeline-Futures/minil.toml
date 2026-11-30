@@ -1,0 +1,23 @@
+name = "Ekorn-Pipeline-Futures"
+module_maker = "ModuleBuildTiny"
+static_install = "auto"
+license = "perl_5"
+
+# Minilla always writes README.md from POD. The README is written by hand
+# in README.pod, not in the main module's POD, as Ekorn-Pipeline's is.
+readme_from = "README.pod"
+markdown_maker = "Pod::Markdown::Github"
+# Only the CI badge comes from Minilla, as in Ekorn-Pipeline: its
+# "metacpan" badge, from badge.fury.io, is served with a three-day cache,
+# which GitHub's image proxy keeps (Ekorn-Pipeline's roadmap 2026-0009).
+# README.pod writes a shields.io CPAN badge, cached for five minutes,
+# beside the Kwalitee badge.
+badges = ["github-actions/test.yml"]
+
+# Changes keeps an "Unreleased" heading, edited by hand at a release,
+# rather than Minilla's {{$NEXT}}.
+manage_changes = false
+
+# Files for the maintainers, not for CPAN.
+[FileGatherer]
+exclude_match = ['^CLAUDE\.md$', '^TODO\.md$', '^docs/', '^scripts/']

@@ -16,6 +16,7 @@ t/01_image.t
 t/02_kitty.t
 t/03_command.t
 t/04_function.t
+t/05_cellsize.t
 t/lib/Images.pm
 META.yml
 MANIFEST

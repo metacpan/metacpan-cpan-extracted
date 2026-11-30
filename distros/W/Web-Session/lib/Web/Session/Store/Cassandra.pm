@@ -7,7 +7,7 @@ use Web::Session::Store::DBI;
 use Web::Session::Store::Cassandra;
 
 our @ISA     = qw(Web::Session::Store::DBI);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 our $DataSource = undef;
 our $UserName   = undef;
@@ -50,6 +50,11 @@ sub connection {
     #If we open the connection, we close the connection
     $self->{disconnect} = 1;
 }
+
+# A CQL UPDATE is an upsert: the row exists after it, also when the session
+# was deleted meanwhile. And DBD::Cassandra counts the rows returned, 0 for an
+# UPDATE: there is nothing to check
+sub _checkStored { }
 
 sub materialize {
     my $self    = shift;

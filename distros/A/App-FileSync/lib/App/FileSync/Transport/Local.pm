@@ -23,7 +23,7 @@ use App::FileSync::Constants qw($ROLE_CLIENT $SERVER_PROGRAM);
 use App::FileSync::I18N qw(throw);
 use App::FileSync::Process;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # How far up from this file to look for a checkout's bin/filesync-server:
 # lib/App/FileSync/Transport is four levels, blib/lib/... five.
@@ -153,7 +153,7 @@ Usage:
 
 =head4 OUTPUT
 
-	{ type => 'object' }
+	{ type => 'handle' }
 
 =head3 MESSAGES
 
@@ -227,10 +227,10 @@ sub close {	## no critic (Subroutines::ProhibitBuiltinHomonyms, Subroutines::Pro
 	for my $handle (grep { defined } @{$self}{qw(writer reader)}) {
 		CORE::close($handle);
 	}
-	if ($self->{pid}) {
-		$self->{end} = App::FileSync::Process::reap(pid => $self->{pid});
-		$self->{pid} = 0;
-	}
+	# Process::spawn returns a pid or raises, and {closed} lets this run
+	# once, so there is always a child to reap here.
+	$self->{end} = App::FileSync::Process::reap(pid => $self->{pid});
+	$self->{pid} = 0;
 
 	return 1;
 }

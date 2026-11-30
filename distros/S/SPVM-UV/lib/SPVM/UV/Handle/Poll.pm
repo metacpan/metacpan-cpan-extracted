@@ -66,11 +66,19 @@ C<method stop : void ();>
 
 Stops polling the file descriptor.
 
+The callback in L</"poll_cb"> field is set to C<undef>.
+
 This method calls the L<uv_poll_stop|https://docs.libuv.org/en/v1.x/poll.html#c.uv_poll_stop> function.
 
 Exceptions:
 
 If uv_poll_stop fails, an exception is thrown.
+
+=head2 close
+
+C<method close : void ($close_cb : L<UV::Callback::Close|SPVM::UV::Callback::Close> = undef);>
+
+Calls L</"stop"> and then calls the C<close> method of the super class L<UV::Handle|SPVM::UV::Handle>.
 
 =head1 Copyright & License
 

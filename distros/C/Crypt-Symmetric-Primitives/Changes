@@ -1,0 +1,8 @@
+Revision history for Crypt-Symmetric-Primitives
+
+0.02    2026-11-30
+        - Fix: lock_memory was refused on Haiku for bytes that begin inside a page.
+        - Fix: the Makefile stopped dmake on Windows under ExtUtils::Depends 0.8000 and older.
+
+0.01    2026-11-29
+        First version.

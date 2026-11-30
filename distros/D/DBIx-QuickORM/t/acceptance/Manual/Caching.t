@@ -41,7 +41,7 @@ do_for_pg {
     ok(!$ok, "writing through it croaks");
     my $three = $orm->find(users => $id);
     $two->update({name => 'Ann C'});
-    like(dies { $three->update({name => 'x'}) }, qr/is not canon/, "the croak names the problem");
+    like(dies { $three->update({name => 'x'}) }, qr/is no longer canonical/, "the croak names the problem");
     ref_is($two->row_data, $orm->find(users => $id)->row_data, "refresh takes the canonical copy");
     is($orm->find(users => $id, cache => 0)->field('email'), 'b@example.com', "and the write goes through");
 
@@ -66,8 +66,8 @@ do_for_pg {
     ok(lives { $lax_row->update({name => 'Ann D'}) }, "an ORM with enforce_canon => 0 writes stale rows outside a transaction");
     $lax->clear_cache;
     $lax->txn(sub {
-        like(dies { $lax_row->update({name => 'Ann E'}) }, qr/is not canon/, "but inside a transaction the check is on");
-        like(dies { $lax_row->delete },                    qr/is not canon/, "for delete too");
+        like(dies { $lax_row->update({name => 'Ann E'}) }, qr/is no longer canonical/, "but inside a transaction the check is on");
+        like(dies { $lax_row->delete },                    qr/is no longer canonical/, "for delete too");
         ok(lives { $lax_row->update({name => 'Ann E'}, enforce_canon => 0) }, "unless the call turns it off");
     });
 
@@ -133,6 +133,60 @@ do_for_pg {
     is($queries, 2, "without a query");
     ok($apart->cache->where({id => $id})->only->is_canon, "cache undoes no_cache");
     undef $watch;
+
+    # FIELDS LEFT OUT OF A SELECT
+    {
+        my $full = $orm->find(users => $id);                                             # every field
+        my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;    # the same row, fewer fields
+
+        my $canon = $full->is_canon;                                                     # false: $slim's read replaced the canonical copy
+
+        # true: the write croaks, and $@ says the row data is no longer canonical
+        my $refused = !eval { $full->update({name => 'Ann F'}); 1 };
+
+        $full->refresh;                                                                  # canonical again, prefs included
+        $full->update({name => 'Ann F'});
+
+        ok(!$canon,                         "a read lacking a field the canonical copy holds replaces it");
+        ok($refused,                        "so a write through the earlier row croaks");
+        ok(exists $full->row_data->{prefs}, "it keeps its fields");
+        is($full->field('name'), 'Ann F', "and writes after a refresh");
+        $full->update({name => 'Changed'});
+        $ann->refresh;
+    }
+
+    # WHY A ROW IS NOT CANONICAL
+    {
+        my $line        = __LINE__ + 8;                                  # the line of the narrower read below
+        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+        my $orm         = DBIx::QuickORM->new(
+            credentials => \%credentials,
+            debug       => 1,                                            # record which call makes a row stale
+        );
+
+        my $full = $orm->find(users => $id);
+        my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;
+
+        my $why = $full->canon_status;
+        # {cause => 'replaced', by => ['main', 'app.pl', 7, 'DBIx::QuickORM::Handle::only']}
+
+        eval { $full->update({name => 'Ann F'}) };
+        # $@: The row data for 'users' is no longer canonical: the row was fetched or
+        # written again elsewhere in the code, leaving this copy stale. Last replaced by
+        # DBIx::QuickORM::Handle::only call in app.pl at line 7. Refresh the row ...
+        my $err = $@;
+
+        is($why,                {cause => 'replaced', by => array { item 'main'; item __FILE__; item $line; item 'DBIx::QuickORM::Handle::only'; end }}, "canon_status names the cause and the call, as a frame of four");
+        is($slim->canon_status, undef,                                                                                                                   "and is undef for the canonical row");
+        like($err, qr/Last replaced by DBIx::QuickORM::Handle::only call in \Q${\__FILE__}\E at line $line\./, "the croak names them too");
+
+        my $plain  = $ann->orm;
+        my $one    = $plain->find(users => $id);
+        my $narrow = $plain->handle('users')->fields(['name'])->where({id => $id})->only;    # held, so its copy stays canonical
+        is($one->canon_status, {cause => 'replaced'}, "Without debug canon_status gives only the cause");
+        like(dies { $one->update({name => 'Ann F'}) }, qr/Construct the ORM with debug => 1 to record which call did it\./, "and the croak says how to record the call");
+        $ann->refresh;
+    }
 
     # HOW LONG ROWS ARE HELD
     # the row object is gone at once

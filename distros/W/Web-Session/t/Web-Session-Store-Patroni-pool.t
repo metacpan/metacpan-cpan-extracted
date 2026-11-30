@@ -53,6 +53,7 @@ plan skip_all => 'DBI, Apache::Session, JSON, LWP::Protocol::PSGI and '
         }, 'FakeSth';
     }
     *prepare = \&prepare_cached;
+    sub quote_identifier { qq{"$_[1]"} }
     # As DBI: begin_work turns AutoCommit off until commit() or rollback()
     sub begin_work {
         my ($self) = @_;
@@ -95,8 +96,10 @@ plan skip_all => 'DBI, Apache::Session, JSON, LWP::Protocol::PSGI and '
         }
         return 1;
     }
-    sub fetchrow_arrayref { ['{}'] }
+    # $FakeDbh::noRow: the session was deleted, an UPDATE matches no row
+    sub fetchrow_arrayref { $FakeDbh::noRow ? undef : ['{}'] }
     sub finish            { 1 }
+    sub rows              { $FakeDbh::noRow ? 0 : 1 }
 }
 
 my $class = 'Web::Session::Store::Patroni';
@@ -263,6 +266,16 @@ is( $apiCalls, 1, 'Leader cache: no more API calls' );
     isnt( $s1->{dbh}, $s2->{dbh}, 'Two stores at once: two connections' );
 }
 is( idle($node1), 2, 'Both given back' );
+
+# Deleted while it was tied: the UPDATE matches no row, update() dies
+{
+    local $FakeDbh::noRow = 1;
+    my $store = $class->new;
+    ok( !eval { $store->update( session() ); 1 },
+        'Deleted while tied: update() dies' );
+    like( $@, qr/was deleted or expired/, 'Deleted while tied: error' );
+}
+is( idle($node1), 2, 'Deleted while tied: connection given back' );
 
 # A session keeps a connection to 10.0.0.1 during the failover below
 my $lent = $class->new;

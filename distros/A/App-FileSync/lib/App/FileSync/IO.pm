@@ -23,9 +23,9 @@ use Sub::Private { mode => 'enforce' };
 use Time::HiRes ();
 
 use App::FileSync::Constants qw($MODE_MASK $TEMP_PREFIX $STAT_MODE $STAT_MTIME $SHA_BITS);
-use App::FileSync::I18N qw(throw os_error strip_location);
+use App::FileSync::I18N qw(throw message os_error strip_location);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 our @EXPORT_OK = qw(
 	read_text open_file temp_file write_atomic install_file clear_target
@@ -42,6 +42,10 @@ Readonly my %OPEN_KEY => (
 	'>'  => 'io.write',
 	'>>' => 'io.append',
 );
+
+# A mode open_file accepts: one of those, optionally followed by I/O layers
+# such as ":raw".  Pipes ("-|", "|-") and read-write ("+<") are refused.
+Readonly my $MODE => qr/\A(>>|<|>)((?::[A-Za-z0-9_]+(?:\([A-Za-z0-9_-]*\))?)*)\z/;
 
 # The permission bits a new file would get from open() under the current
 # umask.  File::Temp creates 0600 files, which would otherwise leak into the
@@ -75,7 +79,10 @@ names the path and carries the operating system's reason.
 
 Purpose: open a file in binary mode.
 
-Args: C<$path>, C<$mode> (C<< < >>, C<< > >> or C<<< >> >>>).
+Args: C<$path>, C<$mode> (C<< < >>, C<< > >> or C<<< >> >>>, optionally followed by
+I/O layers such as C<:raw>).  Any other mode, such as a pipe (C<-|>) or
+read-write (C<< +< >>), is refused rather than passed to C<open>, so a path can
+never be run as a command.
 
 Returns: the filehandle.
 
@@ -98,7 +105,7 @@ Usage:
 
 	[
 		{ name => 'path', type => 'string', min => 1 },
-		{ name => 'mode', type => 'string', memberof => [ '<', '>', '>>' ] },
+		{ name => 'mode', type => 'string', matches => qr/\A(?:>>|<|>)(?::\w+(?:\([\w-]*\))?)*\z/ },
 	]
 
 =head4 OUTPUT
@@ -111,21 +118,31 @@ Usage:
 	io.read    the file cannot be opened        check it exists and is readable
 	io.write   the file cannot be created       check the directory is writable
 	io.append  the file cannot be appended to   check permissions and free space
+	io.read    the mode is not one of the above (the reason is io.bad_mode)
 
 =head3 FORMAL SPECIFICATION
 
 	open_file : PATH × MODE ↛ HANDLE
-	pre  mode ∈ {<, >, >>} ∧ (mode = < ⇒ path ∈ dom FS)
+	pre  base(mode) ∈ {<, >, >>} ∧ (base(mode) = < ⇒ path ∈ dom FS)
+	base(mode) ∉ {<, >, >>} ⇒ raises io.read (io.bad_mode)
 	post mode = > ⇒ FS'(path) = ⟨⟩
 
 =cut
 
 sub open_file {
 	my ($path, $mode) = @_;
+	local $@;	# its evals must not clear the caller's $@
+
+	# Only the documented modes: a pipe mode such as "-|" would run $path as
+	# a shell command, and "+<" would open the file for writing.
+	my ($base) = defined $mode ? $mode =~ $MODE : ();
+	throw('io.read', { path => $path, error => message('io.bad_mode', { mode => $mode // '' }) })
+		unless defined $base;
 
 	my $fh;
-	eval { open $fh, $mode, $path; 1 }
-		or throw($OPEN_KEY{$mode} || 'io.read', { path => $path, error => os_error($@) });
+	unless (eval { open $fh, $mode, $path; 1 }) {
+		throw($OPEN_KEY{$base}, { path => $path, error => os_error($@) });
+	}
 	binmode $fh;
 
 	return $fh;
@@ -163,6 +180,7 @@ Usage:
 
 	Key       Meaning                     Resolution
 	io.read   the file cannot be opened   check it exists and is readable
+	io.read   the path is a directory     pass a file
 
 =head3 FORMAL SPECIFICATION
 
@@ -174,12 +192,18 @@ Usage:
 
 sub read_text {
 	my ($path) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $fh = open_file($path, '<');
 	my $text = do { local $/; <$fh> };
-	close $fh;
+	# A directory opens for reading on Unix, and the read fails.  Slurping
+	# gives '' for an empty file, so undef is that read error: check it
+	# here, because close reports it (through autodie) only from Perl 5.38.
+	my $read_error = defined $text ? undef : os_error();
+	eval { close $fh; 1 } or throw('io.read', { path => $path, error => os_error($@) });
+	throw('io.read', { path => $path, error => $read_error }) if defined $read_error;
 
-	return defined $text ? $text : '';
+	return $text;
 }
 
 =head2 temp_file
@@ -232,6 +256,7 @@ Usage:
 
 sub temp_file {
 	my ($directory) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	ensure_dir($directory);
 
@@ -299,6 +324,7 @@ Usage:
 
 sub write_atomic {
 	my ($path, $data) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my ($fh, $temp) = @{ temp_file(dirname($path)) };
 
@@ -326,7 +352,8 @@ Returns: C<$target>.
 
 Side Effects: sets the mode (not on Windows) and mtime on C<$temp>, removes
 whatever is at C<$target> (a file, a symlink or an empty directory), then
-renames.  C<$temp> is removed if the rename fails.
+renames.  C<$temp> is removed if any of these steps fails, and the error is
+raised unchanged.
 
 Usage:
 
@@ -367,16 +394,29 @@ Usage:
 	temp?, target? : PATH
 	pre  temp? ∈ dom FS
 	post FS'(target?) = FS(temp?) ∧ temp? ∉ dom FS'
+	failure ⇒ temp? ∉ dom FS'
 
 =cut
 
 sub install_file {
 	my ($temp, $target, $mtime, $mode) = @_;
 
-	chmod($mode & $MODE_MASK, $temp) if defined $mode && $HAS_MODES;
-	set_mtime($temp, $mtime);
+	local $@;	# its eval must not clear the caller's $@
 
-	clear_target($target);
+	# The caller hands the temporary file over, so a failure at any step
+	# removes it: left behind, it would sit in the tree until the stale-temp
+	# sweep.
+	my $ready = eval {
+		chmod($mode & $MODE_MASK, $temp) if defined $mode && $HAS_MODES;
+		set_mtime($temp, $mtime);
+		clear_target($target);
+		1;
+	};
+	unless ($ready) {
+		my $error = $@;
+		_discard($temp);
+		die $error;	## no critic (ErrorHandling::RequireCarping) -- rethrow unchanged
+	}
 	_rename_or_discard($temp, $target);
 
 	return $target;
@@ -422,18 +462,24 @@ Usage:
 	ΔFS
 	path? : PATH
 	path? ∈ dom FS ∧ (kind path? ≠ dir ∨ children path? = ∅) ⇒ path? ∉ dom FS'
+	path? ∉ dom FS at the removal (removed by another process) ⇒ success
 
 =cut
 
 sub clear_target {
 	my ($path) = @_;
+	local $@;	# its evals must not clear the caller's $@
+
+	# Another process may remove the target between the test and the removal:
+	# it is then gone, which is all this was for.
+	my $gone = sub { !-e $path && !-l $path };
 
 	# Symlinks first: -d follows them, and a link to a directory must be
 	# unlinked, not rmdir'ed.
 	if (-l $path || (-e _ && !-d _)) {
-		eval { unlink $path; 1 } or throw('io.remove', { path => $path, error => os_error($@) });
+		eval { unlink $path; 1 } or $gone->() or throw('io.remove', { path => $path, error => os_error($@) });
 	} elsif (-d _) {
-		eval { rmdir $path; 1 } or throw('io.replace_dir', { path => $path });
+		eval { rmdir $path; 1 } or $gone->() or throw('io.replace_dir', { path => $path });
 	}
 
 	return 1;
@@ -489,8 +535,15 @@ Usage:
 
 sub set_mtime {
 	my ($path, $mtime) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
-	return 1 if !defined $mtime || eval { Time::HiRes::utime($mtime, $mtime, $path); 1 };
+	return 1 unless defined $mtime;
+
+	# Time::HiRes::utime returns the number of files changed rather than
+	# dying, so a missing or foreign file shows up as 0 with $! set.
+	my $changed = eval { Time::HiRes::utime($mtime, $mtime, $path) };
+	return 1 if $changed;
+	throw('io.utime', { path => $path, error => os_error() }) if defined $changed;
 
 	# Only the "unimplemented" croak is expected; anything else is a real
 	# failure, reported with the reason Time::HiRes gave.
@@ -545,6 +598,7 @@ None; an unreadable file yields C<undef>.
 
 sub sha256_file {
 	my ($path) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $sha = Digest::SHA->new($SHA_BITS);
 	my $ok = -f $path && eval { $sha->addfile($path, 'b'); 1 };
@@ -720,6 +774,7 @@ Usage:
 
 sub append_line {
 	my ($path, $line) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	ensure_dir(dirname($path));
 	my $prefix = _ends_mid_line($path) ? "\n" : '';
@@ -792,6 +847,7 @@ sub ensure_dir {
 # Side effects: $temp disappears either way.
 sub _rename_or_discard :Private {
 	my ($temp, $target) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	unless (eval { rename $temp, $target; 1 }) {
 		my $error = os_error($@);

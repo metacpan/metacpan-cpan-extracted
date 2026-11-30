@@ -23,6 +23,7 @@ my @COVERED = qw{
     DBIx::QuickORM::Manual::Types
     DBIx::QuickORM::Manual::Dialects
     DBIx::QuickORM::Manual::DBIC
+    DBIx::QuickORM::Manual::Optimizations
     DBIx::QuickORM
     DBIx::QuickORM::Handle
     DBIx::QuickORM::Row
@@ -113,6 +114,40 @@ for my $module (@COVERED) {
         my ($first) = $block =~ m/^\s*(.*\S)/;
         ok(index($copies, $code) >= 0, "$module: an example test has a copy of '$first'") or diag("Missing:\n$block");
     }
+}
+
+# =for highlighter applies to every verbatim block after it until the next one, so a block must match the
+# language in effect: SQL blocks under language=sql, and no SQL statement left under language=perl.
+my $SQL = qr/^\s*(?:CREATE|SELECT|INSERT|UPDATE|DELETE|ALTER|DROP|WITH)\b/;
+my @modules;
+find({no_chdir => 1, wanted => sub { push @modules => $_ if m/\.pm\z/ }}, 'lib');
+for my $file (sort @modules) {
+    my ($pod, $lang, $block, $line_no, $start) = (0, 'perl');
+    my $check = sub {
+        return unless defined $block;
+        ok($block =~ $SQL, "$file line $start: a block highlighted as SQL is SQL")      if $lang eq 'sql';
+        ok($block !~ $SQL, "$file line $start: a SQL block is not highlighted as Perl") if $lang eq 'perl';
+        $block = undef;
+    };
+    for my $line (split m/(?<=\n)/, slurp($file)) {
+        $line_no++;
+        if ($line =~ m/^=(\w+)/) {
+            $check->();
+            $pod  = $1 ne 'cut';
+            $lang = $1 if $pod && $line =~ m/^=for highlighter language=(\w+)/;
+        }
+        elsif ($pod && $line =~ m/^\s+\S/) {
+            $start = $line_no unless defined $block;
+            $block .= $line;
+        }
+        elsif ($pod && defined($block) && $line !~ m/\S/) {
+            next;
+        }
+        else {
+            $check->();
+        }
+    }
+    $check->();
 }
 
 done_testing;

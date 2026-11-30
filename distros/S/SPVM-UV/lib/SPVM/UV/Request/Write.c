@@ -29,7 +29,24 @@ void SPVM__UV__Request__Write__write_cb(uv_write_t* uv_handle, int status) {
   env->call_instance_method_by_name(env, stack, "", 3, &error_id, __func__, FILE_NAME, __LINE__);
   if (error_id) {
     spvm_diag("[An exception is converted to a warning in SPVM__UV__Request__Write__write_cb]\n%s", env->get_exception_chars(env, stack));
-    return;
+  }
+  
+  env->set_field_object_by_name(env, stack, obj_uv_req_write, "write_cb", NULL, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
+    spvm_diag("[An exception is converted to a warning in SPVM__UV__Request__Write__write_cb]\n%s", env->get_exception_chars(env, stack));
+  }
+  
+  SPVM_OBJ* obj_uv_loop = env->get_field_object_by_name(env, stack, obj_uv_req_write, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
+    spvm_diag("[An exception is converted to a warning in SPVM__UV__Request__Write__write_cb]\n%s", env->get_exception_chars(env, stack));
+  }
+  else if (obj_uv_loop) {
+    stack[0].oval = obj_uv_loop;
+    stack[1].oval = obj_uv_req_write;
+    env->call_instance_method_by_name(env, stack, "delete_uv_request", 2, &error_id, __func__, FILE_NAME, __LINE__);
+    if (error_id) {
+      spvm_diag("[An exception is converted to a warning in SPVM__UV__Request__Write__write_cb]\n%s", env->get_exception_chars(env, stack));
+    }
   }
   
 }
@@ -112,6 +129,21 @@ int32_t SPVM__UV__Request__Write__write(SPVM_ENV* env, SPVM_VALUE* stack) {
   if (!(status == 0)) {
     return env->die(env, stack, "uv_write failed. status=%d.", __func__, FILE_NAME, __LINE__, status);
   }
+  
+  SPVM_OBJ* obj_uv_loop = env->get_field_object_by_name(env, stack, obj_uv_stream, "loop", &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  
+  if (!obj_uv_loop) {
+    return env->die(env, stack, "The loop of $uv_stream must be defined.", __func__, FILE_NAME, __LINE__);
+  }
+  
+  env->set_field_object_by_name(env, stack, obj_uv_req_write, "loop", obj_uv_loop, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
+  
+  stack[0].oval = obj_uv_loop;
+  stack[1].oval = obj_uv_req_write;
+  env->call_instance_method_by_name(env, stack, "set_uv_request", 2, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) return error_id;
   
   return 0;
 }

@@ -2,16 +2,14 @@
 Changes
 eg/WonderBra.pl
 Getopt/WonderBra.pm
-GNUmakefile
-Makefile
+lib/Getopt/WonderBra.pm
 Makefile.PL
-MANIFEST
-MANIFEST.bak
+MANIFEST			This list of files
 MANIFEST.SKIP
-META.yml
-MYMETA.json
 MYMETA.yml
 README
 t/00_useok.t
 t/01_wonderbra.t
+test-it.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

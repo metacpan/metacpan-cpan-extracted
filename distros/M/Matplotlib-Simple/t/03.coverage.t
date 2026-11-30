@@ -22,6 +22,15 @@ use Matplotlib::Simple;
 my @PY = Matplotlib::Simple::Matplotlib::python_command();
 my $PY = join ' ', @PY;
 use Test::More;
+# plt prints "temp file is" and "will write" to STDERR for every figure
+# (tell_caller in Matplotlib::Simple), which a harness shows, and this file
+# draws over eighty. They are left out here; block 7 of t/23.review.fixes.0.3345.t
+# checks them. An engine loaded later takes its alias of tell_caller from
+# Matplotlib::Simple, and so takes this one.
+{
+	no warnings qw(once redefine);
+	*Matplotlib::Simple::tell_caller = *Matplotlib::Simple::Matplotlib::tell_caller = sub { };
+}
 
 # ----------------------------------------------------------------------------
 # Dependency discovery.

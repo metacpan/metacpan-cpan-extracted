@@ -1,7 +1,7 @@
 
 # CheerLights::API
 
-**CheerLights::API** is a Perl module that provides an interface to the [CheerLights](https://cheerlights.com) API. It allows you to retrieve the current color, color history, and other useful functions related to CheerLights, a project that synchronizes connected lights globally based on social media interactions.
+**CheerLights::API** is a Perl module that provides an interface to the [CheerLights](https://cheerlights.com) API. It allows you to retrieve the current color, color history, and other useful functions related to CheerLights, a global network of lights that all show the same color, which anyone can change on the [CheerLights Discord](https://cheerlights.com/discord) or on Bluesky.
 
 🌍 🎨 💡
 
@@ -24,8 +24,13 @@
 
 ## Installation
 
-1. Copy the `CheerLights/API.pm` file to your desired module directory (`lib/`).
-2. Use the module in your Perl script by including `use CheerLights::API`.
+Install it from CPAN:
+
+```bash
+cpanm CheerLights::API
+```
+
+Then use the module in your Perl script with `use CheerLights::API`.
 
 ## Usage
 
@@ -103,10 +108,14 @@ Checks if a color name is valid according to CheerLights' list.
 - **Perl 5.10+**
 - **Modules**:
   - `LWP::UserAgent`
+  - `LWP::Protocol::https`
   - `JSON`
 
-Install required modules using CPAN:
+`cpanm CheerLights::API` installs them for you.
+
+## Development
 
 ```bash
-cpan LWP::UserAgent JSON
+perl Makefile.PL && make test
+CHEERLIGHTS_LIVE=1 make test   # also reads the live feed
 ```

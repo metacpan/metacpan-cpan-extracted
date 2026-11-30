@@ -8,7 +8,7 @@ use Web::Session::Store::DBI;
 
 # Only id and a_session are written: indexed fields are generated columns
 our @ISA     = qw(Apache::Session::Store::MySQL);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 # DBD::MariaDB always uses utf8mb4. DBD::mysql only selects the connection
 # charset from attributes given to connect(): setting mysql_enable_utf8 on an
@@ -67,9 +67,11 @@ sub connection {
 # computed from a_session: unchanged too
 sub update {
     my ( $self, $session ) = @_;
-    return if ( Web::Session::Store::DBI::_unchanged( $self, $session ) );
+    return 1 if ( Web::Session::Store::DBI::_unchanged( $self, $session ) );
     $self->SUPER::update($session);
+    Web::Session::Store::DBI::_checkStored( $self, $session );
     Web::Session::Store::DBI::_remember( $self, $session );
+    return 1;
 }
 
 sub materialize {

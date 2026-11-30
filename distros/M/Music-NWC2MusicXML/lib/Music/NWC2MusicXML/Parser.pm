@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-our $VERSION = '0.003.1';
+our $VERSION = '0.003.2';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -63,7 +63,7 @@ representation.
 
 =head1 VERSION
 
-0.003.1
+0.003.2
 
 =head1 SYNOPSIS
 
@@ -670,8 +670,26 @@ sub _handle_chord {
 			articulations => $artic,
 			is_grace      => $is_grace,
 			opts          => _parse_opts($h->{Opts}),
+			_second_voice($h),
 		},
 	));
+}
+
+# A split chord holds a second voice in Dur2/Pos2, starting on the same beat
+# as the first.  Only Dur advances the time of the staff.
+sub _second_voice {
+	my ($h) = @_;
+	return () unless defined $h->{Dur2} && defined $h->{Pos2};
+
+	my ($base_dur, $dots, $triplet, $artic) = _parse_dur_tokens($h->{Dur2});
+	return (voice2 => {
+		nwc_positions => [ split /,/, $h->{Pos2} ],
+		duration      => _sounding_duration($base_dur, $dots, $triplet),
+		base_dur      => $base_dur,
+		dots          => $dots,
+		triplet       => $triplet,
+		articulations => $artic,
+	});
 }
 
 sub _handle_bar {
@@ -856,18 +874,23 @@ sub _handle_spacer {
 	return;
 }
 
+# RestChord is a split chord whose first voice is a rest.
 sub _handle_rest_chord {
 	my ($self, $fields) = @_;
 	my $h = $self->_fields_to_hash($fields);
 
-	# RestChord is a multi-voice construct: one layer rests while another
-	# plays.  Full handling requires voice assignment (Phase 4).
-	# Stored as UnsupportedEvent so the raw field data is preserved for
-	# diagnostics and future implementation.
+	my ($base_dur, $dots, $triplet) = _parse_dur_tokens($h->{Dur} // '4th');
+
 	$self->_append_event(Music::NWC2MusicXML::Event->new(
-		type      => 'UnsupportedEvent',
-		nwc_label => 'RestChord',
-		data      => { _raw_fields => $h },
+		type     => 'Rest',
+		duration => _sounding_duration($base_dur, $dots, $triplet),
+		data     => {
+			base_dur => $base_dur,
+			dots     => $dots,
+			triplet  => $triplet,
+			opts     => _parse_opts($h->{Opts}),
+			_second_voice($h),
+		},
 	));
 }
 
@@ -945,8 +968,6 @@ __END__
 
 =item * The parser does not yet validate measure duration totals (Phase 3 / --validate).
 
-=item * Multi-voice detection within a single staff is deferred to the MusicXML generator.
-
 =back
 
 =head1 AUTHOR
@@ -955,7 +976,10 @@ Nigel Horne C<< <njh@nigelhorne.com> >>
 
 =head1 LICENSE
 
-This library is free software; you can redistribute it and/or modify it
-under the same terms as Perl itself.
+Copyright 2026 Nigel Horne.
+
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 =cut

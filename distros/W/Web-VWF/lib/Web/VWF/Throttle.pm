@@ -24,7 +24,7 @@ use warnings;
 
 use Data::Throttler ();	# For Data::Throttler::Backend::YAML, which this extends
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 =encoding utf8
 
@@ -34,7 +34,7 @@ Web::VWF::Throttle - persistent request throttling that works on Windows too
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 SYNOPSIS
 
@@ -130,6 +130,16 @@ undefined values with the ones it was given - see L</_chain_is_usable>.
 
 Returns: the throttler's data, with its bucket chain restored.
 
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{}	# no arguments
+
+=head4 OUTPUT
+
+	{ type => 'hashref' }
+
 =cut
 
 package Data::Throttler::Backend::VWF;
@@ -196,6 +206,16 @@ request can find no store at all.
 
 Returns: true if the store can be reused.
 
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{}	# no arguments
+
+=head4 OUTPUT
+
+	{ type => 'boolean' }
+
 =cut
 
 sub backend_store_ok
@@ -223,6 +243,16 @@ configured ones, and rebuild the chain after reporting the change.
 
 Returns: true if the chain can be reused as it stands.
 
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ chain => { type => 'object', optional => 1 } }	# positional; anything is accepted
+
+=head4 OUTPUT
+
+	{ type => 'boolean' }
+
 =cut
 
 sub _chain_is_usable
@@ -239,7 +269,18 @@ sub _chain_is_usable
 
 Purpose: write the store, through the locked handle when there is one.
 
-Returns: true.
+Returns: true.  Dies when the store cannot be rewound, truncated or written
+through the locked handle.
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{ data => { type => 'hashref' } }	# positional
+
+=head4 OUTPUT
+
+	{ type => 'boolean' }
 
 =cut
 

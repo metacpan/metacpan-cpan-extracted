@@ -5,7 +5,7 @@ package App::FileSync;
 # parsing and (re-exported from App::FileSync::IO) atomic file writes.
 
 # TODO: open work from the 0.002.0 gap analysis.  None of it blocks a
-#	release: 0.002.1 and 0.002.2 shipped with it.
+#	release: 0.002.1, 0.002.2 and 0.003.0 shipped with it.
 #
 # Mutation testing:
 # TODO: Server.pm's remaining survivors (about 80 of its 154 mutants) all
@@ -23,6 +23,26 @@ package App::FileSync;
 #	bytes, and NFC and NFD forms of a name are different files.
 # TODO: warn when the client cache is damaged: the run silently re-hashes
 #	every file (no data is at risk; the merge base is on the server).
+#
+# Security:
+# TODO: Log::Abstraction output (the WARN:/ERROR: lines) and the --json
+#	outputs are not passed through printable(); a server-sent path in a
+#	client warning can still carry a UTF-8 C1 control to the terminal.
+#	Filter the logger's fd destination, or escape at each warn call.
+#
+# Concurrency:
+# TODO: Trash::move_to_trash picks a free name with -e and then moves, so
+#	two sessions trashing the same path on the same day could overwrite
+#	one version.  The repo lock means only one session per repo runs; if
+#	that ever changes, create the name with O_EXCL (or link/rename-noreplace).
+#
+# Portability:
+# TODO: validate_relpath accepts names Windows treats specially: "a.txt:x"
+#	(an alternate data stream of a.txt), reserved device names (CON,
+#	NUL, COM1, ...) and components ending in a dot or space.  A Windows
+#	client writing one either fails or writes somewhere unexpected; decide
+#	whether to refuse them everywhere or only on Windows clients
+#	(t/edge_cases.t has a TODO test).
 #
 # Post-release roadmap: features.
 # TODO: incremental manifests (a change journal or Merkle summary), so an
@@ -70,13 +90,14 @@ use App::FileSync::Constants qw($MAX_ID_LENGTH $SECONDS_PER_DAY);
 use App::FileSync::I18N qw(message throw);
 use App::FileSync::IO qw(write_atomic read_text set_mtime);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 our @EXPORT_OK = qw(
 	json_encode json_decode
 	validate_relpath validate_repo_name validate_client_id
 	conflict_name name_with_suffix split_name
 	format_utc parse_since parse_until
+	printable
 	write_atomic read_text set_mtime
 );
 
@@ -90,14 +111,38 @@ our $MAX_COMPONENT_BYTES = 255;
 Readonly::Scalar my $CONFLICT_NAME_BYTES => 200;
 Readonly::Scalar my $MIN_STEM_BYTES      => 16;
 
+# The first bytes of three- and four-byte UTF-8 sequences, used to tell
+# whether a trimmed name ends part-way through a character.
+Readonly::Scalar my $UTF8_LEAD_THREE => 0xE0;
+Readonly::Scalar my $UTF8_LEAD_FOUR  => 0xF0;
+
 # The alphabet of a repo or client id: it becomes a directory name.
 Readonly my $ID_PATTERN => qr/\A[A-Za-z0-9][A-Za-z0-9._-]*\z/;
 
 # What an unusable client id is replaced with in a conflict-copy name.
 Readonly::Scalar my $UNKNOWN_CLIENT => 'unknown';
 
+# What printable() makes visible: C0 controls other than tab and newline,
+# DEL, C1 controls, and the bidirectional embedding, override and isolate
+# characters that reorder how a line is shown.  One pattern for character
+# strings; one for byte strings, where a C1 control or bidi character is its
+# UTF-8 encoding, or a lone C1 byte (an 8-bit terminal's CSI is \x9b).  The
+# byte pattern skips over every other UTF-8 sequence whole, so a continuation
+# byte inside one is never taken for a lone C1 byte.
+Readonly my $UNPRINTABLE_CHARS => qr/[\x00-\x08\x0B-\x1F\x7F-\x9F\x{202A}-\x{202E}\x{2066}-\x{2069}]/;
+Readonly my $UNPRINTABLE_BYTES => qr/
+	  (\xC2[\x80-\x9F] | \xE2\x80[\xAA-\xAE] | \xE2\x81[\xA6-\xA9])	# encoded: escape
+	| ([\xC2-\xDF][\x80-\xBF] | [\xE0-\xEF][\x80-\xBF]{2} | [\xF0-\xF4][\x80-\xBF]{3})	# other UTF-8: keep
+	| ([\x00-\x08\x0B-\x1F\x7F-\x9F])	# a control byte: escape
+/x;
+Readonly::Scalar my $VISIBLE => '\\x{%x}';
+
 # format_utc's ISO 8601 basic format: 20261104T014157Z.
 Readonly::Scalar my $UTC_STAMP => '%Y%m%dT%H%M%SZ';
+
+# The most digits an epoch may have: a double holds every whole number up to
+# 2**53 (16 digits) exactly, so a longer one would be rounded, or become Inf.
+Readonly::Scalar my $MAX_EPOCH_DIGITS => 15;
 
 # JSON::MaybeXS picks Cpanel::JSON::XS, then JSON::XS, then the core JSON::PP,
 # and installing it pulls in Cpanel::JSON::XS wherever there is a compiler.  On
@@ -110,6 +155,14 @@ Readonly::Scalar my $UTC_STAMP => '%Y%m%dT%H%M%SZ';
 # Deliberately utf8(0): paths are byte strings on the wire, and both ends of the
 # protocol are this implementation.
 my $JSON = JSON::MaybeXS->new->canonical->allow_nonref;
+
+# The same encoder with every non-ASCII character written as a \u escape, for
+# a structure holding a character above 255.  utf8(0) text is one character
+# per byte on the wire, so such a character has no byte to be: printing it
+# warned "Wide character" and wrote the whole line as UTF-8, which also changed
+# every byte 128-255 elsewhere in it (a Latin-1 path, say).  The escapes are
+# ASCII and decode to the same strings, so only these lines pay their cost.
+my $JSON_ASCII = JSON::MaybeXS->new->canonical->allow_nonref->ascii;
 
 # Both backends return UTF8-flagged strings even though paths are byte strings on
 # disk.  Left alone, the flag makes -e/stat encode the name a second time and
@@ -144,6 +197,22 @@ my $to_bytes = sub {
 	return 1;
 };
 
+# $as_bytes
+# Purpose:     the bytes a name has on disk, so byte limits are measured in
+#              bytes even for a character string.
+# Entry:       $text is defined and not a reference.
+# Exit:        returns a byte string: $text itself when it already is one,
+#              else its Latin-1 bytes when every character fits, else its
+#              UTF-8 bytes (the same rule as $to_bytes).
+# Side effects: none; works on a copy.
+# A lexical coderef: validate_relpath calls it once per path in the tree.
+my $as_bytes = sub {
+	my ($text) = @_;
+	return $text unless utf8::is_utf8($text);
+	utf8::encode($text) unless utf8::downgrade($text, 1);
+	return $text;
+};
+
 =encoding utf8
 
 =head1 NAME
@@ -152,7 +221,7 @@ App::FileSync - cron-driven file synchronisation without a daemon
 
 =head1 VERSION
 
-0.002.2
+0.003.0
 
 =head1 SYNOPSIS
 
@@ -195,9 +264,9 @@ Purpose: encode a structure as one line of canonical JSON.
 
 Args: C<$data>, any JSON-encodable value.
 
-Returns: the JSON text, keys sorted, with no trailing newline.
-
-Side Effects: none.
+Returns: the JSON text, keys sorted, with no trailing newline.  The text never
+holds a character above 255, so it can be printed to a byte stream: when the
+data holds one, every non-ASCII character is written as a C<\u> escape instead.
 
 Usage:
 
@@ -223,17 +292,13 @@ The JSON backend's own error for a value it cannot encode (a code reference,
 say).  L<JSON::MaybeXS> chooses the backend: L<Cpanel::JSON::XS>, else
 L<JSON::XS>, else L<JSON::PP>.
 
-=head3 FORMAL SPECIFICATION
-
-	json_encode : VALUE → TEXT
-	json_decode(json_encode(v)) = v
-
 =cut
 
 sub json_encode {
 	my ($data) = @_;
 
-	return $JSON->encode($data);
+	my $text = $JSON->encode($data);
+	return $text =~ /[^\x00-\xff]/ ? $JSON_ASCII->encode($data) : $text;
 }
 
 =head2 json_decode
@@ -244,8 +309,6 @@ Args: C<$text>.
 
 Returns: the decoded structure.  Strings that fit in bytes are downgraded, so a
 path read back from JSON names the same file as the bytes it was written from.
-
-Side Effects: none.
 
 Usage:
 
@@ -272,17 +335,13 @@ The JSON backend's own error for malformed JSON, so its wording depends on
 which backend L<JSON::MaybeXS> chose (L<Cpanel::JSON::XS>, else L<JSON::XS>,
 else L<JSON::PP>).
 
-=head3 FORMAL SPECIFICATION
-
-	json_decode : TEXT ↛ VALUE
-	∀ s : STRING in result • ¬ utf8_flag(s) ∨ ∃ c ∈ s • ord c > 255
-
 =cut
 
 sub json_decode {
 	my ($text) = @_;
 
-	my $data = $JSON->decode($text);
+	# undef is malformed like any other non-JSON, and must not warn first.
+	my $data = $JSON->decode($text // '');
 	$to_bytes->($data);
 
 	return $data;
@@ -299,8 +358,6 @@ C<(0, $reason)> where C<$reason> is a translated explanation.  (A list rather
 than a reference because every caller destructures it at once, and it is
 called once per path in the tree.)
 
-Side Effects: none.
-
 Usage:
 
 	my ($ok, $reason) = validate_relpath($path);
@@ -315,6 +372,24 @@ Usage:
 =head4 INPUT
 
 	[ { name => 'path', type => 'scalar', optional => 1 } ]
+
+Domain.  Limits are in bytes as the filesystem stores them; a character
+string is measured by its encoded length (Latin-1 when every character fits,
+otherwise UTF-8), so 63 four-byte emoji fit a component and 64 do not.
+
+	Partition          Values                                   Result
+	valid              1 .. 4096 bytes, "/"-separated            (1, undef)
+	                   components of 1 .. 255 bytes; any
+	                   other bytes, including UTF-8, RTL
+	                   overrides and combining marks
+	invalid            undef; a reference; ""                   path.missing,
+	                                                            path.not_text,
+	                                                            path.empty
+	invalid            4097 bytes or more                       path.too_long
+	invalid            a component of 256 bytes or more         path.component_too_long
+	invalid            leading "/", "X:", any "\", NUL,          the key in MESSAGES
+	                   \x01-\x1f or \x7f; an empty, "." or
+	                   ".." component
 
 =head4 OUTPUT
 
@@ -363,12 +438,14 @@ sub validate_relpath {
 	my ($path) = @_;
 
 	# One key per rejection, checked in order: the first problem found is
-	# the one reported.
+	# the one reported.  The limits are in bytes, as the filesystem counts
+	# them, so a character string is measured by its encoded length.
+	my $bytes = (defined $path && !ref $path) ? $as_bytes->($path) : $path;
 	my $problem =
 		  !defined $path                       ? 'path.missing'
 		: ref $path                            ? 'path.not_text'
 		: !length $path                        ? 'path.empty'
-		: length($path) > $MAX_PATH_BYTES      ? 'path.too_long'
+		: length($bytes) > $MAX_PATH_BYTES     ? 'path.too_long'
 		: $path =~ m{\A/}                      ? 'path.absolute'
 		: $path =~ /\A[A-Za-z]:/               ? 'path.drive'
 		: $path =~ /\\/                        ? 'path.backslash'
@@ -378,7 +455,7 @@ sub validate_relpath {
 
 	# Components are only worth checking once the whole path is plausible.
 	unless (defined $problem) {
-		for my $part (split m{/}, $path, -1) {
+		for my $part (split m{/}, $bytes, -1) {
 			$problem =
 				  $part eq ''                             ? 'path.empty_component'
 				: $part eq '.'                            ? 'path.dot_component'
@@ -405,8 +482,6 @@ Args: C<$value>.
 Returns: C<(1, undef)>, or C<(0, $reason)> with a translated reason.  The
 alphabet is C<[A-Za-z0-9][A-Za-z0-9._-]*>, at most 64 characters.
 
-Side Effects: none.
-
 Usage:
 
 	my ($ok, $reason) = validate_client_id($id);
@@ -421,6 +496,18 @@ Usage:
 =head4 INPUT
 
 	[ { name => 'value', type => 'scalar', optional => 1 } ]
+
+Domain (repo names and client ids alike):
+
+	Partition   Values                                         Result
+	valid       1 .. 64 characters of [A-Za-z0-9._-], the      (1, undef)
+	            first a letter or digit
+	invalid     undef; a reference; ""                         id.missing,
+	                                                           id.not_text, id.empty
+	invalid     65 characters or more (checked first)          id.too_long
+	invalid     a leading ".", "_" or "-"; a space, "/",       id.bad
+	            ":" or "@"; any non-ASCII character or
+	            byte (umlauts, emoji, other scripts' digits)
 
 =head4 OUTPUT
 
@@ -459,7 +546,6 @@ sub validate_client_id {
 # Entry:       $what_key is the catalogue key naming the kind of id;
 #              $value is the candidate.
 # Exit:        returns (1, undef) or (0, translated reason).
-# Side effects: none.
 sub _validate_id :Private {
 	my ($what_key, $value) = @_;
 
@@ -486,8 +572,6 @@ command-line option for the error message (default C<--since>).
 Returns: the epoch, or C<undef> when C<$value> is undef.  A date means
 midnight UTC that day.
 
-Side Effects: none.
-
 Usage:
 
 	my $since = parse_since($opts{since});
@@ -505,6 +589,19 @@ Usage:
 		{ name => 'option', type => 'string', optional => 1 },
 	]
 
+Domain of C<value>:
+
+	Partition   Values                                         Result
+	valid       undef                                          undef
+	valid       1 .. 15 ASCII digits ("0" included)            that epoch
+	valid       YYYY-MM-DD, a real date, 1970-01-01 to         its midnight UTC
+	            9999-12-31 (leap days included)
+	invalid     16 digits or more; "", a sign, a point,        when.bad
+	            an exponent, a blank, another script's digits
+	invalid     a date before 1970, a year under 1000, a       when.bad
+	            day or month out of range (2026-02-30),
+	            fewer digits (2026-1-01), other separators
+
 =head4 OUTPUT
 
 	{ type => 'integer', optional => 1, min => 0 }
@@ -512,7 +609,8 @@ Usage:
 =head3 MESSAGES
 
 	Key        Meaning                              Resolution
-	when.bad   neither a date nor an epoch          use YYYY-MM-DD or digits
+	when.bad   neither a date nor an epoch of at most   use YYYY-MM-DD or digits
+	           15 ASCII digits
 
 =head3 FORMAL SPECIFICATION
 
@@ -537,8 +635,6 @@ Args: as for L</parse_since> (default option name C<--until>).
 Returns: the epoch, or C<undef>.  A date means the last second of that day, so
 C<--until 2026-10-22> includes that day's runs.
 
-Side Effects: none.
-
 Usage:
 
 	my $until = parse_until($opts{until});
@@ -556,6 +652,9 @@ Usage:
 		{ name => 'option', type => 'string', optional => 1 },
 	]
 
+Domain of C<value>: as for L</parse_since>.  A date maps to its last second
+(1970-01-01 gives 86399); an epoch is returned as given.
+
 =head4 OUTPUT
 
 	{ type => 'integer', optional => 1, min => 0 }
@@ -563,7 +662,8 @@ Usage:
 =head3 MESSAGES
 
 	Key        Meaning                              Resolution
-	when.bad   neither a date nor an epoch          use YYYY-MM-DD or digits
+	when.bad   neither a date nor an epoch of at most   use YYYY-MM-DD or digits
+	           15 ASCII digits
 
 =head3 FORMAL SPECIFICATION
 
@@ -586,11 +686,22 @@ sub parse_until {
 # Side effects: raises when.bad for anything else.
 sub _parse_when :Private {
 	my ($value, $option) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
+	# ASCII digits only: \d also matches other scripts' digits, which Perl
+	# then numifies as 0.
+	# timegm_modern croaks on a date that does not exist (2026-13-01,
+	# 2026-02-30); that is the same mistake as any other bad value.  Plain
+	# timegm read the year as a rolling century, so 0050-01-01 meant 2050 and
+	# 0999-01-01 meant 2899.  A date before 1970 has no epoch to return.
+	my $date = sub {
+		my $epoch = eval { Time::Local::timegm_modern(0, 0, 0, $_[2], $_[1] - 1, $_[0]) };
+		return (defined $epoch && $epoch >= 0) ? [ $epoch, 1 ] : undef;
+	};
 	my $parsed =
 		  !defined $value                          ? [ undef, 0 ]
-		: $value =~ /\A\d+\z/                      ? [ $value + 0, 0 ]
-		: $value =~ /\A(\d{4})-(\d{2})-(\d{2})\z/  ? [ Time::Local::timegm(0, 0, 0, $3, $2 - 1, $1), 1 ]
+		: $value =~ /\A[0-9]{1,$MAX_EPOCH_DIGITS}\z/  ? [ $value + 0, 0 ]
+		: $value =~ /\A([0-9]{4})-([0-9]{2})-([0-9]{2})\z/  ? $date->($1, $2, $3)
 		: undef;
 
 	throw('when.bad', { option => $option, value => $value }) unless $parsed;
@@ -604,8 +715,6 @@ Purpose: a compact UTC timestamp.
 Args: optional C<$epoch> (default now).
 
 Returns: C<YYYYMMDDTHHMMSSZ>.
-
-Side Effects: none.
 
 Usage:
 
@@ -623,7 +732,7 @@ Usage:
 
 =head4 OUTPUT
 
-	{ type => 'string', matches => qr/\A\d{8}T\d{6}Z\z/ }
+	{ type => 'string', matches => qr/\A\d{8}T\d{6}Z\z/a }
 
 =head3 MESSAGES
 
@@ -642,6 +751,77 @@ sub format_utc {
 	return strftime($UTC_STAMP, gmtime($epoch // time));
 }
 
+=head2 printable
+
+Purpose: make text safe to print on a terminal.  Names and error texts can
+come from another machine (a client's file name, the path a hostile client
+sent and the server journalled), and a terminal acts on control sequences in
+what it prints: ESC sequences retitle the window, move the cursor or rewrite
+earlier lines, CR overwrites the line, and bidirectional overrides make
+C<invoice\x{202E}fdp.exe> display as C<invoiceexe.pdf>.
+
+Args: C<$text>, a byte or character string.
+
+Returns: the text with each such character replaced by C<\x{HEX}> (its code
+point): C0 controls except tab and newline, DEL, C1 controls (as characters,
+UTF-8 bytes, or lone bytes), and U+202A..U+202E and U+2066..U+2069.  Every
+other character, including all other UTF-8, is unchanged, and the result is
+in the same form (bytes or characters) as the argument.  undef is returned
+as undef.
+
+Usage:
+
+	print printable($message), "\n";
+
+=head3 EXAMPLE
+
+	print printable("a\e[2Jb"), "\n";	# a\x{1b}[2Jb
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	[ { name => 'text', type => 'string', optional => 1 } ]
+
+Domain: any string.  Partitions: plain text (returned unchanged); text with
+C0, DEL or C1 controls or bidi controls (each escaped); bytes that are not
+UTF-8 (unchanged unless a control byte).
+
+=head4 OUTPUT
+
+	{ type => 'string', optional => 1 }
+
+=head3 MESSAGES
+
+None.
+
+=head3 FORMAL SPECIFICATION
+
+	UNSAFE == {0..8} ∪ {11..31} ∪ {127..159} ∪ {0x202A..0x202E} ∪ {0x2066..0x2069}
+	printable(t) = ⁀/ ⟨ esc(c) | c ← t ⟩
+	esc(c) = "\x{" ⁀ hex(c) ⁀ "}"  if c ∈ UNSAFE
+	esc(c) = c                     otherwise
+	∀ t • ran(printable(t)) ∩ UNSAFE = ∅
+
+=cut
+
+sub printable {
+	my ($text) = @_;
+
+	return $text unless defined $text;
+	my $copy = $text;
+	if (utf8::is_utf8($copy)) {
+		$copy =~ s/($UNPRINTABLE_CHARS)/sprintf($VISIBLE, ord $1)/ge;
+	} else {
+		$copy =~ s{$UNPRINTABLE_BYTES}{
+			defined $2 ? $2
+			: defined $1 ? sprintf($VISIBLE, do { my $char = $1; utf8::decode($char); ord $char })
+			: sprintf($VISIBLE, ord $3)
+		}ge;
+	}
+	return $copy;
+}
+
 =head2 split_name
 
 Purpose: split a relative path into directory, stem and extension.
@@ -651,8 +831,6 @@ Args: C<$path>.
 Returns: an arrayref C<[ $dir, $stem, $ext ]>; C<$dir> has no trailing slash
 and is empty at the top level, C<$ext> includes its dot and is empty when there
 is none.  A leading dot (C<.profile>) is part of the stem.
-
-Side Effects: none.
 
 Usage:
 
@@ -700,8 +878,6 @@ Args: C<$path>, C<$suffix> (a number).
 
 Returns: C<report-2.txt> for C<report.txt> and 2, keeping the directory.
 
-Side Effects: none.
-
 Usage:
 
 	my $candidate = name_with_suffix($loser_name, $n);
@@ -727,11 +903,6 @@ Usage:
 
 None.
 
-=head3 FORMAL SPECIFICATION
-
-	let (d, s, e) = split_name(p)
-	name_with_suffix(p, n) = join(d, s ⁀ "-" ⁀ n ⁀ e)
-
 =cut
 
 sub name_with_suffix {
@@ -748,9 +919,10 @@ Purpose: the name a losing version is kept under.
 Args: C<$path>, C<$client_id> (may be undef), C<$epoch> (default now).
 
 Returns: the original name with C<.conflict-CLIENT-TIMESTAMP> inserted before
-the extension, kept within 200 bytes so it fits common filesystems.
-
-Side Effects: none.
+the extension, kept within 200 bytes so it fits common filesystems.  An
+extension too long to keep is trimmed as part of the stem, and the marker goes
+at the end.  A stem is never cut part-way through a UTF-8 character, so a
+name that was valid UTF-8 stays valid (macOS refuses one that is not).
 
 Usage:
 
@@ -771,6 +943,14 @@ Usage:
 		{ name => 'epoch',     type => 'number', optional => 1 },
 	]
 
+Domain.  C<path>: any non-empty relative path, as bytes or characters; the
+result is in the same form.  C<client_id>: any string; characters outside
+C<[A-Za-z0-9._-]> become C<_>, and undef or nothing left gives a placeholder.
+C<epoch>: at least 0; undef means now.  The base name produced is at most 200
+bytes (measured as on disk) and is cut only between UTF-8 characters; a stem
+is never cut below 16 bytes, and an extension too long to keep is cut with
+the stem.
+
 =head4 OUTPUT
 
 	{ type => 'string', min => 1 }
@@ -779,18 +959,17 @@ Usage:
 
 None.
 
-=head3 FORMAL SPECIFICATION
-
-	let (d, s, e) = split_name(p) ; id = sanitise(c) ; t = format_utc(when)
-	let room = max(16, 200 − #(".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e))
-	conflict_name(p, c, when) = join(d, s[1..room] ⁀ ".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e)
-
 =cut
 
 sub conflict_name {
 	my ($path, $client_id, $epoch) = @_;
 
-	my ($dir, $stem, $ext) = @{ split_name($path) };
+	# The budget is in bytes.  A character string is worked on as its UTF-8
+	# bytes and handed back as characters; one whose characters all fit in
+	# Latin-1 is already the same string as its bytes.
+	my $bytes = $as_bytes->($path);
+	my $encoded = $bytes ne $path;
+	my ($dir, $stem, $ext) = @{ split_name($bytes) };
 
 	# The id lands in a file name, so anything outside the id alphabet is
 	# flattened rather than trusted.
@@ -800,19 +979,46 @@ sub conflict_name {
 
 	my $tail = ".conflict-$id-" . format_utc($epoch) . $ext;
 
+	# An extension too long to keep beside the minimum stem is treated as part
+	# of the stem, so it is trimmed with it; otherwise the name would pass
+	# 255 bytes and could not be created.
+	if (length($tail) > $CONFLICT_NAME_BYTES - $MIN_STEM_BYTES) {
+		$stem .= $ext;
+		$tail = ".conflict-$id-" . format_utc($epoch);
+	}
+
 	# Keep the whole name inside the 255-byte limit of common filesystems.
 	my $room = $CONFLICT_NAME_BYTES - length($tail);
 	$room = $MIN_STEM_BYTES if $room < $MIN_STEM_BYTES;
-	$stem = substr($stem, 0, $room) if length($stem) > $room;
+	$stem = _trim_utf8(substr($stem, 0, $room)) if length($stem) > $room;
 
-	return _join_dir($dir, $stem . $tail);
+	my $name = _join_dir($dir, $stem . $tail);
+	utf8::decode($name) if $encoded;
+	return $name;
+}
+
+# _trim_utf8
+# Purpose:     drop a UTF-8 sequence that a byte cut left incomplete.
+# Entry:       $bytes is a byte string just cut to length.
+# Exit:        returns $bytes without a trailing partial character, so a
+#              name that was valid UTF-8 still is (macOS refuses one that
+#              is not).  Bytes that were never UTF-8 lose at most the
+#              trailing bytes that look like the start of a sequence.
+sub _trim_utf8 :Private {
+	my ($bytes) = @_;
+
+	if ($bytes =~ /([\xC0-\xF7])([\x80-\xBF]*)\z/) {
+		my ($lead, $continuation) = (ord $1, length $2);
+		my $needed = $lead >= $UTF8_LEAD_FOUR ? 3 : $lead >= $UTF8_LEAD_THREE ? 2 : 1;
+		substr($bytes, -1 - $continuation) = '' if $continuation < $needed;
+	}
+	return $bytes;
 }
 
 # _join_dir
 # Purpose:     put a relative directory and a name back together.
 # Entry:       $dir may be empty (top level).
 # Exit:        returns "dir/name" or "name".
-# Side effects: none.
 sub _join_dir :Private {
 	my ($dir, $name) = @_;
 
@@ -1034,7 +1240,8 @@ until an administrator points them at a rebuilt master.
 per file and the server answers with the whole plan as a single JSON line, so
 a run costs O(files) in time, memory and bandwidth even when nothing changed.
 A tree of a million files means a plan message of the order of a hundred
-megabytes.  JSON goes through L<JSON::MaybeXS>, which installs and uses
+megabytes; a control line over 256 MiB (some 2.5 million files) is refused,
+so a larger tree must be split into several repos.  JSON goes through L<JSON::MaybeXS>, which installs and uses
 L<Cpanel::JSON::XS> wherever there is a compiler: it decodes about 70 times
 faster than the core L<JSON::PP> (0.2 seconds against 15 for a 100,000-file
 manifest).  A pure-Perl install (C<PUREPERL_ONLY=1>) falls back to JSON::PP.  A change journal or Merkle summary would remove that, at the cost
@@ -1104,6 +1311,31 @@ plural forms and gender, but only the English catalogue ships.
 =item * L<Test Dashboard|https://nigelhorne.github.io/App-FileSync/coverage/>
 
 =back
+
+=head1 FORMAL SPECIFICATION
+
+=head2 json_encode
+
+	json_encode : VALUE → TEXT
+	json_decode(json_encode(v)) = v
+
+=head2 json_decode
+
+	json_decode : TEXT ↛ VALUE
+	∀ s : STRING in result • ¬ utf8_flag(s) ∨ ∃ c ∈ s • ord c > 255
+
+=head2 name_with_suffix
+
+	let (d, s, e) = split_name(p)
+	name_with_suffix(p, n) = join(d, s ⁀ "-" ⁀ n ⁀ e)
+
+=head2 conflict_name
+
+	let (d, s, e) = split_name(p) ; id = sanitise(c) ; t = format_utc(when)
+	let room = max(16, 200 − #(".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e))
+	utf8_prefix(s, n) = the longest prefix of s[1..n] that does not end part-way
+	                   through a UTF-8 sequence
+	conflict_name(p, c, when) = join(d, utf8_prefix(s, room) ⁀ ".conflict-" ⁀ id ⁀ "-" ⁀ t ⁀ e)
 
 =head1 AUTHOR
 

@@ -66,6 +66,8 @@ C<method stop : void ();>
 
 Stops the timer.
 
+The callback in L</"timer_cb"> field is set to C<undef>.
+
 This method calls the L<uv_timer_stop|https://docs.libuv.org/en/v1.x/timer.html#c.uv_timer_stop> function internally.
 
 Exceptions:
@@ -83,6 +85,12 @@ This method calls the L<uv_timer_again|https://docs.libuv.org/en/v1.x/timer.html
 Exceptions:
 
 If uv_timer_again fails, an exception is thrown.
+
+=head2 close
+
+C<method close : void ($close_cb : L<UV::Callback::Close|SPVM::UV::Callback::Close> = undef);>
+
+Calls L</"stop"> and then calls the C<close> method of the super class L<UV::Handle|SPVM::UV::Handle>.
 
 =head1 Copyright & License
 

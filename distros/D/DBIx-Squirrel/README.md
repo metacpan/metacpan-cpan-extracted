@@ -315,7 +315,10 @@ $dbh->iterate('SELECT name, plays FROM track', to_csv(file => 'tracks.csv', head
 [DBIx::Squirrel::Tooling](https://metacpan.org/pod/DBIx%3A%3ASquirrel%3A%3ATooling) imports DBIx::Squirrel's stages and
 Ekorn::Pipeline's sources, sinks and words from one module, by tags.
 The guide's Part 2 shows them at work with a database, and
-[Ekorn::Pipeline](https://metacpan.org/pod/Ekorn%3A%3APipeline)'s own documents say the rest.
+[Ekorn::Pipeline](https://metacpan.org/pod/Ekorn%3A%3APipeline)'s own documents say the rest. If you know
+Clojure's transducers, Java's streams or Rust's iterators, its README
+places stages beside them, in
+[If you know transducers or streams](https://metacpan.org/dist/Ekorn-Pipeline/view/README.pod#If-you-know-transducers-or-streams).
 
 ## Documentation
 

@@ -15,7 +15,7 @@ use Digest::SHA ();
 use File::Basename qw(dirname);
 use File::Spec;
 use File::Temp ();
-use List::Util qw(any);
+use List::Util qw(any first);
 use Readonly;
 use Sub::Private { mode => 'enforce' };
 use Sys::Hostname ();
@@ -46,7 +46,7 @@ use App::FileSync::Transport::SSH;
 use App::FileSync::Trash;
 use App::FileSync::Verify;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Tunables, kept as package variables so tests can localise them.
 our $CHUNK          = 262_144;
@@ -81,7 +81,7 @@ App::FileSync::Client - sync one repo, and the client-side repo commands
 
 =head1 VERSION
 
-0.002.2
+0.003.0
 
 =head1 SYNOPSIS
 
@@ -247,6 +247,12 @@ Usage:
 	client.refused       the server refused the session             read the reason
 	client.req.*         the server rejected a step                 read the reason
 	client.hash_mismatch a transfer arrived corrupted               rerun the sync
+	client.symlink       a directory on a planned path is a         remove the symlink, or move
+	                     symlink in this tree                       the files it holds aside
+	client.unreadable_delete  the plan deletes a path this side     fix the permissions and sync
+	                     could not read                             again
+	client.changed_during_sync  a local path the plan replaces or  sync again: the next plan
+	                     deletes changed after the scan             sees the change
 
 =head3 FORMAL SPECIFICATION
 
@@ -266,6 +272,7 @@ Usage:
 
 sub sync {
 	my ($self) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $repo = $self->_repo_config();
 	my $result = eval { $self->_run_session($repo) };
@@ -352,6 +359,7 @@ Usage:
 
 sub log {	## no critic (Subroutines::ProhibitBuiltinHomonyms) -- public API name
 	my ($self, %raw) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	# One exit code is accepted as shorthand for a list of one.
 	$raw{exits} = [ $raw{exits} ] if defined $raw{exits} && !ref $raw{exits};
@@ -857,6 +865,7 @@ None; a damaged cache is treated as empty.
 
 sub cache {
 	my ($self) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $path = $self->cache_path();
 	my $cache = -e $path ? eval { json_decode(read_text($path)) } : undef;
@@ -870,7 +879,8 @@ sub cache {
 # Purpose:     one attempt: check the root, lock, connect, run the session.
 # Entry:       $repo is this repo's client config.
 # Exit:        returns a result hashref; a lock refusal is a result, not an
-#              exception.
+#              exception.  A configuration without a client_id raises
+#              client.no_client_id before anything is started.
 # Side effects: holds the lock for the session; starts and closes the
 #              transport.  When the transport failed, its own error text
 #              ("Permission denied (publickey)", a host key mismatch) is
@@ -879,6 +889,10 @@ sub _run_session :Private {
 	my ($self, $repo) = @_;
 
 	my $root = $self->_checked_root($repo);
+	# Before the transport, which needs the id too and would refuse it in its
+	# own words.
+	my $client_id = $self->{config}{client_id};
+	$self->_throw('client.no_client_id') unless defined $client_id && length $client_id;
 	my $lock = $self->_lock() or return $self->_locked_result();
 
 	my $transport = $self->_transport($repo);
@@ -907,7 +921,6 @@ sub _session :Private {
 
 	my $opts = $self->{opts};
 	my $client_id = $self->{config}{client_id};
-	$self->_throw('client.no_client_id') unless defined $client_id && length $client_id;
 
 	$connection->send({
 		cmd              => 'hello',
@@ -937,16 +950,20 @@ sub _session :Private {
 	my $ignore = App::FileSync::Ignore->new(patterns => $patterns, case_insensitive => $hello->{case_insensitive} ? 1 : 0);
 
 	App::FileSync::Scan::clean_stale_temps(root => $root);
-	my ($manifest, $stats, $skipped) = @{ App::FileSync::Scan::scan(
+	my ($manifest, $stats, $skipped, $unreadable) = @{ App::FileSync::Scan::scan(
 		root   => $root,
 		ignore => $ignore,
 		cache  => $self->cache()->{entries},
-	) }{qw(manifest stats skipped)};
+	) }{qw(manifest stats skipped unreadable)};
+	# What the scan saw, kept unchanged while the plan runs, so a path someone
+	# edits mid-sync is noticed before a pull or delete replaces it.
+	@{$self}{qw(scanned skipped)} = ({ %{$manifest} }, $skipped);
 
 	$self->_send_manifest($connection, $manifest);
 
 	my $plan = $self->_request($connection, { cmd => 'plan' }, 'client.req.plan', {});
 	my @actions = @{ $plan->{actions} || [] };
+	$self->_refuse_unreadable_deletes(\@actions, $unreadable, $skipped);
 	my @warnings = (@{ $plan->{warnings} || [] },
 		map { $self->i18n('client.skipped', { path => $_, reason => $skipped->{$_} }) } sort keys %{$skipped});
 
@@ -1011,6 +1028,7 @@ sub _apply :Private {
 		delete $after->{$path};
 		$summary->{deleted}++;
 	} elsif ($type eq 'delete_local') {
+		$self->_assert_unchanged($path, $self->_abs($path));
 		$self->_delete_local($path);
 		$self->_request($connection, { cmd => 'ack', p => $path, deleted => 1 }, 'client.req.ack_delete', { path => $path });
 		delete $after->{$path};
@@ -1144,7 +1162,7 @@ sub _delta_bytes :Private {
 
 	my ($offset, $length) = @{$op}{qw(off len)};
 	$self->_throw('client.bad_copy', { path => $path })
-		unless defined $offset && $offset =~ /\A\d+\z/ && defined $length && $length =~ /\A\d+\z/
+		unless defined $offset && $offset =~ /\A\d+\z/a && defined $length && $length =~ /\A\d+\z/a
 			&& $offset + $length <= $local_size;
 
 	return '' unless $length;
@@ -1212,6 +1230,11 @@ sub _finish_pull :Private {
 	if ($key) {
 		eval { unlink $receipt->{temp} };
 		$self->_throw($key, { path => $path, %args });
+	}
+	unless (eval { $self->_assert_unchanged($path, $abs) }) {
+		my $error = $@;
+		eval { unlink $receipt->{temp} };
+		die $error;	## no critic (ErrorHandling::RequireCarping) -- rethrow unchanged
 	}
 
 	# A directory where the file goes still holds what the sync does not list
@@ -1341,6 +1364,68 @@ sub _resolve_conflict :Private {
 	return $self->_pull($connection, \%winner, $after);
 }
 
+# _refuse_unreadable_deletes
+# Purpose:     stop a sync whose plan would delete from the server what this
+#              side merely could not read.
+# Entry:       $actions is the plan; $unreadable and $skipped come from the
+#              scan.  A path the scan could not read (or one below a
+#              directory it could not list) is missing from the manifest, so
+#              the plan takes it for a deletion.
+# Exit:        returns 1 when no planned deletion is under an unreadable path.
+# Side effects: raises client.unreadable_delete, naming the first such path,
+#              how many there are, and the unreadable path with its reason,
+#              before anything is applied.
+sub _refuse_unreadable_deletes :Private {
+	my ($self, $actions, $unreadable, $skipped) = @_;
+
+	my @dark = sort keys %{ $unreadable || {} };
+	return 1 unless @dark;
+
+	my $under = sub {
+		my ($path) = @_;
+		return first { $_ eq '.' || $path eq $_ || index($path, "$_/") == 0 } @dark;
+	};
+	my @blocked = grep { defined $_->[1] }
+		map { [ $_->{p}, $under->($_->{p}) ] } grep { $_->{a} eq 'delete_remote' } @{$actions};
+	return 1 unless @blocked;
+
+	my ($path, $dark) = @{ $blocked[0] };
+	$self->_throw('client.unreadable_delete', {
+		count  => scalar @blocked,
+		path   => $path,
+		dir    => $dark,
+		reason => $skipped->{$dark} // '',
+	});
+}
+
+# _assert_unchanged
+# Purpose:     refuse to replace or delete a local path that changed after
+#              the scan, so an edit made while the sync runs is never lost.
+# Entry:       $path is relative, $abs its local path; {scanned} and
+#              {skipped} are from this session's scan.
+# Exit:        returns 1 when the path is as the scan saw it: absent, a
+#              directory (a full one goes to the local trash instead), a path
+#              the scan skipped, or a file with the scanned size and mtime.
+#              Without a scan (a caller outside a session) there is nothing
+#              to compare against, so it returns 1.
+# Side effects: raises client.changed_during_sync otherwise.  The next sync
+#              scans again and plans the change (as a conflict, if the master
+#              changed too).  An edit that keeps both size and mtime is not
+#              seen.
+sub _assert_unchanged :Private {
+	my ($self, $path, $abs) = @_;
+
+	return 1 unless $self->{scanned};
+	my @now = Time::HiRes::lstat($abs);
+	return 1 if !@now || -d _ || exists $self->{skipped}{$path};
+
+	my $seen = $self->{scanned}{$path};
+	return 1 if $seen && ($seen->{t} || '') eq $TYPE_FILE
+		&& $now[$STAT_SIZE] == $seen->{s} && $now[$STAT_MTIME] == $seen->{m};
+
+	$self->_throw('client.changed_during_sync', { path => $path });
+}
+
 # _delete_local
 # Purpose:     remove a local path the master deleted.
 # Entry:       $path is relative.
@@ -1378,13 +1463,26 @@ sub _request :Private {
 # Purpose:     the local path for a relative path from the server.
 # Entry:       $path came over the wire.
 # Exit:        returns ROOT/path.
-# Side effects: raises client.unsafe for a path that could escape the root.
+# Side effects: raises client.unsafe for a path that could escape the root,
+#              and client.symlink when a directory on the way is a symlink.
+#              Scan never lists what is under a symlink, so such a path can
+#              only come from another client's tree: writing or deleting
+#              through the link would reach outside the sync root.
 sub _abs :Private {
 	my ($self, $path) = @_;
 
 	my ($ok, $reason) = validate_relpath($path);
 	$self->_throw('client.unsafe', { path => $path // '', reason => $reason }) unless $ok;
-	return File::Spec->catfile($self->_repo_config()->{root}, split m{/}, $path);
+
+	my @parts = split m{/}, $path;
+	my $current = $self->_repo_config()->{root};
+	for my $part (@parts[ 0 .. $#parts - 1 ]) {
+		$current = File::Spec->catfile($current, $part);
+		last unless -e $current || -l $current;
+		$self->_throw('client.symlink', { path => $current }) if -l $current;
+	}
+
+	return File::Spec->catfile($self->_repo_config()->{root}, @parts);
 }
 
 # _transport

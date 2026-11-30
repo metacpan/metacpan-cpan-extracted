@@ -102,7 +102,7 @@ do_for_all_dbs {
         }
 
         $dbh->do("CREATE TABLE expr_keys ($ddl, name VARCHAR(20))");
-        my $exp = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
+        my $exp = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef);
         my $row = $exp->insert(expr_keys => {name => 'a'}, data => 1);
         my $db  = $keys->('expr_keys')->[0];
 
@@ -125,7 +125,7 @@ do_for_all_dbs {
         skip_all "GENERATED ALWAYS AS IDENTITY needs PostgreSQL 10" unless $family eq 'PostgreSQL' && $dbh->{pg_server_version} >= 100000;
         $dbh->do("CREATE TABLE ident_keys (id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY)");
         like(
-            dies { DBIx::QuickORM->new(dbh => $dbh, types => {ident_keys => {id => {class => 'UUID', generate => 'prefer_orm'}}}) },
+            dies { DBIx::QuickORM->new(rescan => 1, dbh => $dbh, types => {ident_keys => {id => {class => 'UUID', generate => 'prefer_orm'}}}) },
             qr/^The primary key field 'id' of the table 'ident_keys' has generate => 'prefer_orm', but the database refuses values for it/,
             "prefer_orm on GENERATED ALWAYS croaks when the map is built",
         );

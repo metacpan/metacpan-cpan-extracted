@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Keys;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -99,6 +99,8 @@ length or a missing key field.
     });
 
     my $same = $orm->find(sessions => uc $uuid);    # the held row: a UUID key matches in upper or lower case
+
+    use DateTime;
 
     my $taken = DateTime->new(
         year      => 2024,

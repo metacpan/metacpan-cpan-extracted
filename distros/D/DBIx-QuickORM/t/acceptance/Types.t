@@ -7,6 +7,21 @@ use DBIx::QuickORM;
 use DBIx::QuickORM::Test;
 
 my $JSON = 'DBIx::QuickORM::Type::JSON';
+
+# Counts inflate calls, to show a JSON field is decoded once per read and never ahead of one.
+package My::Test::CountingJSON {
+    use parent -norequire, 'DBIx::QuickORM::Type::JSON';
+    our $INFLATED = 0;
+    sub inflate { $INFLATED++; my $class = shift; $class->SUPER::inflate(@_) }
+}
+
+# Opts back into caching and copying, as a subclass may.
+package My::Test::CloningJSON {
+    use parent -norequire, 'DBIx::QuickORM::Type::JSON';
+    our $INFLATED = 0;
+    sub inflate              { $INFLATED++; my $class = shift; $class->SUPER::inflate(@_) }
+    sub inflate_on_each_read { 0 }
+}
 my $UUID = 'DBIx::QuickORM::Type::UUID';
 my $DT   = 'DBIx::QuickORM::Type::DateTime';
 
@@ -93,14 +108,14 @@ do_for_all_dbs {
         return pass("$family has no array columns") unless $array{$family};
 
         $dbh->do("CREATE TABLE arrays (id INTEGER NOT NULL PRIMARY KEY, $array{$family})");
-        my $auto = DBIx::QuickORM->new(dbh => $dbh, row_class => undef)->db_map;
+        my $auto = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef)->db_map;
         is($auto->field(arrays => $_)->{db_type},                                       match(qr/\[\]\z/),            "$_ is reported as an array") for qw/ids docs seen tag_uuid/;
         is([map { $auto->field(arrays => $_)->{orm_type} } qw/ids docs seen tag_uuid/], [undef, undef, undef, undef], "Array columns are never autotyped, by base type or by name");
         $dbh->do("DROP TABLE arrays");
 
         return unless $family eq 'DuckDB';
         $dbh->do("CREATE TABLE fixed_arrays (id INTEGER NOT NULL PRIMARY KEY, ids UUID[3])");
-        my $fixed = DBIx::QuickORM->new(dbh => $dbh, row_class => undef)->db_map->field(fixed_arrays => 'ids');
+        my $fixed = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef)->db_map->field(fixed_arrays => 'ids');
         like($fixed->{db_type}, qr/^UUID\[3\]\z/i, "A fixed-size array is reported with its size");
         is($fixed->{orm_type}, undef, "and is never autotyped either");
         $dbh->do("DROP TABLE fixed_arrays");
@@ -117,6 +132,43 @@ do_for_all_dbs {
         ok($orm->update_row('things', $row, {extra_json => [3, "\x{263a}"]}), "An update deflates a reference");
         $row = $orm->refresh_row('things', {id => 1}, cache => 0);
         is($JSON->inflate($row->{extra_json}, $map->field(things => 'extra_json')), [3, "\x{263a}"], "and it round-trips");
+    };
+
+    subtest json_reads => sub {
+        my $counting = DBIx::QuickORM->new(dbh => $dbh, types => {things => {data => '+My::Test::CountingJSON', extra_json => '+My::Test::CloningJSON'}});
+        my $data     = {name => "caf\x{e9} \x{263a}", list => [1, {deep => 2}]};
+
+        local $My::Test::CountingJSON::INFLATED = 0;
+        $counting->insert(things => {id => 10, data => $data, extra_json => '[1]'});
+        $counting->insert(things => {id => 11, data => 'null'});
+        $counting->insert(things => {id => 12, data => '"just text"'});
+        is($My::Test::CountingJSON::INFLATED, 0, "Inserting rows, and reading back what they wrote, decodes no JSON");
+        $counting->clear_cache;
+
+        my @rows = $counting->handle('things')->where({id => {'>=' => 10}})->order_by('id')->all;
+        is($My::Test::CountingJSON::INFLATED, 0, "Fetching rows decodes no JSON");
+
+        my $read = $rows[0]->field('data');
+        is($read,                             $data, "A read decodes the stored JSON, wide characters included");
+        is($My::Test::CountingJSON::INFLATED, 1,     "once, the first read included");
+
+        $read->{list}->[1]->{deep} = 'changed';
+        is($rows[0]->field('data'),           $data, "Changing what one read got does not change the next read");
+        is($My::Test::CountingJSON::INFLATED, 2,     "which decodes again");
+        ok(!exists $rows[0]->_inflation_cache->{data}, "and no decoded copy is kept");
+
+        is($rows[1]->field('data'),           undef,       "JSON null reads as undef");
+        is($rows[2]->field('data'),           'just text', "a top-level string as the string");
+        is($My::Test::CountingJSON::INFLATED, 4,           "each with one decode");
+
+        local $My::Test::CloningJSON::INFLATED = 0;
+        my $list = $rows[0]->field('extra_json');
+        is($list, [1], "A subclass that turns inflate_on_each_read off still reads");
+        push @$list => 2;
+        is($rows[0]->field('extra_json'),    [1], "and still hands out copies");
+        is($My::Test::CloningJSON::INFLATED, 1,   "of one cached decode");
+
+        $dbh->do("DELETE FROM things WHERE id >= 10");
     };
 
     subtest uuid => sub {
@@ -189,7 +241,7 @@ do_for_all_dbs {
 
     subtest uuid_keys => sub {
         $dbh->do("CREATE TABLE text_ids (id $ddl{uuid} NOT NULL PRIMARY KEY, name VARCHAR(20))");
-        my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {bin_ids => {id => 'UUID'}, text_ids => {id => 'UUID'}});
+        my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, types => {bin_ids => {id => 'UUID'}, text_ids => {id => 'UUID'}});
 
         for my $table (qw/text_ids bin_ids/) {
             my $row = $orm->insert($table => {id => $U1, name => $table});
@@ -213,7 +265,7 @@ do_for_all_dbs {
         my %ddl   = (day => 'DATE', ts => $TS{$family}->{ts}, tz => $mysql ? 'TIMESTAMP(6)' : $TS{$family}->{tz});
         $dbh->do("CREATE TABLE key_$_ (stamp $ddl{$_} NOT NULL PRIMARY KEY, name VARCHAR(20))") for keys %ddl;
 
-        my $orm  = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, time_zone => $mysql ? '+05:30' : 'Asia/Kolkata');
+        my $orm  = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, time_zone => $mysql ? '+05:30' : 'Asia/Kolkata');
         my $conn = $orm->connection;
         # A fraction with no leading zero: DBD::DuckDB prints 500 microseconds as .500, another instant.
         my $utc = DateTime->new(year => 2024, month => 2, day => 3, hour => 22, minute => 5, second => 6, nanosecond => 120_000_000, time_zone => 'UTC');
@@ -264,7 +316,7 @@ do_for_all_dbs {
             $dbh->do("CREATE TABLE $table (stamp $type NOT NULL PRIMARY KEY, name VARCHAR(20))");
             $dbh->do("INSERT INTO $table (stamp, name) VALUES (?, ?)", undef, $text, $kind);
 
-            my $orm = DBIx::QuickORM->new(dbh => $dbh, time_zone => $zone);
+            my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, time_zone => $zone);
             my $row = $orm->handle($table)->find($text);
             is($row->field('name'), $kind, "$kind: a key $zone skips is read in that zone");
             ref_is($orm->refresh_row($table, {stamp => $text}, db => 0, data => 1), $row->row_data, "$kind: its text finds the cached row");

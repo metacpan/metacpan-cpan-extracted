@@ -25,7 +25,6 @@ do { my $x = {
                                       'Test::Pod::Coverage::TrustMe' => '0.002001',
                                       'Test::Portability::Files' => '0',
                                       'Test::Spelling' => '0.17',
-                                      'autovivification' => '0',
                                       'strictures' => '2'
                                     }
                     },

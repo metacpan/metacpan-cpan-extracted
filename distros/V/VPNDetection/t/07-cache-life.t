@@ -9,14 +9,13 @@ use Time::HiRes ();
 use VPNDetection;
 use VPNDetectionTest::Origin;
 
-# A spent trial's or a reached cap's answer can change as soon as the
-# organization's trial, plan or cap does, so it is cached for a minute at most
-# rather than for the client's TTL.
+# A capped answer can change as soon as the organization's plan or cap does, or
+# the UTC day turns, so it is cached for a minute at most rather than for the
+# client's TTL, and every hit on it raises again.
 
 my %FLAGS = (
     '45.83.91.1' => {},
-    '45.83.91.2' => { trial_expired => false, cap_reached => false },
-    '45.83.91.3' => { trial_expired => true },
+    '45.83.91.2' => { cap_reached => false },
     '45.83.91.4' => { cap_reached => true },
 );
 
@@ -39,9 +38,7 @@ my $origin = VPNDetectionTest::Origin->new(sub {
 my @CASES = (
     ['45.83.91.1', 3600, 3600],
     ['45.83.91.2', 3600, 3600],
-    ['45.83.91.3', 3600, 60],
     ['45.83.91.4', 3600, 60],
-    ['45.83.91.3', 5, 5],
     ['45.83.91.4', 5, 5],
     ['45.83.91.1', 5, 5],
 );
@@ -54,7 +51,8 @@ for my $how (qw(lookup lookup_batch)) {
 
             my $before = Time::HiRes::time();
             if ($how eq 'lookup') {
-                $client->lookup($ip);
+                # A capped answer raises, and is cached all the same.
+                eval { $client->lookup($ip) };
             } else {
                 $client->lookup_batch([$ip, '45.83.91.1']);
             }
@@ -68,14 +66,19 @@ for my $how (qw(lookup lookup_batch)) {
     };
 }
 
-subtest 'a reduced answer is still cached, so a repeat sends nothing' => sub {
+subtest 'a capped answer is still cached, so a repeat sends nothing and raises again' => sub {
     $origin->reset;
     my $client = VPNDetection->new(base_url => $origin->url);
 
-    $client->lookup('45.83.91.3');
-    my $again = $client->lookup('45.83.91.3');
+    eval { $client->lookup('45.83.91.4') };
+    my $first = $@;
+    my $again = eval { $client->lookup('45.83.91.4') };
+    my $error = $@;
 
-    is($again->trial_expired, 1, 'the repeat is the reduced answer');
+    ok(!defined $again, 'the repeat returns no answer');
+    is(ref $error && $error->kind, 'quota_exceeded', 'it raises quota_exceeded again');
+    is(ref $error && $error->result && $error->result->cap_reached, 1, 'carrying the capped answer');
+    is(ref $first && ref $error && $first->result == $error->result ? 1 : 0, 1, 'the one cached answer');
     is($origin->count, 1, 'one request');
 };
 

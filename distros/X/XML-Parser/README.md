@@ -42,7 +42,9 @@ They can also be given as extra arguments to the parse methods, in which
 case they override options given at XML::Parser creation time.
 
 The behavior of the parser is controlled either by `["STYLES"](#styles)` and/or
-`["HANDLERS"](#handlers)` options, or by ["setHandlers"](#sethandlers) method. These all provide
+`["HANDLERS"](#handlers)` options, or by the
+[setHandlers](#sethandlers-type-handler-type-handler) method.
+These all provide
 mechanisms for XML::Parser to set the handlers needed by XML::Parser::Expat.
 If neither `Style` nor `Handlers` are specified, then parsing just
 checks the document for being well-formed.
@@ -138,11 +140,33 @@ the _Expat_ object, not the Parser object.
         **ExternEnt** handler) and subsequent declarations are routed to their
         dedicated declaration handlers instead of the Default handler.
 
+    - MaxEntitySize
+
+        Sets the maximum size (in bytes) for each external entity fetched via the
+        LWP handler.  When an entity exceeds this limit, the fetch is aborted and
+        a parse error is raised.  Defaults to 10,485,760 (10 MB).  Set to `0` to
+        disable the size limit entirely.
+
+        The LWP handler fetches every external entity through [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent),
+        not only `http:` and `https:` ones.  A SYSTEM identifier that is a
+        relative or absolute local path is resolved to a `file:` URI, so the limit
+        applies to local entity files (including an external DTD) as well as to
+        network responses.  The limit applies to each entity separately, not to
+        the total size of all entities in a document.
+
+        This option only affects the built-in LWP external entity handler.  It has
+        no effect when using a custom ExternEnt handler or the file-based handler
+        (NoLWP).
+
     - NoLWP
 
         This option has no effect if the ExternEnt or ExternEntFin handlers are
         directly set. Otherwise, if true, it forces the use of a file based external
         entity handler.
+
+        Note that the file based handler still reads any local file named by an
+        external entity, so `NoLWP` alone is not sufficient for untrusted input.
+        See ["External Entities and Untrusted Input"](#external-entities-and-untrusted-input) below.
 
     - BillionLaughsAttackProtectionMaximumAmplification
 
@@ -351,6 +375,12 @@ handler for external entities. Even without the NoLWP option, if the
 URI or LWP modules are missing, the file based handler ends up being used
 after giving a warning on the first external entity reference.
 
+**Security note:** with the default LWP handler, an external entity in the
+document (for example `<!ENTITY e SYSTEM "http://host/path">`) causes the
+parser to make a network request to whatever URL the document names. Do not
+rely on the default handler when parsing untrusted XML. See
+["External Entities and Untrusted Input"](#external-entities-and-untrusted-input).
+
 The LWP external entity handler will use proxies defined in the environment
 (http\_proxy, ftp\_proxy, etc.).
 
@@ -541,6 +571,15 @@ looks for a file in the path list @XML::Parser::Expat::Encoding\_Path, that
 matches the lower-cased name with a '.enc' extension. The first one it
 finds, it loads.
 
+As a security measure, the default @XML::Parser::Expat::Encoding\_Path
+contains only the directories where this distribution's encoding maps are
+installed. It does not include the current working directory, so a
+document cannot cause an encoding map to be loaded from there. See
+["Encoding Maps and the Working Directory"](#encoding-maps-and-the-working-directory) under ["SECURITY"](#security). To use
+your own encoding maps, add their directory to the path list:
+
+    push @XML::Parser::Expat::Encoding_Path, '/path/to/my/encodings';
+
 If you wish to build your own encoding maps, check out the XML::Encoding
 module from CPAN.
 
@@ -585,6 +624,76 @@ to [XML::Parser::Expat](https://metacpan.org/pod/XML%3A%3AParser%3A%3AExpat) and
 
 All of these options will `croak` at runtime if the underlying libexpat does
 not support them.
+
+## External Entities and Untrusted Input
+
+By default, XML::Parser resolves external entities declared in the document.
+When [LWP::UserAgent](https://metacpan.org/pod/LWP%3A%3AUserAgent) and [URI](https://metacpan.org/pod/URI) are installed and no **ExternEnt** handler or
+**NoLWP** option is given, the default handler fetches the entity's system
+identifier with LWP. A document such as:
+
+    <!DOCTYPE d [ <!ENTITY e SYSTEM "http://169.254.169.254/latest/meta-data/"> ]>
+    <d>&e;</d>
+
+will cause the parser to request that URL and splice the response into the
+parsed content. This allows a document author to make the parsing process
+reach internal network services or cloud metadata endpoints (Server-Side
+Request Forgery), and to read their responses if the parsed output is
+returned to them. LWP follows redirects and honours proxy environment
+variables, so the URL that is ultimately contacted may differ from the one in
+the document.
+
+With **NoLWP**, or when LWP is not installed, the file based handler is used
+instead. It makes no network requests, but it will open and read any local
+file the document names (for example `/etc/passwd`), which is equally
+dangerous for untrusted input.
+
+**NoExpand** does not prevent external entities from being resolved.
+
+When parsing XML from an untrusted source, install your own **ExternEnt**
+handler. To reject documents that reference external entities, return
+`undef`, which makes the parse fail:
+
+    my $parser = XML::Parser->new(
+      Style    => 'Tree',
+      Handlers => { ExternEnt => sub { return undef } },
+    );
+
+To silently ignore them instead, return an empty string:
+
+    my $parser = XML::Parser->new(
+      Style    => 'Tree',
+      Handlers => { ExternEnt => sub { return '' } },
+    );
+
+If some external entities are legitimately needed, write a handler that
+resolves only an explicit allowlist of known system identifiers (for
+example, a local copy of a DTD) and returns `undef` for everything else.
+
+## Encoding Maps and the Working Directory
+
+The encoding named in a document's XML declaration is chosen by whoever
+wrote the document. When expat doesn't know that encoding, XML::Parser
+looks for a matching `.enc` encoding map file and loads it (see
+["ENCODINGS"](#encodings)). Encoding map files are binary data parsed by C code, so
+they must come from a trusted location.
+
+To prevent a document from loading an encoding map that an attacker has
+placed on disk, XML::Parser only searches the directories listed in
+@XML::Parser::Expat::Encoding\_Path for encodings named in a document. By
+default that list contains only the directories where this distribution's
+own encoding maps are installed. **The current working directory is not
+searched.** Earlier versions searched it, so a process parsing untrusted XML
+in a directory that also held untrusted files (for example, uploads) could
+be made to load a crafted encoding map.
+
+If you add directories to @XML::Parser::Expat::Encoding\_Path, add only
+directories that untrusted users cannot write to. In particular, don't add
+the current directory (`.`) back to the list when parsing untrusted input.
+
+Calling `XML::Parser::Expat::load_encoding()` directly with a path that
+includes a directory part (for example `./myenc`) still loads that file.
+That is the application's explicit choice, and a document cannot trigger it.
 
 ## Billion Laughs Attack Protection
 

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::SQLite;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
@@ -123,8 +123,9 @@ sub native_error_kinds { \%NATIVE_KIND }
 
 True only for a database file.
 
-An in-memory database (C<:memory:>, an empty file name, or C<mode=memory>)
-belongs to its one connection. Another would open a new, empty database.
+An in-memory database (C<:memory:>, an empty file name, or C<mode=memory>) is
+not reopened: another connection would open a new, empty database, unless it
+names a shared in-memory database, which this does not try to tell apart.
 
 =back
 
@@ -135,6 +136,28 @@ sub supports_second_connection {
     my ($dbh) = @_;
     my $file  = $dbh->sqlite_db_filename;
     return defined($file) && length($file) ? 1 : 0;
+}
+
+=pod
+
+=over 4
+
+=item $key = $dialect->scan_cache_key($dbh, $namespace)
+
+The database file's absolute path, or undef for an in-memory database. An
+in-memory database is never cached: its tables can change with no scan to
+notice, and a named one can be shared with other handles.
+
+=back
+
+=cut
+
+sub scan_cache_key {
+    my $self  = shift;
+    my ($dbh) = @_;
+    my $file  = $dbh->sqlite_db_filename;
+    return undef unless defined($file) && length($file);
+    return join "\0" => 'SQLite', $file;
 }
 
 =pod

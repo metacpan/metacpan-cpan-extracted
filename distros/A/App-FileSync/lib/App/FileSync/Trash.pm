@@ -13,26 +13,29 @@ use autodie qw(:all);
 use File::Basename qw(basename dirname);
 use File::Copy ();
 use File::Path qw(remove_tree);
+use Errno qw(EXDEV);
 use File::Spec;
 use POSIX qw(strftime);
 use Readonly;
+use Scalar::Util qw(blessed);
 use Sub::Private { mode => 'enforce' };
 use Time::HiRes ();
 use Time::Local ();
 
+use App::FileSync qw(validate_relpath);
 use App::FileSync::Args qw(named);
 use App::FileSync::Constants qw($MODE_MASK $TRASH_DAYS $SECONDS_PER_DAY $STAT_MODE $STAT_SIZE $STAT_MTIME);
-use App::FileSync::I18N qw(throw os_error);
+use App::FileSync::I18N qw(throw os_error strip_location);
 use App::FileSync::IO qw(copy_preserving ensure_dir list_dir);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # The three levels of a day bucket, as strftime writes them and as the
 # patterns recognise them.
 Readonly::Scalar my $BUCKET_FORMAT => '%Y/%m/%d';
-Readonly my $YEAR  => qr/\A\d{4}\z/;
-Readonly my $MONTH => qr/\A\d{2}\z/;
-Readonly my $DAY   => qr/\A\d{2}\z/;
+Readonly my $YEAR  => qr/\A\d{4}\z/a;
+Readonly my $MONTH => qr/\A\d{2}\z/a;
+Readonly my $DAY   => qr/\A\d{2}\z/a;
 
 # Windows has no POSIX permission bits worth restoring on a directory.
 Readonly::Scalar my $HAS_MODES => $^O ne 'MSWin32';
@@ -64,8 +67,10 @@ bucket), C<root> (the trash directory), optional C<epoch> (default now).
 Returns: the absolute path it was moved to.  A second deletion of the same
 path on the same day is kept as C<PATH.1>, then C<PATH.2>, and so on.
 
-Side Effects: renames C<src>; across filesystems a file is copied (keeping its
-mtime) and the original removed.
+Side Effects: renames C<src>.  Across filesystems a file is copied (keeping its
+mtime) and the original removed; a directory tree is copied (keeping modes,
+mtimes and symlinks) and then removed, and a failed copy is undone, leaving
+C<src> where it was.
 
 Usage:
 
@@ -98,6 +103,7 @@ Usage:
 	Key           Meaning                                   Resolution
 	trash.move    the entry could not be moved              check permissions
 	io.mkdir      the bucket could not be created           check permissions
+	path.unsafe   rel is absolute or has a ".." component   a caller bug
 
 =head3 FORMAL SPECIFICATION
 
@@ -116,9 +122,11 @@ sub move_to_trash {
 		root  => { type => 'string', min => 1 },
 		epoch => { type => 'number', optional => 1 },
 	}, 'Trash::move_to_trash');
+	local $@;	# its evals must not clear the caller's $@
 
 	my $src = $args->{src};
 	my $epoch = defined $args->{epoch} ? $args->{epoch} : time;
+	_check_rel($args->{rel});
 
 	my $destination = File::Spec->catfile(_bucket($args->{root}, $epoch), split m{/}, $args->{rel});
 	ensure_dir(dirname($destination));
@@ -129,12 +137,14 @@ sub move_to_trash {
 	$final = $destination . '.' . ++$suffix while -e $final || -l $final;
 
 	# File::Copy::move renames when it can and otherwise copies (keeping the
-	# mtime) and unlinks; a directory has to rename in one step.
-	local $@;
-	my $moved = -d $src && !-l $src
-		? eval { rename $src, $final; 1 }
-		: File::Copy::move($src, $final);
-	throw('trash.move', { from => $src, to => $final, error => os_error($@) }) unless $moved;
+	# mtime) and unlinks.  It cannot move a directory across filesystems, so
+	# _move_dir copies the tree itself when the rename fails with EXDEV.
+	if(-d $src && !-l $src) {
+		_move_dir($src, $final);
+	} else {
+		File::Copy::move($src, $final)
+			or throw('trash.move', { from => $src, to => $final, error => os_error() });
+	}
 
 	return $final;
 }
@@ -195,6 +205,7 @@ sub prune {
 		now     => { type => 'number', optional => 1 },
 		dry_run => { type => 'boolean', optional => 1 },
 	}, 'Trash::prune');
+	local $@;	# its evals must not clear the caller's $@
 
 	my $root = $args->{root};
 	my $days = defined $args->{days} ? $args->{days} : $TRASH_DAYS;
@@ -206,9 +217,17 @@ sub prune {
 	for my $bucket (@{ _buckets($root) }) {
 		# Compare whole days so a mid-day run does not prune a bucket that
 		# only just crossed the boundary.
-		next if _midnight_epoch(@{$bucket}{qw(year month day)}) > $cutoff;
+		# A directory shaped like a bucket but naming no real day (2026/13/99)
+		# was not made here; it is left alone rather than stopping the prune.
+		my $midnight = _midnight_epoch(@{$bucket}{qw(year month day)});
+		next if !defined $midnight || $midnight > $cutoff;
 
-		my $gone = $args->{dry_run} || remove_tree($bucket->{path}, { error => \my $errors });
+		# remove_tree counts what it removed, which is non-zero for a bucket
+		# it only partly removed; only a bucket that is gone is reported.
+		my $gone = $args->{dry_run} || do {
+			remove_tree($bucket->{path}, { error => \my $errors });
+			!-e $bucket->{path};
+		};
 		push @removed, $bucket->{path} if $gone;
 	}
 
@@ -249,8 +268,9 @@ Usage:
 
 =head3 MESSAGES
 
-	Key            Meaning              Resolution
-	args.invalid   no rel was given     pass the path
+	Key            Meaning                     Resolution
+	args.missing   no rel was given            pass the path
+	path.unsafe    rel could leave the trash   a caller bug
 
 =head3 FORMAL SPECIFICATION
 
@@ -266,11 +286,12 @@ sub versions {
 	}, 'Trash::versions');
 
 	my $root = $args->{root};
+	_check_rel($args->{rel});
 	return [] unless defined $root && -d $root;
 
 	my @parts = split m{/}, $args->{rel};
 	my $name = pop @parts;
-	my $stored = qr/\A\Q$name\E(?:\.(\d+))?\z/;
+	my $stored = qr/\A\Q$name\E(?:\.(\d+))?\z/a;
 
 	# Collect [ path, date, suffix ] so the order is numeric: a plain string
 	# sort would put "a.txt.10" before "a.txt.9".
@@ -377,7 +398,7 @@ Usage:
 
 =head4 OUTPUT
 
-	{ type => 'string', optional => 1, matches => qr/\A\d{4}-\d{2}-\d{2}\z/ }
+	{ type => 'string', optional => 1, matches => qr/\A\d{4}-\d{2}-\d{2}\z/a }
 
 =head3 MESSAGES
 
@@ -392,7 +413,7 @@ None.
 sub date_of {
 	my ($path) = @_;
 
-	my @date = defined $path ? $path =~ m{[/\\](\d{4})[/\\](\d{2})[/\\](\d{2})[/\\]} : ();
+	my @date = defined $path ? $path =~ m{[/\\](\d{4})[/\\](\d{2})[/\\](\d{2})[/\\]}a : ();
 	return @date ? join('-', @date) : undef;
 }
 
@@ -527,15 +548,110 @@ sub _restore_entry :Private {
 	return 1;
 }
 
+# _move_dir
+# Purpose:     move a directory tree into the trash, even across filesystems.
+# Entry:       $src is a directory (not a symlink); $final does not exist.
+# Exit:        returns 1, or raises trash.move with $src left in place.
+# Side effects: renames $src to $final; on EXDEV copies the tree to $final and
+#              removes $src, removing the partial copy if the copy fails.
+sub _move_dir :Private {
+	my ($src, $final) = @_;
+
+	return 1 if _rename_dir($src, $final);
+	my $error = os_error();
+	throw('trash.move', { from => $src, to => $final, error => $error }) unless $! == EXDEV;
+
+	unless (eval { _copy_tree($src, $final); 1 }) {
+		# An autodie failure carries its errno; one of ours is already text.
+		my $caught = $@;
+		$error = blessed($caught) && $caught->can(q{errno}) ? os_error($caught) : strip_location($caught);
+		eval { remove_tree($final) };
+		throw('trash.move', { from => $src, to => $final, error => $error });
+	}
+
+	# The copy is complete, so the trash holds everything; what cannot be
+	# removed from the tree is reported rather than left silently.
+	remove_tree($src, { error => \my $errors });
+	if (@{$errors}) {
+		my ($path, $message) = %{ $errors->[0] };
+		throw('trash.move', { from => $path, to => $final, error => $message });
+	}
+
+	return 1;
+}
+
+# _rename_dir
+# Purpose:     rename a directory, reporting failure through $! (a seam the
+#              tests replace to simulate a cross-device rename).
+# Entry:       $src exists; $to does not.
+# Exit:        returns true on success, false with $! set on failure.
+# Side effects: renames $src.
+sub _rename_dir :Private {
+	my ($src, $to) = @_;
+
+	no autodie qw(rename);
+	return rename $src, $to;
+}
+
+# _copy_tree
+# Purpose:     copy a directory tree, keeping modes, mtimes and symlinks.
+# Entry:       $src exists; $to does not.
+# Exit:        returns 1.
+# Side effects: creates $to; raises trash.cannot_stat, trash.not_regular,
+#              io.copy, io.mkdir or an autodie error.
+sub _copy_tree :Private {
+	my ($src, $to) = @_;
+
+	my @stat = Time::HiRes::lstat($src);
+	throw('trash.cannot_stat', { path => $src, error => os_error() }) unless @stat;
+
+	if (-l _) {
+		symlink readlink($src), $to;
+		return 1;
+	}
+
+	if (-d _) {
+		ensure_dir($to);
+		_copy_tree(File::Spec->catfile($src, $_), File::Spec->catfile($to, $_))
+			for @{ list_dir($src) || throw('trash.cannot_stat', { path => $src, error => os_error() }) };
+
+		# Directory metadata last: filling it changed its mtime.
+		chmod($stat[$STAT_MODE] & $MODE_MASK, $to) if $HAS_MODES;
+		utime($stat[$STAT_MTIME], $stat[$STAT_MTIME], $to);
+		return 1;
+	}
+
+	throw('trash.not_regular', { path => $src }) unless -f _;
+	copy_preserving($src, $to, \@stat);
+
+	return 1;
+}
+
+# _check_rel
+# Purpose:     keep a relative path inside the bucket it is joined to.
+# Entry:       $rel is the caller's relative path.
+# Exit:        returns 1, or raises path.unsafe (an absolute path or a ".."
+#              component would reach outside the trash).
+# Side effects: none.
+sub _check_rel :Private {
+	my ($rel) = @_;
+
+	my ($safe, $reason) = validate_relpath($rel);
+	throw('path.unsafe', { path => $rel, reason => $reason }) unless $safe;
+	return 1;
+}
+
 # _midnight_epoch
 # Purpose:     the UTC epoch at the start of a bucket's day.
 # Entry:       numeric year, month (1-12) and day strings from a bucket path.
-# Exit:        returns the epoch.
+# Exit:        returns the epoch, or undef for a date that does not exist
+#              (timegm croaks on month 13 or day 31 of a 30-day month).
 # Side effects: none.
 sub _midnight_epoch :Private {
 	my ($year, $month, $day) = @_;
 
-	return Time::Local::timegm(0, 0, 0, $day, $month - 1, $year);
+	my $epoch = eval { Time::Local::timegm_modern(0, 0, 0, $day, $month - 1, $year) };
+	return $epoch;
 }
 
 1;
@@ -550,8 +666,10 @@ __END__
 already ends in C<.N> (C<backup.1>) deleted the same day as C<backup> is
 therefore listed as a version of C<backup> too.
 
-=item * Moving a directory across filesystems is not supported; files are
-copied and removed, directories must rename.
+=item * Moving a directory across filesystems copies the whole tree before
+removing it, so it needs room for a second copy while it runs, and is not
+atomic: a run killed part-way leaves a partial copy in the trash beside the
+untouched original.  Hard links inside the tree become separate files.
 
 =item * Pruning works in whole UTC days, so retention is accurate to a day.
 

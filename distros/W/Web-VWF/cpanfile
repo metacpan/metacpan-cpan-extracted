@@ -25,9 +25,13 @@ requires 'DateTime';   # Allow.pm, for the DShield feed date
 requires 'Digest::MD5';
 requires 'Digest::SHA';
 requires 'Error';
+requires 'Exporter';
 requires 'FCGI';
 requires 'FCGI::Buffer';
+requires 'Fcntl';
+requires 'File::Basename';
 requires 'File::HomeDir';
+requires 'File::Path';
 requires 'File::Slurp';   # Display/table.pm
 requires 'File::Spec';
 requires 'File::pfopen';
@@ -35,19 +39,24 @@ requires 'HTML::D3', '0.30';   # Display/meta_data.pm; 0.23 and earlier take pos
 requires 'HTML::SocialMedia';
 requires 'HTTP::Date';   # For the Last-Modified header
 requires 'HTTP::Status';
+requires 'IPC::System::Simple';   # For `use autodie qw(:all)`
 requires 'JSON::MaybeXS';
 requires 'LWP::Simple::WithCache';   # Allow.pm, the DShield feed
 requires 'LWP::UserAgent';
+requires 'List::Util', '1.26';   # For sum0()
 requires 'Log::Abstraction';
 requires 'Log::WarnDie', '0.09';
+requires 'Math::Trig';
 requires 'Module::Runtime';   # Safe dynamic loading; avoids string eval
 requires 'Object::Configure';
+requires 'POSIX';
 requires 'Params::Get', '0.13';
 requires 'Params::Validate::Strict';
 requires 'Readonly';
 requires 'Scalar::Util';
 requires 'String::Random';
 requires 'Sys::MemInfo';
+requires 'Sys::Syslog';
 requires 'Sys::Uptime';
 requires 'System::Info';
 requires 'Template';   # The rendering engine behind the .tmpl files
@@ -64,6 +73,10 @@ requires 'Timer::Simple';
 requires 'Try::Tiny';
 requires 'XML::LibXML';   # Allow.pm, parses the DShield feed
 requires 'YAML';   # Throttle.pm, Allow.pm and Display.pm
+requires 'autodie';
+requires 'base';
+requires 'constant';
+requires 'parent';
 requires 'version', '0.77';
 recommends 'Filesys::Df';
 recommends 'Mail::DKIM';
@@ -88,6 +101,7 @@ on 'test' => sub {
 on 'develop' => sub {
 	requires 'Devel::Cover';
 	requires 'Perl::Critic';
+	requires 'Pod::Coverage', '0.18';
 	requires 'Test::Pod', '1.22';
-	requires 'Test::Pod::Coverage', '1.04';
+	requires 'Test::Pod::Coverage', '1.08';   # What t/pod-coverage.t asks for
 };

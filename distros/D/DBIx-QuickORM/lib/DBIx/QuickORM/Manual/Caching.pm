@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Caching;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -110,18 +110,127 @@ When another process has changed the row:
 C<find> and C<refresh_row> return the canonical copy when it has every field
 asked for. C<where> only builds a handle: its first read runs the query, and
 later reads and every C<iter> reuse its rows until C<clear>. A query's rows
-keep the canonical copy when the data matches and replace it when it does not.
+keep the canonical copy when the data matches and they hold every field it
+holds, and replace it otherwise (L</"FIELDS LEFT OUT OF A SELECT">).
 
 C<< $row->refresh >> always reads the database.
 
 A C<no_cache> handle's queries skip the row cache: their rows are not
 canonical, and the row cache does not change. C<cache> undoes it on a handle.
+C<bare> is C<no_cache> with hashrefs for rows.
 
     my $apart = $orm->handle('users')->no_cache;
     my @rows  = $apart->all;    # not canonical, and the row cache does not change
 
     # find is a CRUD operation and reads the canonical copy first, but cache => 0 forces a read
     my $read = $apart->find($id, cache => 0);
+
+=head1 FIELDS LEFT OUT OF A SELECT
+
+C<omit>, C<default_fields>, C<auto_omit>, and a handle's C<fields> leave
+fields out of a select. A row fetches a missing field the first time it reads
+it, with one query (so in a loop, select the fields up front). Where the
+database has C<RETURNING>, a write reads back the default fields, the fields
+written, and for an update the fields the row held. C<refresh> reads the
+fields the row holds too.
+
+A read that lacks a field the canonical copy holds cannot vouch for that
+field, so its data replaces the canonical copy:
+
+    my $full = $orm->find(users => $id);                                             # every field
+    my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;    # the same row, fewer fields
+
+    my $canon = $full->is_canon;    # false: $slim's read replaced the canonical copy
+
+    # true: the write croaks, and $@ says the row data is no longer canonical
+    my $refused = !eval { $full->update({name => 'Ann F'}); 1 };
+
+    $full->refresh;    # canonical again, prefs included
+    $full->update({name => 'Ann F'});
+
+C<$full> keeps the fields it read, but the row was fetched again elsewhere, so
+its data may be stale. C<cas_update> writes it safely without a refresh.
+
+With C<auto_omit>, C<omit>, or C<default_fields> this is common. A row
+holding an omitted field, because a write read it back or the row read it,
+stops being canonical when a default listing reads the same row again. Insert
+a row with its JSON, list the table, then update that row, and the update
+croaks. The same happens to a row that read its JSON before the listing.
+Refresh the row, write it with C<cas_update>, or give the listing a
+C<fields> naming every field the row holds (C<fields> replaces the default
+fields). Without omitted fields it takes two reads of one row with different
+C<fields>.
+
+C<cas_update> croaks on a field the row does not hold: read an omitted field
+first, or select it with C<fields>, to compare it.
+
+=head1 WHY A ROW IS NOT CANONICAL
+
+A row's C<canon_status> (or the ORM's) says why its data is not the canonical
+copy, without writing. Build the ORM with C<< debug => 1 >> and it also names
+the call that made it so:
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        debug       => 1,    # record which call makes a row stale
+    );
+
+    my $full = $orm->find(users => $id);
+    my $slim = $orm->handle('users')->fields(['name'])->where({id => $id})->only;
+
+    my $why = $full->canon_status;
+    # {cause => 'replaced', by => ['main', 'app.pl', 7, 'DBIx::QuickORM::Handle::only']}
+
+    eval { $full->update({name => 'Ann F'}) };
+    # $@: The row data for 'users' is no longer canonical: the row was fetched or
+    # written again elsewhere in the code, leaving this copy stale. Last replaced by
+    # DBIx::QuickORM::Handle::only call in app.pl at line 7. Refresh the row ...
+
+It is undef for a canonical row. The causes are C<replaced>,
+C<cache_cleared>, C<txn>, C<deleted>, C<not_in_db>, and C<not_cached>
+(L<DBIx::QuickORM/"The row cache"> lists what each means). The croak for
+writing such a row names the same cause and call, as above.
+
+The call is the outermost public method that made the change: a row's
+C<refresh> rather than the C<refresh_row> it calls. It is left out when it is
+not known, such as for a row whose missing field was fetched through
+C<field>, or a whole table cleared (given then as the last clear).
+
+Without C<debug> no call is recorded. C<canon_status> gives the cause it can
+work out when asked (C<< {cause => 'replaced'} >> above, though a copy that was
+never canonical looks the same), and the croak says to construct the ORM with
+C<< debug => 1 >> to record the call.
+
+=head2 What debug costs
+
+Recording means one more step on every call that may write or replace row
+data: noting the caller, and a note on each row that stops being canonical.
+Measured on one machine (CPU time per operation, local servers), it adds:
+
+=over 4
+
+=item *
+
+about 1.3 to 5 µs to a single-row update (MariaDB 28.6 to 30 µs, PostgreSQL
+32.5 to 35, SQLite 42.6 to 46 or 48), and 0.6 to 3 µs to an insert
+
+=item *
+
+about 1 µs to a C<find>, and to a handle's first read (once per query)
+
+=item *
+
+nothing per row to a fetch of many rows, unless a row it reads replaces a
+copy already held
+
+=back
+
+So a loop of single-row writes runs 3% to 12% slower. A web request that
+makes 20 queries adds 20 to 80 µs: 0.3% to 1.3% of the queries' time when
+each takes 300 µs on the network, and less of a request that also renders a
+page or calls other services. Turn it on while chasing a stale row, or
+for a whole development or test run. Leave it off for loops of many small
+writes where every microsecond counts.
 
 =head1 HOW LONG ROWS ARE HELD
 
@@ -207,6 +316,11 @@ Several processes: each has its own copies. For a write that depends on what
 was read, use C<cas_update> with C<< cas => [...] >> naming the fields it
 depends on. A transaction alone does not stop another writer at the default
 isolation level (L<DBIx::QuickORM::Manual::Transactions/ISOLATION>).
+
+=item *
+
+Reading many rows you do not write: skip the row cache with C<no_cache> or
+C<bare> (L<DBIx::QuickORM::Manual::Optimizations/READING MANY ROWS>).
 
 =back
 

@@ -1,0 +1,36 @@
+Changes
+lib/Text/MediaWiki/Parser.pm
+lib/Text/MediaWiki/Parser/Builder.pm
+lib/Text/MediaWiki/Parser/Contexts.pm
+lib/Text/MediaWiki/Parser/Definitions.pm
+lib/Text/MediaWiki/Parser/Entities.pm
+lib/Text/MediaWiki/Parser/Node.pm
+lib/Text/MediaWiki/Parser/NodeList.pm
+lib/Text/MediaWiki/Parser/Node/Argument.pm
+lib/Text/MediaWiki/Parser/Node/Attribute.pm
+lib/Text/MediaWiki/Parser/Node/Comment.pm
+lib/Text/MediaWiki/Parser/Node/ExternalLink.pm
+lib/Text/MediaWiki/Parser/Node/Heading.pm
+lib/Text/MediaWiki/Parser/Node/HTMLEntity.pm
+lib/Text/MediaWiki/Parser/Node/Parameter.pm
+lib/Text/MediaWiki/Parser/Node/Tag.pm
+lib/Text/MediaWiki/Parser/Node/Template.pm
+lib/Text/MediaWiki/Parser/Node/Text.pm
+lib/Text/MediaWiki/Parser/Node/Wikilink.pm
+lib/Text/MediaWiki/Parser/Token.pm
+lib/Text/MediaWiki/Parser/Tokenizer.pm
+lib/Text/MediaWiki/Parser/Wikicode.pm
+LICENSE
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+README.md
+t/00-load.t
+t/01-tokenizer.t
+t/02-roundtrip.t
+t/03-strip.t
+t/04-mutate.t
+t/05-readme.t
+t/06-all-nodes.t
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

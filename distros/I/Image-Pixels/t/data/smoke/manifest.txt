@@ -1,0 +1,10 @@
+# Written by tools/smoke-pictures.pl. Do not edit: run the tool again.
+# A line a picture: its file, its kind, its width, its height, and its
+# pixels as a tool from outside this dist reads them, four bytes a pixel.
+# Made and read with ImageMagick 7.1.2-29, libjpeg-turbo version 3.2.0 and libwebp 1.6.0.
+smoke.png png 5 3 141ef0ff461ec8ff781ea0ffaa1e78ffdc1e50ff1478dcff4678b4ff78788cffaa7864ffdc783cff14d2c8ff46d2a0ff78d278ffaad250ffdcd228ff
+smoke.bmp bmp 5 3 141ef0ff461ec8ff781ea0ffaa1e78ffdc1e50ff1478dcff4678b4ff78788cffaa7864ffdc783cff14d2c8ff46d2a0ff78d278ffaad250ffdcd228ff
+smoke.gif gif 5 3 141ef0ff461ec8ff781ea0ffaa1e78ffdc1e50ff1478dcff4678b4ff78788cffaa7864ffdc783cff14d2c8ff46d2a0ff78d278ffaad250ffdcd228ff
+smoke.jpg jpeg 5 3 0c2bb7ff1736c2ff752a62ff80356dffc2312eff405febff4a69f5ffa85d95ffb368a0fff56461ff28ccb1ff32d6bbff90cc5bff9bd766ffddd127ff
+smoke-lossy.webp webp 5 3 112fb7ff1836beff6d2f6aff743671ffb93237ff4462eaff4b69f1ffa0629effa769a5ffec656aff2fd2adff36d9b4ff8bd261ff92d968ffd7d52dff
+smoke-lossless.webp webp 5 3 141ef0ff461ec8ff781ea0ffaa1e78ffdc1e50ff1478dcff4678b4ff78788cffaa7864ffdc783cff14d2c8ff46d2a0ff78d278ffaad250ffdcd228ff

@@ -38,7 +38,7 @@ my %WriteMakefileArgs = (
     "Test2::Tools::QuickDB" => "0.000066",
     "Test2::V0" => "0.000060"
   },
-  "VERSION" => "0.000031",
+  "VERSION" => "0.000032",
   "test" => {
     "TESTS" => "t/*.t t/acceptance/*.t t/acceptance/Manual/*.t t/acceptance/examples/*.t t/acceptance/examples/Role/*.t t/acceptance/examples/Type/*.t t/acceptance/examples/Type/DateTime/*.t t/regression/*.t t/unit/*.t t/unit/Dialect/*.t t/unit/Exception/*.t t/unit/Role/*.t t/unit/SQLBuilder/*.t t/unit/Source/*.t t/unit/Type/*.t t/unit/Type/DateTime/*.t t/unit/WhereBuilder/*.t"
   }

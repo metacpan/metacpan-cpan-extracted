@@ -162,4 +162,54 @@ subtest through_the_orm => sub {
     is([$orm->connection->dbh->selectrow_array('SELECT at, day, t FROM events')], ['2024-02-03 04:05:06', '2024-01-01', '10:00:00'], "A DateTime is deflated; strings and time fields are sent as given");
 };
 
+subtest loaded_on_first_use => sub {
+    skip_all "Passing a program to a child perl is not portable to Windows" if $^O eq 'MSWin32';
+
+    # A fresh perl, since this test loaded DateTime itself.
+    my $child = <<'EOT';
+use DBI;
+use DBIx::QuickORM;
+my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+$dbh->do("CREATE TABLE events (id INTEGER PRIMARY KEY, at DATETIME)");
+$dbh->do("INSERT INTO events (id, at) VALUES (1, '2024-02-03 04:05:06')");
+my $orm = DBIx::QuickORM->new(dbh => $dbh);
+print "type: ", $orm->db_map->field(events => 'at')->{orm_type}, "\n";
+print "built: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
+my $at = $orm->find(events => 1)->field('at');
+print "read: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
+$@ = 'kept';
+print "year: ", $at->datetime_ref->year, "\n";
+print "used: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
+print "error: $@\n";
+EOT
+    open(my $fh, '-|', $^X, (map { "-I$_" } grep { !ref } @INC), '-e', $child) or die "Could not run perl: $!";
+    my %got = map { m/^(\w+): (.*)$/ ? ($1 => $2) : () } <$fh>;
+    close($fh);
+
+    is(
+        \%got,
+        {type => $T, built => 0, read => 0, year => 2024, used => 1, error => 'kept'},
+        "A build with the DateTime type, and reading a field of it, do not load DateTime. Using the value does, leaving \$\@ alone",
+    );
+};
+
+subtest hand_built_lazy => sub {
+    skip_all "Passing a program to a child perl is not portable to Windows" if $^O eq 'MSWin32';
+
+    # A fresh perl, since this test loaded DateTime itself.
+    my $child = <<'EOT';
+use DBIx::QuickORM::Type::DateTime::Lazy;
+my $at = DBIx::QuickORM::Type::DateTime::Lazy->new(sub { DateTime->new(year => 2024, month => 2, day => 3) }, 'date');
+print "built: ", ($INC{'DateTime.pm'} ? 1 : 0), "\n";
+$@ = 'kept';
+print "year: ", $at->datetime_ref->year, "\n";
+print "error: $@\n";
+EOT
+    open(my $fh, '-|', $^X, (map { "-I$_" } grep { !ref } @INC), '-e', $child) or die "Could not run perl: $!";
+    my %got = map { m/^(\w+): (.*)$/ ? ($1 => $2) : () } <$fh>;
+    close($fh);
+
+    is(\%got, {built => 0, year => 2024, error => 'kept'}, "A builder may call DateTime->new without loading DateTime, which loads on first use, leaving \$@ alone");
+};
+
 done_testing;

@@ -35,7 +35,7 @@ no_index:
 provides:
   JSON::Schema::Tiny:
     file: lib/JSON/Schema/Tiny.pm
-    version: '0.035'
+    version: '0.036'
 requires:
   Feature::Compat::Try: '0'
   Mojolicious: '7.23'
@@ -48,7 +48,7 @@ resources:
   bugtracker: https://github.com/karenetheridge/JSON-Schema-Tiny/issues
   homepage: https://github.com/karenetheridge/JSON-Schema-Tiny
   repository: https://github.com/karenetheridge/JSON-Schema-Tiny.git
-version: '0.035'
+version: '0.036'
 x_Dist_Zilla:
   perl:
     version: '5.045005'
@@ -721,7 +721,7 @@ x_Dist_Zilla:
           branch: ~
           changelog: Changes
           signed: 0
-          tag: v0.035
+          tag: v0.036
           tag_format: v%V
           tag_message: v%v%t%n%n%c
         Dist::Zilla::Role::Git::Repo:

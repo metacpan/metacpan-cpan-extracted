@@ -96,7 +96,7 @@ do_for_all_dbs {
 
         my @tables = generated_tables($family);
         $dbh->do("CREATE TABLE $_->[0] (id INTEGER NOT NULL PRIMARY KEY, a INTEGER, b INTEGER GENERATED ALWAYS AS (a * 2) $_->[1])") for @tables;
-        my $orm = DBIx::QuickORM->new(dbh => $dbh);
+        my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh);
 
         my $id = 0;
         for my $spec (@tables) {

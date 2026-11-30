@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Values;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -51,6 +51,8 @@ The examples use PostgreSQL and this schema:
 =head1 DEFLATION
 
 =for highlighter language=perl
+
+    use DateTime;
 
     my $ann = $orm->insert(users => {
         name    => 'Ann',
@@ -164,6 +166,8 @@ A row's C<update> takes none: mark each value instead.
         },
         raw => 1,
     );
+
+    use DateTime;
 
     my $cutoff = DateTime->new(
         year  => 2024,

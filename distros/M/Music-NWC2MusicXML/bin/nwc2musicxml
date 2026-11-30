@@ -7,7 +7,6 @@ use autodie qw(:all);
 # ---------------------------------------------------------------------------
 # Core / CPAN dependencies
 # ---------------------------------------------------------------------------
-use Carp         qw(croak);
 use Getopt::Long qw(GetOptions);
 use Pod::Usage   qw(pod2usage);
 use File::Find   qw(find);
@@ -19,7 +18,7 @@ use lib 'lib';
 use Music::NWC2MusicXML;
 use Music::NWC2MusicXML::Diagnostics;
 
-our $VERSION = '0.003.1';
+our $VERSION = '0.003.2';
 
 # ---------------------------------------------------------------------------
 # Parse command-line options
@@ -52,7 +51,7 @@ GetOptions(
 	'warnings=s'     => \$opt{warnings},
 ) or pod2usage(2);
 
-pod2usage(1)  if $opt{help};
+pod2usage({ -exitval => 0, -verbose => 1 })  if $opt{help};
 
 if ($opt{version}) {
 	print "nwc2musicxml $VERSION\n";
@@ -62,114 +61,165 @@ if ($opt{version}) {
 pod2usage({ -message => 'No input files specified.', -exitval => 2 })
 	unless @ARGV;
 
-# ---------------------------------------------------------------------------
-# Determine log level
-# ---------------------------------------------------------------------------
-my $log_level =
-	  $opt{debug}   ? 'debug'
-	: $opt{verbose} ? 'verbose'
-	: $opt{quiet}   ? 'quiet'
-	:                 'normal';
-
-# ---------------------------------------------------------------------------
-# Open optional warnings file
-# ---------------------------------------------------------------------------
-my $warnings_fh;
-if (defined $opt{warnings}) {
-	open $warnings_fh, '>:encoding(UTF-8)', $opt{warnings}
-		or croak "Cannot open warnings file '$opt{warnings}': $!";
+# Any exception that escapes _main is an unexpected internal error; the
+# exit codes documented below are the contract, so nothing may fall through
+# to Perl's default status of 255.
+my $exit_code = eval { _main(\%opt) };
+if (my $err = $@) {
+	my $message = $err;
+	chomp $message;
+	print STDERR $message, "\n" if length $message;
+	$exit_code = $Music::NWC2MusicXML::EXIT_INTERNAL;
 }
 
-# ---------------------------------------------------------------------------
-# Build converter
-# ---------------------------------------------------------------------------
-my $converter = Music::NWC2MusicXML->new(
-	log_level   => $log_level,
-	validate    => $opt{validate},
-	(defined $warnings_fh ? (warnings_fh => $warnings_fh) : ()),
-);
+exit(defined $exit_code ? $exit_code : $Music::NWC2MusicXML::EXIT_INTERNAL);
 
 # ---------------------------------------------------------------------------
-# Collect input files, detecting an optional explicit output path
+# main -- returns the process exit code
 # ---------------------------------------------------------------------------
-# When called as: nwc2musicxml input.nwc output.musicxml
-# the second arg is the output, not an input.  Detect this before the loop
-# so the loop does not try to treat the output path as an NWC input.
 
-my ($explicit_output, @inputs);
+sub _main {
+	my ($opt) = @_;
 
-if (	@ARGV == 2
-	&& !-d $ARGV[0]
-	&& $ARGV[0] =~ /\.nwc\z/i
-	&& $ARGV[1] !~ /\.nwc\z/i
-	&& !defined $opt{output_dir}
-) {
-	@inputs          = ($ARGV[0]);
-	$explicit_output = $ARGV[1];
-} else {
-	for my $arg (@ARGV) {
-		if (-d $arg) {
-			# Directory passed: collect .nwc files within it.
-			# opendir/readdir avoids glob-metachar expansion on hostile dir names.
-			if ($opt{recursive}) {
-				find(
-					sub {
-						push @inputs, $File::Find::name
-							if /\.nwc\z/i && -f $File::Find::name;
-					},
-					$arg,
-				);
-			} else {
-				opendir(my $dh, $arg)
-					or croak "Cannot open directory '$arg': $!";
-				push @inputs,
-					map  { File::Spec->catfile($arg, $_) }
-					grep { /\.nwc\z/i && -f File::Spec->catfile($arg, $_) }
-					readdir($dh);
-				closedir($dh);
-			}
-		} else {
-			push @inputs, $arg;
+	my $log_level =
+		  $opt->{debug}   ? 'debug'
+		: $opt->{verbose} ? 'verbose'
+		: $opt->{quiet}   ? 'quiet'
+		:                   'normal';
+
+	# -------------------------------------------------------------------
+	# Open optional warnings file
+	# -------------------------------------------------------------------
+	my $warnings_fh;
+	if (defined $opt->{warnings}) {
+		my $opened;
+		{
+			no autodie 'open';
+			$opened = open $warnings_fh, '>:encoding(UTF-8)', $opt->{warnings};
+		}
+		unless ($opened) {
+			print STDERR "Cannot open warnings file '$opt->{warnings}': $!\n";
+			return $Music::NWC2MusicXML::EXIT_OUTPUT;
 		}
 	}
-}
 
-# ---------------------------------------------------------------------------
-# Determine output location and dispatch
-# ---------------------------------------------------------------------------
+	# -------------------------------------------------------------------
+	# Build converter
+	# -------------------------------------------------------------------
+	my $converter = Music::NWC2MusicXML->new(
+		log_level   => $log_level,
+		validate    => $opt->{validate},
+		(defined $warnings_fh ? (warnings_fh => $warnings_fh) : ()),
+	);
 
-if (@inputs == 1 && !$opt{recursive} && !defined $opt{output_dir}) {
-	my $result = $converter->convert(
-		input     => $inputs[0],
-		(defined $explicit_output ? (output => $explicit_output) : ()),
-		overwrite => $opt{overwrite},
+	# -------------------------------------------------------------------
+	# Collect input files, detecting an optional explicit output path
+	# -------------------------------------------------------------------
+	# When called as: nwc2musicxml input.nwc output.musicxml
+	# the second arg is the output, not an input.  Detect this before the loop
+	# so the loop does not try to treat the output path as an NWC input.
+
+	my ($explicit_output, @inputs);
+
+	if (@ARGV == 2
+		&& !-d $ARGV[0]
+		&& $ARGV[0] =~ /\.nwc\z/i
+		&& $ARGV[1] !~ /\.nwc\z/i
+		&& !defined $opt->{output_dir}
+	) {
+		@inputs          = ($ARGV[0]);
+		$explicit_output = $ARGV[1];
+	} else {
+		for my $arg (@ARGV) {
+			if (-d $arg) {
+				# Directory passed: collect .nwc files within it.
+				# opendir/readdir avoids glob-metachar expansion on hostile dir names.
+				if ($opt->{recursive}) {
+					find(
+						sub {
+							push @inputs, $File::Find::name
+								if /\.nwc\z/i && -f $File::Find::name;
+						},
+						$arg,
+					);
+				} else {
+					my $dh;
+					my $opened;
+					{
+						no autodie 'opendir';
+						$opened = opendir($dh, $arg);
+					}
+					unless ($opened) {
+						print STDERR "Cannot open directory '$arg': $!\n";
+						return $Music::NWC2MusicXML::EXIT_BAD_INPUT;
+					}
+					push @inputs,
+						map  { File::Spec->catfile($arg, $_) }
+						grep { /\.nwc\z/i && -f File::Spec->catfile($arg, $_) }
+						readdir($dh);
+					closedir($dh);
+				}
+			} else {
+				push @inputs, $arg;
+			}
+		}
+	}
+
+	unless (@inputs) {
+		print STDERR "No .nwc files found in the supplied paths\n";
+		return $Music::NWC2MusicXML::EXIT_BAD_INPUT;
+	}
+
+	# -------------------------------------------------------------------
+	# Determine output location and dispatch
+	# -------------------------------------------------------------------
+
+	if (@inputs == 1 && !$opt->{recursive} && !defined $opt->{output_dir}) {
+		my $result = eval {
+			$converter->convert(
+				input     => $inputs[0],
+				(defined $explicit_output ? (output => $explicit_output) : ()),
+				overwrite => $opt->{overwrite},
+			);
+		};
+
+		close $warnings_fh if defined $warnings_fh;
+
+		if (my $err = $@) {
+			chomp(my $message = $err);
+			print STDERR $message, "\n" if length $message;
+			return _failure_code($converter);
+		}
+
+		if (defined $result) {
+			return $converter->diagnostics->has_warnings
+				? $Music::NWC2MusicXML::EXIT_WARNINGS
+				: $converter->last_exit_code;
+		}
+
+		return _failure_code($converter);
+	}
+
+	# Multiple files / recursive: batch convert
+	$converter->batch_convert(
+		inputs     => \@inputs,
+		(defined $opt->{output_dir} ? (output_dir => $opt->{output_dir}) : ()),
+		overwrite  => $opt->{overwrite},
+		recursive  => $opt->{recursive},
 	);
 
 	close $warnings_fh if defined $warnings_fh;
 
-	exit(
-		!defined $result                         ? $Music::NWC2MusicXML::EXIT_BAD_INPUT
-		: $converter->diagnostics->has_warnings  ? $Music::NWC2MusicXML::EXIT_WARNINGS
-		:                                          $Music::NWC2MusicXML::EXIT_OK
-	);
+	return $converter->last_exit_code;
 }
 
-# Multiple files / recursive: batch convert
-my $batch_result = $converter->batch_convert(
-	inputs     => \@inputs,
-	(defined $opt{output_dir} ? (output_dir => $opt{output_dir}) : ()),
-	overwrite  => $opt{overwrite},
-	recursive  => $opt{recursive},
-);
-
-close $warnings_fh if defined $warnings_fh;
-
-my $diag = $converter->diagnostics;
-
-exit(
-	  $diag->has_warnings                   ? $Music::NWC2MusicXML::EXIT_WARNINGS
-	:                                         $Music::NWC2MusicXML::EXIT_OK
-);
+sub _failure_code {
+	my ($converter) = @_;
+	my $code = $converter->last_exit_code;
+	return (defined $code && $code != $Music::NWC2MusicXML::EXIT_OK)
+		? $code
+		: $Music::NWC2MusicXML::EXIT_INTERNAL;
+}
 
 __END__
 
@@ -179,7 +229,7 @@ nwc2musicxml - Convert NoteWorthy Composer 2 files to MusicXML.
 
 =head1 VERSION
 
-0.003.1
+0.003.2
 
 =head1 SYNOPSIS
 
@@ -251,15 +301,19 @@ Write all warnings to C<FILE> in addition to STDERR.
 
 =over 4
 
-=item 0 -- successful conversion (no warnings)
+=item 0 -- successful conversion, no warnings recorded.
 
-=item 1 -- conversion completed with warnings
+=item 1 -- conversion completed, but warnings were recorded.
 
-=item 2 -- invalid or unsupported input
+=item 2 -- the command line was invalid, or an input was rejected: the file is
+missing, is not an NWC file, or could not be decoded or parsed; or, in batch
+mode, one or more inputs failed; or no C<.nwc> files were found.
 
-=item 3 -- output error
+=item 3 -- the output could not be written: the parent directory could not be
+created, the output file could not be opened, or the C<--warnings> file could
+not be opened.
 
-=item 4 -- internal / programming error
+=item 4 -- unexpected internal error.
 
 =back
 

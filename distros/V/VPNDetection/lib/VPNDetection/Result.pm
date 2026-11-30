@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '3.21.0';
+our $VERSION = '4.0.0';
 
 our @FLAGS = qw(
     is_vpn is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy
@@ -33,13 +33,12 @@ our @LOCATION = qw(
 our @ASN = qw(asn name domain type prefix country rpki_status);
 our @COMPANY = qw(name domain type country);
 our @ABUSE = qw(email name phone address country network validated unvalidated_since);
-# On answers to a key on the free plan only, and so never on a bogon's: false
-# while the answer has every field, true once your organization's full answers for
-# the UTC day are used up and the answer has the basics, without is_vpn.
-# cap_reached is the same on a paid plan's answers: false while the answer has
-# every field, true once its organization's overage cap is reached and the answer
-# has the basics and is_vpn.
-our @MARKERS = qw(trial_expired cap_reached);
+# On every answer to a key, and so never on a bogon's or a keyless one: false while
+# the answer has every field, true once your organization's allowance is used (a
+# free key's full answers for the UTC day, a paid key's quota or overage cap) and
+# the answer has the basics, without is_vpn. A true one raises quota_exceeded, so
+# it is read from the error's result.
+our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
 # it out: on an answer with every field to a lookup that sent one, and on no
 # other, so never on a bogon's.
@@ -159,10 +158,10 @@ a served answer carries the API's own C<is_bogon>, which this reads.
 
 =head2 is_vpn
 
-C<1> when the address is VPN infrastructure, C<0> when it is not. Absent from a
-free key's answer past its organization's full answers for the day, when
-C<trial_expired> is C<1>: it reads C<undef> then, and C<has('is_vpn')> is C<0>.
-An C<undef> means "not in this answer", never "not a VPN".
+C<1> when the address is VPN infrastructure, C<0> when it is not. Absent from the
+basics a capped answer carries, when C<cap_reached> is C<1>: it reads C<undef>
+then, and C<has('is_vpn')> is C<0>. An C<undef> means "not in this answer", never
+"not a VPN".
 
 =head2 is_hosting, is_relay, is_tor, is_cdn, is_resproxy, is_dcproxy, is_mobproxy, is_pubproxy
 
@@ -202,8 +201,8 @@ C<1>, C<0>, or C<undef> when your plan omits it.
 =head2 vpn, hosting, relay, tor, cdn, resproxy, dcproxy, mobproxy, pubproxy
 
 The detail objects, as plain hash references, or C<undef> when your plan omits
-them. C<vpn> carries C<provider>, C<provider_name>, C<last_seen> and C<confidence>; its C<method>
-is deprecated, since no plan is answered with it from 2026-10-20. C<pubproxy> carries C<entry>, C<exit>, C<protocols> (an array
+them. C<vpn> carries C<provider>, C<provider_name>, C<last_seen> and C<confidence>.
+C<pubproxy> carries C<entry>, C<exit>, C<protocols> (an array
 reference), C<num_ports>, C<num_proxies>, C<last_seen> and C<last_usable>.
 C<num_ports> is 0 when the address is only an exit and C<num_proxies> 0 when it
 is only an entry; C<last_usable> is an empty string when no request through a
@@ -274,18 +273,16 @@ confirm, and C<not_bot> for a browser, an app or a script.
     my $verdict = ($r->user_agent // {})->{verdict} // '';
     deny() if $verdict eq 'spoofed';
 
-=head2 trial_expired
-
-On answers to a key on the free plan only: C<0> while the answer has every
-field, C<1> once your organization's full answers for the UTC day are used up and
-the answer has the basics, without C<is_vpn>, and C<undef> on any other answer.
-
 =head2 cap_reached
 
-On answers to a key on a paid plan only: C<0> while the answer has every field,
-C<1> once its organization's overage cap is reached and the answer has the
-basics and C<is_vpn>, and C<undef> on any other answer. Lookups answered past the cap
-are not billed.
+On every answer to a key, and on no other: C<0> while the answer has every field,
+C<1> once your organization's allowance is used and the answer has the basics,
+without C<is_vpn> or the AS's C<type>: a free key's full answers for the UTC day,
+or a paid key's quota or overage cap. C<undef> on any other answer, a bogon's and
+a keyless one included. An answer with C<cap_reached> C<1> is never returned: the
+call raises C<quota_exceeded> with it as the error's C<result>
+(L<VPNDetection::Error/result>), and a batch entry is that error. Lookups a paid
+key has answered past its allowance are not billed.
 
 =head2 has($field)
 

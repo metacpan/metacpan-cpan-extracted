@@ -1,0 +1,24 @@
+# What is not shipped. REGEXES, not globs.
+^Makefile$
+^Makefile\.old$
+^blib/
+^pm_to_blib$
+^MYMETA\.
+^Install/
+\.o$
+\.obj$
+\.bs$
+^Pixels\.c$
+^include/imgpix/config\.h$
+^ctest/imgpix_ctest
+^t/abi-build-
+^Image-Pixels-
+\.tar\.gz$
+^ignore\.txt$
+^cover_db/
+^cover_db\.gcov/
+\.gcda$
+\.gcno$
+^\.git
+~$
+^tools/

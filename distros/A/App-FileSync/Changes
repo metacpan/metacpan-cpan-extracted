@@ -1,5 +1,192 @@
 Revision history for App-FileSync
 
+0.003.0	Sun Nov 29 09:16:35 AM EST 2026
+	[ Security ]
+	- Text from another machine (a file name, or a path a hostile
+	  client sent that the server journalled) was printed with its terminal
+	  escape sequences intact, so "filesync-admin log" or a sync report
+	  could retitle the window, clear the screen or rewrite earlier lines.
+	  Control characters, C1 controls and bidirectional overrides are now
+	  shown as \x{..} escapes (the new App::FileSync::printable).
+
+	[ Bug Fixes ]
+	- A file saved locally while a sync was running could be lost: a pull
+	  planned from the scan replaced it with the master's copy, and a
+	  planned local delete moved an edited file to the trash.  The sync now
+	  stops when a path changed after the scan, and the next run plans the
+	  change (as a conflict if the master changed too).
+	- The server took requests out of order.  A done straight after the
+	  hello ended the session as a success and saved an empty base for the
+	  client, so its next sync took every file for new; a second plan, or a
+	  manifest after the plan, was accepted; the first message was not
+	  checked to be a hello; chunk and chunk_end were accepted inside a
+	  delta upload; and a planned path could be changed twice in one
+	  session (a second ack journalled its conflict twice).  Each is now
+	  refused, ending the session.  The real client never sent these.
+	- A directory the client could not read looked deleted, so the sync
+	  deleted its files from the server and every other client.  The
+	  sync now stops before changing anything and names the directory.
+	- A max_delete_percent of NaN switched the mass-deletion guard off;
+	  numeric arguments of NaN are now refused.
+	- On a Perl with 32-bit integers (such as armv6l), every block delta
+	  silently became a whole-file transfer: the weak checksum of any block
+	  over 64 KiB was wrong, so no block ever matched.  The sums are now
+	  kept small enough to stay exact there too.
+	  Fixes https://matrix.perl-magpie.org/results/eb93a13a-e42c-11f1-92d0-b3d4df82f922
+	- Reading a file that turned out to be a directory gave an empty text
+	  instead of an error on Perl before 5.38, whose close does not report
+	  the failed read.  It is now io.read everywhere.
+	- A pulled file that could not be installed (its old version could not
+	  be removed) left its temporary file in the sync root.
+	- A path or conflict-copy name given as a character string was measured
+	  in characters, not bytes, so a name of emoji could pass the 255-byte
+	  component limit or make a conflict copy too long to create.
+	- --since and --until read a year below 1000 as a rolling century
+	  ("0050-01-01" meant 2050) and accepted dates before 1970.  Both are
+	  now refused.  Requires Time::Local 1.27.
+	- A protocol line was only checked against its size limit between
+	  reads, so one that ended inside the last read could be up to 64 KiB
+	  over it.
+	- A file written to while the scan was hashing it was described with
+	  its old size and its new hash, an entry no upload could match, so the
+	  sync failed on that file until the writer stopped.  It is now left
+	  for the next run ("changed while being read"), neither pushed nor
+	  taken for a deletion.
+	- An ignore pattern with blanks before its "!" ("  !keep.log") was
+	  taken as a pattern for a file named "!keep.log", not a negation.
+	- When installing an upload failed after its hash was checked, the
+	  temporary file stayed in the master until the hourly stale-file sweep.
+	- Replacing a file that another process removed at the same moment
+	  failed with "No such file or directory".
+	- An ignore pattern with many stars, such as "*a*a*a*a*a*a*a*a*c",
+	  could take minutes to test against one path, stalling every client the
+	  repo config reached.  Matching is now linear, with the same results.
+	- An error text holding a long run of tabs (which a server can send)
+	  took minutes to clean up for display.
+	- Dates, epochs, ports and lengths written in other scripts' digits
+	  (such as Arabic-Indic) were accepted and read as 0; only 0-9 count
+	  now.  An epoch of more than 15 digits, which cannot be held exactly,
+	  is refused instead of becoming Inf.
+	- A conflict copy of a long UTF-8 name could be cut part-way through a
+	  character, giving a name macOS refuses.
+	- Reading a directory as a file (a configuration path that is a
+	  directory, say) gave an internal Perl message; it is now "Cannot
+	  read PATH: Is a directory".
+	- Calling a public routine with an odd number of arguments gave an
+	  internal "Usage: Params::Get->..." message.
+	- The internal open_file helper ran its path as a shell command when
+	  given a pipe mode; no caller did that, and it now refuses.
+	- Opening a file with an invalid mode could report whatever earlier
+	  error was left over ("No such file or directory" on Perl 5.42)
+	  instead of the real reason.
+	- On Windows, a program that does not exist (such as a mistyped ssh
+	  path) was started through cmd.exe, which only complained on stderr;
+	  it is now the documented "Cannot start" error.
+	- "filesync snapshot --keep 0" was refused ("--keep must be positive")
+	  though it is documented to keep every snapshot; it now does.
+	- A delta push the server refused part-way (a dcopy) hung the sync:
+	  the server waited for data the client never sends, and the client
+	  waited for the refusal.  The refusal now comes back at once.
+	- An ssh killed by a signal was reported as a clean exit.
+	- A client configuration without a client_id failed with "Local
+	  transport: no client given"; it now says "No client_id in the
+	  client configuration".
+	- When ssh could not create the temporary file for its error output,
+	  the error named a Perl file and line; it is now an ordinary
+	  "Cannot write" error.
+	- Many routines cleared the caller's $@ (an error being reported)
+	  when an eval inside them succeeded; they now leave it alone.
+	- A sync that deleted a directory failed with "Cannot move ... Invalid
+	  cross-device link" when the repo and its trash were on different
+	  filesystems, on that run and every later one.  Files were already
+	  copied across, but a directory could only be renamed.  A directory
+	  is now copied into the trash, keeping its modes, times and symlinks,
+	  and then removed.  If the copy fails, the partial copy is removed and
+	  the original is left in place.
+	- "filesync sync NAME" (without --repo) synced every repo; sync,
+	  status, init and the admin commands repo list, repo show and client
+	  allow/list/forget now refuse arguments they do not take, as the other
+	  commands already did.  "client forget --repo R A B" used to forget
+	  only A.
+	- A symlinked directory in a client's tree could be written through:
+	  a file another client created under that name was pulled to wherever
+	  the link pointed.  Such a path is now refused.  "filesync-admin
+	  restore" had the same hole in the master and now refuses it too.
+	- The server followed a symlink in the master when sending a file, and
+	  did not check the mtime and mode of an upload (only the manifest's).
+	  Both are now refused.
+	- A directory the scan could not read was recorded as an empty
+	  directory; it is now only reported as skipped.  The reason no longer
+	  carries a Perl file and line.
+	- Files of 4 GiB and more got delta blocks over 1 MiB, which the server
+	  refuses, so every delta pull of them failed.  Signatures now stop at
+	  the 4 GiB reach of a copy record, and a malformed block length from
+	  a peer is refused.
+	- A small compressed frame could make the reader inflate gigabytes
+	  before its size was checked; the limit now applies while inflating.
+	- An impossible date (--since 2026-02-30) leaked Time::Local's message
+	  and location; it is now "Bad --since ...".  A trash directory named
+	  like one no longer stops trash pruning, and a trash bucket that
+	  could not be removed is no longer reported as removed.
+	- A conflict copy of a file with a very long extension got a name too
+	  long to create.
+	- Setting a file's time could fail silently (the sync then believed
+	  the time was set).
+	- A hostile repo name is refused by the server's config loader and the
+	  trash refuses a path that would leave it, as everywhere else.
+	- A settings file given by bare name (no directory) looked for
+	  universal.json in / instead of beside it.
+	- Setuid and setgid bits are no longer synced, so a client cannot push
+	  a set-id program to the others.  Other permissions and the sticky
+	  bit still are.
+	- The server requires the size and hash of every upload; without them
+	  an upload had no size limit and nothing checked what arrived.
+	- A control message is limited to 256 MiB (a plan of some 2.5 million
+	  files), so a peer that never sends a newline cannot exhaust memory.
+	  Reading a long message no longer rescans it after every read.
+	- A message holding a character outside Latin-1 printed "Wide
+	  character" and went out as UTF-8, changing any Latin-1 byte in the
+	  same message.  Such characters are now sent as \u escapes.
+	- On some Perls (5.40 in CI) an error from a failed open still ended
+	  with "at (eval N)[.../Fatal.pm:L] line M."; that location is now
+	  removed like any other.
+	- On a Windows server, an error quoting the server root as configured
+	  ("/srv/filesync" rather than "\srv\filesync") reached the client
+	  with the root in it; both spellings are now replaced.
+
+	[ Build ]
+	- The minimum Perl is now 5.26, which Params::Validate::Strict,
+	  Log::Abstraction and Object::Configure already required.  The 5.14
+	  the metadata claimed was never possible: App::FileSync itself uses
+	  __SUB__, which needs 5.16.
+	- Errno and parent are declared as runtime prerequisites, and every
+	  module the tests load is declared, most with the minimum version the
+	  tests rely on.
+
+	[ Testing ]
+	- Added white-box testing
+	- Added black-box unit tests of every public routine (t/unit.t)
+	- Added destructive, boundary and security tests (t/edge_cases.t)
+	- Added data-flow tests: define-use chains, handle and temp-file
+	  lifecycles, permission lockouts mid-operation, races (t/data-flow.t)
+	- Added domain tests: equivalence partitions and boundary values of
+	  every documented input, including multibyte text (t/domain.t)
+	- Added logic tests: the merge decision table, conflict resolution,
+	  delete limits, the server's per-action permissions and ignore
+	  precedence, each proven over every combination of inputs (t/logic.t)
+	- Added path tests for every branch the suite did not reach (t/path.t),
+	  and removed two that no input can reach: the "no child" guard in
+	  both transports' close()
+	- Added simulated penetration tests of the remote-input boundaries:
+	  forced commands, paths, ids, terminal output, CR/LF, a CGI-style
+	  environment (t/cgi_security.t)
+	- Added transaction-flow tests: a file's whole lifecycle, failures
+	  between and inside actions, repeated runs, two syncs at once, and
+	  files changed between the scan and the step that acts on them
+	  (t/transaction.t)
+	- Added state transition tests of the server session, against the new
+	  STATE DIAGRAM in App::FileSync::Server's POD (t/transition.t)
+
 0.002.2	Wed Nov 18 09:33:20 PM EST 2026
 	[ Bug Fixes ]
 	- When the server refused a request that carries data (a delta

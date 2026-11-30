@@ -15,6 +15,7 @@ use warnings;
 # subs named after the builtins it wraps.
 use autodie qw(open);
 
+use File::Spec;
 use File::Temp ();
 use List::Util qw(any);
 use Readonly;
@@ -23,11 +24,11 @@ use Sub::Private { mode => 'enforce' };
 use App::FileSync qw(validate_client_id validate_repo_name);
 use App::FileSync::Args qw(named);
 use App::FileSync::Constants qw($PROTOCOL_VERSION $ROLE_CLIENT @ROLES $SERVER_PROGRAM);
-use App::FileSync::I18N qw(throw);
+use App::FileSync::I18N qw(throw strip_location);
 use App::FileSync::IO qw(read_text);
 use App::FileSync::Process;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Kept for compatibility: the protocol version sent as --proto.
 our $PROTO = $PROTOCOL_VERSION;
@@ -123,6 +124,14 @@ Usage:
 		extra_args        => { type => 'arrayref', optional => 1 },
 	}
 
+Domain and boundaries: C<port> is 1 .. 65535 in at most five ASCII digits
+(0, 65536, a sign, a blank or other scripts' digits are transport.bad_value;
+"" means no C<-p>).  C<server> is an optional C<user@> and a host that starts
+and ends with a letter or digit, or a bracketed IPv6 address; "" is
+transport.missing.  C<repo> and C<client> follow
+L<App::FileSync/validate_client_id>.  C<extra_args>, C<known_hosts> and
+C<identity> may hold any bytes except NUL and newline.
+
 =head4 OUTPUT
 
 	{ type => 'object', isa => 'App::FileSync::Transport::SSH' }
@@ -192,7 +201,7 @@ sub new {
 		push @command, '-i', $identity;
 	}
 	if (defined(my $port = _given($args->{port}))) {
-		_check('port', $port, $port =~ /\A\d{1,5}\z/ && $port > 0 && $port <= $MAX_PORT);
+		_check('port', $port, $port =~ /\A\d{1,5}\z/a && $port > 0 && $port <= $MAX_PORT);
 		push @command, '-p', $port;
 	}
 	for my $extra (@{ $args->{extra_args} || [] }) {
@@ -293,7 +302,8 @@ Purpose: end the ssh session.
 
 Args: none.
 
-Returns: 1 when ssh exited 0 by itself, else 0.  Repeated calls return 1.
+Returns: 1 when ssh exited 0 by itself, else 0 (a nonzero exit, a signal, or
+being stopped).  Repeated calls return 1.
 
 Side Effects: closes both pipes, reaps ssh, records its exit status and
 signal, and reads what it wrote to standard error.  An ssh that has not
@@ -340,13 +350,14 @@ sub close {	## no critic (Subroutines::ProhibitBuiltinHomonyms, Subroutines::Pro
 		CORE::close($handle);
 	}
 
-	if ($self->{pid}) {
-		my $end = App::FileSync::Process::reap(pid => $self->{pid});
-		@{$self}{qw(status signal killed pid)} = (@{$end}{qw(status signal killed)}, 0);
-	}
+	# _spawn returns a pid or raises, and {closed} lets this run once, so
+	# there is always a child to reap here.
+	my $end = App::FileSync::Process::reap(pid => $self->{pid});
+	@{$self}{qw(status signal killed pid)} = (@{$end}{qw(status signal killed)}, 0);
 	$self->{stderr} = _slurp($self->{error_path});
 
-	return ($self->{status} || 0) == 0 && !$self->{killed} ? 1 : 0;
+	# A signal death leaves the exit status at 0, but is not a clean exit.
+	return ($self->{status} || 0) == 0 && !$self->{signal} && !$self->{killed} ? 1 : 0;
 }
 
 =head2 error_text
@@ -470,9 +481,17 @@ sub valid_program {
 sub _spawn :Private {
 	my ($command) = @_;
 
-	my $errors = File::Temp->new(UNLINK => 1);
+	local $@;	# its evals must not clear the caller's $@
+
+	# ssh's standard error goes to a file; one that cannot be made is
+	# io.write, whichever of File::Temp or open refused.
+	my ($errors, $err_fh);
+	eval {
+		$errors = File::Temp->new(UNLINK => 1);
+		open $err_fh, '>', $errors->filename;
+		1;
+	} or throw('io.write', { path => File::Spec->tmpdir, error => strip_location($@) });
 	my $error_path = $errors->filename;
-	open my $err_fh, '>', $error_path;
 
 	my $child = eval { App::FileSync::Process::spawn(command => $command, stderr => fileno($err_fh)) };
 	my $error = $@;
@@ -513,6 +532,7 @@ sub _given :Private {
 #              (there is nothing better to report).
 sub _slurp :Private {
 	my ($path) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	# Diagnostics only: a file that is missing or unreadable says nothing.
 	my $text = (defined $path && -e $path) ? eval { read_text($path) } : undef;

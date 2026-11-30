@@ -1,5 +1,11 @@
 Revision history for Mail::Exim::ACL::Attachments
 
+1.007  2026-11-27 21:10:11 CET
+
+  - Add the file extensions .apk, .appcontent-ms, .appx, .cdxml, .img,
+    .library-ms, .mht, .mhtml, .pssc, .search-ms, .settingcontent-ms,
+    .udl and .wsb.
+
 1.006  2024-06-09 09:39:33 CEST
 
   - Add the file extensions .dll and .lz

@@ -1,0 +1,13 @@
+Build.PL
+Changes.md
+LICENSE
+MANIFEST
+META.json
+META.yml
+README.md
+cpanfile
+eg/assets.pl
+lib/Alien/PhysFS.pm
+lib/Game/PhysicsFS.pm
+t/000_compile.t
+t/001_smoke.t

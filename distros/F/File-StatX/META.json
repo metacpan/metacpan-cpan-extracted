@@ -4,7 +4,7 @@
       "Leon Timmermans <fawaka@gmail.com>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150013",
    "license" : [
       "perl_5"
    ],
@@ -34,6 +34,7 @@
          "requires" : {
             "Carp" : "0",
             "Exporter" : "0",
+            "Time::Spec" : "0",
             "XSLoader" : "0",
             "perl" : "5.006",
             "strict" : "0",
@@ -54,7 +55,7 @@
    "provides" : {
       "File::StatX" : {
          "file" : "lib/File/StatX.pm",
-         "version" : "0.005"
+         "version" : "0.006"
       }
    },
    "release_status" : "stable",
@@ -68,9 +69,9 @@
          "web" : "https://github.com/Leont/file-statx"
       }
    },
-   "version" : "0.005",
-   "x_generated_by_perl" : "v5.42.0",
-   "x_serialization_backend" : "Cpanel::JSON::XS version 4.39",
+   "version" : "0.006",
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.43",
    "x_spdx_expression" : "Artistic-1.0-Perl OR GPL-1.0-or-later"
 }
 

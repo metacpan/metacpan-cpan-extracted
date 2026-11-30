@@ -2,6 +2,17 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 1.6.1 are described by their release commits.
 
+## 2.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Raise quota_exceeded on a capped answer, with the answer as its result ([`6ca7669`](https://github.com/internetdata/sdk-perl/commit/6ca7669a2a4297c49d9e7b6b6d968b14c9afc23a))
+- Drop trial_expired: cap_reached says a key's answer has the basics ([`e54b737`](https://github.com/internetdata/sdk-perl/commit/e54b73701ea1ca9d336d37aae130886f5bfc4977))
+
+### Fixes
+
+- Re-pin the spec to 2026.11.29: cap_reached on every answer to a key ([`3b36451`](https://github.com/internetdata/sdk-perl/commit/3b364511cbee223066e052e4fe5e7d1579d7d689))
+
 ## 1.22.0 - 2026-11-29
 
 ### Fixes

@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 
@@ -29,6 +29,10 @@ DBIx::QuickORM::AggregateRow - A computed row that knows its columns' types and 
 The row a grouped or computed handle hands out when the ORM uses row
 objects (see L<DBIx::QuickORM::Handle/Computed columns>). Each column carries
 what its spec gave it: a type to inflate through, and foreign keys to follow.
+
+A handle builds its aggregate rows with a plain bless, skipping C<new>'s
+argument checks, while C<new> and C<init> are this class's own and no HashBase
+init hook is registered. Otherwise it calls C<new>.
 
 It has no primary key, so it is never canonical: C<update>, C<delete>,
 C<refresh>, and C<is_canon> croak. Field reads work as in
@@ -122,14 +126,42 @@ sub set_row_data { croak "An aggregate row's data cannot be replaced" }
 =item @values = $row->inflated_fields(@names)
 
 Values inflated through each column's type, as L<DBIx::QuickORM::Role::Row>
-hands them out. C<field> and C<fields> come from there. Croaks for a name
-that is not a column.
+hands them out. C<fields> comes from there. Croaks for a name that is not a
+column.
 
 =back
 
 =cut
 
 sub inflated_field { ($_[0]->inflated_fields($_[1]))[0] }
+
+=pod
+
+=over 4
+
+=item $value = $row->field($name)
+
+As C<inflated_field>, read straight from the column record and the row data
+while the class keeps this class's read methods (see C<_direct_columns>). A
+subclass that overrides one goes through C<inflated_field>, as does an
+arrayref of names.
+
+=back
+
+=cut
+
+my (%DIRECT, %ORIG);
+
+sub field {
+    my $self = shift;
+    return $self->inflated_field(@_) if ref($_[0]) || !($DIRECT{ref $self} // $self->_direct_columns);
+
+    my ($name) = @_;
+    local $_ = $name;    # as the map in inflated_fields set it, so nothing this calls can change the caller's $_
+    my $column = $self->{+COLUMNS}->{$name} // croak "The aggregate row has no column '" . ($name // 'undef') . "'";
+    return $self->{+ROW_DATA}->{$name} unless $column->{orm_type};
+    return ($self->_inflated_value($name, $column))[0];
+}
 
 sub inflated_fields {
     my $self  = shift;
@@ -229,6 +261,14 @@ sub follow_fk {
 
 =over 4
 
+=item $bool = $class->_direct_columns
+
+True when C<field> may read columns directly: the class keeps this class's
+C<inflated_field>, C<inflated_fields>, C<_column>, and C<row_data>, and the
+role's C<_inflated_value>, as they were when the module loaded. Worked out
+once per class, so a method replaced after that class's first read is not
+seen, as with L<DBIx::QuickORM::Row/fast_bless>.
+
 =item \%column = $row->_column($name)
 
 The column's field record. Croaks when there is no such column.
@@ -237,11 +277,44 @@ The column's field record. Croaks when there is no such column.
 
 =cut
 
+sub _direct_columns {
+    my $class = ref($_[0]) || $_[0];
+    return $DIRECT{$class} //= (grep { ($class->can($_) // 0) != $ORIG{$_} } qw/inflated_field inflated_fields _column row_data _inflated_value/) ? 0 : 1;
+}
+
+=pod
+
+=over 4
+
+=item $bool = $class->_bless_ok
+
+True when a handle may bless its aggregate rows directly: C<new> and
+C<init> are still this class's own and no HashBase pre- or post-init hook is
+registered. A handle asks when its query starts, so a hook registered while
+one of its iterators is open applies to the next query.
+
+=back
+
+=cut
+
+sub _bless_ok {
+    my $class = shift;
+    return 0 if ($class->can('new') // 0) != $ORIG{new} || ($class->can('init') // 0) != $ORIG{init};
+    my @hooks = ($class->_pre_init, $class->_post_init);
+    return @hooks ? 0 : 1;
+}
+
 sub _column {
     my $self = shift;
     my ($name) = @_;
     return $self->{+COLUMNS}->{$name} // croak "The aggregate row has no column '" . ($name // 'undef') . "'";
 }
+
+# The read and construction methods as loaded, for _direct_columns and _bless_ok.
+%ORIG = (
+    (map { $_ => __PACKAGE__->can($_) } qw/inflated_field inflated_fields _column row_data new init/),
+    _inflated_value => DBIx::QuickORM::Role::Row->can('_inflated_value'),
+);
 
 1;
 

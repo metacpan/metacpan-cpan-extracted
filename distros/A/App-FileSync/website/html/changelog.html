@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes &mdash; App::FileSync</title>
-<meta name="description" content="Release history for App::FileSync, from the first draft to 0.002.2.">
+<meta name="description" content="Release history for App::FileSync, from the first draft to 0.003.0.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="changelog.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::FileSync">
 <meta property="og:title" content="Changes &mdash; App::FileSync">
-<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.002.2.">
+<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.003.0.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -42,6 +42,209 @@
 
 	<p class="lede">Revision history, newest first. The authoritative list is the
 	<code>Changes</code> file in the distribution.</p>
+
+	<h2 id="v0-003-0">0.003.0 <span class="muted">&mdash; 29 November 2026</span></h2>
+
+	<h3>Security</h3>
+	<ul>
+		<li>Text from another machine (a file name, or a path a hostile client sent
+		that the server journalled) was printed with its terminal escape sequences
+		intact, so &ldquo;filesync-admin log&rdquo; or a sync report could retitle
+		the window, clear the screen or rewrite earlier lines. Control characters,
+		C1 controls and bidirectional overrides are now shown as \x{..} escapes
+		(the new App::FileSync::printable).</li>
+	</ul>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li>A file saved locally while a sync was running could be lost: a pull
+		planned from the scan replaced it with the master&rsquo;s copy, and a
+		planned local delete moved an edited file to the trash. The sync now stops
+		when a path changed after the scan, and the next run plans the change (as
+		a conflict if the master changed too).</li>
+		<li>The server took requests out of order. A done straight after the hello
+		ended the session as a success and saved an empty base for the client, so
+		its next sync took every file for new; a second plan, or a manifest after
+		the plan, was accepted; the first message was not checked to be a hello;
+		chunk and chunk_end were accepted inside a delta upload; and a planned
+		path could be changed twice in one session (a second ack journalled its
+		conflict twice). Each is now refused, ending the session. The real client
+		never sent these.</li>
+		<li>A directory the client could not read looked deleted, so the sync deleted
+		its files from the server and every other client. The sync now stops
+		before changing anything and names the directory.</li>
+		<li>A max_delete_percent of NaN switched the mass-deletion guard off; numeric
+		arguments of NaN are now refused.</li>
+		<li>On a Perl with 32-bit integers (such as armv6l), every block delta
+		silently became a whole-file transfer: the weak checksum of any block over
+		64 KiB was wrong, so no block ever matched. The sums are now kept small
+		enough to stay exact there too (a
+		<a href="https://matrix.perl-magpie.org/results/eb93a13a-e42c-11f1-92d0-b3d4df82f922">CPAN Testers report</a>).</li>
+		<li>Reading a file that turned out to be a directory gave an empty text
+		instead of an error on Perl before 5.38, whose close does not report the
+		failed read. It is now io.read everywhere.</li>
+		<li>A pulled file that could not be installed (its old version could not be
+		removed) left its temporary file in the sync root.</li>
+		<li>A path or conflict-copy name given as a character string was measured in
+		characters, not bytes, so a name of emoji could pass the 255-byte
+		component limit or make a conflict copy too long to create.</li>
+		<li>--since and --until read a year below 1000 as a rolling century
+		(&ldquo;0050-01-01&rdquo; meant 2050) and accepted dates before 1970. Both
+		are now refused. Requires Time::Local 1.27.</li>
+		<li>A protocol line was only checked against its size limit between reads, so
+		one that ended inside the last read could be up to 64 KiB over it.</li>
+		<li>A file written to while the scan was hashing it was described with its old
+		size and its new hash, an entry no upload could match, so the sync failed
+		on that file until the writer stopped. It is now left for the next run
+		(&ldquo;changed while being read&rdquo;), neither pushed nor taken for a
+		deletion.</li>
+		<li>An ignore pattern with blanks before its &ldquo;!&rdquo;
+		(<code>&nbsp;&nbsp;!keep.log</code>) was taken as a pattern for a file
+		named <code>!keep.log</code>, not a negation.</li>
+		<li>When installing an upload failed after its hash was checked, the temporary
+		file stayed in the master until the hourly stale-file sweep.</li>
+		<li>Replacing a file that another process removed at the same moment failed
+		with &ldquo;No such file or directory&rdquo;.</li>
+		<li>An ignore pattern with many stars, such as
+		&ldquo;*a*a*a*a*a*a*a*a*c&rdquo;, could take minutes to test against one
+		path, stalling every client the repo config reached. Matching is now
+		linear, with the same results.</li>
+		<li>An error text holding a long run of tabs (which a server can send) took
+		minutes to clean up for display.</li>
+		<li>Dates, epochs, ports and lengths written in other scripts&rsquo; digits (such as
+		Arabic-Indic) were accepted and read as 0; only 0-9 count now. An epoch of
+		more than 15 digits, which cannot be held exactly, is refused instead of
+		becoming Inf.</li>
+		<li>A conflict copy of a long UTF-8 name could be cut part-way through a
+		character, giving a name macOS refuses.</li>
+		<li>Reading a directory as a file (a configuration path that is a directory,
+		say) gave an internal Perl message; it is now &ldquo;Cannot read PATH: Is
+		a directory&rdquo;.</li>
+		<li>Calling a public routine with an odd number of arguments gave an internal
+		&ldquo;Usage: Params::Get-&gt;...&rdquo; message.</li>
+		<li>The internal open_file helper ran its path as a shell command when given a
+		pipe mode; no caller did that, and it now refuses.</li>
+		<li>Opening a file with an invalid mode could report whatever earlier error
+		was left over (&ldquo;No such file or directory&rdquo; on Perl 5.42) instead
+		of the real reason.</li>
+		<li>A sync that deleted a directory failed with &ldquo;Cannot move &hellip;
+		Invalid cross-device link&rdquo; when the repo and its trash were on
+		different filesystems, on that run and every later one. Files were already
+		copied across, but a directory could only be renamed. A directory is now
+		copied into the trash, keeping its modes, times and symlinks, and then
+		removed. If the copy fails, the partial copy is removed and the original
+		is left in place.</li>
+		<li><code>filesync sync NAME</code> (without <code>--repo</code>) synced
+		every repo. <code>sync</code>, <code>status</code>, <code>init</code> and
+		the admin commands <code>repo list</code>, <code>repo show</code> and
+		<code>client allow</code>/<code>list</code>/<code>forget</code> now refuse
+		arguments they do not take, as the other commands already did.
+		<code>client forget --repo R A B</code> used to forget only A.</li>
+		<li>A symlinked directory in a client&rsquo;s tree could be written
+		through: a file another client created under that name was pulled to
+		wherever the link pointed. Such a path is now refused.
+		<code>filesync-admin restore</code> had the same hole in the master and now
+		refuses it too.</li>
+		<li>The server followed a symlink in the master when sending a file, and
+		did not check the mtime and mode of an upload (only the manifest&rsquo;s).
+		Both are now refused.</li>
+		<li>A directory the scan could not read was recorded as an empty directory;
+		it is now only reported as skipped, and the reason no longer carries a Perl
+		file and line.</li>
+		<li>Files of 4 GiB and more got delta blocks over 1 MiB, which the server
+		refuses, so every delta pull of them failed. Signatures now stop at the
+		4 GiB reach of a copy record, and a malformed block length from a peer is
+		refused.</li>
+		<li>A small compressed frame could make the reader inflate gigabytes before
+		its size was checked; the limit now applies while inflating.</li>
+		<li>An impossible date (<code>--since 2026-02-30</code>) leaked
+		Time::Local&rsquo;s message and location; it is now &ldquo;Bad --since
+		&hellip;&rdquo;. A trash directory named like one no longer stops trash
+		pruning, and a trash bucket that could not be removed is no longer reported
+		as removed.</li>
+		<li>A conflict copy of a file with a very long extension got a name too long
+		to create.</li>
+		<li>Setting a file&rsquo;s time could fail silently.</li>
+		<li>A hostile repo name is refused by the server&rsquo;s config loader, and the
+		trash refuses a path that would leave it, as everywhere else.</li>
+		<li>A settings file given by bare name (no directory) looked for
+		<code>universal.json</code> in <code>/</code> instead of beside it.</li>
+		<li>Setuid and setgid bits are no longer synced, so a client cannot push a
+		set-id program to the others. Other permissions and the sticky bit still
+		are.</li>
+		<li>The server requires the size and hash of every upload; without them an
+		upload had no size limit and nothing checked what arrived.</li>
+		<li>A control message is limited to 256&nbsp;MiB (a plan of some 2.5 million
+		files), so a peer that never sends a newline cannot exhaust memory. Reading
+		a long message no longer rescans it after every read.</li>
+		<li>A message holding a character outside Latin-1 printed &ldquo;Wide
+		character&rdquo; and went out as UTF-8, changing any Latin-1 byte in the same
+		message. Such characters are now sent as <code>\u</code> escapes.</li>
+		<li>On some Perls (5.40 in CI) an error from a failed open still ended with
+		&ldquo;at (eval N)[.../Fatal.pm:L] line M.&rdquo;; that location is now
+		removed like any other.</li>
+		<li>On a Windows server, an error quoting the server root as configured
+		(<code>/srv/filesync</code> rather than <code>\srv\filesync</code>) reached
+		the client with the root in it; both spellings are now replaced.</li>
+		<li>On Windows, a program that does not exist (such as a mistyped ssh path)
+		was started through <code>cmd.exe</code>, which only complained on stderr;
+		it is now the documented &ldquo;Cannot start&rdquo; error.</li>
+		<li><code>filesync snapshot --keep 0</code> was refused (&ldquo;--keep must
+		be positive&rdquo;) though it is documented to keep every snapshot; it now
+		does.</li>
+		<li>A delta push the server refused part-way (a <code>dcopy</code>) hung the
+		sync: the server waited for data the client never sends, and the client
+		waited for the refusal. The refusal now comes back at once.</li>
+		<li>An ssh killed by a signal was reported as a clean exit.</li>
+		<li>A client configuration without a <code>client_id</code> failed with
+		&ldquo;Local transport: no client given&rdquo;; it now says &ldquo;No
+		client_id in the client configuration&rdquo;.</li>
+		<li>When ssh could not create the temporary file for its error output, the
+		error named a Perl file and line; it is now an ordinary &ldquo;Cannot
+		write&rdquo; error.</li>
+		<li>Many routines cleared the caller&rsquo;s <code>$@</code> (an error being
+		reported) when an eval inside them succeeded; they now leave it alone.</li>
+	</ul>
+
+	<h3>Build</h3>
+	<ul>
+		<li>The minimum Perl is now 5.26, which Params::Validate::Strict,
+		Log::Abstraction and Object::Configure already required. The 5.14 the
+		metadata claimed was never possible: App::FileSync itself uses __SUB__,
+		which needs 5.16.</li>
+		<li>Errno and parent are declared as runtime prerequisites, and every module
+		the tests load is declared, most with the minimum version the tests rely
+		on.</li>
+	</ul>
+
+	<h3>Testing</h3>
+	<ul>
+		<li>White-box tests for every function, including the private helpers
+		(<code>t/function.t</code>).</li>
+		<li>Black-box unit tests of every public routine, checked against its
+		documentation (<code>t/unit.t</code>).</li>
+		<li>Added destructive, boundary and security tests
+		(<code>t/edge_cases.t</code>).</li>
+		<li>Added data-flow tests: define-use chains, handle and temp-file lifecycles,
+		permission lockouts mid-operation, races (<code>t/data-flow.t</code>).</li>
+		<li>Added domain tests: equivalence partitions and boundary values of every
+		documented input, including multibyte text (<code>t/domain.t</code>).</li>
+		<li>Added logic tests: the merge decision table, conflict resolution, delete
+		limits, the server&rsquo;s per-action permissions and ignore precedence,
+		each proven over every combination of inputs (<code>t/logic.t</code>).</li>
+		<li>Added path tests for every branch the suite did not reach
+		(<code>t/path.t</code>), and removed two that no input can reach: the
+		&ldquo;no child&rdquo; guard in both transports&rsquo; <code>close()</code>.</li>
+		<li>Added simulated penetration tests of the remote-input boundaries: forced
+		commands, paths, ids, terminal output, CR/LF, a CGI-style environment
+		(<code>t/cgi_security.t</code>).</li>
+		<li>Added transaction-flow tests: a file&rsquo;s whole lifecycle, failures
+		between and inside actions, repeated runs, two syncs at once, and files
+		changed between the scan and the step that acts on them
+		(<code>t/transaction.t</code>).</li>
+		<li>Added state transition tests of the server session, against the new STATE
+		DIAGRAM in App::FileSync::Server&rsquo;s POD (<code>t/transition.t</code>).</li>
+	</ul>
 
 	<h2 id="v0-002-2">0.002.2 <span class="muted">&mdash; 18 November 2026</span></h2>
 
@@ -272,7 +475,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.002.2 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.003.0 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

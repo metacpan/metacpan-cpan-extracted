@@ -1,5 +1,48 @@
 Revision history for Stats-LikeR
 
+0.3502 2026-11-29 CST
+
+ [Bug fixes]
+
+ - matrix() refused every matrix on a 32-bit perl, croaking "matrix: 2 x
+   3 is too many cells" for matrix(data => [1..6], nrow => 2). Its size
+   guard compared nrow with (size_t)SV_COUNT_MAX / ncol, and 2**48 does
+   not fit a 32-bit size_t, so the cast is undefined there and the bound
+   came out far too small. The guard has been in place since 2026-10-12.
+   On the local 5.44.0-i686 and 5.44.0-i686-64int perls, t/01.t,
+   t/arg.crash.regressions.t and t/tied_cell.free_mid_read.t died
+   partway through. The product is now compared with 2**48 as an NV,
+   and checked separately against SIZE_MAX.
+
+ - write_table() died after writing its file when a warning quoted a
+   worksheet name or a row_names column holding a character past U+00FF
+   and the caller had use warnings FATAL => 'all' and no __WARN__
+   handler. The XS passed the message to warn() as characters, perl's
+   print of it warned "Wide character in subroutine entry", and the fatal
+   warnings turned that into a die, so the real warning was lost. The
+   warnings affected were the one for a worksheet name over 31
+   characters, and those for an unnamed header column, a data row longer
+   than the header, and a row with no row_names value, in a .csv as well
+   as an .xlsx. Such a message is now encoded to UTF-8 before it is
+   warned, as the warnings from the perl side of the module already
+   were, so a __WARN__ handler gets UTF-8 bytes. A Latin-1 sheet name,
+   which used to reach STDERR as Latin-1 bytes, now arrives as UTF-8 too.
+   Found while reading back Excel::Writer::XLSX 1.16's regression
+   workbooks and checking its new UTF-16 sheet-name length cases.
+
+ [Tests]
+
+ - t/write_table.warn.utf8.t runs each of those warnings with no
+   __WARN__ handler and STDERR sent to a file, and checks that
+   write_table() returns, writes its file, and warns in UTF-8 with no
+   "Wide character" warning. 0.3501 fails 10 of its 25 subtests.
+
+ - Every sheet of the 925 Excel-saved workbooks in Excel::Writer::XLSX
+   1.16's t/regression/xlsx_files was read with read_table(), written
+   back with write_table(), read again, and compared cell by cell with
+   R's readxl 1.5.0. Nothing differed beyond what the documentation already
+   describes. This was a one-off check, and nothing was added to t/.
+
 0.3501 2026-11-27 CST
 
  [Bug fixes]

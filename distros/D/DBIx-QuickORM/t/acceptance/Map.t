@@ -137,7 +137,7 @@ do_for_all_dbs {
     ok($map->field('café' => '☺'), "Names outside ASCII are characters");
 
     subtest backend_specific => sub {
-        my $scan = sub { DBIx::QuickORM->new(dbh => $dbh)->db_map };
+        my $scan = sub { DBIx::QuickORM->new(rescan => 1, dbh => $dbh)->db_map };
 
         if ($family eq 'PostgreSQL') {
             $dbh->do("CREATE DOMAIN bytes AS bytea");
@@ -162,7 +162,7 @@ do_for_all_dbs {
             $dbh->do("CREATE TABLE duck_extra (id INTEGER PRIMARY KEY, code VARCHAR(10), a INTEGER, \"we ird\" INTEGER, UNIQUE (a))");
             $dbh->do("CREATE UNIQUE INDEX duck_$_->[0] ON duck_extra ($_->[1])") for [code => 'code'], [weird => '"we ird", a'], [a => 'a'], [id => 'id'];
             $dbh->do("CREATE TABLE duck_ref (id INTEGER PRIMARY KEY, code VARCHAR(10))");
-            my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, fks => {duck_ref => {duck_extra => [{code => 'code'}]}});
+            my $orm = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, fks => {duck_ref => {duck_extra => [{code => 'code'}]}});
             is($orm->db_map->table('duck_extra')->{unique},                              [['a'], ['a', 'we ird'], ['code']], "Unique indexes are unique keys, quoted names too, without repeating a constraint or the primary key");
             is($orm->follow_fk(duck_ref => {id => 1, code => 'x'}, 'duck_extra')->state, 'single',                           "so a link to one is single");
         }
@@ -192,7 +192,7 @@ do_for_all_dbs {
         );
         $dbh->do($_) for @{$ddl{$family}};
 
-        my $map   = DBIx::QuickORM->new(dbh => $dbh)->db_map;
+        my $map   = DBIx::QuickORM->new(rescan => 1, dbh => $dbh)->db_map;
         my $facts = sub {
             my %got;
             for my $table (sort keys %{$map->tables}) {

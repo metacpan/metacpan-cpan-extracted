@@ -2,7 +2,7 @@ package DBIx::QuickORM::Handle;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Atomic::Pipe();
 use Carp qw/croak/;
@@ -56,7 +56,7 @@ run of the query. A modifier's new handle starts without it.
 
 Running the query fetches every row at once, ingests the rows of a table with
 a primary key into the lookup table (see L<DBIx::QuickORM>) unless the handle
-is C<no_cache>, and hands them out through an iterator
+is C<no_cache> (or C<bare>), and hands them out through an iterator
 (L<DBIx::QuickORM::Iterator>).
 
 The SQL comes from the ORM's C<sql_builder>, whose documentation describes the
@@ -121,6 +121,9 @@ objects (see L</Computed columns>).
 
     my @data = $orm->handle('users')->data_only->all;
     my $name = $data[0]->{name};
+
+    # hashrefs the row cache never sees
+    my @bare = $orm->handle('users')->bare->all;
 
 =head2 Query with your own SQL
 
@@ -288,6 +291,10 @@ CRUD operations' C<< data => 1 >> gives. A row object given to C<update_row> or
 C<refresh_row> is still returned as itself. Pass C<< data => 1 >> for its row
 data.
 
+Table rows still go through the lookup table. For a table with a primary key
+each hashref is the cache's own copy, so never change it. Use C<bare> for
+hashrefs the cache never sees.
+
 It takes no argument. C<row_class($class)> undoes it.
 
 =item $h2 = $h->no_cache
@@ -304,6 +311,17 @@ canonical row.
 
 Undoes C<no_cache>: reads go through the lookup table again and their rows are
 canonical. It takes no argument.
+
+=item $h2 = $h->bare
+
+Shorthand for C<data_only> and C<no_cache> together: rows come back as
+hashrefs, as fetched, and the lookup table never sees them. Changing one
+changes nothing the ORM holds, though the handle's other reads hand out the
+same hashref.
+
+They are not canonical, so writing with them croaks under the default
+C<enforce_canon>. It takes no argument. C<row_class($class)> brings back row
+objects, and C<cache> brings back the lookup table.
 
 =item $h2 = $h->where_builders(\@builders)
 
@@ -638,6 +656,12 @@ sub cache {
     return $self->_modify(cache => NO_CACHE(), 0);
 }
 
+sub bare {
+    my $self = shift;
+    croak "bare() takes no arguments" if @_;
+    return $self->_modify(bare => ROW_CLASS(), undef)->_modify(bare => NO_CACHE(), 1);
+}
+
 sub where_builders {
     my $self = shift;
     my @args = @_ == 1 ? ($self->{+ORM}->_where_builders('where_builders()', $_[0])) : @_;
@@ -695,12 +719,12 @@ handle until C<clear>. A modifier's new handle does not share them.
 
 =cut
 
-sub first { $_[0]->_iter->first }
-sub last  { $_[0]->_iter->last }
-sub all   { $_[0]->_iter->all }
-sub only  { $_[0]->_iter->only }
-sub ready { $_[0]->_iter->ready }
-sub next  { $_[0]->_iter->next }
+sub first { $_[0]->_read('first') }
+sub last  { $_[0]->_read('last') }
+sub all   { $_[0]->_read('all') }
+sub only  { $_[0]->_read('only') }
+sub ready { $_[0]->_read('ready') }
+sub next  { $_[0]->_read('next') }
 sub reset { $_[0]->_iter->reset }
 
 =pod
@@ -835,8 +859,11 @@ C<READ COMMITTED>, not MariaDB, which uses C<RETURNING>).
 =cut
 
 sub update {
-    my $self = shift;
+    my $self      = shift;
     my ($changes) = @_;
+    my $lookup    = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+
     croak "update() takes one hashref of changes" unless @_ == 1 && ref($changes) eq 'HASH';
 
     my $table = $self->_bulk_table('update');
@@ -846,7 +873,9 @@ sub update {
 }
 
 sub delete {
-    my $self = shift;
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     croak "delete() takes only 'mark_deleted => \$bool'" unless !@_ || (@_ == 2 && $_[0] eq 'mark_deleted');
     my %params = @_;
 
@@ -923,23 +952,52 @@ It croaks as the CRUD operations above do, and on a join or query handle.
 
 =cut
 
-sub insert      { my $self = shift; $self->_primitive(insert      => @_) }
-sub insert_many { my $self = shift; $self->_primitive(insert_many => @_) }
-sub update_row  { my $self = shift; $self->_primitive(update_row  => @_) }
-sub refresh_row { my $self = shift; $self->_primitive(refresh_row => @_) }
+sub insert {
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    $self->_primitive(insert => @_);
+}
+
+sub insert_many {
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    $self->_primitive(insert_many => @_);
+}
+
+sub update_row {
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    $self->_primitive(update_row => @_);
+}
+
+sub refresh_row {
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    $self->_primitive(refresh_row => @_);
+}
 
 sub find {
-    my $self = shift;
-    return $self->{+ORM}->_find([$self->_class], $self->_row_table('find'), @_);
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my ($pk, @args) = @_;
+    return $self->{+ORM}->find($self->_row_table('find'), $pk, $self->_row_class_arg, @args);
 }
 
 sub find_or_insert {
     my $self = shift;
-    return $self->{+ORM}->_find_or_insert([caller], [$self->_class], $self->_row_table('find_or_insert'), @_);
+    my ($fields, @args) = @_;
+    return $self->{+ORM}->_find_or_insert($self->{+ORM}->debug ? [(caller(0))[0 .. 3]] : [caller], $self->_row_table('find_or_insert'), $fields, $self->_row_class_arg, @args);
 }
 
 sub delete_row {
-    my $self  = shift;
+    my $self   = shift;
+    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     my $table = $self->_row_table('delete_row');
     return $self->{+ORM}->connection->delete_row($table, @_);
 }
@@ -950,25 +1008,64 @@ sub delete_row {
 
 =item $it = $h->_iter
 
+=item $it = $h->_iter(\@frame)
+
 The handle's own iterator, made on the first read by sending the query. It
 holds the query every C<iter> shares, so a pending query lives as long as the
-handle or any of its iterators.
+handle or any of its iterators. C<@frame>, or its caller's (a public
+reader's), goes to C<_send>.
 
 =back
 
 =cut
 
-sub _iter { $_[0]->{+ITERATOR} //= DBIx::QuickORM::Iterator->new(query => $_[0]->_send, state => $_[0]->{+STATE}) }
+sub _iter {
+    my $self = shift;
+    my ($frame) = @_;
+    return $self->{+ITERATOR} if $self->{+ITERATOR};
+
+    # The public reader that called this, one frame up, is the call the rows arrive under (recorded only with debug).
+    $frame //= [(caller(1))[0 .. 3]] if $self->{+ORM}->debug;
+    return $self->{+ITERATOR} = DBIx::QuickORM::Iterator->new(query => $self->_send($frame), state => $self->{+STATE});
+}
 
 =pod
 
 =over 4
 
-=item \%query = $h->_send
+=item @out = $h->_read($method)
+
+The handle's iterator's C<$method>, for the reader of that name. While the
+query is pending, the reader's frame goes in the query's C<frame> for the
+collection (see L<DBIx::QuickORM::Iterator>), so the rows it brings arrive
+under that frame. A collected query is read as it is.
+
+=back
+
+=cut
+
+sub _read {
+    my $self = shift;
+    my ($method) = @_;
+
+    my $it    = $self->{+ITERATOR} // $self->_iter($self->{+ORM}->debug ? [(caller(1))[0 .. 3]] : undef);
+    my $query = $it->query;
+    return $it->$method unless $query->{pending};
+
+    local $query->{frame} = [(caller(1))[0 .. 3]] if $query->{debug};    # the iterator hands it to the collection, after its process check
+    return $it->$method;
+}
+
+=pod
+
+=over 4
+
+=item \%query = $h->_send(\@frame)
 
 Sends the handle's query and returns the query hashref its iterators share
 (see L<DBIx::QuickORM::Iterator>): the rows, or the pending query in a
-background mode. C<aside> and C<forked> croak while a transaction is open,
+background mode. Rows read at once arrive under C<@frame> in the lookup
+table's C<caller> slot, unless it is set. C<aside> and C<forked> croak while a transaction is open,
 and give the pending query a C<blocked> that refuses reads while one is.
 
 =back
@@ -977,6 +1074,7 @@ and give the pending query a C<blocked> that refuses reads while one is.
 
 sub _send {
     my $self = shift;
+    my ($frame) = @_;
 
     my ($orm, $source, $mode) = @{$self}{+ORM, +SOURCE, +MODE};
     my $conn    = $orm->connection;
@@ -984,6 +1082,8 @@ sub _send {
     my $results = $self->_results;
 
     unless ($mode) {
+        my $lookup = $orm->debug && $conn->lookup;
+        local $lookup->{caller} = $frame if $lookup && !$lookup->{caller};
         my ($rows, $build) = $results->($conn->select(@query));
         return {rows => $rows, build => $build};
     }
@@ -997,7 +1097,13 @@ sub _send {
         :                    $self->_forked($conn, @query);
     my $collect = $pending->{collect};
     my $blocked = $async ? undef : sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open; read it after the transaction ends" : undef };
-    return {pending => {%$pending, collect => sub { $results->($collect->()) }, blocked => $blocked}};
+    # The iterator passes its reader's frame, so the rows the result brings are attributed to that call.
+    my $take = sub {
+        my $lookup = $orm->debug && $orm->connection->lookup;    # $orm, not the handle, so the handle's pending query makes no cycle
+        local $lookup->{caller} = $_[0] if $lookup && !$lookup->{caller};
+        return $results->($collect->());
+    };
+    return {pending => {%$pending, collect => $take, blocked => $blocked}, debug => $orm->debug};
 }
 
 =pod
@@ -1015,8 +1121,9 @@ builds them.
 
 sub _primitive {
     my $self = shift;
-    my ($method, @args) = @_;
-    return $self->{+ORM}->_primitive($method, [$self->_class], $self->_row_table($method), @args);
+    my ($method, $arg, @args) = @_;
+    my @changes = $method eq 'update_row' ? (shift @args) : ();
+    return $self->{+ORM}->_primitive($method, $self->_row_table($method), $arg, @changes, $self->_row_class_arg, @args);
 }
 
 =pod
@@ -1285,18 +1392,22 @@ handle makes no cycle.
 sub _results {
     my $self = shift;
     my ($orm, $source) = @{$self}{+ORM, +SOURCE};
-    my @class  = $self->_class;
+    my @build  = $self->_row_class_arg;
     my $cached = !$self->{+NO_CACHE};
-    return sub { $source->results($orm, $_[0], $cached, @class) }
+    return sub { $source->results($orm, $_[0], $cached, @build) }
         unless $self->_computed;
 
-    return sub { ($_[0], $orm->_row_builder(undef, @class)) }
-        if @class;
+    return sub { ($_[0], $orm->_row_builder(undef, @build)) }
+        if exists $self->{+ROW_CLASS};
     return sub { ($_[0], undef) }
         unless defined $orm->_row_class($source->table);
 
+    # Blessed directly while new, init, and the init hooks are as AggregateRow ships them: init only checks arguments known good here.
     my $columns = $self->_columns;
-    return sub { ($_[0], sub { DBIx::QuickORM::AggregateRow->new(orm => $orm, source => $source, columns => $columns, row_data => $_[0]) }) };
+    my $class   = 'DBIx::QuickORM::AggregateRow';
+    return sub { ($_[0], sub { $class->new(orm => $orm, source => $source, columns => $columns, row_data => $_[0]) }) }
+        unless $class->_bless_ok;
+    return sub { ($_[0], sub { bless({orm => $orm, source => $source, columns => $columns, row_data => $_[0]}, $class) }) };
 }
 
 =pod
@@ -1587,15 +1698,18 @@ sub _is_sql  { blessed($_[1]) && $_[1]->isa('DBIx::QuickORM::Value') && $_[1]->k
 
 =over 4
 
-=item @class = $h->_class
+=item @args = $h->_row_class_arg
 
-The row class override as a one-item list, or an empty list when none was set.
+The handle's row class as named arguments, C<< (row_class => $class) >>,
+when one was set (even to undef), or an empty list when none was. The ORM's
+C<_row>, C<_row_builder>, CRUD calls, and a source's C<results> take it as
+their C<row_class> option.
 
 =back
 
 =cut
 
-sub _class { exists($_[0]->{+ROW_CLASS}) ? ($_[0]->{+ROW_CLASS}) : () }
+sub _row_class_arg { exists($_[0]->{+ROW_CLASS}) ? (row_class => $_[0]->{+ROW_CLASS}) : () }
 
 =pod
 
@@ -1612,7 +1726,7 @@ The row data built into a row as the handle builds rows, or undef for undef.
 sub _row {
     my $self = shift;
     my ($data) = @_;
-    return $self->{+ORM}->_row($self->{+SOURCE}->table, $data, $self->_class);
+    return $self->{+ORM}->_row($self->{+SOURCE}->table, $data, $self->_row_class_arg);
 }
 
 =pod

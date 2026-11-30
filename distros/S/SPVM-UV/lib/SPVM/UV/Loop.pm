@@ -31,6 +31,12 @@ C<has uv_handles_h : Hash of L<UV::Handle|SPVM::UV::Handle>;>
 
 A hash that holds active handles associated with this event loop.
 
+=head2 uv_requests_h
+
+C<has uv_requests_h : Hash of L<UV::Request|SPVM::UV::Request>;>
+
+A hash that holds active requests associated with this event loop.
+
 =head1 Class Methods
 
 =head2 new
@@ -116,6 +122,8 @@ Initializes a pipe handle $uv_pipe associated with the event loop with $ipc. See
 C<method spawn : int ($uv_process : L<UV::Handle::Process|SPVM::UV::Handle::Process>, $options : L<UV::ProcessOptions|SPVM::UV::ProcessOptions>);>
 
 Spawns a process with the specified options associated with the event loop, and returns the return value of L<uv_spawn|https://docs.libuv.org/en/v1.x/process.html#c.uv_spawn>.
+
+The callback in L<UV::Handle::Process|SPVM::UV::Handle::Process> C<on_exit_cb> field is set to the callback specified in C<$options>. After the exit callback is invoked, the callback in C<on_exit_cb> field is set to C<undef>.
 
 Exceptions:
 

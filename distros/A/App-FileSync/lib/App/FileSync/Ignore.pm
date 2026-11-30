@@ -14,11 +14,26 @@ use Sub::Private { mode => 'enforce' };
 
 use App::FileSync::Args qw(named);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # A line that is blank or a comment ("# note", or a lone "#").  "#*#" is a
 # pattern (Emacs autosave files), as .gitignore allows with a backslash.
 Readonly my $COMMENT => qr/\A\s*(?:#\s|#\z|\z)/;
+
+# Kinds of glob token, and the regex each becomes.  A fixed token matches
+# exactly one character; stars match runs.
+Readonly::Scalar my $FIXED => 'fixed';
+Readonly::Scalar my $STAR  => 'star';	# "*": within one component
+Readonly::Scalar my $ANY   => 'any';	# "**": across components
+Readonly::Scalar my $DIRS  => 'dirs';	# "**/": zero or more directories
+Readonly my %REGEX => ($STAR => '[^/]*', $ANY => '.*', $DIRS => '(?:.*/)?');
+
+# A star, then a run of fixed tokens, then a star in one of these pairs:
+# the run may be matched at its earliest place and never retried, because
+# the second star can absorb whatever a later place would have skipped.  A
+# "*" cannot absorb a "/", so "**" followed by "*" is not on the list.
+Readonly my %LAZY => ($STAR => '[^/]*?', $ANY => '.*?');
+Readonly my %ABSORBS => map { $_ => 1 } ("$STAR $STAR", "$STAR $ANY", "$ANY $ANY");
 
 =encoding utf8
 
@@ -47,6 +62,9 @@ Purpose: compile a list of patterns.
 
 Args: C<patterns> (arrayref of strings; undefined entries, blanks and comments
 are skipped), C<case_insensitive> (boolean).
+A comment is a line that is C<#> alone or starts with C<# > (after optional
+blanks), so C<#draft#> is a pattern naming that file, as editors leave behind.
+Blanks around a pattern are removed.
 
 Returns: an C<App::FileSync::Ignore> object.
 
@@ -103,9 +121,12 @@ sub new {
 		# Work on a copy: the list usually belongs to the repo config, which
 		# the server sends on to the client after building this object.
 		my $raw = $given;
-		my $negated = $raw =~ s/\A!// ? 1 : 0;
+		# Blanks go first, so "  !keep.log" is a negation as documented, then
+		# any between the "!" and the pattern.
 		$raw =~ s/\A\s+//;
 		$raw =~ s/\s+\z//;
+		my $negated = $raw =~ s/\A!// ? 1 : 0;
+		$raw =~ s/\A\s+//;
 		next unless length $raw;
 
 		my $re = _glob_to_re($raw);
@@ -199,6 +220,9 @@ sub match {
 # Exit:        returns the regex source (not anchored; new() anchors it).
 # Side effects: none.  Hand-written rather than Text::Glob, which has no
 #              "**" and no "slash-less pattern matches at any depth" rule.
+#              Patterns come from the repo config, which the server sends
+#              to every client, so a pattern of many stars must not make
+#              the regex backtrack exponentially: see _assemble.
 sub _glob_to_re :Private {
 	my ($pattern) = @_;
 
@@ -210,23 +234,64 @@ sub _glob_to_re :Private {
 
 	# Translate token by token: "**/" any directories, "**" anything, "*"
 	# within a component, "?" one character, everything else literally.
-	my $re = '';
+	my @tokens;
 	while (length $pattern) {
 		if ($pattern =~ s{\A\*\*/}{}) {
-			$re .= '(?:.*/)?';
+			push @tokens, [ $DIRS ];
 		} elsif ($pattern =~ s{\A\*\*}{}) {
-			$re .= '.*';
+			push @tokens, [ $ANY ];
 		} elsif ($pattern =~ s{\A\*}{}) {
-			$re .= '[^/]*';
+			push @tokens, [ $STAR ];
 		} elsif ($pattern =~ s{\A\?}{}) {
-			$re .= '[^/]';
+			push @tokens, [ $FIXED, '[^/]' ];
 		} else {
-			$re .= quotemeta(substr($pattern, 0, 1, ''));
+			push @tokens, [ $FIXED, quotemeta(substr($pattern, 0, 1, '')) ];
 		}
 	}
+	my $re = _assemble(\@tokens);
 
 	# A pattern without a slash matches any path segment, like .gitignore.
 	return ($anchored || $has_slash) ? $re : "(?:.*/)?$re";
+}
+
+# _assemble
+# Purpose:     join glob tokens into a regex that cannot backtrack
+#              exponentially.
+# Entry:       $tokens is a list of [ kind, regex ] from _glob_to_re.
+# Exit:        returns the regex source.
+# Side effects: none.  "*a*a*a*b" written naively retries every split of the
+#              path between the stars.  Where a star, a fixed run and a
+#              second star appear in an %ABSORBS pair, the star and run
+#              become an atomic group that takes the run's earliest match:
+#              any match that used a later place for the run also exists
+#              with the earliest one, the second star taking up the
+#              difference (which holds no "/" when the first star is "*").
+sub _assemble :Private {
+	my ($tokens) = @_;
+
+	# Runs of fixed tokens become one piece.
+	my @pieces;
+	for my $token (@{$tokens}) {
+		my ($kind, $regex) = @{$token};
+		if ($kind eq $FIXED && @pieces && $pieces[-1][0] eq $FIXED) {
+			$pieces[-1][1] .= $regex;
+		} else {
+			push @pieces, [ $kind, $regex // $REGEX{$kind} ];
+		}
+	}
+
+	my $re = '';
+	for (my $index = 0; $index < @pieces; $index++) {
+		my ($kind, $regex) = @{ $pieces[$index] };
+		my ($run, $next) = @pieces[ $index + 1, $index + 2 ];
+		if (exists $LAZY{$kind} && $run && $run->[0] eq $FIXED && $next && $ABSORBS{"$kind $next->[0]"}) {
+			$re .= "(?>$LAZY{$kind}$run->[1])";
+			$index++;
+			next;
+		}
+		$re .= $regex;
+	}
+	return $re;
 }
 
 1;

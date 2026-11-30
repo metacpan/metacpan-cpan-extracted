@@ -18,6 +18,7 @@ use warnings;
 
 use Test::Most;
 use Test::Mockingbird;
+use Time::Piece;
 
 use File::Spec;
 use File::Temp qw(tempdir);
@@ -178,6 +179,7 @@ foreach my $id (@CHARTS) {
 	# it d3.select() finds nothing and the chart is blank
 	my $svgs = () = $page =~ /<svg id="\Q$id\E"/g;
 	is($svgs, 1, "exactly one $id svg");
+	like($page, qr/<svg id="\Q$id\E" viewBox="/, "$id scales to its panel");
 
 	my $points = chart_points($html // '');
 	cmp_ok($points, '>=', 1, "$id has data to draw ($points point(s))");
@@ -212,6 +214,18 @@ sub render_example_template
 
 	return $output;
 }
+
+# The template is copied unchanged from site to site, so the site's name comes
+# from its configuration, and a site without one gets no stray colon
+subtest 'the example template takes the title from the site' => sub {
+	my $named = render_example_template({ %chart, SiteTitle => { Default => 'A & B' } });
+	like($named, qr{<title>A &amp; B: Meta Data</title>}, 'title');
+	like($named, qr{<h1>A &amp; B: Meta Data</h1>}, 'heading');
+
+	my $unnamed = render_example_template(\%chart);
+	like($unnamed, qr{<title>Meta Data</title>}, 'title without a SiteTitle');
+	like($unnamed, qr{<h1>Meta Data</h1>}, 'heading without a SiteTitle');
+};
 
 # The placeholders above only help if the real template prints them.  The log
 # here has nothing that can draw a chart, so every panel must explain itself.
@@ -292,6 +306,35 @@ subtest 'a five-request log from one endpoint fills every panel' => sub {
 	}
 	my $svgs = () = $output =~ /<svg id="/g;
 	is($svgs, scalar(@CHARTS), 'every panel has one chart');
+};
+
+# A long label is cut off by the chart, so a template is named by its page,
+# language and client type; two languages of a page must stay apart
+subtest 'slow endpoints have short, distinct labels' => sub {
+	my @log = map {
+		my $template = $_;
+		map { { time => $when, duration_ms => 100, template => $template } } 1 .. 5;
+	} '/srv/templates/en/web/Web/VWF/Display/index.tmpl', '/srv/templates/default/web/Web/VWF/Display/index.tmpl', '/srv/templates/web/other.tmpl';
+
+	my @labels = sort map { $_->[0] } @{$display->get_slow_endpoints_24h(Local::VwfLog->new(@log), 'example.com')};
+	is_deeply(\@labels, ['index (default/web)', 'index (en/web)', 'web/other.tmpl'], 'labels');
+};
+
+# The window crosses midnight: the points must run from oldest to newest, and
+# yesterday's part of the present hour must not be added to today's
+subtest 'the 24-hour series run oldest first, across midnight' => sub {
+	my @ages = (86_400 - 120, 43_200, 60);
+	my @log = map { { time => $stamp->($_), http_code => 200, duration_ms => $_ } } reverse @ages;
+
+	my @labels = map {
+		Time::Piece->strptime($stamp->($_), '%Y-%m-%d %H:%M:%S')->strftime('%a %H:00')
+	} @ages;
+
+	my $rate = $display->get_request_rate_24h(Local::VwfLog->new(@log), 'example.com');
+	is_deeply($rate->{'total'}, [ map { [$_, 1] } @labels ], 'requests');
+
+	my $latency = $display->get_latency_24h(Local::VwfLog->new(@log), 'example.com');
+	is_deeply([ map { $_->[0] } @{$latency->{'avg'}} ], \@labels, 'latency');
 };
 
 # The inspector itself is checked on a hand-built DOM, so it cannot silently

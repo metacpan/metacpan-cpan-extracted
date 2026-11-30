@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 use Storable();
@@ -48,12 +48,12 @@ C<types> needs neither. This role provides neither.
 
 =head2 Cached inflated values
 
-A row caches each value it inflates and hands a reader either the cached
-value itself or a copy, so code changing a value it read cannot change what
-the next reader gets. The type says which with
-C<inflated_is_immutable_for_cache> and C<clone_inflated>.
+A row hands every reader a value of its own, so code changing a value it read
+cannot change what the next reader gets. The type says how with
+C<inflated_is_immutable_for_cache>, C<inflate_on_each_read>, and
+C<clone_inflated>.
 
-A custom type takes one of two paths:
+A custom type takes one of three paths:
 
 =over 4
 
@@ -65,17 +65,28 @@ does) and declares C<inflated_is_immutable_for_cache> true.
 
 =item *
 
-It leaves that false (the default), and provides C<clone_inflated> when
-C<dclone> (L<Storable>) cannot copy its values.
+It declares C<inflate_on_each_read> true when inflating the raw value again
+is cheaper than copying an inflated one. Rows then inflate on every read and
+cache nothing for the field. L<DBIx::QuickORM::Type::JSON> does this: decoding
+JSON text was faster than deep-copying the decoded data at every size
+measured, from 23 bytes to 6 KB.
+
+=item *
+
+It leaves both false (the default). Rows cache the inflated value and hand out
+C<clone_inflated> copies. It provides C<clone_inflated> when C<dclone>
+(L<Storable>) cannot copy its values.
 
 =back
 
-With it false, every read of a field of that type deep-copies the value (JSON
-today). Code reading large values often may prefer C<raw_field>, or a type
-with immutable values.
+C<inflated_is_immutable_for_cache> wins over C<inflate_on_each_read>. To pick
+between copying and inflating again, time both on realistic values. Code
+reading large values often may prefer C<raw_field>, or a type with immutable
+values.
 
 A type class that does not consume this role must provide
-C<inflated_is_immutable_for_cache>, and C<clone_inflated> unless it is true.
+C<inflated_is_immutable_for_cache>, and C<clone_inflated> unless it is true or
+the class provides a true C<inflate_on_each_read>.
 
 =head2 Primary key fields
 
@@ -258,13 +269,32 @@ sub is_inflated { undef }
 True when nothing can change an inflated value, so a row may hand every reader
 the one value it cached. False by default.
 
-False means a row must hand out a copy made by C<clone_inflated>.
+False means a row must hand out a value of its own: inflated again when
+C<inflate_on_each_read> is true, otherwise a copy made by C<clone_inflated>.
 
 =back
 
 =cut
 
 sub inflated_is_immutable_for_cache { 0 }
+
+=pod
+
+=over 4
+
+=item $bool = $type->inflate_on_each_read
+
+True when inflating the raw value again is cheaper than copying an inflated
+one, so a row inflates on every read and caches nothing for the field. False
+by default.
+
+Rows ask it only when C<inflated_is_immutable_for_cache> is false.
+
+=back
+
+=cut
+
+sub inflate_on_each_read { 0 }
 
 =pod
 

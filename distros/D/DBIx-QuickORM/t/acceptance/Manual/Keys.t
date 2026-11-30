@@ -106,6 +106,8 @@ do_for_pg {
     );
     my $same = $orm->find(sessions => uc $uuid);    # the held row: a UUID key matches in upper or lower case
 
+    use DateTime;
+
     my $taken = DateTime->new(
         year      => 2024,
         month     => 1,

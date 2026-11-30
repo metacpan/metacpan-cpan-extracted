@@ -164,11 +164,13 @@ sub figure {
 
 	# gnuplot, through a stand-in for run_script that draws what the script
 	# it is given asks for, as gnuplot would.
-	# The paths a gnuplot script writes to, as paths: gp_str escapes "\" and
-	# '"', and a path on MSWin32 is full of the one.
+	# The paths a gnuplot script writes to, as paths: gp_str single-quotes
+	# them, doubling an apostrophe, and reads a backslash, of which a path on
+	# MSWin32 is full, as itself (since 0.3347; see block 6 of
+	# t/23.review.fixes.0.3345.t).
 	my $outputs_of = sub {
 		my ($gp) = @_;
-		return map { ( my $path = $_ ) =~ s/\\(.)/$1/g; $path } $gp =~ m/^set output "((?:[^"\\\n]|\\.)*)"\r?$/mg;
+		return map { ( my $path = $_ ) =~ s/''/'/g; $path } $gp =~ m/^set output '((?:[^'\n]|'')*)'\r?$/mg;
 	};
 	my $svg = out_file();
 	my $png = out_file() . '.png';

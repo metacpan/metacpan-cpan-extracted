@@ -13,7 +13,7 @@ NOAA::Aurora - Simple client for NOAA's Aurora Forecast Service
 
 =cut
 
-our $VERSION = '0.1';
+our $VERSION = '0.2';
 
 =head1 SYNOPSIS
 
@@ -110,7 +110,7 @@ Optional parameters:
         hash => $return_hash?
     );
 
-Fetches the aurora probability at a specific latitude and longitude if specified,
+Fetches the aurora probability at a specific latitude and longitude (where negative longitude means west) if specified,
 otherwise will return all the globe. Can return the original NOAA JSON string, or
 decode it into a Perl hash of hashes:
 
@@ -120,6 +120,8 @@ decode it into a Perl hash of hashes:
     }
 
 Probability given as an integer percentage value (0-100). Granularity is 1 degree.
+Point lookups accept signed longitude (-180 to 180); whole-grid responses keep
+NOAA's original longitude keys (0 to 359).
 In Perl hash mode, 0 probability locations will be ommitted from the response.
 
 The function caches the results (see constructor), so subsequent calls will not
@@ -243,7 +245,8 @@ sub get_probability {
     if (defined $args{lat} && defined $args{lon}) {
         $args{$_} = sprintf("%.0f", $args{$_}) for qw/lat lon/;
         Weather::API::Base::_verify_lat_lon(\%args);
-        return $hash->{$args{lon}}->{$args{lat}} || 0;
+        my $column = $hash->{$args{lon} % 360};
+        return $column ? ($column->{0 + $args{lat}} || 0) : 0;
     }
 
     return $args{hash} ? $hash : $json;

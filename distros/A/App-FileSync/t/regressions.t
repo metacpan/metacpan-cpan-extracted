@@ -6,12 +6,16 @@
 use strict;
 use warnings;
 
+use Cwd ();
 use Digest::SHA ();
+use Errno ();
+use File::Basename ();
 use File::Path qw(make_path);
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::Most;
 use Test::Permissions qw(:revoke :guard);
+use Log::Abstraction;
 
 use lib 't/lib';
 use TestSync;
@@ -22,6 +26,7 @@ use App::FileSync::Client;
 use App::FileSync::Config;
 use App::FileSync::Delta;
 use App::FileSync::I18N qw(strip_location);
+use App::FileSync::IO;
 use App::FileSync::Ignore;
 use App::FileSync::Merge;
 use App::FileSync::Process;
@@ -29,6 +34,7 @@ use App::FileSync::Protocol;
 use App::FileSync::Scan;
 use App::FileSync::Server;
 use App::FileSync::Settings;
+use App::FileSync::Snapshot;
 use App::FileSync::Store;
 use App::FileSync::Transport::Local;
 use App::FileSync::Transport::SSH;
@@ -45,7 +51,7 @@ my $T0 = 1_700_000_000;
 # on purpose and its "connection closed" diagnostics are expected, but when a
 # call finds the server gone, call() shows what it said.
 sub session {
-	my ($env) = @_;
+	my ($env, %opt) = @_;
 
 	my $log = File::Spec->catfile(tempdir(CLEANUP => 1), 'server.err');
 	open my $saved, '>&', \*STDERR or die "dup stderr: $!";
@@ -60,6 +66,7 @@ sub session {
 	});
 	my $hello = $conn->recv();
 	die 'session refused' unless $hello->{ok};
+	return { transport => $transport, conn => $conn, log => $log } if ($opt{upto} // '') eq 'hello';
 
 	# Scan with the server's own ignore list, as the real client does.
 	my $ignore = App::FileSync::Ignore->new(patterns => $hello->{policy}{ignore});
@@ -152,6 +159,66 @@ subtest 'Trash: same-day versions sort numerically, past .99' => sub {
 	my ($ten)  = grep { $versions->[$_] =~ /\.10\z/ } 0 .. $#{$versions};
 	ok($ten < $nine, '.10 is newer than .9 (old: string order)');
 	unlike($versions->[-1], qr/\.\d+\z/, 'the unsuffixed original is oldest');
+};
+
+subtest 'Trash: a directory moves to a trash on another filesystem' => sub {
+	# Old: a directory was only ever renamed, so a repo on one disk with its
+	# trash on another failed every sync that deleted a directory with
+	# "Cannot move ... Invalid cross-device link".  The rename is replaced
+	# with one that fails as it does across filesystems.
+	my $root = tempdir(CLEANUP => 1);
+	my $tree = tempdir(CLEANUP => 1);
+	my $put = sub {
+		my ($rel, $content, $mtime) = @_;
+		my $path = File::Spec->catfile($tree, split m{/}, $rel);
+		make_path(File::Basename::dirname($path));
+		open my $fh, '>', $path or die $!;
+		print {$fh} $content;
+		close $fh;
+		utime $mtime, $mtime, $path;
+	};
+	$put->('White/a.txt', "a\n", $T0);
+	$put->('White/sub/b.txt', "b\n", $T0 + 60);
+	make_path(File::Spec->catdir($tree, 'White', 'empty'));
+	my $has_links = eval { symlink 'a.txt', File::Spec->catfile($tree, 'White', 'link') };
+	utime $T0 + 120, $T0 + 120, File::Spec->catdir($tree, 'White', 'sub');
+
+	my $src = File::Spec->catdir($tree, 'White');
+	no warnings 'redefine';
+	local *App::FileSync::Trash::_rename_dir = sub { $! = Errno::EXDEV(); return 0 };
+	my $where = App::FileSync::Trash::move_to_trash(src => $src, rel => 'Thanet/White', root => $root, epoch => $T0);
+
+	ok(!-e $src, 'the directory has left the tree (old: Invalid cross-device link)');
+	is(do { open my $fh, "<", File::Spec->catfile($where, 'sub', 'b.txt') or die $!; local $/; <$fh> }, "b\n", 'nested files are copied');
+	is((stat File::Spec->catfile($where, 'sub', 'b.txt'))[9], $T0 + 60, 'with their mtimes');
+	is((stat File::Spec->catdir($where, 'sub'))[9], $T0 + 120, 'directories keep their mtimes');
+	ok(-d File::Spec->catdir($where, 'empty'), 'an empty subdirectory comes too');
+	SKIP: {
+		skip 'symlinks are not available here', 1 unless $has_links;
+		is(readlink(File::Spec->catfile($where, 'link')), 'a.txt', 'a symlink is copied as a link');
+	}
+
+	# A copy that fails part-way is undone, and the original stays.
+	make_path(File::Spec->catdir($tree, 'Bad', 'sub'));
+	$put->('Bad/a.txt', "a\n", $T0);
+	my $fifo = File::Spec->catfile($tree, 'Bad', 'sub', 'fifo');
+	SKIP: {
+		skip 'no FIFOs here', 3 unless eval { require POSIX; POSIX::mkfifo($fifo, oct 600) };
+		my $bad = File::Spec->catdir($tree, 'Bad');
+		throws_ok { App::FileSync::Trash::move_to_trash(src => $bad, rel => 'Bad', root => $root, epoch => $T0) }
+			qr/\ACannot move \Q$bad\E to .*not a regular file/, 'an uncopyable entry is trash.move';
+		ok(-f File::Spec->catfile($bad, 'a.txt'), 'the original is left alone');
+		my $day = App::FileSync::Trash::versions(root => $root, rel => 'Bad');
+		is_deeply($day, [], 'and no partial copy is left in the trash');
+	}
+
+	# Any other rename failure is still reported as it was.
+	local *App::FileSync::Trash::_rename_dir = sub { $! = Errno::EACCES(); return 0 };
+	make_path(File::Spec->catdir($tree, 'Denied'));
+	my $denied = File::Spec->catdir($tree, 'Denied');
+	throws_ok { App::FileSync::Trash::move_to_trash(src => $denied, rel => 'Denied', root => $root, epoch => $T0) }
+		qr/\ACannot move \Q$denied\E to .*\Q${\ do { local $! = Errno::EACCES(); "$!" } }\E/, 'EACCES is not retried as a copy';
+	ok(-d $denied, 'and the directory stays');
 };
 
 # --- Server: a hostile client talking the protocol directly ----------------
@@ -386,6 +453,29 @@ subtest 'Server: a refused request still reads its payload, so the client gets t
 	ok($reply, 'the payload is written and a reply comes back') or diag($@);
 	ok($reply && !$reply->{ok}, 'the reply is a refusal');
 	like($reply && $reply->{error}, qr/\ABad signature for 'pull\.txt'\z/, 'which gives the reason');
+	$s->{transport}->close();
+};
+
+subtest 'Server: a refused dcopy is answered at once' => sub {
+	# Old: a dcopy's len (the length to copy) was taken for the length of a
+	# payload, so a refused dcopy left the server waiting for bytes the client
+	# never sends, while the client waited for the refusal: the session hung.
+	my $env = TestSync->new_env();
+	$env->write_file('client', 'push.txt', "push me\n", $T0);
+
+	my $s = session($env);
+	is($s->{plan}{'push.txt'}{a}, 'push', 'push.txt is a push');
+	my $reply = eval {
+		local $SIG{ALRM} = sub { die "no reply\n" };
+		alarm 10;
+		$s->{conn}->send({ cmd => 'dcopy', p => 'push.txt', off => 0, len => 5 });
+		my $answer = $s->{conn}->recv();
+		alarm 0;
+		$answer;
+	};
+	alarm 0;
+	ok($reply, 'a reply comes back') or diag($@);
+	is($reply && $reply->{error}, "Delta data for 'push.txt' without a delta", 'the refusal');
 	$s->{transport}->close();
 };
 
@@ -770,19 +860,30 @@ subtest 'Server: errors sent to the client name no server paths' => sub {
 		'every one of them' =>
 			[ '/srv/filesync', "Cannot move $master/.filesync-tmp-1 to $master/a.txt: denied", 'Cannot move .filesync-tmp-1 to a.txt: denied' ],
 		'another server path keeps only its place under the root' =>
-			[ '/srv/filesync', "Cannot write $meta: full", 'Cannot write [server root]/.filesync/repos/docs/master.json: full' ],
+			[ '/srv/filesync', "Cannot write $meta: full", 'Cannot write ' . File::Spec->catfile('[server root]', '.filesync', 'repos', 'docs', 'master.json') . ': full' ],
 		'the root on its own' =>
 			[ '/srv/filesync', q{No such repo 'x' under /srv/filesync (run filesync-admin repo create)}, q{No such repo 'x' under [server root] (run filesync-admin repo create)} ],
 		'a root given with a trailing slash' =>
 			[ '/srv/filesync/', "Cannot replace non-empty directory $master/x", 'Cannot replace non-empty directory x' ],
 		'a longer name that only starts with the root is left alone' =>
 			[ '/srv/filesync', "Cannot read $elsewhere", "Cannot read $elsewhere" ],
+		# Old: only the canonical spelling was replaced, so on Windows a
+		# message quoting the configured root ("/srv/filesync", canonically
+		# "\srv\filesync") reached the client unchanged.  A doubled slash
+		# stands in for the difference on every platform.
+		'the root as configured, not only its canonical form' =>
+			[ '/srv//filesync', q{No such repo 'x' under /srv//filesync (run filesync-admin repo create)}, q{No such repo 'x' under [server root] (run filesync-admin repo create)} ],
 	);
 	for my $case (sort keys %cases) {
 		my ($root, $text, $expected) = @{ $cases{$case} };
 		is($for_client->($root, $text), $expected, $case);
 	}
 
+};
+
+subtest 'Server: a real session names no server paths' => sub {
+	# A separate subtest: its skip_all on a platform that cannot revoke
+	# permissions used to hide the failures of the checks above it.
 	# Through a real session: a master directory that refuses new files stops
 	# the upload's temporary file, and the error names that directory.
 	my $env = TestSync->new_env();
@@ -813,6 +914,18 @@ subtest 'Server: errors sent to the client name no server paths' => sub {
 };
 
 # --- Client -----------------------------------------------------------------
+
+subtest 'Client: a configuration without a client_id says so' => sub {
+	# Old: the id was checked only once the session had started, after the
+	# transport had refused it in its own words ("Local transport: no client
+	# given"), so the documented message never appeared.
+	my $env = TestSync->new_env();
+	my $config = App::FileSync::Config::load_client($env->{config_path});
+	delete $config->{client_id};
+	my $client = App::FileSync::Client->new(config => $config, name => 'docs', logger => Log::Abstraction->new());
+	my $error = eval { $client->sync(); 1 } ? undef : strip_location($@);
+	is($error, 'No client_id in the client configuration', 'client.no_client_id');
+};
 
 subtest 'Client: each repo has its own local trash' => sub {
 	my $env = TestSync->new_env();
@@ -870,6 +983,21 @@ subtest 'strip_location removes same-line locations' => sub {
 };
 
 # --- CLI --------------------------------------------------------------------
+
+subtest 'CLI: snapshot --keep 0 keeps every snapshot, as documented' => sub {
+	# Old: "filesync snapshot --keep 0" failed with "--keep must be positive",
+	# though the help, the website and Client::snapshot_create all say 0
+	# keeps every snapshot.
+	my $env = TestSync->new_env(role => 'replica');
+	$env->write_file('server', 'a.txt', "a\n", $T0);
+	$env->sync();
+	my $out = `$^X -Ilib bin/filesync snapshot --keep 0 2>&1`;
+	is($? >> 8, 0, 'exit 0') or diag($out);
+	like($out, qr/\Adocs: snapshot \d{4}-\d\d-\d\d taken /, 'the snapshot is taken');
+	$out = `$^X -Ilib bin/filesync snapshot --keep -1 2>&1`;
+	is($? >> 8, 1, 'a negative --keep still fails');
+	like($out, qr/snapshot: --keep must not be negative/, '... saying why');
+};
 
 subtest 'CLI: default client id is a valid id' => sub {
 	no warnings 'redefine';
@@ -971,17 +1099,11 @@ subtest 'Process: reap stops a child that will not exit' => sub {
 };
 
 subtest 'Process: a program that cannot start is named' => sub {
+	# Old: on Windows the name went to cmd.exe, which started fine and only
+	# then said the program "is not recognized", so a missing program looked
+	# like a child that ran and failed.  Process now checks the program
+	# itself, and refuses it the same way on every platform.
 	my $missing = File::Spec->catfile(tempdir(CLEANUP => 1), 'no-such-program');
-	if ($^O eq 'MSWin32') {
-		# Perl on Windows retries a program it cannot start through cmd.exe,
-		# so the start succeeds and the failure is cmd.exe's exit status.
-		open my $null, '>', File::Spec->devnull() or die "null: $!";
-		my $child = App::FileSync::Process::spawn(command => [ $missing ], stderr => fileno($null));
-		close $child->{writer};
-		close $child->{reader};
-		isnt(App::FileSync::Process::reap(pid => $child->{pid}, grace => 30)->{status}, 0, 'the child reports failure');
-		return;
-	}
 	throws_ok { App::FileSync::Process::spawn(command => [ $missing ], stderr => fileno(STDERR)) }
 		qr/Cannot start '\Q$missing\E'/, 'process.spawn';
 };
@@ -999,6 +1121,72 @@ subtest 'Transport::SSH: an ssh that has to be stopped is a failed close' => sub
 	my $ssh = App::FileSync::Transport::SSH->new(server => 'host', repo => 'docs', client => 'test-1', command => $fake);
 	is($ssh->close(), 0, 'close reports the failure (old: it would have waited for ssh forever)');
 	ok($ssh->{killed}, 'and records that ssh was stopped');
+};
+
+subtest 'Transport::SSH: an ssh killed by a signal is a failed close' => sub {
+	# Old: close looked only at the exit status, which a signal death leaves
+	# at 0, so an ssh killed mid-session was reported as a clean exit.
+	plan skip_all => 'the stand-in ssh is a #! script' if $^O eq 'MSWin32';
+
+	my $fake = File::Spec->catfile(tempdir(CLEANUP => 1), 'killed-ssh');
+	open my $fh, '>', $fake or die "Cannot write $fake: $!";
+	print {$fh} "#!$^X\nkill 'KILL', \$\$;\n";
+	close $fh;
+	chmod 0755, $fake or die "chmod: $!";
+
+	my $ssh = App::FileSync::Transport::SSH->new(server => 'host', repo => 'docs', client => 'test-1', command => $fake);
+	readline($ssh->reader());
+	is($ssh->close(), 0, 'close reports the failure');
+	is($ssh->exit_status(), 0, 'though the exit status is 0');
+};
+
+subtest 'Transport::SSH: no temporary file for its stderr is the documented io.write' => sub {
+	# Old: File::Temp's own croak escaped, naming File/Temp.pm and its line.
+	no warnings 'redefine';
+	local *File::Temp::new = sub { die "Error in tempfile() using template /tmp/XXXX: Could not create temp file /tmp/x: Permission denied at /x/File/Temp.pm line 1.\n" };
+	my $error = eval { App::FileSync::Transport::SSH->new(server => 'host', repo => 'docs', client => 'test-1'); 1 } ? undef : strip_location($@);
+	like($error, qr/\ACannot write \S+: Error in tempfile\(\) using template \S+: Could not create temp file \S+: Permission denied\z/, 'io.write');
+};
+
+subtest 'Routines that use eval internally leave the caller\'s $@ alone' => sub {
+	# Old: a routine whose internal eval succeeded cleared $@ on the way out,
+	# so a caller reporting an earlier error lost it.
+	my $env = TestSync->new_env();
+	my $dir = tempdir(CLEANUP => 1);
+	my $file = File::Spec->catfile($dir, 'f.txt');
+	my $store = App::FileSync::Store->new(root => $env->{server}, repo => 'docs');
+	my $admin = App::FileSync::Admin->new(root => $env->{server}, logger => Log::Abstraction->new());
+	my $client = $env->client();
+	$client->sync();	# so the run log and cache exist, and their readers' evals run
+	my %calls = (
+		'IO::write_atomic' => sub { App::FileSync::IO::write_atomic($file, 'x') },
+		'IO::sha256_file'  => sub { App::FileSync::IO::sha256_file($file) },
+		'Scan::scan'       => sub { App::FileSync::Scan::scan(root => $dir) },
+		'Delta::signature' => sub { App::FileSync::Delta::signature($file) },
+		'Store::load_index' => sub { $store->load_index() },
+		'Admin::client_list' => sub { $admin->client_list('docs') },
+		'Client::log' => sub { $client->log() },
+		'Client::cache' => sub { $client->cache() },
+		'CLI::run_client' => sub { App::FileSync::CLI::run_client('no-such-command') },	# logs to stderr only
+	);
+	for my $name (sort keys %calls) {
+		local $@ = 'an earlier error';
+		$calls{$name}->();
+		is($@, 'an earlier error', $name);
+	}
+};
+
+subtest 'Process: a program that does not exist on Windows is process.spawn' => sub {
+	# Old: on Windows, Perl handed a path it could not start to cmd.exe,
+	# which started, printed "is not recognized as an internal or external
+	# command" on stderr and exited 1, so spawn returned a child instead of
+	# raising process.spawn, and a mistyped ssh path looked like a refusal.
+	plan skip_all => 'only Windows routes a missing program through cmd.exe' unless $^O eq 'MSWin32';
+	my $missing = File::Spec->catfile(tempdir(CLEANUP => 1), 'no-such-program');
+	my $enoent = do { local $! = Errno::ENOENT(); "$!" };
+	my $child = eval { App::FileSync::Process::spawn(command => [$missing], stderr => fileno(STDERR)) };
+	ok(!$child, 'no child is started');
+	is(App::FileSync::I18N::strip_location($@), "Cannot start '$missing': $enoent", 'the documented error');
 };
 
 # --- Settings ---------------------------------------------------------------
@@ -1027,6 +1215,578 @@ subtest 'Settings: an environment variable is named as the environment spells it
 subtest 'Sub::Private is enforced outside the test harness' => sub {
 	local $Sub::Private::config{harness_bypass} = 0;
 	throws_ok { App::FileSync::CLI::_default_client_id() } qr/private/i, 'a private sub called from outside its package';
+};
+
+# --- 0.003.0 white-box review ------------------------------------------------
+
+subtest 'Args: positional refuses more arguments than names' => sub {
+	# Old: the extra arguments were dropped without a word.
+	throws_ok { App::FileSync::Args::positional([ 1, 2, 3 ], [qw(a b)], { a => { type => 'string' }, b => { type => 'string' } }, 'r') }
+		qr/\Ar: takes at most 2 arguments, not 3\b/, 'the extra argument is reported';
+};
+
+subtest 'I18N: strip_location removes an eval location' => sub {
+	# Old: "at (eval 12) line 3." was left on the message.
+	is(strip_location("boom at (eval 12) line 3.\n"), 'boom', 'gone');
+	# Old: the form autodie's generated code gives on Perl 5.40, naming
+	# where the eval was compiled, was left on (seen in CI, not locally).
+	is(strip_location("boom at (eval 284)[/perl/lib/5.40.5/Fatal.pm:1712] line 146.\n"), 'boom', 'with its compile location');
+	is(strip_location("boom at (eval 284)[/a path/Fatal.pm:1712] line 146."), 'boom', 'even with a space in the path');
+};
+
+subtest 'IO: set_mtime reports a file it cannot touch' => sub {
+	# Old: utime's failure was ignored, so a missing file "succeeded".
+	my $missing = File::Spec->catfile(tempdir(CLEANUP => 1), 'none');
+	throws_ok { App::FileSync::IO::set_mtime($missing, 5) } qr/\Q$missing\E/, 'the failure is raised';
+};
+
+subtest 'IO: open_file with an unknown mode says why' => sub {
+	# Old: the reason was empty ("Cannot read PATH: ").
+	# Then, on 5.42, it was whatever stale error $! held ("No such file or
+	# directory"), so a stale $! is set here.
+	my $path = File::Spec->catfile(tempdir(CLEANUP => 1), 'f');
+	local $! = Errno::ENOENT();
+	throws_ok { App::FileSync::IO::open_file($path, 'zz') } qr/Unknown open\(\) mode 'zz'/, 'the reason is kept';
+};
+
+subtest 'Scan: an unreadable directory is not recorded as an empty one' => sub {
+	# Old: _walk returned 0 for a directory it could not list, so the scan
+	# recorded it as an empty directory; the reason also kept a Perl location.
+	plan skip_all => 'root reads everything' if $> == 0 || $^O eq 'MSWin32';
+	my $root = tempdir(CLEANUP => 1);
+	my $locked = File::Spec->catdir($root, 'locked');
+	make_path(File::Spec->catdir($locked, 'inside'));
+	chmod 0, $locked;
+	my $result = App::FileSync::Scan::scan(root => $root, ignore => App::FileSync::Ignore->new(patterns => []));
+	chmod 0700, $locked;
+	ok(!exists $result->{manifest}{locked}, 'no empty-directory entry');
+	ok(exists $result->{skipped}{locked}, 'it is reported as skipped');
+	unlike($result->{skipped}{locked} // '', qr/ line \d+/, 'with no Perl location');
+};
+
+subtest 'Scan: clean_stale_temps with max_age 0 removes a temp from this second' => sub {
+	# Old: the age used whole-second time() against a fractional mtime, so a
+	# temp written this second looked as if it came from the future.
+	my $root = tempdir(CLEANUP => 1);
+	my $temp = File::Spec->catfile($root, '.filesync-tmp-new');
+	open my $fh, '>', $temp or die $!;
+	close $fh;
+	App::FileSync::Scan::clean_stale_temps(root => $root, max_age => 0);
+	ok(!-e $temp, 'removed');
+};
+
+subtest 'Delta: block sizes and offsets stay within what a peer accepts' => sub {
+	# Old: files of 4 GiB and more got blocks over 1 MiB, which the server
+	# refuses, so every delta pull of them failed; signatures went past the
+	# 4 GiB reach of a copy record; diff used any block length it was given.
+	is(App::FileSync::Delta::block_size(2**42), 1024 * 1024, 'a huge file: 1 MiB blocks');
+	my $path = File::Spec->catfile(tempdir(CLEANUP => 1), 'f');
+	open my $fh, '>:raw', $path or die $!;
+	print {$fh} 'x' x (2 * $App::FileSync::Delta::MIN_SIZE + 8192);
+	close $fh;
+	{
+		local $App::FileSync::Delta::MAX_OFFSET = 3 * 1024 + 1;
+		is(scalar @{ App::FileSync::Delta::signature($path, 1024)->{blocks} }, 3, 'no block past the reach');
+	}
+	open my $spool, '+>', undef or die $!;
+	throws_ok { App::FileSync::Delta::diff($path, { blocklen => '1.5', blocks => [] }, $spool) } qr/\ADelta: bad block length '1\.5'/, 'a fractional block length';
+};
+
+subtest 'Protocol: a decompression bomb is refused while inflating' => sub {
+	# Old: the whole payload was inflated in one call before its size was
+	# checked, so a small frame could make the reader allocate gigabytes.
+	my $real = \&Compress::Raw::Zlib::inflateStream::inflate;
+	my $largest = 0;
+	no warnings 'redefine';
+	local *Compress::Raw::Zlib::inflateStream::inflate = sub {
+		my $status = $real->(@_);
+		$largest = length $_[2] if length $_[2] > $largest;
+		return $status;
+	};
+	use warnings 'redefine';
+	my ($bomb) = @{ App::FileSync::Protocol::_deflate("\0" x (16 * 1024 * 1024)) };
+	my $p = App::FileSync::Protocol->new(in => \*STDIN, out => \*STDOUT);
+	local $App::FileSync::Protocol::MAX_INFLATED = 1024 * 1024;
+	throws_ok { $p->_inflate($bomb) } qr/\AProtocol: compressed payload expands beyond the limit/, 'refused';
+	cmp_ok($largest, '<=', 2 * 1024 * 1024, 'never inflating much past the limit');
+};
+
+subtest 'App::FileSync: an impossible date is a catalogued error' => sub {
+	# Old: Time::Local's croak escaped, with its location.
+	throws_ok { App::FileSync::parse_since('2026-02-30') } qr/\ABad --since '2026-02-30' \(use YYYY-MM-DD or an epoch\)/, 'when.bad';
+};
+
+subtest 'App::FileSync: conflict_name fits a long extension in 255 bytes' => sub {
+	# Old: the extension was always kept whole, so a long one gave a name
+	# no filesystem would create.
+	my $name = App::FileSync::conflict_name('a.' . 'x' x 240, 'c' x 64, 0);
+	cmp_ok(length $name, '<=', 255, 'short enough');
+	ok((App::FileSync::validate_relpath($name))[0], 'and valid');
+};
+
+subtest 'Config: load_repo and save_repo refuse a hostile repo name' => sub {
+	# Old: the name was joined to the server root as given.
+	my $root = tempdir(CLEANUP => 1);
+	throws_ok { App::FileSync::Config::load_repo($root, '../x') } qr/\ABad repo name: /, 'load_repo';
+	throws_ok { App::FileSync::Config::save_repo($root, '../x', {}) } qr/\ABad repo name: /, 'save_repo';
+};
+
+subtest 'Trash: hostile paths and impossible buckets' => sub {
+	# Old: move_to_trash and versions joined "../x" to the bucket as given;
+	# a directory named like an impossible date made every prune die; a
+	# bucket File::Path could not remove was reported as removed.
+	my $root = tempdir(CLEANUP => 1);
+	throws_ok { App::FileSync::Trash::versions(root => $root, rel => '../x') } qr/\AUnsafe path '\.\.\/x'/, 'versions';
+	make_path(File::Spec->catdir($root, qw(2020 02 31)));
+	lives_ok { App::FileSync::Trash::prune(root => $root, days => 1) } 'an impossible date does not stop prune';
+	no warnings 'redefine';
+	local *App::FileSync::Trash::remove_tree = sub { return 0 };
+	use warnings 'redefine';
+	my $stuck = tempdir(CLEANUP => 1);
+	make_path(File::Spec->catdir($stuck, qw(2020 01 01)));
+	is_deeply(App::FileSync::Trash::prune(root => $stuck, days => 1), [], 'a bucket that stays is not reported as removed');
+};
+
+subtest 'Settings: a bare settings file name finds universal beside it' => sub {
+	# Old: splitpath gave an empty directory, so it looked for /universal.json.
+	my $dir = tempdir(CLEANUP => 1);
+	for my $name (qw(app.json universal.json)) {
+		open my $fh, '>', File::Spec->catfile($dir, $name) or die $!;
+		print {$fh} "{}\n";
+		close $fh;
+	}
+	my $cwd = Cwd::getcwd();
+	chdir $dir or die $!;
+	my $found = App::FileSync::Settings::_universal_file('app.json');
+	chdir $cwd or die $!;
+	is($found, File::Spec->catfile('.', 'universal.json'), 'found');
+};
+
+subtest 'Admin: restore into the master refuses a symlinked directory' => sub {
+	# Old: the destination was built with catfile, so a symlinked directory
+	# in the master let the restored file land outside it.
+	my $env = TestSync->new_env();
+	my $outside = tempdir(CLEANUP => 1);
+	my $store = App::FileSync::Store->new(root => $env->{server}, repo => 'docs');
+	plan skip_all => 'no symlinks' unless eval { symlink $outside, File::Spec->catfile($store->master_dir(), 'linked') };
+	my $trashed = File::Spec->catfile($store->trash_dir(), qw(2026 01 01 linked b.txt));
+	make_path(File::Basename::dirname($trashed));
+	open my $fh, '>', $trashed or die $!;
+	close $fh;
+	my $admin = App::FileSync::Admin->new(root => $env->{server});
+	throws_ok { $admin->restore(repo => 'docs', path => 'linked/b.txt') } qr/\ARefusing to write through symlinked directory /, 'refused';
+	ok(!-e File::Spec->catfile($outside, 'b.txt'), 'nothing outside the master');
+};
+
+subtest 'Server: put and delta check the fields that reach chmod and utime' => sub {
+	# Old: only the manifest's m and mode were checked; a put could carry
+	# any string to chmod, utime and the index every client pulls from.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', 'a');
+	my $hash = Digest::SHA::sha256_hex('a');
+	# session() has sent the manifest and the plan pushes a.txt.
+	my $conn = session($env);
+	my $reply = call($conn, { cmd => 'put', p => 'a.txt', s => 1, h => $hash, m => 1, mode => 'rwx' });
+	is($reply->{error}, "Bad 'mode' for 'a.txt'", 'a junk mode is refused');
+};
+
+subtest 'Server: a symlink in the master is never sent' => sub {
+	# Old: _file_stat followed links, so a link appearing between the plan
+	# and the read sent whatever it pointed at.
+	my $env = TestSync->new_env();
+	my $store = App::FileSync::Store->new(root => $env->{server}, repo => 'docs');
+	my $server = App::FileSync::Server->new(root => $env->{server}, repo => 'docs', client => 'test-1', role => 'client',
+		connection => App::FileSync::Protocol->new(in => \*STDIN, out => \*STDOUT), logger => Log::Abstraction->new(level => 'error', logger => []));
+	my $link = File::Spec->catfile($store->master_dir(), 'evil');
+	plan skip_all => 'no symlinks' unless eval { symlink $INC{'App/FileSync.pm'}, $link };
+	throws_ok { $server->_file_stat($link, 'evil') } qr/\ACannot send 'evil': not a regular file/, 'refused';
+};
+
+subtest 'Client: a pull never goes through a symlinked directory' => sub {
+	# Old: _abs only checked the path's text, so another client's file under
+	# a name that is a symlink here was written wherever the link points.
+	my $env = TestSync->new_env();
+	my $outside = tempdir(CLEANUP => 1);
+	plan skip_all => 'no symlinks' unless eval { symlink $outside, File::Spec->catfile($env->{client}, 'linked') };
+	$env->write_file(server => 'linked/planted.txt', 'x');
+	App::FileSync::Admin->new(root => $env->{server})->reindex(repo => 'docs');
+	open my $saved, '>&', \*STDERR or die $!;
+	open STDERR, '>', File::Spec->devnull() or die $!;
+	my $ok = eval { $env->sync(quiet => 1); 1 };
+	my $error = $@;
+	open STDERR, '>&', $saved or die $!;
+	ok(!$ok, 'the sync fails');
+	like(strip_location($error), qr/\ARefusing to go through symlinked directory /, 'saying why');
+	ok(!-e File::Spec->catfile($outside, 'planted.txt'), 'nothing outside the root');
+};
+
+subtest 'CLI: commands refuse arguments they do not take' => sub {
+	# Old: sync, status, init and several admin commands ignored them, so
+	# "filesync sync docs" synced every repo and "client forget pc laptop"
+	# forgot only pc.
+	throws_ok { App::FileSync::CLI::_client_sync('docs') } qr/\Async: unexpected arguments: docs/, 'filesync sync NAME';
+	throws_ok { App::FileSync::CLI::_client_status('docs') } qr/\Astatus: unexpected arguments: docs/, 'filesync status NAME';
+	my $admin = App::FileSync::Admin->new(root => tempdir(CLEANUP => 1), logger => Log::Abstraction->new(level => 'error', logger => []));
+	throws_ok { App::FileSync::CLI::_admin_client_forget($admin, 'pc', 'laptop', '--repo', 'docs') } qr/\Aclient forget: unexpected arguments: laptop/, 'client forget A B';
+	throws_ok { App::FileSync::CLI::_admin_repo_list($admin, 'x') } qr/\Arepo list: unexpected arguments: x/, 'repo list X';
+};
+
+# --- 0.003.0 follow-up: set-id bits, upload fields, unreadable trees, -------
+# --- line length and wide characters ----------------------------------------
+
+subtest 'Modes: setuid and setgid are never carried' => sub {
+	# Old: MODE_MASK was 07777, so a client could push a set-id program that
+	# every other client then installed with those bits.
+	plan skip_all => 'no POSIX modes' if $^O eq 'MSWin32';
+	my $dir = tempdir(CLEANUP => 1);
+	my $temp = File::Spec->catfile($dir, 'temp');
+	open my $fh, '>', $temp or die $!;
+	close $fh;
+	my $target = App::FileSync::IO::install_file($temp, File::Spec->catfile($dir, 'prog'), undef, oct(6755));
+	is((stat $target)[2] & oct(7777), oct(755), 'installed without the set-id bits');
+	chmod oct(4755), $target;
+	my $scan = App::FileSync::Scan::scan(root => $dir);
+	is($scan->{manifest}{prog}{mode}, oct(755), 'and a set-id file is described without them');
+};
+
+subtest 'Server: a put must announce its size and hash' => sub {
+	# Old: s and h were optional on a put, so an upload had no size limit and
+	# nothing checked what arrived.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', 'a');
+	my $hash = Digest::SHA::sha256_hex('a');
+	for my $missing (qw(s h)) {
+		my $conn = session($env);	# its plan pushes a.txt
+		my %put = (cmd => 'put', p => 'a.txt', s => 1, h => $hash, m => 1, mode => 420);
+		delete $put{$missing};
+		is(call($conn, \%put)->{error}, "Bad '$missing' for 'a.txt'", "a put without $missing is refused");
+	}
+};
+
+subtest 'Client: an unreadable directory is never taken for a deletion' => sub {
+	# Old: a directory the scan could not read was left out of the manifest,
+	# so the plan deleted its files from the server, and from every client.
+	plan skip_all => 'root reads everything' if $> == 0 || $^O eq 'MSWin32';
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'locked/a.txt', 'a');
+	$env->write_file(client => 'locked/b.txt', 'b');
+	# Enough other files that the server's delete limit (10%) lets the plan
+	# through: the client must catch it itself, with --force as well.
+	$env->write_file(client => "other/$_.txt", $_) for 1 .. 30;
+	$env->sync(quiet => 1);
+	my $locked = File::Spec->catdir($env->{client}, 'locked');
+	chmod 0, $locked;
+	open my $saved, '>&', \*STDERR or die $!;
+	open STDERR, '>', File::Spec->devnull() or die $!;
+	my $ok = eval { $env->sync(quiet => 1, force => 1); 1 };
+	my $error = strip_location($@);
+	open STDERR, '>&', $saved or die $!;
+	chmod 0700, $locked;
+	ok(!$ok, 'the sync stops');
+	like($error, qr/\ARefusing to delete 2 paths, such as 'locked\/a\.txt', from the server: 'locked' could not be read here \(cannot read directory: /,
+		'saying which directory and why');
+	ok($env->exists_in(server => 'locked/a.txt'), 'and the server keeps the files');
+};
+
+subtest 'Protocol: a control line has a length limit' => sub {
+	# Old: read_line had no cap, so a peer that never sent a newline grew the
+	# buffer until memory ran out.
+	my $path = File::Spec->catfile(tempdir(CLEANUP => 1), 'wire');
+	open my $out, '>:raw', $path or die $!;
+	print {$out} 'x' x 5000;
+	close $out;
+	open my $in, '<:raw', $path or die $!;
+	my $p = App::FileSync::Protocol->new(in => $in, out => \*STDOUT);
+	local $App::FileSync::Protocol::MAX_LINE = 1000;
+	throws_ok { $p->read_line() } qr/\AProtocol: a message from the peer is longer than 1000 bytes/, 'refused';
+};
+
+subtest 'JSON: a wide character is escaped, not printed as UTF-8' => sub {
+	# Old: utf8(0) text with a character above 255 warned "Wide character" when
+	# printed, and the line went out as UTF-8, changing a Latin-1 byte in the
+	# same message.
+	my $text = App::FileSync::json_encode({ p => "caf\xe9", w => "\x{263a}" });
+	unlike($text, qr/[^\x00-\x7f]/, 'all ASCII');
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	open my $null, '>', File::Spec->devnull() or die $!;
+	print {$null} $text;
+	close $null;
+	is_deeply(\@warnings, [], 'no warning');
+	is(App::FileSync::json_decode($text)->{p}, "caf\xe9", 'the Latin-1 byte survives');
+	is(App::FileSync::json_encode({ p => "caf\xe9" }), qq({"p":"caf\xe9"}), 'text without wide characters is unchanged');
+};
+
+subtest 'IO: open_file refuses a pipe mode instead of running a command' => sub {
+	# Old: any mode went to open(), so open_file("touch $file", '-|') ran
+	# the "path" through the shell and created $file.
+	my $dir = tempdir(CLEANUP => 1);
+	my $marker = File::Spec->catfile($dir, 'ran');
+	throws_ok { App::FileSync::IO::open_file("echo > $marker", '-|') } qr/Unknown open\(\) mode '-\|'/, 'refused';
+	ok(!-e $marker, 'nothing ran');
+	ok(App::FileSync::IO::open_file($0, '<:raw'), 'a mode with a layer still works');
+};
+
+subtest 'IO: read_text of a directory is io.read' => sub {
+	# Old: a directory opens for reading on Unix, and read_text died with
+	# autodie's "Can't close(GLOB(0x...)) filehandle", which is uncatalogued.
+	plan skip_all => 'Windows cannot open a directory as a file' if $^O eq 'MSWin32';
+	my $dir = tempdir(CLEANUP => 1);
+	my $reason = do { local $! = Errno::EISDIR(); "$!" };
+	throws_ok { App::FileSync::IO::read_text($dir) } qr/\ACannot read \Q$dir\E: \Q$reason\E/, 'catalogued';
+};
+
+subtest 'Args: NaN no longer turns off the deletion guard' => sub {
+	# Old: NaN passed min => 0, max => 100, and "deletions > NaN" is false,
+	# so max_delete_percent => 'nan' allowed every deletion.
+	throws_ok { App::FileSync::Merge::check_delete_limit(deletions => 1000, base_size => 1000, max_delete_percent => 'nan') }
+		qr/'max_delete_percent' must be a number, not 'nan'/, 'refused';
+};
+
+subtest 'Args: an odd-length argument list is a catalogued error' => sub {
+	# Old: Params::Get died with "Usage: Params::Get->App::FileSync::Args::named()".
+	throws_ok { App::FileSync::Lock::acquire('/tmp/x.lock') } qr/\ALock::acquire: arguments must be a hashref or name => value pairs/, 'one value';
+};
+
+subtest 'Validation: digits from other scripts are not digits' => sub {
+	# Old: \d matched "\x{663}" (Arabic-Indic three), which Perl numifies as
+	# 0, so it passed as an epoch, a date, a block count and a length.
+	my $three = "\x{663}";
+	throws_ok { App::FileSync::parse_since($three) } qr/\ABad --since/, 'parse_since';
+	is(App::FileSync::Snapshot::is_date("$three$three$three$three-$three$three-$three$three"), 0, 'is_date');
+	is(App::FileSync::Trash::date_of("/t/$three$three$three$three/$three$three/$three$three/x"), undef, 'date_of');
+	throws_ok { App::FileSync::Delta::decode_signature('', $three) } qr/\ABad signature block count/, 'decode_signature';
+	# Old: a 400-digit epoch became Inf.
+	throws_ok { App::FileSync::parse_since('9' x 400) } qr/\ABad --since/, 'an epoch too long to be exact';
+};
+
+subtest 'conflict_name: a trimmed stem stays valid UTF-8' => sub {
+	# Old: the stem was cut at a byte count, splitting a two-byte character;
+	# macOS refuses a file name that is not valid UTF-8.
+	my $name = App::FileSync::conflict_name(("\xc3\xa9" x 150) . '.txt', 'pc', 0);
+	ok(utf8::decode(my $copy = $name), 'valid UTF-8');
+};
+
+subtest 'ReDoS: strip_location and Ignore patterns stay linear' => sub {
+	# Old: strip_location's "(?:\t[^\n]*\n?)*" tried every split of a run of
+	# tabs, and "*a*a...*c" globs retried every split of the path; both took
+	# minutes on inputs of a few hundred bytes.
+	local $SIG{ALRM} = sub { die "timed out\n" };
+	alarm 10;
+	my $text = App::FileSync::I18N::strip_location("boom\n at x line 1.\n" . ("\t\t" x 50_000) . "x\ny");
+	my $ignore = App::FileSync::Ignore->new(patterns => [ ('*a' x 30) . '*c' ]);
+	my $matched = $ignore->match(('a' x 29) . ('b' x 50) . 'c');
+	alarm 0;
+	like($text, qr/\Aboom/, 'strip_location finishes');
+	is($matched, 0, 'the glob finishes, with the right answer');
+	is(App::FileSync::Ignore->new(patterns => [ '*a*b' ])->match('xaxb'), 1, '... and still matches what it should');
+};
+
+subtest 'Ignore: blanks before a "!" do not stop it negating' => sub {
+	# Old: the "!" was looked for before the blanks were trimmed, so
+	# "  !keep.log" became a pattern for a file named "!keep.log".
+	my $ignore = App::FileSync::Ignore->new(patterns => [ '*.log', '  !keep.log  ' ]);
+	is($ignore->match('keep.log'), 0, 're-included');
+	is($ignore->match('other.log'), 1, 'the rest still ignored');
+};
+
+subtest 'JSON: decoding undef fails without a warning' => sub {
+	# Old: "Use of uninitialized value in subroutine entry" came first.
+	my @warnings;
+	local $SIG{__WARN__} = sub { push @warnings, @_ };
+	dies_ok { App::FileSync::json_decode(undef) } 'still an error';
+	is_deeply(\@warnings, [], 'no warning');
+};
+
+subtest 'Scan: a file written while it is hashed is unknown, not mis-described' => sub {
+	# Old: size and mtime from before the read went with the hash of what
+	# was read, an entry no upload could satisfy.
+	my $root = tempdir(CLEANUP => 1);
+	my $file = File::Spec->catfile($root, 'grows.log');
+	open my $fh, '>', $file or die $!;
+	print {$fh} "one\n";
+	close $fh;
+	my $real = \&Digest::SHA::addfile;
+	no warnings 'redefine';
+	local *Digest::SHA::addfile = sub {
+		open my $more, '>>', $file or die $!;
+		print {$more} "two\n";
+		close $more;
+		utime($T0, $T0, $file);
+		return $real->(@_);
+	};
+	my $scan = App::FileSync::Scan::scan(root => $root);
+	ok(!exists $scan->{manifest}{'grows.log'}, 'not in the manifest');
+	ok($scan->{unreadable}{'grows.log'}, 'unknown this run');
+};
+
+subtest 'Server: an upload that fails to install leaves no temporary' => sub {
+	# Old: the upload was already out of {uploads}, so a failure after the
+	# hash check (here, the rename) left its temporary in the master.
+	my $root = tempdir(CLEANUP => 1);
+	my $admin = App::FileSync::Admin->new(root => $root, logger => Log::Abstraction->new(logger => []));
+	$admin->repo_create(name => 'docs');
+	my $server = App::FileSync::Server->new(root => $root, repo => 'docs', client => 'pc', role => 'client',
+		connection => bless({}, 'Regression::NoConnection'), logger => Log::Abstraction->new(logger => []));
+	$server->{store} = App::FileSync::Store->new(root => $root, repo => 'docs');
+	my $upload = $server->_open_upload('a.txt', { s => 1, h => Digest::SHA::sha256_hex('x') });
+	delete $server->{uploads}{'a.txt'};
+	print { $upload->{fh} } 'x';
+	$upload->{sha}->add('x');
+	$upload->{got} = 1;
+	no warnings 'redefine';
+	local *App::FileSync::Store::commit_temp = sub { die "rename refused\n" };
+	throws_ok { $server->_commit_upload('a.txt', $upload) } qr/\Arename refused/, 'the failure is raised';
+	ok(!-e $upload->{temp}, 'the temporary is gone');
+};
+
+subtest 'Path limits are in bytes, even for a character string' => sub {
+	# Old: a character string was measured in characters, so 64 four-byte
+	# emoji (256 bytes) passed the 255-byte component limit.
+	my ($ok) = App::FileSync::validate_relpath("\x{1F600}" x 64);
+	ok(!$ok, 'a 256-byte component of characters is too long');
+	($ok) = App::FileSync::validate_relpath("\x{1F600}" x 63);
+	ok($ok, 'a 252-byte one is not');
+};
+
+subtest 'conflict_name trims a character string to 200 bytes' => sub {
+	# Old: it was cut to 200 characters, so 100 emoji gave a 433-byte name.
+	my $name = App::FileSync::conflict_name(("\x{1F600}" x 100) . '.txt', 'pc', 0);
+	my $bytes = $name;
+	utf8::encode($bytes);
+	cmp_ok(length $bytes, '<=', 200, 'within 200 bytes');
+	ok(utf8::is_utf8($name), 'still a character string');
+};
+
+subtest 'Dates before 1970, or with a year under 1000, are refused' => sub {
+	# Old: Time::Local::timegm read "0050" as 2050 and "0999" as 2899, and
+	# "1969-12-31" gave a negative epoch.
+	for my $date (qw(0050-01-01 0999-01-01 1969-12-31)) {
+		throws_ok { App::FileSync::parse_since($date) } qr/\ABad --since '\Q$date\E'/, $date;
+	}
+	is(App::FileSync::parse_since('1970-01-01'), 0, '1970-01-01 is still the epoch');
+};
+
+subtest 'Protocol: a line just past MAX_LINE is refused' => sub {
+	# Old: the limit was checked only between reads, so a line that ended
+	# within the same 64 KiB read was accepted however long it was.
+	local $App::FileSync::Protocol::MAX_LINE = 4;
+	my $path = File::Spec->catfile(tempdir(CLEANUP => 1), 'wire');
+	open my $fh, '>', $path or die $!;
+	print {$fh} "12345\n";
+	close $fh;
+	open my $in, '<', $path or die $!;
+	open my $out, '>', File::Spec->devnull() or die $!;
+	throws_ok { App::FileSync::Protocol->new(in => $in, out => $out)->read_line() } qr/\AProtocol: a message from the peer is longer than 4 bytes/, 'refused';
+};
+
+subtest 'filesync-admin log shows a hostile client\'s escape sequences as text' => sub {
+	# Old: a path a client sent, quoted in a journalled error, reached the
+	# administrator's terminal with its ESC sequences intact, so a client
+	# could retitle the window, clear the screen or rewrite earlier lines.
+	my $root = tempdir(CLEANUP => 1);
+	App::FileSync::Admin->new(root => $root, logger => Log::Abstraction->new(logger => []))->repo_create(name => 'docs');
+	App::FileSync::Store->new(root => $root, repo => 'docs')->journal({ action => 'session', client => 'pc', result => 'error', exit => 1,
+		error => "Read of unplanned path 'x\e[2J\xc2\x9by'" });
+	local $ENV{FILESYNC_ROOT} = $root;
+	my $output = `$^X -Ilib bin/filesync-admin log docs 2>&1`;
+	like($output, qr/'x\\x\{1b\}\[2J\\x\{9b\}y'/, 'shown escaped');
+	unlike($output, qr/\e|\xc2\x9b/, 'nothing raw');
+};
+
+subtest 'Client: a file created locally after the scan is not overwritten by a pull' => sub {
+	# Old: the plan, made from the scan, pulled the master's a.txt over
+	# whatever was saved there since, and the user's file was lost without
+	# even a copy in the local trash.
+	my $env = TestSync->new_env();
+	$env->write_file(server => 'a.txt', "master\n");
+	my $real = \&App::FileSync::Client::_pull;
+	no warnings 'redefine';
+	local *App::FileSync::Client::_pull = sub { $env->write_file(client => 'a.txt', "mine\n"); $real->(@_) };
+	throws_ok { $env->sync() } qr/\A'a\.txt' changed here while the sync was running/, 'refused';
+	is($env->read_file(client => 'a.txt'), "mine\n", 'the local file is kept');
+};
+
+subtest 'IO::install_file: a failure before the rename removes the temporary file' => sub {
+	# Old: only a failed rename removed it; a failure clearing the target
+	# (or setting the mtime) left the temporary file in the tree.
+	my $dir = tempdir(CLEANUP => 1);
+	my ($fh, $temp) = @{ App::FileSync::IO::temp_file($dir) };
+	print {$fh} "new\n";
+	close $fh;
+	no warnings 'redefine';
+	local *App::FileSync::IO::clear_target = sub { die "refused\n" };
+	throws_ok { App::FileSync::IO::install_file($temp, File::Spec->catfile($dir, 'target')) } qr/\Arefused\n\z/, 'the error is raised unchanged';
+	ok(!-e $temp, 'the temporary file is gone');
+};
+
+subtest 'Server: done before the plan is refused, and the base is kept' => sub {
+	# Old: a done straight after the hello finished the session and saved an
+	# empty base, so the next sync took every file for new.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', "a\n");
+	$env->sync();
+	my $session = session($env, upto => 'hello');
+	is(call($session, { cmd => 'done' })->{error}, "Command 'done' is not allowed at this point in the session", 'refused');
+	ok(App::FileSync::Store->new(root => $env->{server}, repo => 'docs')->load_base('test-1')->{'a.txt'}, 'the base still lists a.txt');
+};
+
+subtest 'Server: a second plan, or a manifest after the plan, is refused' => sub {
+	# Old: both were accepted, and a second plan replaced the first part way
+	# through the session.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', "a\n");
+	for my $late ({ cmd => 'plan' }, { cmd => 'manifest', entries => [] }) {
+		is(call(session($env), $late)->{error}, "Command '$late->{cmd}' is not allowed at this point in the session", "$late->{cmd} refused");
+	}
+};
+
+subtest 'Server: whole-file records are refused inside a delta upload' => sub {
+	# Old: _chunk and _chunk_end took any open upload, a delta's included.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', 'a');
+	my $hash = Digest::SHA::sha256_hex('a');
+	my $session = session($env);
+	call($session, { cmd => 'delta', p => 'a.txt', s => 1, h => $hash });
+	is(call($session, { cmd => 'chunk_end', p => 'a.txt' })->{error}, "Data for 'a.txt' without a put", 'refused');
+};
+
+subtest 'Server: a path takes one change per session' => sub {
+	# Old: a second put or ack of a planned path was served again; a second
+	# ack of a conflict the master won journalled the conflict twice.
+	my $env = TestSync->new_env();
+	$env->write_file(client => 'a.txt', 'a');
+	my $hash = Digest::SHA::sha256_hex('a');
+	my $session = session($env);
+	my %put = (cmd => 'put', p => 'a.txt', s => 1, h => $hash, m => 1);
+	call($session, \%put);
+	call($session, { cmd => 'chunk', p => 'a.txt' }, 'a');
+	call($session, { cmd => 'chunk_end', p => 'a.txt' });
+	is(call($session, \%put)->{error}, "'a.txt' has already been changed in this session", 'a second put is refused');
+};
+
+subtest 'Server: the first message must be a hello' => sub {
+	# Old: any first message carrying the pinned fields was taken as the hello.
+	my $env = TestSync->new_env();
+	my $transport = App::FileSync::Transport::Local->new(root => $env->{server}, repo => 'docs', client => 'test-1');
+	my $conn = App::FileSync::Protocol->new(in => $transport->reader(), out => $transport->writer());
+	$conn->send({ cmd => 'manifest', proto => 2, client => 'test-1', role => 'client', repo => 'docs' });
+	is($conn->recv()->{error}, "Command 'manifest' is not allowed at this point in the session", 'refused');
+	$transport->close();
+};
+
+subtest 'Delta: the weak sums stay exact integers on a 32-bit Perl' => sub {
+	# Old: the sums were masked every 64 KiB, by when b had passed 2**32.  A
+	# 32-bit Perl then held it as a floating-point number, and & on that gave
+	# 0xffff..., not the low bits, so every weak sum of a block over 64 KiB
+	# was wrong and no block matched (a CPAN Testers FAIL on armv6l).  The
+	# worst case for one slice, all 0xff bytes after sums of 0xffff, must
+	# stay below 2**31.
+	require Math::BigInt;
+	my $n = Math::BigInt->new($App::FileSync::Delta::SUM_SLICE);
+	my $half = Math::BigInt->new(0xffff);
+	my $worst = $half + $n * $half + $n * ($n + 1) / 2 * 255;
+	ok($worst < Math::BigInt->new(2)**31, "a slice of $n bytes keeps b below 2**31 ($worst)");
 };
 
 done_testing();

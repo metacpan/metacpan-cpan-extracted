@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -34,14 +34,16 @@ deleted, or one whose insert was rolled back. C<is_in_db> and C<was_deleted>
 tell. Such a row is changed with C<modify> and written with C<insert>.
 C<update>, C<cas_update>, C<delete>, and C<refresh> croak on it.
 
-Inflated values are cached per field. When the row data is replaced (by
+Inflated values are cached per field, except for types that inflate on each
+read. When the row data is replaced (by
 C<update>, C<refresh>, a field fetch that finds the row changed, or any call
 of C<set_row_data>), cached values of fields whose raw value is unchanged are
 kept and the rest are dropped.
 
-A read hands out the cached value itself, or a copy of it, as the type says
-(see L<DBIx::QuickORM::Role::Type/"Cached inflated values">), so changing a
-value read from a row never changes the row or the next read.
+A read hands out the cached value itself, a fresh inflation, or a copy of the
+cached value, as the type says (see
+L<DBIx::QuickORM::Role::Type/"Cached inflated values">), so changing a value
+read from a row never changes the row or the next read.
 
 A field missing from the row data was not fetched: it was omitted, or the row
 came back from a write without C<RETURNING>. Reading it, in either form,
@@ -140,11 +142,39 @@ fieldhash my %CACHE;
 The inflated form: C<inflated_field> and C<inflated_fields>. Override these
 to give a row class another default form.
 
+A row whose class keeps this role's C<inflated_field> and C<_inflated_value>
+reads a field it holds without going through C<inflated_field>, which is
+faster. The value is the same. The class is checked on its first read, as
+C<fast_bless> is, so methods replaced at run time after that are not seen.
+
 =back
 
 =cut
 
-sub field  { my $self = shift; $self->inflated_field(@_) }
+# Classes whose field() may skip inflated_field: they keep the role's inflated_field and _inflated_value.
+my %DIRECT;
+
+sub _direct_field {
+    my $class = ref($_[0]) || $_[0];
+    return $DIRECT{$class} //= ($class->can('inflated_field') == \&inflated_field && $class->can('_inflated_value') == \&_inflated_value) ? 1 : 0;
+}
+
+# A present field is read from the row data, through _inflated_value only when typed. Anything else (no table, an
+# unknown or missing field) goes through inflated_field.
+sub field {
+    my $self = shift;
+    return $self->inflated_field(@_) unless $DIRECT{ref $self} // $self->_direct_field;
+
+    my ($name) = @_;
+    my $table  = $self->table;
+    my $data   = $self->row_data;
+    return $self->inflated_field($name) unless defined $table && exists $data->{$name};
+    my $field = $self->orm->_table_fields($table)->{$name} or return $self->inflated_field($name);
+
+    return $data->{$name} unless $field->{orm_type};
+    return $self->_inflated_value($name, $field);
+}
+
 sub fields { my $self = shift; $self->inflated_fields(@_) }
 
 =pod
@@ -157,8 +187,9 @@ sub fields { my $self = shift; $self->inflated_fields(@_) }
 
 =item @values = $row->inflated_fields(@names)
 
-Values inflated through each field's type: the cached value or a copy of it,
-as the type says (see L</DESCRIPTION>). The raw value for an untyped field,
+Values inflated through each field's type: the cached value, a fresh
+inflation, or a copy of the cached value, as the type says (see
+L</DESCRIPTION>). The raw value for an untyped field,
 undef for NULL, and undef for an undef inflated value (a JSON C<null>).
 Missing fields are fetched with one C<refresh_row> (one C<no_cache> read for a
 row that is not canon). A row built by C<vivify>
@@ -181,7 +212,7 @@ sub inflated_field {
     my $table = $self->table;
     return $self->row_data->{$name} unless defined $table;
 
-    my $field = $self->orm->db_map->table($table)->{fields}->{$name};
+    my $field = $self->orm->_table_fields($table)->{$name};
     $self->_fetch_missing($name) unless $field && exists $self->row_data->{$name};
     return $self->_inflated_value($name, $field);
 }
@@ -193,7 +224,7 @@ sub inflated_fields {
     my $table = $self->table;
     return @{$self->row_data}{@names} unless defined $table;
 
-    my $fields = $self->orm->db_map->table($table)->{fields};
+    my $fields = $self->orm->_table_fields($table);
     my $data   = $self->row_data;
     $self->_fetch_missing(@names) if grep { !$fields->{$_} || !exists $data->{$_} } @names;
     return map                            { $self->_inflated_value($_, $fields->{$_}) } @names;
@@ -222,10 +253,17 @@ sub raw_field {
     return ($self->raw_fields($name))[0];
 }
 
+# Like inflated_fields, it calls _fetch_missing (which croaks for an unknown field) only when a field is unknown or missing.
 sub raw_fields {
     my $self  = shift;
     my @names = ref($_[0]) eq 'ARRAY' ? @{$_[0]} : @_;
-    $self->_fetch_missing(@names) if defined $self->table;
+
+    my $table = $self->table;
+    if (defined $table) {
+        my $fields = $self->orm->_table_fields($table);
+        my $data   = $self->row_data;
+        $self->_fetch_missing(@names) if grep { !$fields->{$_} || !exists $data->{$_} } @names;
+    }
     return @{$self->row_data}{@names};
 }
 
@@ -277,10 +315,13 @@ sub update {
     my ($changes, %params) = @_;
     croak "update() needs a hashref of changes" unless ref($changes) eq 'HASH';
     croak "update() always returns the row; use the ORM's update_row() for row data" if exists $params{data};
+    croak "update() always returns the row itself, so it takes no row_class"         if exists $params{row_class};
 
     $self->_require_in_db('update');
-    my $table = $self->_require_pk('update');
-    my $orm   = $self->orm;
+    my $table  = $self->_require_pk('update');
+    my $orm    = $self->orm;
+    my $lookup = $orm->debug && $orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     return $orm->update_row($table, $self, $orm->connection->deflate($table, $changes), %params, raw => 1);
 }
 
@@ -311,22 +352,31 @@ option but C<cas>, on an empty C<cas> list (an unconditional write), when the
 row is not in the database, when it has no usable primary key, or when it does
 not hold a field it compares.
 
+It calls the ORM's C<cas_update> (L<DBIx::QuickORM/"CRUD operations">), which
+does the same for row data, a C<bare> hashref included.
+
+A field left out of the row's select (C<omit>, C<default_fields>, or
+C<auto_omit>) must be read first (C<< $row->field($name) >>), or selected
+with C<fields>, before C<cas_update> compares it.
+
 =back
 
 =cut
 
 sub cas_update {
     my $self = shift;
-    my ($changes, %params) = @_;
+    my ($changes, @args) = @_;
     croak "cas_update() needs a hashref of changes" unless ref($changes) eq 'HASH';
+    croak "Odd number of options to cas_update()" if @args % 2;
+    my %params = @args;
     croak "cas_update() takes only the 'cas' option" if grep { $_ ne 'cas' } keys %params;
 
     $self->_require_in_db('cas_update');
-    my $table = $self->_require_pk('cas_update');
-    my $orm   = $self->orm;
-    croak "cas_update() needs a field to compare (an empty list would write unconditionally)" if ref($params{cas}) eq 'ARRAY' && !@{$params{cas}};
-    my $cas = $params{cas} // [keys %$changes];
-    return $orm->update_row($table, $self, $orm->connection->deflate($table, $changes), cas => $cas, enforce_canon => 0, raw => 1);
+    my $table  = $self->_require_pk('cas_update');
+    my $orm    = $self->orm;
+    my $lookup = $orm->debug && $orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    return $orm->cas_update($table, $self, $changes, %params);
 }
 
 =pod
@@ -351,7 +401,9 @@ sub delete {
     my $self = shift;
     my (%params) = @_;
     $self->_require_in_db('delete');
-    my $table = $self->_require_pk('delete');
+    my $table  = $self->_require_pk('delete');
+    my $lookup = $self->orm->debug && $self->orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     return $self->orm->connection->delete_row($table, $self->row_data, %params, raw => 1);
 }
 
@@ -377,7 +429,9 @@ sub refresh {
     croak "refresh() takes no arguments" if @_;
 
     $self->_require_in_db('refresh');
-    my $table = $self->_require_pk('refresh');
+    my $table  = $self->_require_pk('refresh');
+    my $lookup = $self->orm->debug && $self->orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     return $self->orm->refresh_row($table, $self, cache => 0, raw => 1) // croak "The row is no longer in the table '$table'";
 }
 
@@ -400,6 +454,29 @@ sub is_canon {
     return 0 unless $self->is_in_db;
     my $table = $self->_require_pk('is_canon');
     return $self->orm->connection->is_canon($table, $self->row_data);
+}
+
+=over 4
+
+=item $status = $row->canon_status
+
+Undef while the row is canonical. Otherwise a hashref saying why not: its
+C<cause>, and the call behind it (C<by>, or C<last_clear>) when the ORM was
+built with C<< debug => 1 >>. This is the ORM's C<canon_status> for the row,
+which lists the causes.
+
+    my $why = $row->canon_status;    # {cause => 'replaced', by => [$pkg, $file, $line, $sub]}
+
+Croaks for a row with no table, and as C<is_canon> does for a row in the
+database without a usable primary key.
+
+=back
+
+=cut
+
+sub canon_status {
+    my $self = shift;
+    return $self->orm->canon_status($self->_require_table('canon_status'), $self);
 }
 
 =over 4
@@ -463,6 +540,8 @@ sub insert {
     croak "insert() takes no arguments" if @_;
     my $table = $self->_require_table('insert');
     croak "Cannot insert a row that is already in the database (table '$table')" if $self->is_in_db;
+    my $lookup = $self->orm->debug && $self->orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
     $self->set_row_data($self->orm->insert($table => $self->row_data, data => 1, raw => 1));
     return $self;
 }
@@ -520,7 +599,7 @@ sub follow_fk {
     my ($other, %params) = @_;
     my $table = $self->table;
     croak "Cannot follow a foreign key from a row with no table" unless defined $table;
-    return $self->orm->_follow_fk([caller], $table, $self, $other, %params);
+    return $self->orm->_follow_fk($self->orm->debug ? [(caller(0))[0 .. 3]] : [caller], $table, $self, $other, %params);
 }
 
 =pod
@@ -547,14 +626,14 @@ sub insert_fk {
     my $self  = shift;
     my $table = $self->table;
     croak "Cannot insert rows linked to a row with no table" unless defined $table;
-    return $self->orm->_insert_fk([caller], insert => $table, $self, @_);
+    return $self->orm->_insert_fk($self->orm->debug ? [(caller(0))[0 .. 3]] : [caller], insert => $table, $self, @_);
 }
 
 sub insert_many_fk {
     my $self  = shift;
     my $table = $self->table;
     croak "Cannot insert rows linked to a row with no table" unless defined $table;
-    return $self->orm->_insert_fk([caller], insert_many => $table, $self, @_);
+    return $self->orm->_insert_fk($self->orm->debug ? [(caller(0))[0 .. 3]] : [caller], insert_many => $table, $self, @_);
 }
 
 =pod
@@ -654,7 +733,7 @@ sub _fetch_missing {
     my (@names) = @_;
 
     my $table  = $self->table;
-    my $fields = $self->orm->db_map->table($table)->{fields};
+    my $fields = $self->orm->_table_fields($table);
     for my $name (@names) {
         croak "The table '$table' has no field '$name'" unless $fields->{$name};
     }
@@ -665,6 +744,12 @@ sub _fetch_missing {
     $self->_require_in_db('fetch missing fields of');
 
     $self->_require_pk('fetch missing fields of');
+
+    # The reader that called this is the public call, one frame up. When it was called through another reader of
+    # this role (field() through inflated_field()), that frame is ours, so none is recorded.
+    my $lookup = $self->orm->debug && $self->orm->connection->lookup;
+    my @frame  = $lookup ? (caller(1))[0 .. 3] : ();
+    local $lookup->{caller} = ($frame[0] eq __PACKAGE__ ? undef : \@frame) if $lookup && !$lookup->{caller};
 
     # A row that is not canon reads around the row cache and keeps its own data.
     unless ($self->is_canon) {
@@ -726,10 +811,25 @@ sub _inflation_cache {
 The value to hand out for a present field. A supported override point.
 
 The raw value when it is NULL, the field is untyped, or the field is
-C<passthrough> (its type would return it unchanged). Otherwise the value
-cached by C<_inflation_cache>, inflated on first read: as it is when the
-type's C<inflated_is_immutable_for_cache> is true, or as C<clone_inflated>
-copies it.
+C<passthrough> (its type would return it unchanged). Otherwise, by the type:
+
+=over 4
+
+=item *
+
+C<inflated_is_immutable_for_cache> true: the value cached by
+C<_inflation_cache>, inflated on first read, handed out as it is.
+
+=item *
+
+Else C<inflate_on_each_read> true: the raw value inflated again for this read,
+with nothing cached.
+
+=item *
+
+Else: the cached value, copied by C<clone_inflated>.
+
+=back
 
 =back
 
@@ -743,9 +843,12 @@ sub _inflated_value {
     my $type = $field->{orm_type};
     return $raw unless defined($raw) && $type && !$field->{passthrough};
 
+    my $immutable = $type->inflated_is_immutable_for_cache;
+    return scalar $type->inflate($raw, $field, $self->orm->connection) if !$immutable && $type->can('inflate_on_each_read') && $type->inflate_on_each_read;
+
     my $cache = $self->_inflation_cache;
     $cache->{$name} = $type->inflate($raw, $field, $self->orm->connection) unless exists $cache->{$name};
-    return $type->inflated_is_immutable_for_cache ? $cache->{$name} : $type->clone_inflated($cache->{$name});
+    return $immutable ? $cache->{$name} : $type->clone_inflated($cache->{$name});
 }
 
 1;

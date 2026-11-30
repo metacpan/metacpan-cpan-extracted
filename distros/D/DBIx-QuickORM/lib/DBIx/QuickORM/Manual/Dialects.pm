@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Dialects;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -32,7 +32,9 @@ attributes your C<connect> sub passes to C<< DBI->connect >>.
 
 =item MariaDB
 
-MariaDB has no C<RETURNING> on C<UPDATE>. It declares C<JSON> as
+QuickORM does not use C<RETURNING> on MariaDB's C<UPDATE>: MariaDB 13.0.1 added
+it, but it leaves out rows that matched without changing (MDEV-41113), so it
+stays off until that is fixed. It declares C<JSON> as
 C<LONGTEXT> with a validity check, so the scan sees text. Named time zones
 need the server's time zone tables.
 
@@ -105,9 +107,10 @@ dialect tells them apart by the server's version.
 =head1 RETURNING
 
 With C<RETURNING>, C<insert> and a row's C<update> hand back the written row
-(its default fields), so the row object holds them. PostgreSQL, SQLite, and
-DuckDB have it on every statement. MariaDB has it on C<INSERT> and
-C<DELETE>, not C<UPDATE>. MySQL never does.
+(its default fields and the fields written, and for an update the fields the
+row held), so the row object holds them. PostgreSQL, SQLite, and
+DuckDB have it on every statement. On MariaDB, QuickORM uses it on C<INSERT>
+and C<DELETE> but not C<UPDATE> (see L</MariaDB> above). MySQL has none.
 
     my $ann = $orm->insert(users => {
         name  => 'Ann',

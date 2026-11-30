@@ -6,7 +6,7 @@ use Exporter qw(import);
 
 use Ekorn::Pipeline::Stop qw(Stop);
 
-our $VERSION = 'v4.3.0';
+our $VERSION = 'v4.3.1';
 
 # A plain re-export of Ekorn::Pipeline::Stop's function, from
 # DBIx::Squirrel's own list of them, imported from it by name, so a name

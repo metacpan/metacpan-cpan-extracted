@@ -8,6 +8,9 @@ use warnings;
 use Exporter 'import';
 our @EXPORT = qw(png gif jpeg);
 
+# the size of a cell of the user is not taken in the tests
+delete $ENV{TERM_CELLSIZE};
+
 sub write_file {
     my($file, $data) = @_;
     open my $fh, '>:raw', $file or die "$file: $!";

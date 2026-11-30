@@ -3,10 +3,16 @@
 
 class UV::Request {
   
+  allow UV::Loop;
+  
+  use UV::Loop;
+  
   version_from UV;
   
   use Resource::UV;
   use UV::Resource::UV;
+  
+  has loop : ro UV::Loop;
   
   # Instance Methods
   native method DESTROY : void ();

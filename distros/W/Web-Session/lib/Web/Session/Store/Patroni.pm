@@ -8,7 +8,7 @@ use Web::Session::Store::DBI;
 use Web::Session::Store::Postgres;
 
 our @ISA     = qw(Apache::Session::Store::Postgres);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 # Cache structure per DataSource:
 # {
@@ -225,10 +225,11 @@ sub insert {
 # rewritten" there)
 sub update {
     my $self = shift;
-    return if ( Web::Session::Store::DBI::_unchanged( $self, $_[0] ) );
-    my $res = $self->_try( 'update', @_ );
+    return 1 if ( Web::Session::Store::DBI::_unchanged( $self, $_[0] ) );
+    $self->_try( 'update', @_ );
+    Web::Session::Store::DBI::_checkStored( $self, $_[0] );
     Web::Session::Store::DBI::_remember( $self, $_[0] );
-    return $res;
+    return 1;
 }
 
 sub materialize {

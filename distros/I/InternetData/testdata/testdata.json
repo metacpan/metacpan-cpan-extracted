@@ -1916,7 +1916,7 @@
   "lookup": [
     {
       "name": "free-answer",
-      "why": "The free plan with no key: the basics, InternetData's own points among them (anycast and the hostname). Every other member is absent, which means not in this plan and must never read as false, company and abuse included, and so is each paid member inside an object the basics carry (location.city, asn.type).",
+      "why": "The free plan with no key: the basics, InternetData's own points among them (anycast and the hostname). Every other member is absent, which means not in this plan and must never read as false, company and abuse included, and so is each paid member inside an object the basics carry (location.city, asn.type). From each SDK's next major the held members (the eight flags, asn.type, company and abuse) read absent too, in the language's absence: never false, an empty string or an empty object.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2004,7 +2004,6 @@
           "rwhois",
           "hosted_domains",
           "cap_reached",
-          "trial_expired",
           "company",
           "abuse"
         ],
@@ -2029,7 +2028,7 @@
     },
     {
       "name": "free-key-full-answer",
-      "why": "A free-plan key within its organization's full answers for the day answers as a paid plan, trial_expired false.",
+      "why": "A free-plan key within its organization's full answers for the day answers as a paid plan, cap_reached false.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2152,7 +2151,7 @@
           "total": 0,
           "domains": []
         },
-        "trial_expired": false
+        "cap_reached": false
       },
       "expect": {
         "present": {
@@ -2177,7 +2176,7 @@
           "is_dns_resolver": false,
           "is_bittorrent": false,
           "hostname": "",
-          "trial_expired": false
+          "cap_reached": false
         },
         "objects": [
           "location",
@@ -2222,129 +2221,13 @@
           "dns_resolver",
           "bittorrent"
         ],
-        "absent": [
-          "cap_reached"
-        ],
+        "absent": [],
         "absentIn": {}
       }
     },
     {
       "name": "free-key-basics-answer",
-      "why": "A free-plan key past its organization's full answers for the day: the basics, with trial_expired true.",
-      "call": "lookup",
-      "target": "146.70.116.130",
-      "status": 200,
-      "body": {
-        "ip": "146.70.116.130",
-        "is_bogon": false,
-        "is_tor": false,
-        "is_relay": false,
-        "is_anycast": false,
-        "location": {
-          "continent": "EU",
-          "continent_name": "Europe",
-          "country": "AT",
-          "country_name": "Austria",
-          "timezone": "Europe/Vienna",
-          "currency_code": "EUR",
-          "currency_name": "Euro",
-          "currency_symbol": "€",
-          "flag_emoji": "🇦🇹",
-          "flag_unicode": "U+1F1E6 U+1F1F9"
-        },
-        "tor": {},
-        "relay": {},
-        "asn": {
-          "asn": 9009,
-          "name": "M247 Europe SRL",
-          "domain": "m247global.com",
-          "prefix": "146.70.116.0/24",
-          "country": "RO",
-          "rpki_status": "not_found"
-        },
-        "hostname": "",
-        "trial_expired": true
-      },
-      "expect": {
-        "present": {
-          "ip": "146.70.116.130",
-          "is_bogon": false,
-          "is_tor": false,
-          "is_relay": false,
-          "is_anycast": false,
-          "hostname": "",
-          "trial_expired": true
-        },
-        "objects": [
-          "location",
-          "tor",
-          "relay",
-          "asn"
-        ],
-        "empty": [
-          "tor",
-          "relay"
-        ],
-        "absent": [
-          "is_vpn",
-          "is_resproxy",
-          "is_dcproxy",
-          "is_mobproxy",
-          "is_pubproxy",
-          "is_hosting",
-          "is_cdn",
-          "is_bot",
-          "is_carrier",
-          "is_satellite",
-          "is_ssh",
-          "is_smtp",
-          "is_web",
-          "is_dns_resolver",
-          "is_bittorrent",
-          "vpn",
-          "resproxy",
-          "dcproxy",
-          "mobproxy",
-          "pubproxy",
-          "hosting",
-          "cdn",
-          "bot",
-          "carrier",
-          "satellite",
-          "ssh",
-          "smtp",
-          "web",
-          "dns_resolver",
-          "bittorrent",
-          "whois",
-          "rwhois",
-          "hosted_domains",
-          "cap_reached",
-          "company",
-          "abuse"
-        ],
-        "absentIn": {
-          "location": [
-            "region",
-            "region_code",
-            "city",
-            "postal_code",
-            "latitude",
-            "longitude",
-            "accuracy_radius",
-            "geoname_id",
-            "dma_code",
-            "last_changed"
-          ],
-          "asn": [
-            "type"
-          ]
-        }
-      }
-    },
-    {
-      "name": "cap-reached-answer",
-      "why": "A key on a paid plan past its organization's overage cap: the basics with cap_reached true, never a 429.",
+      "why": "A free-plan key past its organization's full answers for the day: the basics with cap_reached true, which raises quota_exceeded from each SDK's next major, as cap-reached-answer does. The call raises quota_exceeded, never retried, status 200, with the answer as its result: the result carries the basics exactly as an unraised answer would.",
       "call": "lookup",
       "target": "146.70.116.130",
       "status": 200,
@@ -2380,81 +2263,332 @@
         "cap_reached": true
       },
       "expect": {
-        "present": {
-          "ip": "146.70.116.130",
-          "is_bogon": false,
-          "is_tor": false,
-          "is_relay": false,
-          "is_anycast": false,
-          "hostname": "",
-          "cap_reached": true
+        "raises": {
+          "kind": "quota_exceeded",
+          "retryable": false,
+          "status": 200,
+          "message": "this organization's lookups with every field are used up; this answer has the basics"
         },
-        "objects": [
-          "location",
-          "tor",
-          "relay",
-          "asn"
-        ],
-        "empty": [
-          "tor",
-          "relay"
-        ],
-        "absent": [
-          "is_vpn",
-          "is_resproxy",
-          "is_dcproxy",
-          "is_mobproxy",
-          "is_pubproxy",
-          "is_hosting",
-          "is_cdn",
-          "is_bot",
-          "is_carrier",
-          "is_satellite",
-          "is_ssh",
-          "is_smtp",
-          "is_web",
-          "is_dns_resolver",
-          "is_bittorrent",
-          "vpn",
-          "resproxy",
-          "dcproxy",
-          "mobproxy",
-          "pubproxy",
-          "hosting",
-          "cdn",
-          "bot",
-          "carrier",
-          "satellite",
-          "ssh",
-          "smtp",
-          "web",
-          "dns_resolver",
-          "bittorrent",
-          "whois",
-          "rwhois",
-          "hosted_domains",
-          "trial_expired",
-          "company",
-          "abuse"
-        ],
-        "absentIn": {
-          "location": [
-            "region",
-            "region_code",
-            "city",
-            "postal_code",
-            "latitude",
-            "longitude",
-            "accuracy_radius",
-            "geoname_id",
-            "dma_code",
-            "last_changed"
+        "result": {
+          "present": {
+            "ip": "146.70.116.130",
+            "is_bogon": false,
+            "is_tor": false,
+            "is_relay": false,
+            "is_anycast": false,
+            "hostname": "",
+            "cap_reached": true
+          },
+          "objects": [
+            "location",
+            "tor",
+            "relay",
+            "asn"
           ],
-          "asn": [
-            "type"
-          ]
+          "empty": [
+            "tor",
+            "relay"
+          ],
+          "absent": [
+            "is_vpn",
+            "is_resproxy",
+            "is_dcproxy",
+            "is_mobproxy",
+            "is_pubproxy",
+            "is_hosting",
+            "is_cdn",
+            "is_bot",
+            "is_carrier",
+            "is_satellite",
+            "is_ssh",
+            "is_smtp",
+            "is_web",
+            "is_dns_resolver",
+            "is_bittorrent",
+            "vpn",
+            "resproxy",
+            "dcproxy",
+            "mobproxy",
+            "pubproxy",
+            "hosting",
+            "cdn",
+            "bot",
+            "carrier",
+            "satellite",
+            "ssh",
+            "smtp",
+            "web",
+            "dns_resolver",
+            "bittorrent",
+            "whois",
+            "rwhois",
+            "hosted_domains",
+            "company",
+            "abuse"
+          ],
+          "absentIn": {
+            "location": [
+              "region",
+              "region_code",
+              "city",
+              "postal_code",
+              "latitude",
+              "longitude",
+              "accuracy_radius",
+              "geoname_id",
+              "dma_code",
+              "last_changed"
+            ],
+            "asn": [
+              "type"
+            ]
+          }
         }
       }
+    },
+    {
+      "name": "cap-reached-answer",
+      "why": "A key on a paid plan past its organization's overage cap: the basics with cap_reached true, never a 429. The call raises quota_exceeded, never retried, status 200, with the answer as its result: the result carries the basics exactly as an unraised answer would.",
+      "call": "lookup",
+      "target": "146.70.116.130",
+      "status": 200,
+      "body": {
+        "ip": "146.70.116.130",
+        "is_bogon": false,
+        "is_tor": false,
+        "is_relay": false,
+        "is_anycast": false,
+        "location": {
+          "continent": "EU",
+          "continent_name": "Europe",
+          "country": "AT",
+          "country_name": "Austria",
+          "timezone": "Europe/Vienna",
+          "currency_code": "EUR",
+          "currency_name": "Euro",
+          "currency_symbol": "€",
+          "flag_emoji": "🇦🇹",
+          "flag_unicode": "U+1F1E6 U+1F1F9"
+        },
+        "tor": {},
+        "relay": {},
+        "asn": {
+          "asn": 9009,
+          "name": "M247 Europe SRL",
+          "domain": "m247global.com",
+          "prefix": "146.70.116.0/24",
+          "country": "RO",
+          "rpki_status": "not_found"
+        },
+        "hostname": "",
+        "cap_reached": true
+      },
+      "expect": {
+        "raises": {
+          "kind": "quota_exceeded",
+          "retryable": false,
+          "status": 200,
+          "message": "this organization's lookups with every field are used up; this answer has the basics"
+        },
+        "result": {
+          "present": {
+            "ip": "146.70.116.130",
+            "is_bogon": false,
+            "is_tor": false,
+            "is_relay": false,
+            "is_anycast": false,
+            "hostname": "",
+            "cap_reached": true
+          },
+          "objects": [
+            "location",
+            "tor",
+            "relay",
+            "asn"
+          ],
+          "empty": [
+            "tor",
+            "relay"
+          ],
+          "absent": [
+            "is_vpn",
+            "is_resproxy",
+            "is_dcproxy",
+            "is_mobproxy",
+            "is_pubproxy",
+            "is_hosting",
+            "is_cdn",
+            "is_bot",
+            "is_carrier",
+            "is_satellite",
+            "is_ssh",
+            "is_smtp",
+            "is_web",
+            "is_dns_resolver",
+            "is_bittorrent",
+            "vpn",
+            "resproxy",
+            "dcproxy",
+            "mobproxy",
+            "pubproxy",
+            "hosting",
+            "cdn",
+            "bot",
+            "carrier",
+            "satellite",
+            "ssh",
+            "smtp",
+            "web",
+            "dns_resolver",
+            "bittorrent",
+            "whois",
+            "rwhois",
+            "hosted_domains",
+            "company",
+            "abuse"
+          ],
+          "absentIn": {
+            "location": [
+              "region",
+              "region_code",
+              "city",
+              "postal_code",
+              "latitude",
+              "longitude",
+              "accuracy_radius",
+              "geoname_id",
+              "dma_code",
+              "last_changed"
+            ],
+            "asn": [
+              "type"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "capped-answer-cache-hit-raises-again",
+      "why": "A capped answer is cached for at most 60 seconds, and a hit within them raises quota_exceeded again with the same result: two calls for one address, one request, two raises. Never one request per call, never a hit handed back as an answer.",
+      "call": "lookup",
+      "target": "146.70.116.130",
+      "status": 200,
+      "body": {
+        "ip": "146.70.116.130",
+        "is_bogon": false,
+        "is_tor": false,
+        "is_relay": false,
+        "is_anycast": false,
+        "location": {
+          "continent": "EU",
+          "continent_name": "Europe",
+          "country": "AT",
+          "country_name": "Austria",
+          "timezone": "Europe/Vienna",
+          "currency_code": "EUR",
+          "currency_name": "Euro",
+          "currency_symbol": "€",
+          "flag_emoji": "🇦🇹",
+          "flag_unicode": "U+1F1E6 U+1F1F9"
+        },
+        "tor": {},
+        "relay": {},
+        "asn": {
+          "asn": 9009,
+          "name": "M247 Europe SRL",
+          "domain": "m247global.com",
+          "prefix": "146.70.116.0/24",
+          "country": "RO",
+          "rpki_status": "not_found"
+        },
+        "hostname": "",
+        "cap_reached": true
+      },
+      "expect": {
+        "raises": {
+          "kind": "quota_exceeded",
+          "retryable": false,
+          "status": 200,
+          "message": "this organization's lookups with every field are used up; this answer has the basics"
+        },
+        "result": {
+          "present": {
+            "ip": "146.70.116.130",
+            "is_bogon": false,
+            "is_tor": false,
+            "is_relay": false,
+            "is_anycast": false,
+            "hostname": "",
+            "cap_reached": true
+          },
+          "objects": [
+            "location",
+            "tor",
+            "relay",
+            "asn"
+          ],
+          "empty": [
+            "tor",
+            "relay"
+          ],
+          "absent": [
+            "is_vpn",
+            "is_resproxy",
+            "is_dcproxy",
+            "is_mobproxy",
+            "is_pubproxy",
+            "is_hosting",
+            "is_cdn",
+            "is_bot",
+            "is_carrier",
+            "is_satellite",
+            "is_ssh",
+            "is_smtp",
+            "is_web",
+            "is_dns_resolver",
+            "is_bittorrent",
+            "vpn",
+            "resproxy",
+            "dcproxy",
+            "mobproxy",
+            "pubproxy",
+            "hosting",
+            "cdn",
+            "bot",
+            "carrier",
+            "satellite",
+            "ssh",
+            "smtp",
+            "web",
+            "dns_resolver",
+            "bittorrent",
+            "whois",
+            "rwhois",
+            "hosted_domains",
+            "company",
+            "abuse"
+          ],
+          "absentIn": {
+            "location": [
+              "region",
+              "region_code",
+              "city",
+              "postal_code",
+              "latitude",
+              "longitude",
+              "accuracy_radius",
+              "geoname_id",
+              "dma_code",
+              "last_changed"
+            ],
+            "asn": [
+              "type"
+            ]
+          }
+        },
+        "httpRequests": 1
+      },
+      "repeat": 2
     },
     {
       "name": "paid-full-shape",
@@ -2689,9 +2823,7 @@
           "smtp",
           "web"
         ],
-        "absent": [
-          "trial_expired"
-        ],
+        "absent": [],
         "absentIn": {}
       }
     },
@@ -2933,9 +3065,7 @@
           "ssh",
           "smtp"
         ],
-        "absent": [
-          "trial_expired"
-        ],
+        "absent": [],
         "absentIn": {}
       }
     },
@@ -3148,9 +3278,7 @@
           "dns_resolver",
           "bittorrent"
         ],
-        "absent": [
-          "trial_expired"
-        ],
+        "absent": [],
         "absentIn": {}
       }
     },
@@ -3345,7 +3473,7 @@
     },
     {
       "name": "asn-cap-reached-answer",
-      "why": "An AS for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
+      "why": "An AS for a key on a paid plan past its organization's overage cap: the basics with cap_reached true. The call raises quota_exceeded, never retried, status 200, with the answer as its result: the result carries the basics exactly as an unraised answer would.",
       "call": "lookupAsn",
       "target": 9009,
       "status": 200,
@@ -3359,38 +3487,45 @@
         "cap_reached": true
       },
       "expect": {
-        "present": {
-          "asn": 9009,
-          "name": "M247 Europe SRL",
-          "country": "RO",
-          "registry": "ripe",
-          "allocated": "2005-06-06",
-          "domain": "m247global.com",
-          "cap_reached": true
+        "raises": {
+          "kind": "quota_exceeded",
+          "retryable": false,
+          "status": 200,
+          "message": "this organization's lookups with every field are used up; this answer has the basics"
         },
-        "objects": [],
-        "empty": [],
-        "absent": [
-          "type",
-          "num_ips",
-          "num_prefixes4",
-          "num_prefixes6",
-          "rpki_valid",
-          "rpki_invalid",
-          "rpki_not_found",
-          "whois",
-          "prefixes",
-          "rank",
-          "tier1",
-          "num_upstreams",
-          "upstreams",
-          "num_peers",
-          "peers",
-          "num_downstreams",
-          "downstreams",
-          "hosted_domains",
-          "trial_expired"
-        ]
+        "result": {
+          "present": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "country": "RO",
+            "registry": "ripe",
+            "allocated": "2005-06-06",
+            "domain": "m247global.com",
+            "cap_reached": true
+          },
+          "objects": [],
+          "empty": [],
+          "absent": [
+            "type",
+            "num_ips",
+            "num_prefixes4",
+            "num_prefixes6",
+            "rpki_valid",
+            "rpki_invalid",
+            "rpki_not_found",
+            "whois",
+            "prefixes",
+            "rank",
+            "tier1",
+            "num_upstreams",
+            "upstreams",
+            "num_peers",
+            "peers",
+            "num_downstreams",
+            "downstreams",
+            "hosted_domains"
+          ]
+        }
       }
     },
     {
@@ -3589,7 +3724,7 @@
     },
     {
       "name": "domain-cap-reached-answer",
-      "why": "A domain for a key on a paid plan past its organization's overage cap: the basics with cap_reached true.",
+      "why": "A domain for a key on a paid plan past its organization's overage cap: the basics with cap_reached true. The call raises quota_exceeded, never retried, status 200, with the answer as its result: the result carries the basics exactly as an unraised answer would.",
       "call": "lookupDomain",
       "target": "example.com",
       "status": 200,
@@ -3604,30 +3739,37 @@
         "cap_reached": true
       },
       "expect": {
-        "present": {
-          "domain": "example.com",
-          "is_registered": true,
-          "has_a": true,
-          "has_aaaa": true,
-          "has_mx": true,
-          "has_ns": true,
-          "has_cname": false,
-          "cap_reached": true
+        "raises": {
+          "kind": "quota_exceeded",
+          "retryable": false,
+          "status": 200,
+          "message": "this organization's lookups with every field are used up; this answer has the basics"
         },
-        "objects": [],
-        "empty": [],
-        "absent": [
-          "is_disposable",
-          "dns",
-          "hosting",
-          "cohosted_domains",
-          "ip_ranges",
-          "disposable",
-          "web",
-          "redirects",
-          "backlinks",
-          "trial_expired"
-        ]
+        "result": {
+          "present": {
+            "domain": "example.com",
+            "is_registered": true,
+            "has_a": true,
+            "has_aaaa": true,
+            "has_mx": true,
+            "has_ns": true,
+            "has_cname": false,
+            "cap_reached": true
+          },
+          "objects": [],
+          "empty": [],
+          "absent": [
+            "is_disposable",
+            "dns",
+            "hosting",
+            "cohosted_domains",
+            "ip_ranges",
+            "disposable",
+            "web",
+            "redirects",
+            "backlinks"
+          ]
+        }
       }
     }
   ],
@@ -3675,6 +3817,147 @@
           "notanip": "bad_request"
         }
       }
+    },
+    {
+      "name": "a-capped-entry-raises-and-the-batch-returns",
+      "why": "An entry answered with cap_reached true is that entry's quota_exceeded, never retried, status 200, carrying the entry's answer as its result, as a capped single lookup raises; the other entries are answered and the batch returns. The stub serves `serve`'s body for its key and a full answer for the rest.",
+      "input": [
+        "1.1.1.1",
+        "146.70.116.130"
+      ],
+      "serve": {
+        "146.70.116.130": {
+          "ip": "146.70.116.130",
+          "is_bogon": false,
+          "is_tor": false,
+          "is_relay": false,
+          "is_anycast": false,
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9"
+          },
+          "tor": {},
+          "relay": {},
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "prefix": "146.70.116.0/24",
+            "country": "RO",
+            "rpki_status": "not_found"
+          },
+          "hostname": "",
+          "cap_reached": true
+        }
+      },
+      "expect": {
+        "keys": [
+          "1.1.1.1",
+          "146.70.116.130"
+        ],
+        "errorKeys": [
+          "146.70.116.130"
+        ],
+        "errorKinds": {
+          "146.70.116.130": "quota_exceeded"
+        },
+        "errorRaises": {
+          "146.70.116.130": {
+            "kind": "quota_exceeded",
+            "retryable": false,
+            "status": 200,
+            "message": "this organization's lookups with every field are used up; this answer has the basics"
+          }
+        },
+        "errorResults": {
+          "146.70.116.130": {
+            "present": {
+              "ip": "146.70.116.130",
+              "cap_reached": true
+            }
+          }
+        },
+        "httpRequests": 1
+      }
+    },
+    {
+      "name": "a-capped-entry-cache-hit-raises-again",
+      "why": "The same batch twice within 60 seconds: the capped entry comes from the cache and is its quota_exceeded again, with its result, and the second batch sends no request.",
+      "input": [
+        "1.1.1.1",
+        "146.70.116.130"
+      ],
+      "serve": {
+        "146.70.116.130": {
+          "ip": "146.70.116.130",
+          "is_bogon": false,
+          "is_tor": false,
+          "is_relay": false,
+          "is_anycast": false,
+          "location": {
+            "continent": "EU",
+            "continent_name": "Europe",
+            "country": "AT",
+            "country_name": "Austria",
+            "timezone": "Europe/Vienna",
+            "currency_code": "EUR",
+            "currency_name": "Euro",
+            "currency_symbol": "€",
+            "flag_emoji": "🇦🇹",
+            "flag_unicode": "U+1F1E6 U+1F1F9"
+          },
+          "tor": {},
+          "relay": {},
+          "asn": {
+            "asn": 9009,
+            "name": "M247 Europe SRL",
+            "domain": "m247global.com",
+            "prefix": "146.70.116.0/24",
+            "country": "RO",
+            "rpki_status": "not_found"
+          },
+          "hostname": "",
+          "cap_reached": true
+        }
+      },
+      "expect": {
+        "keys": [
+          "1.1.1.1",
+          "146.70.116.130"
+        ],
+        "errorKeys": [
+          "146.70.116.130"
+        ],
+        "errorKinds": {
+          "146.70.116.130": "quota_exceeded"
+        },
+        "errorRaises": {
+          "146.70.116.130": {
+            "kind": "quota_exceeded",
+            "retryable": false,
+            "status": 200,
+            "message": "this organization's lookups with every field are used up; this answer has the basics"
+          }
+        },
+        "errorResults": {
+          "146.70.116.130": {
+            "present": {
+              "ip": "146.70.116.130",
+              "cap_reached": true
+            }
+          }
+        },
+        "httpRequests": 1
+      },
+      "repeat": 2
     },
     {
       "name": "cache-hit-issues-no-second-request",
@@ -13957,7 +14240,51 @@
           "vpn": {}
         }
       }
-    ]
+    ],
+    "capped": {
+      "why": "A capped answer is a failed lookup to a middleware: it fails open with nothing attached, or refuses under failClosed, and logs at error level naming quota_exceeded at most once a minute per middleware, however many requests it fails open.",
+      "body": {
+        "ip": "146.70.116.130",
+        "is_bogon": false,
+        "is_tor": false,
+        "is_relay": false,
+        "is_anycast": false,
+        "location": {
+          "continent": "EU",
+          "continent_name": "Europe",
+          "country": "AT",
+          "country_name": "Austria",
+          "timezone": "Europe/Vienna",
+          "currency_code": "EUR",
+          "currency_name": "Euro",
+          "currency_symbol": "€",
+          "flag_emoji": "🇦🇹",
+          "flag_unicode": "U+1F1E6 U+1F1F9"
+        },
+        "tor": {},
+        "relay": {},
+        "asn": {
+          "asn": 9009,
+          "name": "M247 Europe SRL",
+          "domain": "m247global.com",
+          "prefix": "146.70.116.0/24",
+          "country": "RO",
+          "rpki_status": "not_found"
+        },
+        "hostname": "",
+        "cap_reached": true
+      },
+      "expect": {
+        "attached": false,
+        "failOpen": "next",
+        "failClosed": "refuse",
+        "log": {
+          "level": "error",
+          "names": "quota_exceeded",
+          "atMostPerSeconds": 60
+        }
+      }
+    }
   },
   "visibility": {
     "why": "A private family is one built for a single customer. It must be ABSENT from a listing for an org that does not license it, not present with standing 'unlicensed' - the standing field is the discovery surface for public datasets only. The server enforces this; an SDK must not reconstruct a catalog from any other source and must not assume the listing is the same for every key. The private IDs are deliberately NOT named here: this corpus is committed into twelve PUBLIC repositories, so naming them would publish the customer relationship the rule exists to keep private.",

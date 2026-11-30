@@ -41,7 +41,7 @@ do_for_all_dbs {
         my $q       = $family =~ m/^(?:MySQL|MariaDB)$/ ? '`'                      : '"';
         $dbh->do("CREATE TABLE ${q}caf\x{e9}_\x{263a}${q} (id INTEGER PRIMARY KEY, ${q}v\x{e9}${q} VARCHAR(50)$charset, b $BLOB{$family})");
 
-        my $orm   = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
+        my $orm   = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef);
         my $table = "caf\x{e9}_\x{263a}";
         my $field = "v\x{e9}";
         my $latin = "caf\x{e9}";

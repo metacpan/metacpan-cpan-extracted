@@ -7,8 +7,9 @@ use Devel::CheckLib;
 
 my $expat_libpath = $ENV{EXPATLIBPATH} || '';
 my $expat_incpath = $ENV{EXPATINCPATH} || '';
+my $expat_libname = $ENV{XML_PARSER_EXPAT_LIBNAME} || 'expat';
 
-my $libs = "-lexpat";
+my $libs = "-l$expat_libname";
 my @extras = ();
 my @defines = ();
 
@@ -23,7 +24,7 @@ push(@extras,
 
 # Feature-detect AllocTracker API (added in libexpat 2.7.2, removed in 2.7.5)
 if (check_lib(
-    lib      => [qw(expat)],
+    lib      => [$expat_libname],
     header   => ['expat.h'],
     function => 'XML_SetAllocTrackerMaximumAmplification(NULL, 1.0); return 0;',
     ccflags  => '-Werror=implicit-function-declaration',

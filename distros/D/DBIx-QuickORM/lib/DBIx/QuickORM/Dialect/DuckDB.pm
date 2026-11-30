@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::DuckDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use parent 'DBIx::QuickORM::Dialect';
 
@@ -55,6 +55,27 @@ binds a statement than at 3,000 to 7,000.
 sub supports_savepoints        { 0 }
 sub supports_second_connection { 0 }
 sub bind_limit                 { 7000 }
+
+=pod
+
+=over 4
+
+=item $key = $dialect->scan_cache_key($dbh, $namespace)
+
+The database file's path and the namespace, or undef for an in-memory
+database, which is never cached.
+
+=back
+
+=cut
+
+sub scan_cache_key {
+    my $self = shift;
+    my ($dbh, $namespace) = @_;
+    my ($path) = $dbh->selectrow_array('SELECT path FROM duckdb_databases() WHERE database_name = current_database()');
+    return undef unless defined($path) && length($path);
+    return join "\0" => 'DuckDB', $path, $namespace // '';
+}
 
 =pod
 

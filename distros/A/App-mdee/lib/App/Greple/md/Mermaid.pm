@@ -16,6 +16,8 @@ our @EXPORT_OK = qw(diagram_files);
 use Encode qw(encode_utf8 decode);
 use File::Basename qw(basename);
 use Digest::SHA qw(sha1_hex);
+use Fcntl qw(O_WRONLY O_CREAT O_EXCL);
+use File::Glob ();
 use File::Spec;
 use File::Temp ();
 use JSON::PP ();
@@ -79,8 +81,50 @@ our @BROWSERS = (
     qw(google-chrome google-chrome-stable chromium chromium-browser),
 );
 
+# The platform as puppeteer names it in its cache, or undef for one
+# not known here.
+our $PLATFORM = do {
+    my $arm = (POSIX::uname())[4] =~ /^(?:arm|aarch)64/;
+    $^O eq 'darwin' ? ($arm ? 'mac_arm' : 'mac')
+  : $^O eq 'linux'  ? ($arm ? 'linux_arm' : 'linux')
+  : undef;
+};
+
+# The newest chrome-headless-shell that puppeteer has downloaded for
+# this platform, in PUPPETEER_CACHE_DIR or ~/.cache/puppeteer: a
+# browser made to run without a screen, which starts several times
+# faster than Google Chrome, and so comes before @BROWSERS.  puppeteer
+# itself takes only the one of the version it was made for.  An empty
+# variable is not set, as to puppeteer, and the path is absolute, for
+# the command is run in another directory (see run).
+sub headless_shell {
+    defined $PLATFORM or return;
+    my($cache) = grep { defined && length } $ENV{PUPPETEER_CACHE_DIR};
+    if (not defined $cache) {
+	my $home = $ENV{HOME};
+	defined $home && length $home or return;
+	$cache = File::Spec->catdir($home, '.cache', 'puppeteer');
+    }
+    (my $quoted = File::Spec->rel2abs($cache)) =~ s/([\\\[\]{}*?~])/\\$1/g;
+    my $pattern = File::Spec->catfile(
+	$quoted, 'chrome-headless-shell', "$PLATFORM-*",
+	'chrome-headless-shell-*', 'chrome-headless-shell');
+    my @found =
+	map  { $_->[1] }
+	sort { $b->[0] cmp $a->[0] }
+	map  { m{-([\d.]+)/[^/]+/[^/]+$}
+		   ? [ join('', map { sprintf '%08d', $_ } split /\./, $1), $_ ]
+		   : () }
+	grep { -f and -x _ }
+	File::Glob::bsd_glob($pattern);
+    $found[0];
+}
+
 sub browser {
     return if $ENV{PUPPETEER_EXECUTABLE_PATH};
+    if (my $shell = headless_shell()) {
+	return $shell;
+    }
     for my $name (@BROWSERS) {
 	for my $file ($name =~ m{/} ? $name
 		      : map { File::Spec->catfile($_, $name) } File::Spec->path) {
@@ -99,7 +143,9 @@ sub browser {
 # they must on paper, where ansi2pdf reads them after greple, and are
 # left for the system to clean up; one that is gone is drawn again.
 sub cache_dir {
-    my $dir = File::Spec->catdir(File::Spec->tmpdir, "mdee-mermaid-$>");
+    # absolute, for the command is run in another directory (see run)
+    my $dir = File::Spec->rel2abs(
+	File::Spec->catdir(File::Spec->tmpdir, "mdee-mermaid-$>"));
     -e $dir or mkdir $dir, 0700;
     my @st = lstat $dir or return;
     -d _ && $st[4] == $> or return;
@@ -354,11 +400,27 @@ sub draw {
 # standard output and standard error written to the files of
 # { out => FILE, err => FILE } given first.
 # True when it ends with success.
+#
+# The command is run in a fresh directory of its own, which only the
+# user can write, with an empty configuration of puppeteer, $NO_CONFIG,
+# so that it runs the same wherever mdee is run.  A command given by a
+# relative path is made absolute first; the files given to it are in
+# the cache directory, by absolute paths.
+our $NO_CONFIG = '.puppeteerrc.json';
+
 sub run {
     my $to = ref $_[0] eq 'HASH' ? shift : {};
     my @cmd = @_;
+    $cmd[0] = File::Spec->rel2abs($cmd[0]) if $cmd[0] =~ m{/};
+    my $base = cache_dir() // return;
+    my $dir = eval { File::Temp->newdir(DIR => $base) } or return;
+    sysopen my $fh, File::Spec->catfile("$dir", $NO_CONFIG),
+	O_WRONLY | O_CREAT | O_EXCL, 0600 or return;
+    print $fh "{}\n";
+    close $fh or return;
     my $pid = fork // return;
     if ($pid == 0) {
+	chdir "$dir" or POSIX::_exit(127);
 	open STDIN,  '<', File::Spec->devnull;
 	open STDOUT, '>', $to->{out} // File::Spec->devnull or POSIX::_exit(127);
 	open STDERR, '>', $to->{err} // File::Spec->devnull;
@@ -454,6 +516,12 @@ Without I<COMMAND>, it is mmdc, which is Mermaid itself and draws
 the diagrams as GitHub does, or mmdr when only that is found in
 C<PATH>.
 
+I<COMMAND> is run in a fresh directory of its own, so that it runs
+the same wherever mdee is run.  A command given by a relative path is
+found from the current directory, but a relative path among its
+arguments is taken from that directory, and so is a relative path in the
+environment, such as an entry of C<PATH>.
+
 mmdc is given the look by its options (C<-b>, C<-s>, C<-t>), the
 config of Mermaid in a file of C<-c> with C<useMaxWidth: false> for
 each type of diagram (C<%MERMAID>), so that a wide diagram is drawn
@@ -461,10 +529,13 @@ in its own size, not as narrow as the page of the browser, unless
 I<COMMAND> has its own C<-c>, and
 draws in a browser started by puppeteer, which looks only for its
 own (the mermaid-cli of Homebrew has none): unless
-C<PUPPETEER_EXECUTABLE_PATH> is set, it is given Google Chrome or
+C<PUPPETEER_EXECUTABLE_PATH> is set, it is given, as
+C<executablePath>, the newest chrome-headless-shell that puppeteer
+has downloaded (in C<PUPPETEER_CACHE_DIR> or F<~/.cache/puppeteer>),
+which starts several times faster, or else Google Chrome or
 Chromium, the first found of C<@BROWSERS> (the applications of macOS,
 and C<google-chrome>, C<google-chrome-stable>, C<chromium> and
-C<chromium-browser> in C<PATH>), as C<executablePath>.  The browser is given a proxy that is
+C<chromium-browser> in C<PATH>).  The browser is given a proxy that is
 not there, so that a diagram fetches nothing from the network; this
 is not done when I<COMMAND> has its own C<-p>
 (C<--puppeteerConfigFile>).

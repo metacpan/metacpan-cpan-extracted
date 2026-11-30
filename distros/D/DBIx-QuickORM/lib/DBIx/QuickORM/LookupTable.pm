@@ -2,7 +2,7 @@ package DBIx::QuickORM::LookupTable;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak confess/;
 use Hash::Util::FieldHash qw/fieldhash/;
@@ -12,8 +12,11 @@ use Object::HashBase qw{
     <db_map
     <connection
     <retain
+    <debug
     <stack
     +marks
+    +caller
+    +clears
 };
 
 =pod
@@ -73,7 +76,8 @@ empties the outside level.
 =item *
 
 An C<ingest()> of a key the transaction lacks reuses the outside hash when it
-agrees on every field both hold. New fields are added to it in place, and it
+agrees on every field both hold and holds no field the read lacks. New fields
+are added to it in place, and it
 stays outside too, so an object holding it from before the transaction is
 canon again.
 
@@ -140,6 +144,49 @@ refreshed in it (C<carry_inserted>).
 A savepoint commit carries both lists to its parent. A root commit drops
 them.
 
+=head2 Who made a hash stop being canon
+
+Only with C<debug> (the ORM's C<< debug => 1 >>). Without it nothing below is
+recorded, no caller slot is set, and C<canon_status> works out what it can.
+
+The public APIs that may write or replace canon row data set the lookup
+table's C<caller> slot to their caller, unless it is already set, and it
+clears when they return. Modules of this distribution set it directly, as a
+frame of package, file, line, and the call:
+
+    my $lookup = $orm->debug && $orm->connection->lookup;
+    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+
+So the outermost such call is the one recorded, as with
+L<Test2::API::Context>. No call stack is walked. Building row objects from
+rows already read runs outside the reader's frame: a public call a row
+class's C<init> makes is recorded as itself, unless an enclosing call (a
+C<txn>, say) already set the slot.
+
+When a hash stops being canon, the lookup table notes why in its row state,
+with that caller when one is set:
+
+=over 4
+
+=item *
+
+C<replaced>: another hash became the entry for its key (a read of changed
+data or of fewer fields, a write, or a primary key change).
+
+=item *
+
+C<cache_cleared>: its key was cleared on its own (C<clear> or C<forget> with
+a key).
+
+=back
+
+Clearing a whole table or everything walks no entries. It records the
+caller once, per table or for everything, and C<canon_status> reports it as
+the last clear. A transaction rollback records nothing.
+
+Nothing is noted when a hash becomes canon again (a savepoint rollback, say),
+so a note can be older than a later clear of the whole table.
+
 =head1 SYNOPSIS
 
     my $lookup = DBIx::QuickORM::LookupTable->new(
@@ -180,6 +227,12 @@ when it builds its lookup table.
 
 When true, entries outside a transaction are held strongly until cleared.
 
+=item $bool = $lookup->debug
+
+When true, notes who made a hash stop being canon (see L</Who made a hash
+stop being canon>). Without it no note is written, and C<store> and C<clear>
+look up no entry just to note it.
+
 =item $levels = $lookup->stack
 
 The levels, each C<< {table => {key => $row_hash}} >>. The first is the
@@ -191,7 +244,8 @@ privately.
 
 =cut
 
-# Inside-out row state, keyed by row hash: {deleted => 1 or the hash a copy follows, vivified => 1}, each only when it applies.
+# Inside-out row state, keyed by row hash: {deleted => 1 or the hash a copy follows, deleted_by => \@frame,
+# vivified => 1, decanon => [$cause, \@frame or undef]}, each only when it applies.
 fieldhash my %STATE;
 
 sub init {
@@ -306,7 +360,7 @@ sub rollback_level {
     pop @{$self->{+STACK}};
     my $mark = pop @{$self->{+MARKS}} or return;
     for my $data (@{$mark->{deleted} // []}) {
-        delete $STATE{$data}->{deleted};
+        delete @{$STATE{$data}}{qw/deleted deleted_by/};
         delete $STATE{$data} unless %{$STATE{$data}};
     }
     $STATE{$_}->{vivified} = 1 for values %{$mark->{inserted} // {}};
@@ -333,6 +387,80 @@ sub is_canon {
 
 =over 4
 
+=item $status = $lookup->canon_status($table, \%row_data)
+
+Undef while the hash is canon. Otherwise a hashref saying why not, with
+C<cause> one of:
+
+=over 4
+
+=item C<deleted>
+
+The row was deleted, or found gone. C<by> is the call that marked it, when
+known.
+
+=item C<not_in_db>
+
+The hash was built by C<vivify>, or its insert was rolled back.
+
+=item C<txn>
+
+A transaction is open, and the hash is the entry from before it began.
+
+=item C<replaced> or C<cache_cleared>
+
+As noted when it stopped being canon (see L</Who made a hash stop being
+canon>), with C<by> when that call is known. Without C<debug> nothing is
+noted, so a hash whose key another hash holds is C<replaced> with no C<by>,
+and a copy that was never canon looks the same.
+
+=item C<not_cached>
+
+No entry holds it: it was read around the cache (C<no_cache>, C<bare>), its
+transaction rolled back, or its table or everything was cleared.
+C<last_clear> is the call that last cleared its table or everything, when
+there was one and it is known.
+
+=back
+
+C<by> and C<last_clear> are the first four elements of C<caller(0)>: package,
+file, line, and the public method called. Croaks as C<lookup> does for a hash
+without its key.
+
+=back
+
+=cut
+
+sub canon_status {
+    my $self = shift;
+    my ($table, $data) = @_;
+
+    my $state = $self->row_state($data) // '';
+    if ($state eq 'deleted') {
+        my $s = $STATE{$data};
+        $s = $STATE{$s->{deleted}} while ref $s->{deleted};    # a copy follows the hash first marked
+        return {cause => 'deleted', $self->{+DEBUG} && $s->{deleted_by} ? (by => $s->{deleted_by}) : ()};
+    }
+    return {cause => 'not_in_db'} if $state eq 'vivified';
+
+    my $key   = $self->_key($table, $data);
+    my $canon = $self->_find($table, $key);
+    return undef            if $canon        && $canon == $data;
+    return {cause => 'txn'} if $self->in_txn && ($self->_get(0, $table, $key) // 0) == $data;
+
+    # Row state is shared by every lookup table, so only one with debug reads the notes another one wrote.
+    return {cause => 'replaced'} if $canon && !$self->{+DEBUG};    # no note without debug, but another hash holds the key
+    if (my $note = $self->{+DEBUG} && $STATE{$data} && $STATE{$data}->{decanon}) {
+        return {cause => $note->[0], $note->[1] ? (by => $note->[1]) : ()};
+    }
+
+    my $clears = $self->{+CLEARS} // {};
+    my $clear  = exists $clears->{$table} ? $clears->{$table} : $clears->{'*'};    # a table record with no known caller still wins
+    return {cause => 'not_cached', $clear ? (last_clear => $clear) : ()};
+}
+
+=over 4
+
 =item $row_data = $lookup->lookup($table, $pk)
 
 The canon hash for C<$pk>, or undef.
@@ -353,9 +481,12 @@ sub lookup {
 
 Takes in a row read from the database and returns the canon hash.
 
-When an entry exists and agrees on every field both hashes hold (NULL and
-missing differ), new fields are added to it and it is returned. Otherwise the
-given hash becomes the entry and is returned.
+When an entry exists, holds no field the given hash lacks, and agrees on
+every field both hold (NULL and missing differ), new fields are added to it
+and it is returned. Otherwise the given hash becomes the entry and is
+returned. A read of fewer fields than the entry holds therefore replaces it:
+rows holding the old hash keep those fields but are no longer canon, and need
+a refresh (or C<cas>) before a write.
 
 Inside a transaction, a key no transaction level holds is compared the same
 way with the outside level's entry, which is reused in the top level when it
@@ -378,14 +509,97 @@ sub ingest {
     for my $field (keys %$data) {
         if (exists $canon->{$field}) {
             next unless $self->differ($canon->{$field}, $data->{$field});
-            return $self->_store($table, $data, $key);
+            return $self->_replace($table, $canon, $data, $key);    # the same row, so a mark that it was inserted carries over
         }
         push @new => $field;
     }
 
+    # A read lacking fields the entry holds cannot vouch for them, so it replaces the entry. Rows holding the old
+    # hash keep their fields, but are no longer canon. The same row, so a mark that it was inserted carries over.
+    return $self->_replace($table, $canon, $data, $key) if grep { !exists $data->{$_} } keys %$canon;
+
     $canon->{$_} = $data->{$_} for @new;
     $self->{+STACK}->[-1]->{$table}->{$key} = $canon if $reuse;
     return $canon;
+}
+
+=over 4
+
+=item \@row_data = $lookup->ingest_many($table, \@rows)
+
+C<ingest> for each row in order, returning the canon hashes. For a table keyed
+by one untyped field, outside a transaction, it reads the key and the table's
+entries directly and compares fields inline, which makes a fetch of many rows
+cheaper. Otherwise, or when a subclass overrides C<ingest> or C<differ>, it
+calls C<ingest> for each row.
+
+=back
+
+=cut
+
+sub ingest_many {
+    my $self = shift;
+    my ($table, $rows) = @_;
+
+    return []                                         unless @$rows;
+    return [map { $self->ingest($table, $_) } @$rows] unless @{$self->{+STACK}} == 1 && $self->can('ingest') == \&ingest && $self->can('differ') == \&differ;
+
+    # pk() croaks for a table not in the map.
+    my $map = $self->{+DB_MAP};
+    my $t   = $map->table($table) || $map->pk($table);
+    my $pk  = $t->{pk};
+    return [map { $self->ingest($table, $_) } @$rows] unless $pk && @$pk == 1 && !$t->{pk_types};
+
+    my $field  = $pk->[0];
+    my $retain = $self->{+RETAIN};
+
+    my @out;
+    ROW: for my $row (@$rows) {
+        # A copy of the element, not of the hash: reading the key of an undef row would otherwise autovivify a
+        # hash into the caller's array. A replacement may open a transaction (a hook), so each row checks.
+        my $data = $row;
+        if (@{$self->{+STACK}} > 1) {
+            push @out => $self->ingest($table, $data);
+            next ROW;
+        }
+
+        my $v = $data->{$field} // confess "The primary key field '$field' of the table '$table' is missing or undefined";
+        confess "The primary key field '$field' of the table '$table' has no type, so its value cannot be a reference" if ref $v;
+        my $key = "$v";
+        # Looked up for each row, since a replacement may clear the cache.
+        my $entries = $self->{+STACK}->[0]->{$table} //= {};
+        my $canon   = $entries->{$key};
+
+        unless ($canon) {
+            $entries->{$key} = $data;
+            weaken($entries->{$key}) unless $retain;
+            push @out => $data;
+            next ROW;
+        }
+
+        # As ingest, with differ inlined: NULL equals only NULL, otherwise compare as strings.
+        my @new;
+        for my $f (keys %$data) {
+            if (exists $canon->{$f}) {
+                my ($x, $y) = ($canon->{$f}, $data->{$f});
+                next if defined($x) ? (defined($y) && $x eq $y) : !defined($y);
+                push @out => $self->_replace($table, $canon, $data, $key);
+                next ROW;
+            }
+            push @new => $f;
+        }
+
+        for my $f (keys %$canon) {
+            next if exists $data->{$f};
+            push @out => $self->_replace($table, $canon, $data, $key);
+            next ROW;
+        }
+
+        $canon->{$_} = $data->{$_} for @new;
+        push @out => $canon;
+    }
+
+    return \@out;
 }
 
 =over 4
@@ -428,7 +642,8 @@ after a primary key change, C<forget> the old key first.
 sub store {
     my $self = shift;
     my ($table, $data) = @_;
-    return $self->_store($table, $data, $self->_key($table, $data));
+    my $key = $self->_key($table, $data);
+    return $self->_store($table, $data, $key, $self->{+DEBUG} ? $self->_find($table, $key) : undef);    # the entry it replaces is only needed for the note
 }
 
 =over 4
@@ -445,6 +660,9 @@ show them. A savepoint rollback brings them back. A root commit clears them
 from the outside level, and a root rollback leaves the outside level as it
 was.
 
+With a key and C<debug>, the hash that was canon for it is noted as
+C<cache_cleared> (see L</Who made a hash stop being canon>).
+
 =back
 
 =cut
@@ -458,18 +676,76 @@ sub clear {
     # Inside a transaction a mark hides the same from the levels below, and a root commit applies it outside.
     my $mark = @$stack > 1 ? ($self->{+MARKS}->[-1] //= {}) : undef;
     if (!defined $table) {
-        $stack->[-1] = {};
-        $mark->{all} = 1 if $mark;
+        $stack->[-1]     = {};
+        $mark->{all}     = 1                         if $mark;
+        $self->{+CLEARS} = {'*' => $self->{+CALLER}} if $self->{+DEBUG};
     }
     elsif (@_ < 2) {
         delete $top->{$table};
-        $mark->{tables}->{$table} = 1 if $mark;
+        $mark->{tables}->{$table}  = 1                if $mark;
+        $self->{+CLEARS}->{$table} = $self->{+CALLER} if $self->{+DEBUG};
     }
     else {
-        my $key = $self->_key($table, $pk);
-        delete $top->{$table}->{$key};
-        $mark->{keys}->{$table}->{$key} = 1 if $mark;
+        $self->_clear_key($table, $self->_key($table, $pk), 'cache_cleared');
     }
+    return;
+}
+
+=over 4
+
+=item $row_data = $lookup->_update_entry($table, $old_pk, \%old_data, \%row_data)
+
+The write path of an update: makes C<%row_data> the entry for its primary key
+in place of the entry for C<$old_pk>, and returns it, carrying a mark that
+C<%old_data>, or inside a transaction the entry for C<$old_pk>, was inserted. With the key unchanged that is C<_store> over the
+entry. A changed key first clears the old key (noting C<replaced>), as
+C<forget> does.
+
+=item $lookup->_clear_key($table, $key, $cause)
+
+C<clear> of one row by its key string. With C<debug>, notes the hash that was
+canon for it, at any level the mark hides, with C<$cause>.
+
+=back
+
+=cut
+
+sub _update_entry {
+    my $self = shift;
+    my ($table, $old_pk, $old_data, $data) = @_;
+
+    my $old_key = $self->_key($table, $old_pk);
+
+    # A mark that the row was inserted in the open transaction also carries over from the canonical copy when the
+    # row data is another hash (a bare one, say). Marks exist only inside a transaction, so only then is it looked up.
+    my $canon = @{$self->{+STACK}} > 1 ? $self->_find($table, $old_key) : undef;
+
+    my ($key, $err);
+    {
+        local $@;
+        $key = eval { $self->_key($table, $data) };
+        $err = $@
+    }
+    # A changed key, or one the row cache cannot hold (the write set it to NULL, say), drops the old entry.
+    unless (defined($key) && $key eq $old_key) {
+        $self->_clear_key($table, $old_key, 'replaced');
+        $self->_touch($table, $old_key, 'replaced');
+        die $err unless defined $key;
+    }
+    $self->carry_inserted($old_data, $data);
+    $self->carry_inserted($canon, $data) if $canon && $canon != $old_data;
+
+    # The entry being replaced is only needed for the note.
+    return $self->_store($table, $data, $key, $self->{+DEBUG} ? $self->_find($table, $key) : undef);
+}
+
+sub _clear_key {
+    my $self = shift;
+    my ($table, $key, $cause) = @_;
+    my $stack = $self->{+STACK};
+    $self->_decanon($cause, $self->_find($table, $key)) if $self->{+DEBUG};
+    delete $stack->[-1]->{$table}->{$key};
+    $self->{+MARKS}->[-1]->{keys}->{$table}->{$key} = 1 if @$stack > 1;
     return;
 }
 
@@ -481,9 +757,10 @@ sub clear {
 
 =item $lookup->forget($table, $pk)
 
-What C<clear> does, and inside a transaction the same from the outside level.
-A root commit then merges what the transaction holds at that point (rows
-read or written again after the forget). A root rollback brings back nothing.
+What C<clear> does, and inside a transaction the same from the outside level,
+noting its entry the same way. A root commit then merges what the transaction
+holds at that point (rows read or written again after the forget). A root
+rollback brings back nothing.
 
 This is how C<clear_cache>, a delete, a primary key change, a row found gone,
 or a bulk update or delete drops entries.
@@ -495,8 +772,15 @@ or a bulk update or delete drops entries.
 sub forget {
     my $self = shift;
     my ($table, @pk) = @_;
-    $self->clear(@_);
-    $self->_touch($table, @pk ? $self->_key($table, $pk[0]) : ());
+    unless (@pk) {
+        $self->clear(@_);
+        $self->_touch(@_);
+        return;
+    }
+
+    my $key = $self->_key($table, $pk[0]);
+    $self->_clear_key($table, $key, 'cache_cleared');
+    $self->_touch($table, $key, 'cache_cleared');
     return;
 }
 
@@ -569,7 +853,8 @@ sub mark_deleted {
     my $level = $self->in_txn ? ($self->{+MARKS}->[-1] //= {}) : undef;
     for my $data (@_) {
         next if ($self->row_state($data) // '') eq 'deleted';
-        $STATE{$data}->{deleted} = 1;    # also replaces a copy's stale follow of an unmarked hash
+        $STATE{$data}->{deleted}    = 1;    # also replaces a copy's stale follow of an unmarked hash
+        $STATE{$data}->{deleted_by} = $self->{+CALLER} if $self->{+DEBUG} && $self->{+CALLER};
         push @{$level->{deleted}} => $data if $level;
     }
     return;
@@ -661,8 +946,9 @@ touched are already gone from it.
 sub clear_txn_levels {
     my $self  = shift;
     my $stack = $self->{+STACK};
-    $_ = {}    for @$stack[1 .. $#$stack];
-    $_ = undef for @{$self->{+MARKS}}[1 .. $#$stack];
+    $_               = {}    for @$stack[1 .. $#$stack];
+    $_               = undef for @{$self->{+MARKS}}[1 .. $#$stack];
+    $self->{+CLEARS} = {'*' => $self->{+CALLER}} if $self->{+DEBUG};
     return;
 }
 
@@ -709,9 +995,33 @@ sub _key {
 
 =over 4
 
-=item $row_data = $lookup->_store($table, \%row_data, $key)
+=item $row_data = $lookup->_replace($table, \%old, \%row_data, $key)
+
+Makes the hash the entry for C<$key> in place of C<%old>, the entry an ingest
+replaces, and returns it. A mark that C<%old> was inserted in an open
+transaction carries over to the new hash, as for a re-read of the same row.
+Every ingest that replaces an entry goes through here. Writes (C<store>,
+C<_update_entry>) go to C<_store> directly, and a transaction's commit moves
+entries between levels on its own.
+
+=back
+
+=cut
+
+sub _replace {
+    my $self = shift;
+    my ($table, $old, $data, $key) = @_;
+    $self->carry_inserted($old, $data);
+    return $self->_store($table, $data, $key, $old);
+}
+
+=over 4
+
+=item $row_data = $lookup->_store($table, \%row_data, $key, \%old)
 
 C<store> with the key string already built, so C<ingest> builds it once.
+C<\%old> is the entry it replaces, if any, which it notes as C<replaced>, as
+it does an outside entry a transaction drops.
 
 =back
 
@@ -719,19 +1029,39 @@ C<store> with the key string already built, so C<ingest> builds it once.
 
 sub _store {
     my $self = shift;
-    my ($table, $data, $key) = @_;
+    my ($table, $data, $key, $old) = @_;
     my $stack = $self->{+STACK};
     $stack->[-1]->{$table}->{$key} = $data;
+    $self->_decanon(replaced => $old) if $self->{+DEBUG} && $old && $old != $data;
 
     if (@$stack > 1) {
         my $outside = $stack->[0]->{$table};
-        delete $outside->{$key} if $outside;
+        my $held    = $outside && delete $outside->{$key};
+        $self->_decanon(replaced => $held) if $self->{+DEBUG} && $held && $held != $data && (!$old || $held != $old);
     }
     elsif (!$self->{+RETAIN}) {
         weaken($stack->[-1]->{$table}->{$key});
     }
 
     return $data;
+}
+
+=over 4
+
+=item $lookup->_decanon($cause, \%row_data)
+
+Notes in the hash's row state that it stopped being canon, and why, with the
+C<caller> slot's frame. Does nothing for undef.
+
+=back
+
+=cut
+
+sub _decanon {
+    my $self = shift;
+    my ($cause, $data) = @_;
+    $STATE{$data}->{decanon} = [$cause, $self->{+CALLER}] if $data && $self->{+DEBUG};
+    return;
 }
 
 =over 4
@@ -857,10 +1187,11 @@ sub _get {
 
 =item $lookup->_touch($table)
 
-=item $lookup->_touch($table, $key)
+=item $lookup->_touch($table, $key, $cause)
 
 Inside a transaction, removes everything, the table, or the key string from
-the outside level.
+the outside level. With C<debug>, a removed entry for a key is noted with
+C<$cause>.
 
 =back
 
@@ -868,13 +1199,16 @@ the outside level.
 
 sub _touch {
     my $self = shift;
-    my ($table, @key) = @_;
+    my ($table, $key, $cause) = @_;
     my $stack = $self->{+STACK};
     return unless @$stack > 1;
     if (!defined $table) { $stack->[0] = {}; return }
     my $rows = $stack->[0]->{$table} or return;
-    if   (@key) { delete $rows->{$key[0]} }
-    else        { delete $stack->[0]->{$table} }
+    if (defined $key) {
+        my $gone = delete $rows->{$key};
+        $self->_decanon($cause, $gone) if $self->{+DEBUG};
+    }
+    else { delete $stack->[0]->{$table} }
     return;
 }
 

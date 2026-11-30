@@ -23,7 +23,8 @@ do_for_all_dbs {
     my $stored = sub { $dbh->selectrow_array("SELECT $_[0] FROM people WHERE id = ?", undef, $_[1]) };
 
     subtest read => sub {
-        my $row = $orm->insert(people => {id => 1, name => 'bob', bio => 'likes cats', prefs => {color => 'red'}});
+        my $row = $orm->insert(people => {id => 1, name => 'bob', prefs => {color => 'red'}});
+        $dbh->do("UPDATE people SET bio = 'likes cats' WHERE id = 1");
         isa_ok($row, ['DBIx::QuickORM::Row'], "Rows are DBIx::QuickORM::Row by default");
         is($row->table, 'people',  "with their table");
         is($row->pk,    {id => 1}, "and primary key");
@@ -44,6 +45,23 @@ do_for_all_dbs {
         ref_is($row->row_data, $data, "into the same row data when the row has not changed");
 
         like(dies { $row->field('nope') }, qr/^The table 'people' has no field 'nope'/, "An unknown field croaks");
+
+        my $wrote = $orm->insert(people => {id => 2, name => 'cy', bio => 'likes fish'});
+        is(exists $wrote->row_data->{bio}, $orm->connection->dialect->supports_returning_insert ? 1 : !!0, "An omitted field the write set comes back, where the database has RETURNING");
+        $wrote->delete;
+
+        # Changed behind the ORM's back, so only a value read back from the database passes.
+        my $held = $orm->insert(people => {id => 90, name => 'di'});
+        $held->field('bio');
+        $dbh->do("UPDATE people SET bio = 'from db' WHERE id = 90");
+        $held->update({name => 'dee'});
+        is(exists $held->row_data->{bio}, $orm->connection->dialect->supports_returning_update ? 1 : !!0, "An update reads back an omitted field the row held, where the database has RETURNING");
+        is($held->field('bio'),           'from db',                                                      "as the database holds it");
+        $dbh->do("UPDATE people SET bio = 'later' WHERE id = 90");
+        $held->refresh;
+        ok(exists $held->row_data->{bio}, "A refresh reads back the omitted fields the row holds");
+        is($held->field('bio'), 'later', "as the database holds them");
+        $held->delete;
     };
 
     subtest adopt_changed_row => sub {
@@ -99,13 +117,18 @@ do_for_all_dbs {
         my $copy = $orm->refresh_row('people', {id => 1});
         $orm->update_row('people', $copy, {name => 'other'});
         ok(!$row->is_canon, "A write elsewhere leaves the row stale");
-        for my $err (dies { $row->update({name => 'x'}) }, dies { $row->delete }, dies { $orm->update_row(people => {%{$row->row_data}}, {name => 'x'}) }) {
+        for my $err (dies { $row->update({name => 'x'}) }, dies { $row->delete }) {
             like(
                 $err,
-                qr/is not canon .*; refresh the row, or pass enforce_canon => 0; for an update, a row's cas_update\(\) writes only while the database still holds what the row read/,
-                "Updating it, deleting it, or update_row with its row data croaks with the one message naming the ways out",
+                qr/is no longer canonical: the row was fetched or written again elsewhere in the code, leaving this copy stale\. Construct the ORM with debug => 1 to record which call did it\. Refresh the row \(\$row->refresh\), update it with cas_update\(\), which writes only while the database still holds what the row read, or pass enforce_canon => 0/,
+                "Updating it or deleting it croaks with the cause, how to record the call behind it, and the ways out",
             );
         }
+        like(
+            dies { $orm->update_row(people => {%{$row->row_data}}, {name => 'x'}) },
+            qr/is no longer canonical: the row was fetched or written again elsewhere in the code/,
+            "A copy of the row data is not canonical either: without debug it cannot be told from a replaced hash",
+        );
         ok($row->update({name => 'x'}, enforce_canon => 0), "unless told otherwise");
 
         $row->refresh;
@@ -139,7 +162,7 @@ do_for_all_dbs {
         my $before = $orm->refresh_row('people', {id => 3}, cache => 0);
         $orm->txn(sub {
             ok(!$before->is_canon, "A row read before a transaction is not canon inside it");
-            like(dies { $before->update({name => 'txn'}) }, qr/cas_update\(\) writes only while the database still holds what the row read/, "so update croaks, pointing at cas_update");
+            like(dies { $before->update({name => 'txn'}) }, qr/cas_update\(\), which writes only while the database still holds what the row read/, "so update croaks, pointing at cas_update");
             ref_is($before->cas_update({name => 'txn'}), $before, "but cas_update writes it while the database matches");
             ok($before->is_canon, "and it is canon now");
         });
@@ -165,6 +188,35 @@ do_for_all_dbs {
         is($row->field('name'), 'y', "A row does not see changes made behind the ORM");
         ref_is($row->refresh, $row, "refresh returns the row");
         is($row->field('name'), 'fresh', "and reads the database");
+    };
+
+    subtest narrower_read_in_txn => sub {
+        my ($wrote, $read);
+        my $err = dies {
+            $orm->txn(sub {
+                $wrote = $orm->insert(people => {id => 91, name => 'ed', bio => 'likes owls'});
+                $read  = $orm->handle('people')->where({id => 91})->only;
+                die "roll back\n";
+            });
+        };
+        is($err, "roll back\n", "The transaction rolls back");
+        ok(!$read->is_in_db,  "A row read without a field the inserted row held is not in the database after the rollback either");
+        ok(!$wrote->is_in_db, "nor is the inserted row");
+    };
+
+    subtest changed_read_in_txn => sub {
+        my ($wrote, $read);
+        my $err = dies {
+            $orm->txn(sub {
+                $wrote = $orm->insert(people => {id => 92, name => 'fay'});
+                $dbh->do("UPDATE people SET name = 'faye' WHERE id = 92");
+                $read = $orm->handle('people')->where({id => 92})->only;
+                die "roll back\n";
+            });
+        };
+        is($err, "roll back\n", "The transaction rolls back");
+        ok(!$read->is_in_db,  "A row read with a changed value of the inserted row is not in the database after the rollback either");
+        ok(!$wrote->is_in_db, "nor is the inserted row");
     };
 
     subtest delete => sub {

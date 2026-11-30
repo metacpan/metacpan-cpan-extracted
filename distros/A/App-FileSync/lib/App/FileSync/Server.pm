@@ -28,7 +28,7 @@ use App::FileSync::Constants qw(
 	$PROTOCOL_VERSION $ROLE_CLIENT @ROLES $TYPE_FILE $TYPE_DIR
 	$MODE_MASK $DEFAULT_FILE_MODE $MAX_CHUNK_BYTES $SHA256_HEX
 	$EXIT_OK $EXIT_FATAL $EXIT_LOCKED $EXIT_WARNINGS $SERVER_PROGRAM
-	$STAT_MODE $STAT_SIZE $STAT_MTIME $SHA_BITS
+	$STAT_MODE $STAT_SIZE $STAT_MTIME $SHA_BITS $MAX_DELTA_BLOCK
 );
 use App::FileSync::Delta;
 use App::FileSync::I18N qw(message os_error strip_location);
@@ -38,7 +38,7 @@ use App::FileSync::Protocol;
 use App::FileSync::Settings;
 use App::FileSync::Store;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Package variables for compatibility: the CLI checks $PROTO, and tests may
 # localise $CHUNK.
@@ -49,7 +49,7 @@ our $PROTO = $PROTOCOL_VERSION;
 # make the server allocate or hash without limit.
 Readonly::Scalar my $MAX_SIGNATURE_BLOCKS => 16_384;
 Readonly::Scalar my $MIN_SIGNATURE_BLOCK  => 1024;
-Readonly::Scalar my $MAX_SIGNATURE_BLOCK  => 1024 * 1024;
+Readonly::Scalar my $MAX_SIGNATURE_BLOCK  => $MAX_DELTA_BLOCK;
 
 # Wire cost of one delta record, for deciding whether a delta is worth it;
 # the constant covers the reply headers.
@@ -58,8 +58,8 @@ Readonly::Scalar my $DELTA_OVERHEAD => 64;
 
 # Unsigned decimal integers, and mtimes (which may be fractional or, for a
 # file dated before 1970, negative).
-Readonly my $UINT  => qr/\A\d+\z/;
-Readonly my $MTIME => qr/\A-?\d+(?:\.\d+)?\z/;
+Readonly my $UINT  => qr/\A\d+\z/a;
+Readonly my $MTIME => qr/\A-?\d+(?:\.\d+)?\z/a;
 
 # The protocol's commands and the method that serves each.
 Readonly my %COMMANDS => (
@@ -96,6 +96,17 @@ Readonly my %MAY => (
 	ack    => [ 'pull', 'delete_local', 'conflict:remote' ],
 );
 
+# The session's phases (see STATE DIAGRAM), and the commands that are only
+# valid in one of them.  The transfers need no entry: before the plan there
+# is nothing planned, so _expect and the upload checks already refuse them.
+Readonly::Scalar my $PHASE_OPEN    => 'open';
+Readonly::Scalar my $PHASE_PLANNED => 'planned';
+Readonly my %PHASE_OF => (manifest => $PHASE_OPEN, plan => $PHASE_OPEN, done => $PHASE_PLANNED);
+
+# Requests whose "len" is a field of the request, not the length of a payload
+# after it: a refused one has nothing on the wire to discard.
+Readonly my %LEN_IS_FIELD => (dcopy => 1);
+
 # The flags a forced command may carry, and the pinned field each must match.
 Readonly my %FORCED_FLAGS => (repo => 'repo', client => 'client', role => 'role', proto => 'proto');
 
@@ -116,10 +127,109 @@ App::FileSync::Server - serve one sync session against a repo's master
 =head1 DESCRIPTION
 
 A session is: hello, manifest, plan, then the transfers the plan lists, then
-C<done>.  The server holds the repo lock throughout, so sessions on one repo
+C<done> (see L</STATE DIAGRAM>).  The server holds the repo lock throughout, so sessions on one repo
 never interleave.  It updates the master index and the client's base only in
 C<done>, after every planned action has been applied; a session that dies part
 way leaves both as they were, and the next session replans from the tree.
+
+=head1 STATE DIAGRAM
+
+=head2 The session
+
+	          hello, passing every check
+	 [Hello] ----------------------------> [Open] --+
+	    |                                    |  ^   | manifest
+	    | any other first message,           |  +---+
+	    | or a check that fails              |
+	    |                                    | plan (the delete guard passes)
+	    |                                    v
+	    |                                [Planned] --+
+	    |                                    |  ^    | the transfers the plan
+	    |                                    |  +----+ allows (below)
+	    |                                    |
+	    |                                    | done, every planned path applied
+	    v                                    v
+	 [Failed] <---- any error, or EOF --- [Finished]
+	           in Open or Planned
+
+	State    Trigger                        Next      Side effects
+	Hello    hello that passes the protocol, Open     lock held; index and base loaded;
+	         pin, client-list and lock checks         stale temporaries removed; trash
+	                                                  pruned (not on a dry run); policy sent
+	Hello    a first message without                Failed   server.out_of_order
+	         cmd "hello"
+	Hello    hello failing a check          Failed    server.proto, server.pinned,
+	                                                  server.not_allowed, server.wrong_role,
+	                                                  server.locked (code "locked")
+	Open     manifest                       Open      entries added to the client manifest
+	Open     plan                           Planned   plan stored and sent; journalled
+	                                                  (not on a dry run)
+	Open     plan the delete guard refuses  Failed    server.refused
+	Open     done                           Failed    server.out_of_order
+	Open     a transfer                     Failed    server.unplanned, server.no_put,
+	                                                  server.no_delta or server.no_signature
+	                                                  (nothing is planned yet)
+	Planned  manifest or plan               Failed    server.out_of_order
+	Planned  done, every path applied       Finished  index and base saved (not on a dry
+	                                                  run); session journalled with exit 0,
+	                                                  or 3 after conflicts
+	Planned  done, a path not applied       Failed    server.unfinished
+	any      an unknown command             Failed    server.unknown
+	any      any error, or the connection   Failed    open uploads discarded; session
+	         closing                                  journalled with exit 1 (2 when
+	                                                  locked), unless the store was never
+	                                                  opened or it is a dry run; the error
+	                                                  sent with fatal 1
+
+C<Failed> leaves the index and the client's base as they were; the next
+session replans from the tree.
+
+=head2 Each planned path, in Planned
+
+Which requests a path accepts depends on its planned action (C<%MAY>); a
+request the action does not allow fails with server.not_planned.
+
+	State      Trigger                        Next       Side effects
+	Planned    put                            Receiving  for a conflict the client won,
+	                                                     the master's version is moved
+	                                                     to the planned conflict name
+	                                                     first; a temporary file opened
+	Receiving  chunk                          Receiving  bytes appended and hashed
+	Receiving  chunk_end, size and hash agree Applied    installed; index, base and
+	                                                     journal updated
+	Planned    delta                          Delta      a temporary file opened
+	Delta      dcopy or dlit                  Delta      bytes appended and hashed
+	Delta      delta_end, size and hash agree Applied    as chunk_end, journalled as delta
+	Planned    mkdir, del or ack              Applied    directory made, path trashed,
+	                                                     or the client's copy recorded
+	Planned    dsig                           Spooled    a delta from the master spooled
+	Spooled    dop                            Spooled    the next record sent
+	Spooled    dop at the end                 Planned    spool forgotten
+	Planned,   get or sig                     unchanged  nothing written
+	Applied
+	Applied    dsig, dop                      Applied    nothing written
+
+	State      Trigger                        Next     Error
+	Applied    put, delta, mkdir, del, ack    Failed   server.applied
+	Receiving  put or delta                   Failed   server.busy
+	Delta      put or delta                   Failed   server.busy
+	Receiving  dcopy, dlit or delta_end       Failed   server.no_delta
+	Delta      chunk or chunk_end             Failed   server.no_put
+	no upload  chunk or chunk_end             Failed   server.no_put
+	no upload  dcopy, dlit or delta_end       Failed   server.no_delta
+	no spool   dop                            Failed   server.no_signature
+	Receiving, more bytes than announced,     Failed   server.overflow,
+	Delta      or a size or hash mismatch              server.size_mismatch,
+	                                                   server.hash_mismatch
+
+=head2 Server files, when a session opens
+
+These transitions are driven by elapsed time and happen in C<Hello -> Open>:
+
+	State                Trigger                               Next
+	partial temporary    older than STALE_TEMP_SECONDS (3600)  removed
+	trashed version      its day is trash_days or more old,    pruned
+	                     on a session that is not a dry run
 
 =head1 METHODS
 
@@ -212,6 +322,7 @@ sub new {
 		logger          => $args->{logger} || App::FileSync::Settings::logger(),
 		dry_run         => 0,
 		force           => 0,
+		phase           => $PHASE_OPEN,
 		finished        => 0,
 		uploads         => {},
 		pull_deltas     => {},
@@ -294,7 +405,10 @@ client, or simply to rerun the sync.
 	server.conflict_move    the master's copy could not be moved aside
 	server.bad_ack          an ack disagrees with the planned action
 	server.busy             a second put for a path already being received
-	server.no_put           chunk or chunk_end without a put
+	server.applied          a second change to a path already done this session
+	server.out_of_order     a first message that is not a hello, a manifest or
+	                        plan after the plan, or a done before it
+	server.no_put           chunk or chunk_end without a put (or into a delta)
 	server.too_large        one chunk is larger than the chunk limit
 	server.overflow         the upload is larger than its announced size
 	server.hash_mismatch    the received content does not have the announced hash
@@ -304,7 +418,8 @@ client, or simply to rerun the sync.
 	server.bad_signature    a pull signature is malformed
 	server.no_signature     a pull delta operation without a signature
 	server.cannot_stat      a planned file vanished from the master
-	server.not_file         a get for a path that is a directory
+	server.not_file         a get for a path that is not a regular
+	                        file (a directory, or a symlink)
 	server.unfinished       done arrived before every planned action completed
 
 =head3 FORMAL SPECIFICATION
@@ -400,8 +515,16 @@ sub _for_client :Private {
 	my $master = File::Spec->catdir($root, 'master', $self->{repo});
 	$text =~ s{\Q$master\E[\\/]}{}g;
 	# Only a whole path component: a root of /srv must not touch /srvdata.
+	# Messages that quote the root as configured use that spelling, which on
+	# Windows is not the canonical one ("/srv/filesync" against
+	# "\srv\filesync"), so both are replaced.
 	my $placeholder = $self->i18n('server.root_placeholder');
-	$text =~ s{\Q$root\E(?=[\\/'"\s:,)]|\z)}{$placeholder}g;
+	(my $given = $self->{root}) =~ s{(?<=.)[\\/]+\z}{};
+	# Longest first: one spelling can contain the other ("/srv//x" holds
+	# "/x"), and replacing the shorter first would leave part of the longer.
+	for my $form (sort { length $b <=> length $a } grep { length } $root, ($given ne $root ? $given : ())) {
+		$text =~ s{\Q$form\E(?=[\\/'"\s:,)]|\z)}{$placeholder}g;
+	}
 
 	return $text;
 }
@@ -546,11 +669,13 @@ sub _journal_failed_session :Private {
 # Purpose:     check the client's hello against the pinned session.
 # Entry:       $hello is the first message.
 # Exit:        returns 1.
-# Side effects: records dry_run and force; raises server.proto or
+# Side effects: records dry_run and force; raises server.out_of_order when
+#              the first message is not a hello, then server.proto or
 #              server.pinned.
 sub _validate_hello :Private {
 	my ($self, $hello) = @_;
 
+	$self->_throw('server.out_of_order', { command => $hello->{cmd} // '' }) unless ($hello->{cmd} // '') eq 'hello';
 	$self->_throw('server.proto') unless defined $hello->{proto} && $hello->{proto} eq $PROTO;
 
 	for my $field (qw(client repo role)) {
@@ -591,7 +716,9 @@ sub _check_client_allowed :Private {
 # Purpose:     serve commands until done.
 # Entry:       the hello has been answered.
 # Exit:        returns 1 once _finish has run.
-# Side effects: whatever the commands do; raises server.unknown.
+# Side effects: whatever the commands do; raises server.unknown, and
+#              server.out_of_order for a manifest or plan after the plan, or
+#              a done before it.
 sub _loop :Private {
 	my ($self) = @_;
 
@@ -601,6 +728,8 @@ sub _loop :Private {
 		my $ok = eval {
 			my $command = $message->{cmd} // '';
 			my $method = $COMMANDS{$command} or $self->_throw('server.unknown', { command => $command });
+			my $phase = $PHASE_OF{$command};
+			$self->_throw('server.out_of_order', { command => $command }) if defined $phase && $phase ne $self->{phase};
 			$self->$method($message);
 			1;
 		};
@@ -624,9 +753,12 @@ sub _loop :Private {
 #              can close the pipe under that write: the client then sees a
 #              broken pipe (on Windows, where the server often wins the race)
 #              instead of the refusal.  A bad length, a failed transport or a
-#              read error leaves the bytes where they are.
+#              read error leaves the bytes where they are.  A dcopy's len is the
+#              length to copy, so a dcopy has no payload.
 sub _discard_payload :Private {
 	my ($self, $message) = @_;
+
+	return 1 if $LEN_IS_FIELD{ $message->{cmd} // '' };
 
 	my $length = $message->{len};
 	return 1 unless defined $length && $length =~ $UINT && $length > 0
@@ -688,7 +820,8 @@ sub _manifest :Private {
 # Entry:       the manifest has arrived.
 # Exit:        returns 1 after sending the actions.
 # Side effects: rescans the master (reusing the index's hashes); stores the
-#              plan; journals it unless dry run; raises the delete guard's
+#              plan and moves the session to the planned phase; journals it
+#              unless dry run; raises the delete guard's
 #              refusal when the plan deletes too much.
 sub _plan :Private {
 	my ($self) = @_;
@@ -729,6 +862,7 @@ sub _plan :Private {
 	$self->{logger}->debug('plan', { repo => $self->{repo}, client => $self->{client}, %counts });
 	$self->_journal({ action => 'plan', %counts }) unless $self->{dry_run};
 
+	$self->{phase} = $PHASE_PLANNED;
 	$self->{conn}->send({ ok => 1, actions => $plan->{actions}, warnings => $plan->{warnings} });
 	return 1;
 }
@@ -773,6 +907,21 @@ sub _expect :Private {
 		unless any { $_ eq $label } @{ $MAY{$kind} };
 
 	return $action;
+}
+
+# _assert_unapplied
+# Purpose:     let each planned path change once per session.
+# Entry:       $path passed _expect.
+# Exit:        returns 1 when nothing has yet been applied to $path.
+# Side effects: raises server.applied otherwise.  A second put of a conflict
+#              the client won would move the client's own winning version
+#              aside, and a second ack would journal the conflict twice.
+#              Reads (get, sig, dsig, dop) change nothing and stay allowed.
+sub _assert_unapplied :Private {
+	my ($self, $path) = @_;
+
+	$self->_throw('server.applied', { path => $path }) if $self->{applied}{$path};
+	return 1;
 }
 
 # _get
@@ -826,6 +975,7 @@ sub _put :Private {
 
 	my $path = $message->{p};
 	my $action = $self->_expect('write', $path);
+	$self->_assert_unapplied($path);
 
 	if ($action->{a} eq 'conflict' && defined $action->{loser_name}) {
 		$self->_throw('server.conflict_name', { path => $path, expected => $action->{loser_name} })
@@ -847,7 +997,8 @@ sub _chunk :Private {
 	my ($self, $message) = @_;
 
 	my $path = $message->{p} // '';
-	my $upload = $self->{uploads}{$path} or $self->_throw('server.no_put', { path => $path });
+	my $upload = $self->{uploads}{$path};
+	$self->_throw('server.no_put', { path => $path }) unless $upload && !$upload->{delta};
 
 	my $length = $self->_uint($message, 'len', 0);
 	$self->_throw('server.too_large', { path => $path }) if $length > $MAX_CHUNK_BYTES;
@@ -866,7 +1017,9 @@ sub _chunk_end :Private {
 	my ($self, $message) = @_;
 
 	my $path = $message->{p} // '';
-	my $upload = delete $self->{uploads}{$path} or $self->_throw('server.no_put', { path => $path });
+	my $upload = $self->{uploads}{$path};
+	$self->_throw('server.no_put', { path => $path }) unless $upload && !$upload->{delta};
+	delete $self->{uploads}{$path};
 
 	$self->_commit_upload($path, $upload);
 	$self->{conn}->send({ ok => 1 });
@@ -914,10 +1067,9 @@ sub _delta_start :Private {
 
 	my $path = $message->{p};
 	$self->_expect('delta', $path);
-	$self->_throw('server.bad_field', { field => 'h', path => $path })
-		unless defined $message->{h} && $message->{h} =~ $SHA256_HEX;
-	$self->_uint($message, 's');
+	$self->_assert_unapplied($path);
 
+	# _open_upload checks s and h, which a delta needs as much as a put.
 	my $upload = $self->_open_upload($path, $message);
 	$upload->{delta} = 1;
 
@@ -1054,6 +1206,7 @@ sub _mkdir :Private {
 
 	my $path = $message->{p};
 	$self->_expect('mkdir', $path);
+	$self->_assert_unapplied($path);
 
 	App::FileSync::IO::ensure_dir($self->{store}->abs_path($path));
 	$self->{index}{$path} = { t => $TYPE_DIR };
@@ -1074,6 +1227,7 @@ sub _delete :Private {
 
 	my $path = $message->{p};
 	$self->_expect('delete', $path);
+	$self->_assert_unapplied($path);
 
 	my $trashed = $self->{store}->move_to_trash($path, time);
 	delete $self->{index}{$path};
@@ -1099,6 +1253,7 @@ sub _ack :Private {
 
 	my $path = $message->{p};
 	my $action = $self->_expect('ack', $path);
+	$self->_assert_unapplied($path);
 	my $deleting = $action->{a} eq 'delete_local';
 
 	$self->_throw('server.bad_ack', { path => $path }) unless !$message->{deleted} == !$deleting;
@@ -1234,16 +1389,31 @@ sub _finish :Private {
 
 # _open_upload
 # Purpose:     start an upload for a planned path.
-# Entry:       $message has s, h, m, mode (s and h may be absent for a put).
+# Entry:       $message has s, h, m, mode; m and mode may be absent.
 # Exit:        returns the upload record.
 # Side effects: creates the parent directory and a temporary file; raises
-#              server.busy if the path is already being received.
+#              server.busy if the path is already being received, and
+#              server.bad_field for a missing s or h, or a malformed s, h, m
+#              or mode.  s and h are required: without a size nothing stops
+#              a client filling the disk, and without a hash nothing checks
+#              what arrived.
 sub _open_upload :Private {
 	my ($self, $path, $message) = @_;
 
 	$self->_throw('server.busy', { path => $path }) if $self->{uploads}{$path};
 
-	my $size = defined $message->{s} ? $self->_uint($message, 's') : undef;
+	my $size = $self->_uint($message, 's');
+	$self->_throw('server.bad_field', { field => 'h', path => $path })
+		unless defined $message->{h} && $message->{h} =~ $SHA256_HEX;
+
+	# The same checks as a manifest entry: these go to chmod and utime on the
+	# master file, and into the index every other client then pulls from.
+	my %form = (m => $MTIME, mode => $UINT);
+	for my $field (sort keys %form) {
+		$self->_throw('server.bad_field', { field => $field, path => $path })
+			if defined $message->{$field} && $message->{$field} !~ $form{$field};
+	}
+
 	$self->{store}->ensure_parent($path);
 	my ($fh, $temp) = @{ $self->{store}->temp_file($path) };
 
@@ -1285,7 +1455,7 @@ sub _append_upload :Private {
 	my ($self, $path, $upload, $bytes) = @_;
 
 	my $length = length $bytes;
-	if (defined $upload->{size} && $upload->{got} + $length > $upload->{size}) {
+	if ($upload->{got} + $length > $upload->{size}) {
 		$self->_discard_upload($path);
 		$self->_throw('server.overflow', { path => $path });
 	}
@@ -1306,8 +1476,9 @@ sub _append_upload :Private {
 # Entry:       $upload is no longer in uploads.
 # Exit:        returns the new index entry.
 # Side effects: installs the file in the master; updates the index and
-#              base_after; journals the push.  A hash or size mismatch
-#              discards the temporary file and raises.
+#              base_after; journals the push.  A hash or size mismatch, or a
+#              failure while installing, discards the temporary file and
+#              raises.
 sub _commit_upload :Private {
 	my ($self, $path, $upload, %extra) = @_;
 
@@ -1318,8 +1489,8 @@ sub _commit_upload :Private {
 	my $hash = $upload->{sha}->hexdigest();
 	my ($key, %args) =
 		  !$closed ? ('io.write', path => $upload->{temp}, error => $error)
-		: (defined $upload->{hash} && $hash ne $upload->{hash}) ? ('server.hash_mismatch', path => $path, expected => $upload->{hash}, got => $hash)
-		: (defined $upload->{size} && $upload->{got} != $upload->{size}) ? ('server.size_mismatch', path => $path, expected => $upload->{size}, got => $upload->{got})
+		: ($hash ne $upload->{hash}) ? ('server.hash_mismatch', path => $path, expected => $upload->{hash}, got => $hash)
+		: ($upload->{got} != $upload->{size}) ? ('server.size_mismatch', path => $path, expected => $upload->{size}, got => $upload->{got})
 		: ();
 	if ($key) {
 		eval { unlink $upload->{temp} };
@@ -1330,13 +1501,23 @@ sub _commit_upload :Private {
 	# (ignored files such as .DS_Store): its listed contents were deleted
 	# earlier in this plan.  Keep it in the trash rather than refuse the file,
 	# which would fail this and every later sync.
-	my $abs = $self->{store}->abs_path($path);
-	if (-d $abs && !-l $abs && @{ list_dir($abs) || [$abs] }) {
-		my $trashed = $self->{store}->move_to_trash($path, time);
-		$self->_journal({ action => 'delete', path => $path, trash => $trashed, reason => 'replaced by a file', result => 'ok' });
+	# The upload is no longer in {uploads}, so _discard_uploads cannot find
+	# the temporary file: a failure from here on removes it before the error
+	# goes on, or it would sit in the master until the stale-temp sweep.
+	my $installed = eval {
+		my $abs = $self->{store}->abs_path($path);
+		if (-d $abs && !-l $abs && @{ list_dir($abs) || [$abs] }) {
+			my $trashed = $self->{store}->move_to_trash($path, time);
+			$self->_journal({ action => 'delete', path => $path, trash => $trashed, reason => 'replaced by a file', result => 'ok' });
+		}
+		$self->{store}->commit_temp($path, $upload->{temp}, $upload->{mtime}, $upload->{mode});
+		1;
+	};
+	unless ($installed) {
+		my $failure = $@;
+		eval { unlink $upload->{temp} } if -e $upload->{temp};
+		die $failure;
 	}
-
-	$self->{store}->commit_temp($path, $upload->{temp}, $upload->{mtime}, $upload->{mode});
 
 	my $entry = {
 		t    => $TYPE_FILE,
@@ -1388,7 +1569,9 @@ sub _discard_uploads :Private {
 sub _file_stat :Private {
 	my ($self, $abs, $path) = @_;
 
-	my @stat = Time::HiRes::stat($abs);
+	# lstat: Scan never lists a symlink, but one can appear between the plan
+	# and the read, and following it would send a file outside the master.
+	my @stat = Time::HiRes::lstat($abs);
 	$self->_throw('server.cannot_stat', { path => $path, error => os_error() }) unless @stat;
 	$self->_throw('server.not_file', { path => $path }) unless -f _;
 	return { s => $stat[$STAT_SIZE], m => $stat[$STAT_MTIME], mode => $stat[$STAT_MODE] & $MODE_MASK };

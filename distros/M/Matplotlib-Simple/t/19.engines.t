@@ -61,9 +61,9 @@ sub script_of {
 	unlike( script_of( plot_type => 'bar', data => { A => 1 }, output_file => outfile('e3.svg'), engine => 'gnuplot' ), qr/matplotlib\.pyplot/, 'engine => "gnuplot" writes no Python' );
 	unlike( script_of( plot_type => 'bar', data => { A => 1 }, output_file => outfile('e4.svg'), engine => 'ggplot2' ), qr/matplotlib\.pyplot/, 'engine => "ggplot2" writes no Python' );
 	is( error_of( sub { bar( output_file => outfile('e5.svg'), data => { A => 1 }, engine => 'gnuplott', execute => 0 ) } ),
-		'plt: "engine" is one of "ggplot2", "gnuplot", "matplotlib", not "gnuplott"', 'a misspelled engine is refused, naming the engines there are' );
+		'bar: "engine" is one of "ggplot2", "gnuplot", "matplotlib", not "gnuplott"', 'a misspelled engine is refused, naming the engines there are' );
 	is( error_of( sub { bar( output_file => outfile('e6.svg'), data => { A => 1 }, engine => ['gnuplot'], execute => 0 ) } ),
-		'plt: "engine" is one of "ggplot2", "gnuplot", "matplotlib", not a ARRAY reference', 'so is a reference' );
+		'bar: "engine" is one of "ggplot2", "gnuplot", "matplotlib", not a ARRAY reference', 'so is a reference' );
 }
 
 # ----------------------------------------------------------------------------
@@ -77,7 +77,7 @@ sub script_of {
 		like( error_of( sub { plt( output_file => outfile('s.svg'), execute => 0, p => [ { plot_type => 'bar', data => { A => 1 }, $key => $value } ] ) } ),
 			qr/^plt: "$key" at subplot 0:/, "and in a subplot given through \"p\"" );
 		like( error_of( sub { bar( output_file => outfile('s.svg'), execute => 0, data => { A => 1 }, add => [ { plot_type => 'bar', data => { B => 1 }, $key => $value } ] ) } ),
-			qr/^plt: "$key" in an "add" graph: one engine draws the whole figure in one style/, "and in an \"add\" graph" );
+			qr/^bar: "$key" in an "add" graph: one engine draws the whole figure in one style/, "and in an \"add\" graph" );
 	}
 	unlike( script_of( output_file => outfile('s2.svg'), engine => 'gnuplot', plots => [ { plot_type => 'bar', data => { A => 1 } } ] ), qr/matplotlib\.pyplot/, 'beside "plots", "engine" is the whole figure\'s' );
 }
@@ -106,7 +106,7 @@ sub script_of {
 		isnt( $none, $mpl, "$engine: and not what style => \"matplotlib\" writes" );
 	}
 	like( error_of( sub { bar( output_file => outfile('m.svg'), data => { A => 1 }, style => 'ggplot', execute => 0 ) } ),
-		qr/^plt: "style" is one of "matplotlib", .*; "native", .*; not "ggplot"/, 'any other style is refused, saying what each one is' );
+		qr/^bar: "style" is one of "matplotlib", .*; "native", .*; not "ggplot"/, 'any other style is refused, saying what each one is' );
 }
 
 # ----------------------------------------------------------------------------

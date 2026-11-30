@@ -12,12 +12,12 @@ package Matplotlib::Simple::Matplotlib;
 # The helpers keep checking their own keywords, against the same lists Matplotlib::Simple
 # checks them with, which are shared below rather than copied.
 require 5.010;
-our $VERSION = 0.3346;
+our $VERSION = 0.3348;
 use Scalar::Util 'looks_like_number';
 use List::Util qw(max sum min);
 use File::Spec;
 use File::Temp;
-use DDP { output => 'STDOUT', array_max => 10, show_memsize => 1 };
+use DDP { output => 'STDERR', array_max => 10, show_memsize => 1 };    # STDERR: see Matplotlib::Simple
 use Capture::Tiny 'capture';
 use JSON::MaybeXS;
 use MIME::Base64;
@@ -40,7 +40,7 @@ BEGIN {
 	 check_key_order check_numbers check_plot_type check_scatter_lengths creator_note
 	 check_scatter_values check_twinx_args check_wide_runs decoded_data
 	 decoded_text finite_values is_finite is_nan logscale_axes nonfinite_name
-	 program_from_env py_str run_script script_handle table_cells);
+	 program_from_env py_str run_script script_handle tell_caller table_cells);
 	*{$_} = \@{"Matplotlib::Simple::$_"} foreach qw(arg ax_methods cb_arg fig_methods plt_methods);
 	*{$_} = \%{"Matplotlib::Simple::$_"} foreach qw(opt opt_key_of_type);
 }
@@ -351,6 +351,35 @@ sub plot_args {    # this is a helper function to other matplotlib subroutines
 	say { $args->{fh} } 'if len(labels) > 0:';
 	say { $args->{fh} } "\t$args->{ax}.legend($legend)";
 }
+sub add_graph_args {
+	# The axes, figure and pyplot keywords of an "add" graph -- "title",
+	# "set_xlabel", "axhline", "set_ylim" and the rest -- written as plot_args
+	# writes a plot's, after the graph is drawn and before the plot it is
+	# added to, so that where both give one, the plot's is written last and
+	# wins. Until 0.3347 only the plot's were written: the helper of an "add"
+	# graph accepts every one of them, and each was dropped without a word.
+	#
+	# The legend is the axes', drawn once, after every graph of them, so an
+	# "add" graph's "legend" is moved to the plot, and refused if the plot
+	# gives its own. The graph is plt's copy (copy_plot_hashes in
+	# Matplotlib::Simple), not the caller's.
+	my ( $fh, $graph, $plot, $ax, $where ) = @_;
+	if ( defined $graph->{legend} ) {
+		die "\"legend\" is given in an \"add\" graph$where and in the plot it is added to, and their axes have one legend: give it once" if defined $plot->{legend};
+		$plot->{legend} = delete $graph->{legend};
+	}
+	my %keywords = %{$graph};
+	my %rename = ( xlabel => 'set_xlabel', title => 'set_title', ylabel => 'set_ylabel' );    # as plt renames a plot's
+	foreach my $opt ( grep { defined $keywords{$_} } sort keys %rename ) {
+		$keywords{ $rename{$opt} } = delete $keywords{$opt};
+	}
+	plot_args({
+		fh        => $fh,
+		args      => \%keywords,
+		ax        => $ax,
+		no_legend => 1    # the plot's plot_args draws the axes' one legend
+	});
+}
 sub barplot_helper { # this is a helper function to other matplotlib subroutines
 	my ($args) = @_;
 	my $current_sub = ( split( /::/, ( caller(0) )[3] ) )[-1]
@@ -421,6 +450,26 @@ sub barplot_helper { # this is a helper function to other matplotlib subroutines
 		# series names into an array the caller may have passed as "label".
 		# The same names as any "label" given, which bar_series has checked.
 		$plot->{label} = [@key2];
+		# Errors given per series, as a hash per key keyed by the inner keys,
+		# are put in the series order too, as the array per key that a hash
+		# of arrays gives them in (see the error bars below). New hashes: the
+		# caller's are only read.
+		foreach my $err ( grep { ref $plot->{$_} eq 'HASH' } ( 'xerr', 'yerr' ) ) {
+			my @per_series = grep { ref $plot->{$err}{$_} eq 'HASH' } sort keys %{ $plot->{$err} };
+			next if scalar @per_series == 0;
+			my @other = grep { ref $plot->{$err}{$_} ne 'HASH' } sort keys %{ $plot->{$err} };
+			if ( scalar @other > 0 ) {
+				die "\"$err\" gives " . join( ', ', map { "\"$_\"" } @per_series ) . ' an error per series, as a hash keyed by the inner keys of "data", but not '
+				 . join( ', ', map { "\"$_\"" } @other ) . " in $current_sub: give every key its errors one way";
+			}
+			my %by_series;
+			foreach my $k1 (@per_series) {
+				my @stray = grep { my $s = $_; not grep { $_ eq $s } @key2 } sort keys %{ $plot->{$err}{$k1} };
+				die "\"$err\" of \"$k1\" names " . join( ', ', map { "\"$_\"" } @stray ) . " in $current_sub, which no hash in \"data\" has as an inner key" if scalar @stray > 0;
+				$by_series{$k1} = [ @{ $plot->{$err}{$k1} }{@key2} ];
+			}
+			$plot->{$err} = \%by_series;
+		}
 		$plot->{data} = \%new_structure;
 	} else {
 	  p %ref_counts;
@@ -565,7 +614,50 @@ sub barplot_helper { # this is a helper function to other matplotlib subroutines
 		}
 		return 1;
 	};
-	foreach my $err ( grep { defined $plot->{$_} } ( 'xerr', 'yerr' ) ) {
+	# A grouped plot's errors may also be given a series at a time, in a hash
+	# shaped like "data": for a hash of arrays, each key's errors are an
+	# array of one per series; for a hash of hashes, a hash keyed by the
+	# inner keys, put in the series' order above. Each is one number or a
+	# [ lower, upper ] pair. Every other form is one error per key, or one
+	# for every bar, and is drawn on each series alike, as before. Until
+	# 0.3347 that was the only way, so no series could have errors of its
+	# own. A series' error may be left out only where its value is.
+	my %series_err;    # "xerr" or "yerr" => [ the option text of each series ]
+	if ( $plot_type eq 'grouped' ) {
+		my $n_series = max( map { scalar @{ $plot->{data}{$_} } } @key_order );
+		foreach my $err ( grep { ref $plot->{$_} eq 'HASH' } ( 'xerr', 'yerr' ) ) {
+			my @per_series = grep { ref $plot->{$err}{$_} eq 'ARRAY' } @key_order;
+			next if scalar @per_series == 0;
+			my @missing = grep { not defined $plot->{$err}{$_} } @key_order;
+			die "\"$err\" gives no errors for " . join( ', ', map { "\"$_\"" } @missing ) . " in $current_sub, which has bars there" if scalar @missing > 0;
+			my @other = grep { ref $plot->{$err}{$_} ne 'ARRAY' } @key_order;
+			if ( scalar @other > 0 ) {
+				die "\"$err\" gives " . join( ', ', map { "\"$_\"" } @per_series ) . ' an array of errors, one per series, but '
+				 . join( ', ', map { "\"$_\"" } @other ) . " something else in $current_sub: give every key one error per series, each one number or [ lower, upper ]";
+			}
+			my ( @low, @high );
+			foreach my $key (@key_order) {
+				my $errors = $plot->{$err}{$key};
+				if ( scalar @{$errors} != $n_series ) {
+					die "\"$err\" of \"$key\" has " . scalar( @{$errors} ) . " errors, but $current_sub has $n_series series: in a grouped plot, a key's errors are one per series, each one number or [ lower, upper ]";
+				}
+				foreach my $i ( 0 .. $n_series - 1 ) {
+					my $e = $errors->[$i];
+					if ( ( not defined $e ) && ( not defined $plot->{data}{$key}[$i] ) ) {
+						$e = 0;    # no bar, and so no error to draw on it
+					}
+					die "\"$err\" of \"$key\" has no error for series $i in $current_sub, which has a bar there" unless defined $e;
+					my @pair = ( ref $e eq 'ARRAY' ) ? @{$e} : ( ref $e eq '' ) ? ( $e, $e ) : ();
+					die "\"$err\" of \"$key\" for series $i should be one number, or exactly 2 items: low and high error bars, in $current_sub" if scalar @pair != 2;
+					check_numbers( \@pair, "\"$err\" of \"$key\"", $current_sub );
+					push @{ $low[$i] },  $pair[0];
+					push @{ $high[$i] }, $pair[1];
+				}
+			}
+			$series_err{$err} = [ map { ", $err = [[" . py_nums( @{ $low[$_] } ) . '],[' . py_nums( @{ $high[$_] } ) . ']]' } 0 .. $n_series - 1 ];
+		}
+	}
+	foreach my $err ( grep { ( defined $plot->{$_} ) && ( not defined $series_err{$_} ) } ( 'xerr', 'yerr' ) ) {
 		my $ref = ref $plot->{$err};
 		if ( $ref eq '' ) {
 			check_numbers( [ $plot->{$err} ], "\"$err\"", $current_sub );
@@ -611,8 +703,13 @@ sub barplot_helper { # this is a helper function to other matplotlib subroutines
 		}
 	}
 	if ( $plot_type eq 'simple' ) {    # a simple hash -> simple bar plot
+		# As text, each one: matplotlib draws a bar at a number as a number,
+		# and a key taken from "key_order" or from a df column built in Perl
+		# is a number to JSON::PP and Cpanel::JSON::XS (see CLAUDE.md), so
+		# key_order => [ 2019, 2020 ] drew two bars at x = 2019 and 2020, with
+		# ticks at 2019.5, rather than two labelled bars. Until 0.3347.
 		write_data({
-			data => \@key_order,
+			data => [ map { "$_" } @key_order ],
 			fh   => $args->{fh},
 			name => 'labels'
 		});
@@ -656,7 +753,7 @@ sub barplot_helper { # this is a helper function to other matplotlib subroutines
 			foreach my $p ( 0 .. $#mean_pos ) {
 				$mean_pos[$p] += $xticks[$p];
 			}
-			my $set_options = '';
+			my $set_options = join( '', map { $series_err{$_}[$i] } sort keys %series_err );
 			foreach
 			  my $f ( grep { ( ref $plot->{$_} eq 'ARRAY' ) && defined $plot->{$_}[$i] } ( 'color', 'label' ) )
 			{
@@ -1135,7 +1232,7 @@ sub hexbin_helper {
 	if ( $plot->{colorbar_on} ) {
 		if ( defined $plot->{cblabel} ) {
 			write_data({
-				data => $plot->{cblabel},
+				data => "$plot->{cblabel}",    # as text, as a bar's labels are
 				fh   => $args->{fh},
 				name => 'cblabel',
 			});
@@ -1860,7 +1957,7 @@ sub pie_helper {
 	  $opt .= ", $arg = " . py_num( $plot->{$arg} );
 	}
 	write_data({
-		data => \@key_order,
+		data => [ map { "$_" } @key_order ],    # as text, as a bar's labels are, so that a label is the key as Perl writes it
 		fh   => $args->{fh},
 		name => 'labels',
 	});
@@ -3139,6 +3236,7 @@ sub render {
 				ax   => 0,
 				plot => $graph
 			});
+			add_graph_args( $fh, $graph, $args, 'ax0', '' );
 		}
 		delete $args->{add};
 		my $type = $args->{plot_type};
@@ -3204,6 +3302,7 @@ sub render {
 				ax   => $ax,
 				plot => $graph
 			});
+			add_graph_args( $fh, $graph, $plot, "ax$ax", " at subplot $ax" );
 		}
 		# As above: the type was checked before the figure was written, so this
 		# is a guard on %dispatch alone. Without it an unknown type died as
@@ -3287,15 +3386,18 @@ sub render {
 			die "$fig_method = \"$ref\" only accepts scalar or array types";
 		}
 	}
+	# Through py_num, which every other number takes: written as given until
+	# 0.3347, so "scale => '02'", a number to looks_like_number, was a
+	# SyntaxError in Python 3.
 	if (defined $args->{scale}) {
-		say $fh "fig.set_figheight(plt.rcParams['figure.figsize'][1] * $args->{scale}) #" . __LINE__;
-		say $fh "fig.set_figwidth(plt.rcParams['figure.figsize'][0] * $args->{scale}) #" . __LINE__;
+		say $fh "fig.set_figheight(plt.rcParams['figure.figsize'][1] * " . py_num( $args->{scale} ) . ') #' . __LINE__;
+		say $fh "fig.set_figwidth(plt.rcParams['figure.figsize'][0] * " . py_num( $args->{scale} ) . ') #' . __LINE__;
 	}
 	if (defined $args->{scalex}) {
-		say $fh "fig.set_figwidth(plt.rcParams['figure.figsize'][0] * $args->{scalex}) #" . __LINE__;
+		say $fh "fig.set_figwidth(plt.rcParams['figure.figsize'][0] * " . py_num( $args->{scalex} ) . ') #' . __LINE__;
 	}
 	if (defined $args->{scaley}) {
-		say $fh "fig.set_figheight(plt.rcParams['figure.figsize'][1] * $args->{scaley}) #" . __LINE__;
+		say $fh "fig.set_figheight(plt.rcParams['figure.figsize'][1] * " . py_num( $args->{scaley} ) . ') #' . __LINE__;
 	}
 	if (defined $args->{output_file}) {
 		write_data({
@@ -3520,9 +3622,9 @@ PYTHON
 		# was written.
 		my $stderr = run_script( [ @python, $fh->filename ] );
 		print STDERR $stderr if ( defined $stderr ) && ( length $stderr );
-		say 'will write ' . "\e[36;103m$args->{output_file}\e[0m" if defined $args->{output_file};
+		tell_caller( 'will write ', $args->{output_file} ) if defined $args->{output_file};
 	} else { # not running yet
-		say 'will write ' . "\e[36;103m$args->{output_file}\e[0m" if defined $args->{output_file};
+		tell_caller( 'will write ', $args->{output_file} ) if defined $args->{output_file};
 	}
 	return $fh->filename;
 }

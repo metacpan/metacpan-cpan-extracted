@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Source;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Role::Tiny;
 
@@ -45,8 +45,8 @@ through the ORM.
     sub from_sql       { my ($self, $dialect) = @_; ($dialect->quote_identifier($self->view), []) }
 
     sub results {
-        my ($self, $orm, $raw, $ingest, @class) = @_;
-        ($raw, $orm->_row_builder(undef, @class));
+        my ($self, $orm, $raw, $ingest, %opts) = @_;
+        ($raw, $orm->_row_builder(undef, %opts));
     }
 
 =head1 REQUIRED METHODS
@@ -90,7 +90,7 @@ field undef when there is none).
 A complete query to run as it is when the handle adds nothing to it, or an
 empty list when the source is not a query.
 
-=item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, @class)
+=item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
 Turns the rows a query fetched (C<\@raw>, hashrefs keyed by column name) into
 results: C<\@rows> for the iterator (L<DBIx::QuickORM::Iterator>) and
@@ -103,8 +103,9 @@ Ingesting happens here, at once, through the ORM's Connection
 fetched and never enter the lookup table (a C<no_cache> handle's rows).
 Building happens as each row is handed out.
 
-C<@class> is the handle's C<row_class> as a one-item list (even undef), or
-empty when the handle sets none.
+C<row_class> in C<%opts> is the handle's C<row_class>, present (even undef)
+only when the handle sets one. Pass the options on to C<_row_builder> to
+build rows the way the handle asks.
 
 =back
 

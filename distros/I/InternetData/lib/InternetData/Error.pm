@@ -12,9 +12,13 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '1.22.0';
+our $VERSION = '2.0.0';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
+
+# What a capped answer raises: its organization's allowance is used and the answer
+# has the basics.
+my $CAPPED = q{this organization's lookups with every field are used up; this answer has the basics};
 
 my %MONTH;
 @MONTH{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;
@@ -30,7 +34,14 @@ sub new {
         message => defined $args{message} ? $args{message} : $args{kind},
         status => $args{status},
         retry_after => $args{retry_after},
+        result => $args{result},
     }, $class;
+}
+
+# The error an answer carrying `cap_reached` raises, with the answer as its result.
+sub capped {
+    my ($class, $result) = @_;
+    return $class->new(kind => 'quota_exceeded', status => 200, message => $CAPPED, result => $result);
 }
 
 sub throw {
@@ -102,6 +113,7 @@ sub kind { $_[0]->{kind} }
 sub message { $_[0]->{message} }
 sub status { $_[0]->{status} }
 sub retry_after { $_[0]->{retry_after} }
+sub result { $_[0]->{result} }
 
 sub retryable {
     return $RETRYABLE{ $_[0]->{kind} } ? 1 : 0;
@@ -181,6 +193,13 @@ InternetData::Error - why a request failed
         warn 'worth retrying' if $err->retryable;
     }
 
+    my $result = eval { $client->lookup('146.70.116.130') };
+    if (my $err = $@) {
+        die $err unless ref $err && $err->isa('InternetData::Error');
+        # Your organization's lookups with every field are used up: the answer has the basics.
+        $result = $err->result if $err->kind eq 'quota_exceeded' && $err->result;
+    }
+
 =head1 DESCRIPTION
 
 Every failure raised by this library is one of these objects. It stringifies to
@@ -199,6 +218,10 @@ same thing. A rate limit is the API protecting itself, carries C<Retry-After>,
 and retrying works. A spent quota carries no such header, and retrying will not
 help until the window rolls over or the limit is raised. The header is the only
 thing that separates them.
+
+A lookup, batch entry, AS or domain answer carrying C<cap_reached> raises a
+C<quota_exceeded> too, never retried: its status is C<200>, as the answer's was,
+and it carries L</result>.
 
 =head2 message
 
@@ -219,6 +242,13 @@ The HTTP status, or C<undef> for a transport failure.
 =head2 retry_after
 
 Seconds to wait, when the API said so.
+
+=head2 result
+
+On a capped answer's C<quota_exceeded> only, the answer itself, so a catch still
+has the basics: an L<InternetData::Result>, L<InternetData::AsnResult> or
+L<InternetData::DomainResult>, as the call returns. C<undef> on every other
+error. Its C<cap_reached> is C<1>.
 
 =head2 retryable
 

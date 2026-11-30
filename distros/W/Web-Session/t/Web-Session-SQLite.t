@@ -25,7 +25,7 @@ plan skip_all => "DBD::SQLite error : $@"
     $dbh->disconnect() or die $dbh->errstr;
   };
 
-plan tests => 5;
+plan tests => 9;
 
 use_ok('Web::Session::SQLite');
 
@@ -46,6 +46,27 @@ ok(
 );
 
 ok( $session{a} eq 'foo' );
+untie %session;
+
+# Deleted while it is tied: not written back, update() dies
+{
+    my $args = { DataSource => "dbi:SQLite:$dbfile" };
+    my ( %a, %b );
+    tie %a, 'Web::Session::SQLite', $id, $args;
+    tie %b, 'Web::Session::SQLite', $id, $args;
+    tied(%b)->delete;
+    untie %b;
+    $a{a} = 'bar';
+    ok( !eval { tied(%a)->save; 1 }, 'Deleted while tied: save() dies' );
+    like( $@, qr/'\Q$id\E' was deleted or expired/,
+        'Deleted while tied: error names the session' );
+    ok( eval { untie %a; 1 }, "Deleted while tied: untie doesn't die" );
+    my $dbh = DBI->connect( "dbi:SQLite:dbname=$dbfile", "", "" );
+    ok( !$dbh->selectrow_array( 'SELECT 1 FROM sessions WHERE id = ?',
+            undef, $id ),
+        'Deleted while tied: not written back' );
+    $dbh->disconnect;
+}
 
 unlink $dbfile if ( -e $dbfile );
 

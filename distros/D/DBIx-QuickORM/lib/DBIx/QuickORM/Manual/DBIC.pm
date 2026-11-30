@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::DBIC;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -145,7 +145,7 @@ See L</CREATE, READ, UPDATE, DELETE>.
 
 See L</CREATE, READ, UPDATE, DELETE>.
 
-=item HashRefInflator: C<data_only>
+=item HashRefInflator: C<data_only> (or C<bare>)
 
 L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>. See L</PLAIN HASHREFS>.
 
@@ -470,9 +470,14 @@ DBIx::QuickORM:
     my @data  = $orm->handle('posts')->data_only->all;    # row_class(undef)
     my $title = $data[0]->{title};
 
+These hashrefs are the row cache's own copies. C<bare> gives hashrefs the
+cache never sees, like HashRefInflator's.
+
 For every query of a table, C<< row_classes => {posts => undef} >> when
 constructing the ORM. For every table, C<< row_class => undef >>
 (L<DBIx::QuickORM::Manual::RowClasses/HASHREFS>).
+
+L<DBIx::QuickORM::Manual::Optimizations> times both ORMs at these tasks.
 
 =head1 RELATIONSHIPS
 
@@ -789,7 +794,7 @@ DBIx::Class:
 DBIx::QuickORM:
 
     $dbh->do($_) for @create_statements;    # your own SQL, or your migration tool
-    my $orm = DBIx::QuickORM->new(dbh => $dbh);    # scans what is there
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);    # scans what is there now
 
 Nothing in Perl describes the tables, so there is nothing to deploy from.
 

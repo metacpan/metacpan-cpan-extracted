@@ -23,7 +23,7 @@ use App::FileSync::Constants qw($MODE_MASK $ROOT_MARKER $SNAPSHOT_DIR $STALE_TEM
 use App::FileSync::I18N qw(throw os_error);
 use App::FileSync::IO qw(copy_preserving ensure_dir list_dir);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Kept for compatibility: the snapshot directory's name.
 our $DIR_NAME = $SNAPSHOT_DIR;
@@ -35,8 +35,8 @@ Readonly::Scalar my $COPY     => 'copy';
 # A snapshot date (as strftime writes it and as the pattern recognises it),
 # and an interrupted attempt's directory.
 Readonly::Scalar my $DATE_FORMAT => '%Y-%m-%d';
-Readonly my $DATE      => qr/\A\d{4}-\d{2}-\d{2}\z/;
-Readonly my $TEMP_DIR  => qr/\A\.tmp-\d+-\d+\z/;
+Readonly my $DATE      => qr/\A\d{4}-\d{2}-\d{2}\z/a;
+Readonly my $TEMP_DIR  => qr/\A\.tmp-\d+-\d+\z/a;
 Readonly my $TEMP_FILE => qr/\A\Q$TEMP_PREFIX\E/;
 
 # Windows has no POSIX permission bits worth restoring on a directory.
@@ -206,7 +206,7 @@ Usage:
 
 	{
 		root => { type => 'string', min => 1 },
-		date => { type => 'string', optional => 1, matches => qr/\A\d{4}-\d{2}-\d{2}\z/ },
+		date => { type => 'string', optional => 1, matches => qr/\A\d{4}-\d{2}-\d{2}\z/a },
 		now  => { type => 'number', optional => 1 },
 		mode => { type => 'string', optional => 1, memberof => [ 'hardlink', 'copy' ] },
 	}
@@ -222,7 +222,11 @@ Usage:
 	snapshot.bad_date    the date is not YYYY-MM-DD           fix the argument
 	snapshot.bad_mode    the mode is not hardlink or copy     fix snapshot_mode
 	snapshot.read        a directory cannot be read           check permissions
-	snapshot.failed      a link, copy or rename failed        check permissions and space
+	snapshot.failed      the snapshot cannot be renamed into  check permissions and space
+	                     place, or a mode cannot be set
+	io.copy              a file cannot be copied (copy mode,  check permissions and space
+	                     or a link across filesystems)
+	io.mkdir             a directory cannot be created        check permissions
 
 =head3 FORMAL SPECIFICATION
 
@@ -248,6 +252,7 @@ sub create {
 		now  => { type => 'number', optional => 1 },
 		mode => { type => 'string', optional => 1 },
 	}, 'Snapshot::create');
+	local $@;	# its evals must not clear the caller's $@
 
 	my $root = $args->{root};
 	throw('snapshot.not_dir', { path => $root }) unless -d $root;

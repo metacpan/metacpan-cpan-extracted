@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Quickstart;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -330,6 +330,51 @@ before a transaction:
     });
 
 See L<DBIx::QuickORM::Manual::Caching> for which rows are canonical.
+
+=head1 LEAVING FIELDS OUT
+
+C<auto_omit> leaves fields of the types you name out of default selects. A
+row fetches such a field the first time it reads it. Nothing is left out
+unless you ask:
+
+    my $lean = DBIx::QuickORM->new(
+        connect   => sub { DBI->connect($dsn, $user, $pass, {RaiseError => 1}) },
+        auto_omit => {types => ['JSON']},    # or db_types => ['json'], by database type
+    );
+
+    my $lean_alice = $lean->find(users => $id);    # prefs is not fetched
+    my $her_prefs  = $lean_alice->field('prefs');   # fetched now
+
+In a loop over many rows, select such fields up front with a handle's
+C<fields>. C<omit> and C<default_fields> choose a table's fields by name
+instead (L<DBIx::QuickORM/"PUBLIC METHODS">).
+
+A read of a row that lacks a field the ORM's copy of that row holds replaces
+the copy. Earlier row objects keep their fields, but are no longer canonical:
+
+    my $first  = $orm->find(users => $id);    # every field, prefs included
+    my $second = $orm->handle('users')->fields(['name'])->where({id => $id})->only;    # the same row, without prefs
+
+    my $canon = $first->is_canon;    # false: the second read replaced the ORM's copy
+
+    # true: the write croaks, and $@ says the row data is no longer canonical
+    my $refused = !eval { $first->update({name => 'Alice S.'}); 1 };
+
+    $first->refresh;    # reads the row again, prefs included
+    $first->update({name => 'Alice S.'});
+
+With C<auto_omit>, C<omit>, or C<default_fields> this is common. A row
+holding an omitted field, because a write read it back or the row read it,
+stops being canonical when a default listing reads it again. Insert a row with
+its JSON, list the table, then update that row, and the update croaks.
+Refresh the row, write it with C<cas_update>, or give the listing a C<fields>
+naming every field the row holds (C<fields> replaces the default fields).
+Without omitted fields it takes two reads of one row with different
+C<fields>. See L<DBIx::QuickORM::Manual::Caching/"FIELDS LEFT OUT OF A SELECT">. A row's
+C<canon_status> says why it is not canonical, and with C<< debug => 1 >> which
+call made it so (L<DBIx::QuickORM::Manual::Caching/"WHY A ROW IS NOT CANONICAL">).
+What leaving fields out saves and costs:
+L<DBIx::QuickORM::Manual::Optimizations/"LEAVING FIELDS OUT">.
 
 =head1 ASYNC, ASIDE, AND FORKED QUERIES
 

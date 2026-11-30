@@ -3,7 +3,7 @@
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Meta Data</title>
+	<title>[% IF SiteTitle.Default %][% SiteTitle.Default | html %]: [% END %]Meta Data</title>
 	<script src="https://d3js.org/d3.v7.min.js"></script>
 	<style>
 		body { margin: 2%; font-family: sans-serif; }
@@ -24,7 +24,7 @@
 	</style>
 </head>
 <body>
-	<h1>Meta Data</h1>
+	<h1>[% IF SiteTitle.Default %][% SiteTitle.Default | html %]: [% END %]Meta Data</h1>
 
 	<div class="columns">
 		<div class="column">

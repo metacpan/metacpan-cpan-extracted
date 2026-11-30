@@ -1,6 +1,7 @@
 bin/cookbook
 bin/random-string
 Changes
+cpanfile
 doc/cookbook.md
 examples/bulk-generation
 lib/Data/Random/String/Matches.pm
@@ -8,9 +9,7 @@ LICENSE
 Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
-pod.t
 README.md
-scripts/generate_index.pl
 t/30-basics.t
 t/40-advanced.t
 t/advanced-features.t
@@ -21,10 +20,13 @@ t/eof.t
 t/eol.t
 t/generate-many.t
 t/generate.t
+t/groups-alternation.t
+t/literal-quantifiers.t
+t/lookarounds.t
 t/pod-cm.t
 t/pod-synopsis.t
 t/pod.t
-t/release04.t
+t/rfc6265.t
 t/suggest.t
 t/utility_methods.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)

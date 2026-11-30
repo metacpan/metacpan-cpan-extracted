@@ -26,8 +26,9 @@ do_for_all_dbs {
     isa_ok($orm->insert(audit => {id => 1, payload => 'x'}), ['DBIx::QuickORM::Test::Row'], "Other tables use the orm block's row class");
 
     is($user->follow_fk('orgs')->only->label, 'org acme', "A virtual foreign key from a table class can be followed");
-    ok(!exists($user->row_data->{bio}), "An omitted field is not fetched");
-    is($user->field('bio'), 'hi', "until it is read");
+    my $read = $orm->handle('users')->no_cache->where({id => 1})->only;
+    ok(!exists($read->row_data->{bio}), "An omitted field is not selected");
+    is($read->field('bio'), 'hi', "until it is read");
 
     $orm->clear_cache;
     is($orm->handle('users')->find(1)->field('prefs'), {theme => 'dark'}, "A type from a table class round-trips");

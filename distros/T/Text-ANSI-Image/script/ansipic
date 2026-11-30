@@ -29,7 +29,7 @@ ansipic [options] file ...
 
 =head1 VERSION
 
-Version 0.03
+Version 0.05
 
 =head1 EXAMPLES
 
@@ -135,7 +135,8 @@ C<gif> (default: all).
 =item B<--term>=I<COLS>B<x>I<ROWS>[B<:>I<W>B<x>I<H>]
 
 The size of the terminal, and of a cell in pixels.  By default it is
-read from F</dev/tty>.
+read from F</dev/tty>.  The size of a cell not given here is
+B<TERM_CELLSIZE>; see L</ENVIRONMENT>.
 
 =item B<--tty>=I<file>
 
@@ -144,6 +145,22 @@ Where the images are sent (default: F</dev/tty>).
 =item B<-h>, B<--help>
 
 =item B<-v>, B<--version>
+
+=back
+
+=head1 ENVIRONMENT
+
+=over 4
+
+=item B<TERM_CELLSIZE>=I<W>B<x>I<H>
+
+The size of a cell, in the pixels of an image.  Without it, the size
+is asked of the terminal (iTerm2), so that an image takes the same
+cells on a Retina display and on others.  It saves asking:
+
+    eval "$(perl -MText::ANSI::Image=shellenv -e shellenv)"
+
+See L<Text::ANSI::Image/ENVIRONMENT>.
 
 =back
 

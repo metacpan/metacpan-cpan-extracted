@@ -1,5 +1,22 @@
 Revision history for Perl extension App-mdee
 
+1.34 2026-11-29T15:41:45Z
+
+    - Security: a theme is taken from a file only when its name has a
+      slash (--theme=./my.sh); a bare name, as the default hashed, is
+      not read from the current directory
+    - Security: a file name after -- that starts with - is a file, not
+      an option of greple
+    - The command which draws the Mermaid diagrams is run in a directory
+      of its own, so that it runs the same wherever mdee is run
+    - mmdc is given the chrome-headless-shell that puppeteer has
+      downloaded for the platform first, which starts several times
+      faster than Google Chrome (see "Mermaid Diagrams" of the manual)
+    - The mark of a definition (: or ~) is colored as dim as the fence
+      of a code block (definition_mark)
+    - A long line of a table or a definition list is no longer read
+      again and again
+
 1.33 2026-11-28T12:33:38Z
 
     - mdee is a previewer for the author of a document, not a renderer

@@ -1,5 +1,26 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.05 2026-11-30T07:33:37Z
+
+    - An image of no size given is as large as a web browser shows it, a
+      pixel to a point, not taken as one of high resolution (2x): ansipic
+      shows an image as large as a browser does; an image of high
+      resolution is given its size in points (size of rows)
+
+0.04 2026-11-30T06:03:33Z
+
+    - An image takes the same cells on a Retina display and on others:
+      the size of a cell is TERM_CELLSIZE, the pixels of an image which
+      a cell takes, or the size in points which the terminal tells
+      (iTerm2) times two, as an image of high resolution (2x), shown as
+      it is on a Retina display and thinned out on others; other
+      terminals keep the pixels of the screen
+    - rows takes the size of the image in points (size => [W, H]), as
+      the width and height of an HTML <img>
+    - shellenv prints the lines which set TERM_CELLSIZE in a shell, for
+      eval; where the terminal does not tell the size in points, it
+      takes the scale of the screen from macOS
+
 0.03 2026-11-28T11:17:31Z
 
     - The resend option writes to a file the sequences which send the

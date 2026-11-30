@@ -99,9 +99,14 @@ subtest ingest => sub {
     ref_is($lt->ingest(users => $first), $first, "No entry stores the given hash");
     ref_is($lt->ingest(users => $first), $first, "Ingesting canon returns it");
 
-    my $got = $lt->ingest(users => {id => '1', email => 'b@x', age => undef});
+    my $got = $lt->ingest(users => {id => '1', name => 'bob', email => 'b@x', age => undef});
     ref_is($got, $first, "No difference keeps the canon hash");
     is($first, {id => 1, name => 'bob', age => undef, email => 'b@x'}, "New fields added in place");
+
+    my $fewer = {id => 1, name => 'bob'};
+    ref_is($lt->ingest(users => $fewer), $fewer, "A read lacking a field the entry holds replaces it, even unchanged");
+    ok(!$lt->is_canon(users => $first), "the old hash keeps its fields but is no longer canon");
+    is($first, {id => 1, name => 'bob', age => undef, email => 'b@x'}, "and is left as it was");
 
     my $new = {id => 1, name => 'robert'};
     ref_is($lt->ingest(users => $new), $new, "A difference replaces the entry");
@@ -112,6 +117,136 @@ subtest ingest => sub {
     ref_is($lt->ingest(users => $null), $null, "NULL differs from a value");
     my $val = {id => 1, name => ''};
     ref_is($lt->ingest(users => $val), $val, "A value differs from NULL");
+};
+
+subtest ingest_many => sub {
+    # The same reads through ingest one at a time and through ingest_many must leave the same entries and return
+    # the same choice for each row: the row read, or the entry it matched.
+    my @reads = (
+        [users => {id => 1,   name => 'a'}],              # new
+        [users => {id => 1,   name => 'a'}],              # same: keeps the entry
+        [users => {id => 1,   name => 'a', age => 3}],    # more fields, same values: merges
+        [users => {id => 1,   name => 'b', age => 3}],    # a differing value: replaces
+        [users => {id => 1,   name => 'b'}],              # fewer fields: replaces
+        [users => {id => 2,   name => undef}],            # NULL
+        [users => {id => 2,   name => undef}],            # NULL equals NULL
+        [users => {id => 2,   name => ''}],               # but not the empty string
+        [pairs => {a  => 'x', b    => 'y', v => 1}],      # compound key: through _key
+        [pairs => {a  => 'x', b    => 'y', v => 1}],
+    );
+
+    my $run = sub {
+        my ($many) = @_;
+        my $lt = lookup(retain => 1);
+        my (@got, @rows);
+        for my $read (@reads) {
+            my $row = {%{$read->[1]}};
+            push @rows => $row;    # held, so the entries outlive the loop
+            my $canon = $many ? $lt->ingest_many($read->[0], [$row])->[0] : $lt->ingest($read->[0], $row);
+            push @got => $canon == $row ? 'read' : 'entry';
+        }
+        my @status = map { my $st = $lt->canon_status($_->[0], $_->[1]); $st ? $st->{cause} : 'canon' } map { [$reads[$_]->[0], $rows[$_]] } 0 .. $#rows;
+        return ($lt, \@got, \@status);
+    };
+
+    my ($one,  $one_got,  $one_status)  = $run->(0);
+    my ($many, $many_got, $many_status) = $run->(1);
+    is($many_status, $one_status,                                                 "Each read's hash ends canon or replaced as with ingest");
+    is($many_got,    $one_got,                                                    "Each row is kept or matched as ingest decides");
+    is($many->stack, $one->stack,                                                 "and the entries end the same");
+    is($one_got,     [qw/read entry entry read read read entry read read entry/], "with the expected choices");
+
+    my $lt   = lookup(retain => 1);
+    my $rows = [{id => 5, name => 'a'}, {id => 5, name => 'a', age => 1}, {id => 6, name => 'c'}, {id => 5, name => 'z'}];
+    my $got  = $lt->ingest_many(users => $rows);
+    ref_is($got->[0], $rows->[0], "In one batch, the first read of a key becomes the entry");
+    ref_is($got->[1], $rows->[0], "a later read that agrees matches it");
+    is($rows->[0]->{age}, 1, "adding its new fields");
+    ref_is($got->[3],                       $rows->[3], "and a later read that differs replaces it");
+    ref_is($lt->lookup(users => {id => 5}), $rows->[3], "as the entry");
+    is($lt->ingest_many(users => []), [], "An empty batch gives an empty list");
+
+    my $weak = lookup();
+    my $kept = $weak->ingest_many(users => [{id => 9}]);
+    ok($weak->lookup(users => {id => 9}), "Outside a transaction the entry is held while a row holds it");
+    undef $kept;
+    is($weak->lookup(users => {id => 9}), undef, "and weakly, as ingest stores it");
+
+    my $txn  = lookup();
+    my $held = $txn->ingest(users => {id => 7, name => 'a'});
+    $txn->begin_root;
+    $txn->push_level;
+    my $in = $txn->ingest_many(users => [{id => 7, name => 'a'}, {id => 8, name => 'b'}]);
+    ref_is($in->[0],                        $held, "Inside a transaction a batch reuses the outside entry as ingest does");
+    ref_is($txn->stack->[-1]->{users}->{7}, $held, "in the top level");
+
+    my $bad = lookup();
+    like(dies { $bad->ingest_many(users => [{name => 'x'}]) }, qr/^The primary key field 'id' of the table 'users' is missing or undefined/, "A row without its key croaks as ingest does");
+    is($bad->stack, [{}], "leaving no trace in the levels");
+    my $rows_in = [undef];
+    ok(dies { $bad->ingest_many(users => $rows_in) }, "An undef row croaks");
+    is($rows_in,                             [undef], "and is left as given");
+    is(lookup()->ingest_many(nowhere => []), [],      "An empty batch of any table gives an empty list");
+
+    my $again = lookup();
+    my $first = $again->ingest_many(users => [{id => 4}])->[0];
+    undef $first;
+    my $second = {id => 4, name => 'back'};
+    ref_is($again->ingest_many(users => [$second])->[0], $second, "A collected weak entry is replaced by the next read of its key");
+
+    my $map   = DBIx::QuickORM::Map->new(tables => {tags => {pk => ['name'], pk_types => ['My::Key::Type'], fields => {name => {type => 'text'}}}});
+    my $typed = DBIx::QuickORM::LookupTable->new(db_map => $map, connection => bless({}, 'Some::Connection'), retain => 1);
+    my $tag   = $typed->ingest_many(tags => [{name => 'Perl'}])->[0];
+    is([keys %{$typed->stack->[0]->{tags}}], ['perl'], "A typed key goes through its type, as ingest does");
+    ref_is($typed->ingest_many(tags => [{name => 'Perl', n => 1}])->[0], $tag, "and a later read of it matches the entry");
+
+    {
+
+        package My::Loose::Lookup;
+        our @ISA = ('DBIx::QuickORM::LookupTable');
+        sub differ { lc($_[1] // '') eq lc($_[2] // '') ? 0 : 1 }
+    }
+    my $loose = My::Loose::Lookup->new(db_map => $MAP, retain => 1);
+    my $orig  = $loose->ingest(users => {id => 1, name => 'A'});
+    ref_is($loose->ingest_many(users => [{id => 1, name => 'a'}])->[0], $orig, "A subclass's differ is honored");
+
+    {
+
+        package My::Spy::Lookup;
+        our @ISA = ('DBIx::QuickORM::LookupTable');
+        our @SEEN;
+        sub _replace { push @SEEN => $_[4]; shift->SUPER::_replace(@_) }
+    }
+    my $spy  = My::Spy::Lookup->new(db_map => $MAP, retain => 1);
+    my $keep = $spy->ingest_many(users => [{id => 1, name => 'a'}, {id => 1, name => 'b'}, {id => 1}]);
+    is(\@My::Spy::Lookup::SEEN, [1, 1], "Each replacement in a batch goes through _replace");
+
+    {
+
+        package My::Clearing::Lookup;
+        our @ISA = ('DBIx::QuickORM::LookupTable');
+        sub _replace { my $self = shift; $self->clear; $self->SUPER::_replace(@_) }
+    }
+    my $clearing = My::Clearing::Lookup->new(db_map => $MAP, retain => 1);
+    $clearing->ingest_many(users => [{id => 1, v => 1}, {id => 1, v => 2}, {id => 2}]);
+    is([sort keys %{$clearing->stack->[0]->{users}}], [1, 2], "A replacement that clears the cache does not lose the rows after it");
+
+    {
+
+        package My::Opening::Lookup;
+        our @ISA = ('DBIx::QuickORM::LookupTable');
+
+        sub _replace {
+            my $self = shift;
+            unless ($self->in_txn) { $self->begin_root; $self->push_level }
+            $self->SUPER::_replace(@_);
+        }
+    }
+    my $opening = My::Opening::Lookup->new(db_map => $MAP, retain => 1);
+    $opening->ingest_many(users => [{id => 1, v => 1}, {id => 1, v => 2}, {id => 3}]);
+    ok(!$opening->stack->[0]->{users}->{3}, "A replacement that opens a transaction sends the rows after it into the transaction");
+
+    like(dies { lookup()->ingest_many(nopk => [{id => 1}]) }, qr/^The table 'nopk' has no primary key/, "and so does a table without one");
 };
 
 subtest writes => sub {
@@ -320,7 +455,7 @@ subtest verified_reuse => sub {
     ok($lt->is_canon(users => $pre), "The reused row is canon after commit");
 
     $lt->begin_root;
-    $lt->ingest(users => {id => 1, name => 'a'});
+    $lt->ingest(users => {id => 1, name => 'a', age => 5});
     $lt->rollback_level;
     ok($lt->is_canon(users => $pre), "and after a rollback");
 
@@ -609,6 +744,177 @@ subtest copy_row_state => sub {
     is($LT->row_state($copy), 'deleted', "A copy still following an unmarked hash can be marked deleted again");
     $lt->rollback_level;
     is($LT->row_state($copy), undef, "and that mark rolls back too");
+};
+
+subtest canon_status => sub {
+    my $LT  = 'DBIx::QuickORM::LookupTable';
+    my $lt  = lookup(retain => 1, debug => 1);
+    my $one = ['main', 'one.pl', 1, 'DBIx::QuickORM::find'];
+    my $two = ['main', 'two.pl', 2, 'DBIx::QuickORM::Handle::all'];
+
+    my $old = $lt->ingest(users => {id => 1, name => 'a'});
+    is($lt->canon_status(users => $old), undef, "Canon data has no status");
+
+    {
+        local $lt->{caller} = $two;
+        $lt->ingest(users => {id => 1, name => 'b'});
+    }
+    is($lt->canon_status(users => $old), {cause => 'replaced', by => $two}, "An ingest of changed data notes the old hash with the caller slot");
+    is($lt->{caller},                    undef,                             "The slot clears with its scope");
+
+    my $wide = $lt->lookup(users => {id => 1});
+    $lt->ingest(users => {id => 1});
+    is($lt->canon_status(users => $wide), {cause => 'replaced'}, "So does an ingest of fewer fields, with no caller when the slot is empty");
+
+    my $held = $lt->lookup(users => {id => 1});
+    { local $lt->{caller} = $one; $lt->store(users => {id => 1, name => 'c'}) }
+    is($lt->canon_status(users => $held), {cause => 'replaced', by => $one}, "A store over an entry notes it");
+
+    my $kept = $lt->lookup(users => {id => 1});
+    { local $lt->{caller} = $one; $lt->forget(users => {id => 1}) }
+    is($lt->canon_status(users => $kept), {cause => 'cache_cleared', by => $one}, "Clearing one key notes its entry");
+
+    my $row = $lt->store(users => {id => 2});
+    { local $lt->{caller} = $two; $lt->clear('users') }
+    is($lt->canon_status(users => $row), {cause => 'not_cached', last_clear => $two}, "Clearing a table walks no entries, and is given as the last clear");
+    { local $lt->{caller} = $one; $lt->clear }
+    is($lt->canon_status(users => $row), {cause => 'not_cached', last_clear => $one}, "Clearing everything replaces the per-table records");
+    is($lt->canon_status(users => {id => 3}), {cause => 'not_cached', last_clear => $one}, "Data never cached gives the same, which it cannot tell apart");
+    is(lookup()->canon_status(users => {id => 3}), {cause => 'not_cached'}, "With no clear there is no last_clear");
+    $lt->clear('users');
+    is($lt->canon_status(users => $row), {cause => 'not_cached'}, "A table clear with no caller is the last clear for its table, hiding the earlier clear of everything");
+
+    my $cause = $lt->store(users => {id => 8});
+    { local $lt->{caller} = $two; $lt->forget(users => {id => 8}) }
+    is($lt->canon_status(users => $cause), {cause => 'cache_cleared', by => $two}, "A keyed forget notes its entry as cleared");
+
+    my $gone = $lt->store(users => {id => 4});
+    { local $lt->{caller} = $two; $lt->gone(users => {id => 4}) }
+    is($lt->canon_status(users => $gone), {cause => 'deleted', by => $two}, "A row found gone is deleted, naming the call that marked it");
+
+    my $new = {id => 5};
+    $LT->mark_vivified($new);
+    is($lt->canon_status(users => $new), {cause => 'not_in_db'}, "A vivified hash is not in the database");
+
+    my $before = $lt->store(users => {id => 6});
+    $lt->begin_root;
+    is($lt->canon_status(users => $before), {cause => 'txn'}, "Inside a transaction, the outside entry is not canon");
+    my $marked = $lt->store(users => {id => 7});
+    { local $lt->{caller} = $one; $lt->mark_deleted($marked) }
+    $lt->rollback_level;
+    is($lt->canon_status(users => $before), undef, "and is again after it");
+    is($lt->row_state($marked),             undef, "A rollback unmarks a delete, and its caller goes with it");
+
+    $lt->begin_root;
+    my $root = $lt->store(users => {id => 9});
+    $lt->push_level;
+    { local $lt->{caller} = $one; $lt->clear(users => {id => 9}) }
+    is($lt->canon_status(users => $root), {cause => 'cache_cleared', by => $one}, "Clearing a key in a savepoint notes the enclosing level's hash its mark hides");
+    $lt->rollback_level;
+    $lt->rollback_level;
+};
+
+subtest canon_status_without_debug => sub {
+    my $lt  = lookup(retain => 1);
+    my $one = ['main', 'one.pl', 1, 'DBIx::QuickORM::find'];
+
+    my $finds = 0;
+    my $mock  = mock 'DBIx::QuickORM::LookupTable' => (around => [_find => sub { my $orig = shift; $finds++; $orig->(@_) }]);
+
+    my $old = $lt->store(users => {id => 1, name => 'a'});
+    { local $lt->{caller} = $one; $lt->store(users => {id => 1, name => 'b'}) }
+    is($lt->canon_status(users => $old), {cause => 'replaced'}, "A replaced hash says so without debug, worked out from the other hash holding its key, with no call");
+
+    my $kept = $lt->lookup(users => {id => 1});
+    $finds = 0;
+    { local $lt->{caller} = $one; $lt->forget(users => {id => 1}) }
+    is($finds,                            0,                       "Clearing a key looks for no hash to note");
+    is($lt->canon_status(users => $kept), {cause => 'not_cached'}, "so it can only say no entry holds it");
+
+    $finds = 0;
+    $lt->store(users => {id => 2});
+    is($finds, 0, "A store looks for no entry to note");
+
+    my $row = $lt->store(users => {id => 3, name => 'x'});
+    $finds = 0;
+    my $new = $lt->_update_entry(users => {id => 3}, $row, {id => 3, name => 'y'});
+    is($finds,                           0,                     "Nor does an update's entry");
+    is($lt->canon_status(users => $row), {cause => 'replaced'}, "and the old hash is replaced");
+    $finds = 0;
+    $lt->_update_entry(users => {id => 3}, $new, {id => 30, name => 'y'});
+    is($finds,                           0,                       "even through a key change");
+    is($lt->lookup(users => {id => 30}), {id => 30, name => 'y'}, "A changed key re-keys the entry");
+    is($lt->lookup(users => {id => 3}),  undef,                   "leaving the old key empty");
+    is($lt->canon_status(users => $new), {cause => 'not_cached'}, "so the old hash has no entry holding its key");
+
+    my $copy = {%{$lt->lookup(users => {id => 2})}};
+    is($lt->canon_status(users => $copy), {cause => 'replaced'}, "A copy of the canon hash cannot be told from a replaced one without debug");
+
+    { local $lt->{caller} = $one; $lt->clear('users') }
+    is($lt->canon_status(users => {id => 9}), {cause => 'not_cached'}, "A table clear records no last clear");
+
+    my $traced  = lookup(retain => 1, debug => 1);
+    my $deleted = $traced->store(users => {id => 1, name => 'a'});
+    { local $traced->{caller} = $one; $traced->store(users => {id => 1, name => 'b'}); $traced->mark_deleted($deleted) }
+    is($traced->canon_status(users => $deleted), {cause => 'deleted', by => $one}, "A lookup table with debug notes who deleted a hash");
+    is($lt->canon_status(users => $deleted),     {cause => 'deleted'},             "and one without leaves out the call another one noted");
+
+    my $replaced = $traced->store(users => {id => 2, name => 'a'});
+    { local $traced->{caller} = $one; $traced->store(users => {id => 2, name => 'b'}) }
+    is($lt->canon_status(users => $replaced), {cause => 'not_cached'}, "nor reads its notes, holding no entry of its own for the key");
+};
+
+subtest update_entry_bad_key => sub {
+    my $lt  = lookup(retain => 1);
+    my $old = $lt->store(users => {id => 1, name => 'a'});
+    like(dies { $lt->_update_entry(users => {id => 1}, $old, {id => undef, name => 'a'}) }, qr/primary key field 'id' of the table 'users' is missing or undefined/, "A write that leaves a key the row cache cannot hold croaks");
+    is($lt->lookup(users => {id => 1}), undef, "after dropping the old key's entry, so it is not read again");
+
+    my $row = $lt->store(users => {id => 2});
+    local $@ = 'kept';
+    $lt->_update_entry(users => {id => 2}, $row, {id => 2, name => 'b'});
+    is($@, 'kept', "A key that can be built leaves \$@ alone");
+};
+
+subtest _update_entry => sub {
+    my $LT = 'DBIx::QuickORM::LookupTable';
+    my $lt = lookup(debug => 1);
+    my $by = ['main', 'up.pl', 1, 'DBIx::QuickORM::Role::Row::update'];
+
+    my $old = $lt->store(users => {id => 1, name => 'a'});
+    my $new;
+    { local $lt->{caller} = $by; $new = $lt->_update_entry(users => {id => 1}, $old, {id => 1, name => 'b'}) }
+    ref_is($lt->lookup(users => {id => 1}), $new, "The new hash is the entry");
+    is($lt->canon_status(users => $old), {cause => 'replaced', by => $by}, "and the old one is noted once as replaced, by the caller");
+
+    my $other = $lt->store(users => {id => 2});
+    { local $lt->{caller} = $by; $lt->_update_entry(users => {id => 1}, $new, {id => 2, name => 'b'}) }
+    is($lt->canon_status(users => $other), {cause => 'replaced', by => $by}, "A key changed onto another entry notes that entry too");
+    is($lt->lookup(users => {id => 1}),    undef,                            "and the old key is empty");
+
+    $lt->begin_root;
+    my $ins = $lt->store(users => {id => 5});
+    $lt->mark_inserted($ins);
+    my $upd = $lt->_update_entry(users => {id => 5}, $ins, {id => 5, name => 'x'});
+    $lt->push_level;
+    my $up2 = $lt->_update_entry(users => {id => 5}, $upd, {id => 5, name => 'y'});
+    $lt->rollback_level;
+    ref_is($lt->lookup(users => {id => 5}), $upd, "A savepoint rollback brings back the enclosing level's entry");
+    $lt->rollback_level;
+    is([map { $LT->row_state($_) } $ins, $upd], ['vivified', 'vivified'], "An insert's mark carries through updates, so a root rollback leaves each not in the database");
+
+    my $outside = $lt->store(users => {id => 6});
+    $lt->begin_root;
+    my $in = $lt->_update_entry(users => {id => 6}, $outside, {id => 6, name => 'z'});
+    is($lt->stack->[0]->{users}->{6}, undef, "Inside a transaction the outside entry is dropped");
+    $lt->commit_level;
+    ref_is($lt->lookup(users => {id => 6}), $in, "and a root commit keeps the new entry");
+
+    my $weak = lookup();
+    my $kept = $weak->_update_entry(users => {id => 7}, {id => 7}, {id => 7, name => 'w'});
+    ref_is($weak->lookup(users => {id => 7}), $kept, "Outside a transaction without retain, the entry is held while something holds it");
+    undef $kept;
+    is($weak->lookup(users => {id => 7}), undef, "and weakly");
 };
 
 done_testing;

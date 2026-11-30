@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Types;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -331,11 +331,12 @@ plain value goes as given. A reference is always deflated.
 To be chosen by C<autotype>. C<base_types> lists the column types claimed.
 C<matches> gets the field's name, its record, and the dialect.
 
-=item C<inflated_is_immutable_for_cache>, C<clone_inflated>
+=item C<inflated_is_immutable_for_cache>, C<inflate_on_each_read>, C<clone_inflated>
 
 True when nothing can change an inflated value: rows share the cached one.
-Otherwise rows hand out C<clone_inflated> copies. The default deep-copies
-with L<Storable>.
+Otherwise, with C<inflate_on_each_read> true, rows inflate the stored value
+again for every read (JSON does: decoding beats copying). Otherwise rows hand
+out C<clone_inflated> copies. The default deep-copies with L<Storable>.
 
 =item C<inflate_is_identity>
 

@@ -147,9 +147,70 @@ static void
 free_cbv(CallbackVector *cbv)
 {
   if (cbv) {
-    SvREFCNT_dec(cbv->self_sv);
+    /* self_sv is NULL when XML_ParserRelease has already been called */
+    if (cbv->self_sv)
+      SvREFCNT_dec(cbv->self_sv);
+
     Safefree(cbv->st_serial_stack);
     Safefree(cbv->doctype_sysid);
+
+    if (cbv->recstring)
+      SvREFCNT_dec(cbv->recstring);
+
+    if (cbv->start_sv)
+      SvREFCNT_dec(cbv->start_sv);
+
+    if (cbv->end_sv)
+      SvREFCNT_dec(cbv->end_sv);
+
+    if (cbv->char_sv)
+      SvREFCNT_dec(cbv->char_sv);
+
+    if (cbv->proc_sv)
+      SvREFCNT_dec(cbv->proc_sv);
+
+    if (cbv->cmnt_sv)
+      SvREFCNT_dec(cbv->cmnt_sv);
+
+    if (cbv->dflt_sv)
+      SvREFCNT_dec(cbv->dflt_sv);
+
+    if (cbv->entdcl_sv)
+      SvREFCNT_dec(cbv->entdcl_sv);
+
+    if (cbv->eledcl_sv)
+      SvREFCNT_dec(cbv->eledcl_sv);
+
+    if (cbv->attdcl_sv)
+      SvREFCNT_dec(cbv->attdcl_sv);
+
+    if (cbv->doctyp_sv)
+      SvREFCNT_dec(cbv->doctyp_sv);
+
+    if (cbv->doctypfin_sv)
+      SvREFCNT_dec(cbv->doctypfin_sv);
+
+    if (cbv->xmldec_sv)
+      SvREFCNT_dec(cbv->xmldec_sv);
+
+    if (cbv->unprsd_sv)
+      SvREFCNT_dec(cbv->unprsd_sv);
+
+    if (cbv->notation_sv)
+      SvREFCNT_dec(cbv->notation_sv);
+
+    if (cbv->extent_sv)
+      SvREFCNT_dec(cbv->extent_sv);
+
+    if (cbv->extfin_sv)
+      SvREFCNT_dec(cbv->extfin_sv);
+
+    if (cbv->startcd_sv)
+      SvREFCNT_dec(cbv->startcd_sv);
+
+    if (cbv->endcd_sv)
+      SvREFCNT_dec(cbv->endcd_sv);
+
     Safefree(cbv);
   }
 }
@@ -1143,6 +1204,8 @@ convert_to_unicode(void *data, const char *seq) {
 
     if (curpfx->ispfx[bndx] & bmsk) {
       index = enc->bytemap[curpfx->bmap_start + offset];
+      if (index < 0 || index >= enc->prefixes_size)
+        break;
     }
     else if (curpfx->ischar[bndx] & bmsk) {
       return enc->bytemap[curpfx->bmap_start + offset];
@@ -1426,73 +1489,8 @@ XML_ParserFree(parser)
 	{
 	  CallbackVector * cbv = (CallbackVector *) XML_GetUserData(parser);
 
-	  Safefree(cbv->st_serial_stack);
-	  Safefree(cbv->doctype_sysid);
-
-	  /* Clean up any SVs that we have */
-	  /* (Note that self_sv must already be taken care of
-	     or we couldn't be here */
-
-	  if (cbv->recstring)
-	    SvREFCNT_dec(cbv->recstring);
-
-	  if (cbv->start_sv)
-	    SvREFCNT_dec(cbv->start_sv);
-
-	  if (cbv->end_sv)
-	    SvREFCNT_dec(cbv->end_sv);
-
-	  if (cbv->char_sv)
-	    SvREFCNT_dec(cbv->char_sv);
-
-	  if (cbv->proc_sv)
-	    SvREFCNT_dec(cbv->proc_sv);
-
-	  if (cbv->cmnt_sv)
-	    SvREFCNT_dec(cbv->cmnt_sv);
-
-	  if (cbv->dflt_sv)
-	    SvREFCNT_dec(cbv->dflt_sv);
-
-	  if (cbv->entdcl_sv)
-	    SvREFCNT_dec(cbv->entdcl_sv);
-
-	  if (cbv->eledcl_sv)
-	    SvREFCNT_dec(cbv->eledcl_sv);
-
-	  if (cbv->attdcl_sv)
-	    SvREFCNT_dec(cbv->attdcl_sv);
-
-	  if (cbv->doctyp_sv)
-	    SvREFCNT_dec(cbv->doctyp_sv);
-
-	  if (cbv->doctypfin_sv)
-	    SvREFCNT_dec(cbv->doctypfin_sv);
-
-	  if (cbv->xmldec_sv)
-	    SvREFCNT_dec(cbv->xmldec_sv);
-
-	  if (cbv->unprsd_sv)
-	    SvREFCNT_dec(cbv->unprsd_sv);
-
-	  if (cbv->notation_sv)
-	    SvREFCNT_dec(cbv->notation_sv);
-
-	  if (cbv->extent_sv)
-	    SvREFCNT_dec(cbv->extent_sv);
-
-	  if (cbv->extfin_sv)
-	    SvREFCNT_dec(cbv->extfin_sv);
-
-	  if (cbv->startcd_sv)
-	    SvREFCNT_dec(cbv->startcd_sv);
-
-	  if (cbv->endcd_sv)
-	    SvREFCNT_dec(cbv->endcd_sv);
-
-	  /* ================ */
-	    
-	  Safefree(cbv);
+	  /* self_sv must already be taken care of via XML_ParserRelease */
+	  free_cbv(cbv);
 	  XML_ParserFree(parser);
 	}
 
@@ -2098,7 +2096,10 @@ XML_ErrorString(code)
     PPCODE:
 	{
 	  const char *ret = XML_ErrorString(code);
-	  XPUSHs(sv_2mortal(newSVpv(ret, 0)));
+	  if (ret)
+	    XPUSHs(sv_2mortal(newSVpv(ret, 0)));
+	  else
+	    XPUSHs(&PL_sv_undef);
 	}
 
 void
@@ -2177,10 +2178,9 @@ XML_LoadEncoding(data, size)
 	      namelen = i;
 
 	      RETVAL = newSVpvn(emh->name, namelen);
+	      sv_2mortal(RETVAL);
 
 	      Newx(entry, 1, Encinfo);
-	      if (! entry)
-	        croak("Could not allocate encoding entry");
 
 	      entry->prefixes_size = pfxsize;
 	      entry->bytemap_size  = bmsize;
@@ -2192,18 +2192,19 @@ XML_LoadEncoding(data, size)
 	      bm = (unsigned short *) (((char *) pfx)
 				       + sizeof(PrefixMap) * pfxsize);
 
-	      Newx(entry->prefixes, pfxsize, PrefixMap);
-	      if (! entry->prefixes) {
-	        Safefree(entry);
-	        croak("Could not allocate encoding prefixes");
+	      for (i = 0; i < pfxsize; i++) {
+		unsigned short bstart = ntohs(pfx[i].bmap_start);
+		unsigned int elen = pfx[i].len ? pfx[i].len : 256;
+		if ((unsigned int) bstart + elen > bmsize) {
+		  Safefree(entry);
+		  RETVAL = &PL_sv_undef;
+		  goto load_encoding_done;
+		}
 	      }
 
+	      Newx(entry->prefixes, pfxsize, PrefixMap);
+
 	      Newx(entry->bytemap, bmsize, unsigned short);
-	      if (! entry->bytemap) {
-	        Safefree(entry->prefixes);
-	        Safefree(entry);
-	        croak("Could not allocate encoding bytemap");
-	      }
 
 	      for (i = 0; i < pfxsize; i++, pfx++) {
 		PrefixMap *dest = &entry->prefixes[i];
@@ -2218,6 +2219,27 @@ XML_LoadEncoding(data, size)
 	      for (i = 0; i < bmsize; i++)
 		entry->bytemap[i] = ntohs(bm[i]);
 
+	      for (i = 0; i < pfxsize; i++) {
+		PrefixMap *p = &entry->prefixes[i];
+		unsigned int elen = p->len ? p->len : 256;
+		int j;
+		for (j = 0; j < (int) elen; j++) {
+		  unsigned char byte = p->min + j;
+		  unsigned char bndx = byte >> 3;
+		  unsigned char bmsk = 1 << (byte & 0x7);
+		  if (p->ispfx[bndx] & bmsk) {
+		    unsigned short val = entry->bytemap[p->bmap_start + j];
+		    if (val >= pfxsize) {
+		      Safefree(entry->bytemap);
+		      Safefree(entry->prefixes);
+		      Safefree(entry);
+		      RETVAL = &PL_sv_undef;
+		      goto load_encoding_done;
+		    }
+		  }
+		}
+	      }
+
 	      sv = newSViv(0);
 	      sv_setref_pv(sv, "XML::Parser::Encinfo", (void *) entry);
 	  
@@ -2230,6 +2252,8 @@ XML_LoadEncoding(data, size)
 	      }
 
 	      hv_store(EncodingTable, emh->name, namelen, sv, 0);
+	      SvREFCNT_inc_simple_void_NN(RETVAL);
+	    load_encoding_done: ;
 	    }
 	  }
 	}

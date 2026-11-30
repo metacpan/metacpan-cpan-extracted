@@ -31,8 +31,11 @@ WriteMakefile(
 		'CGI::IDS' => 0,		# Intrusion detection, used by Allow.pm and Display.pm
 		'CGI::Info' => 1.14,		# 1.14 for is_ai()
 		'CGI::Lingua' => 0.61,
+		'autodie' => 0,
+		'base' => 0,
 		'CHI' => 0,
 		'Class::Simple' => 0,
+		'constant' => 0,
 		'Config::Abstraction' => 0,
 		'Config::Auto' => 0,		# Display/table.pm
 		'Crypt::URandom' => 0,		# CSPRNG for CSRF tokens
@@ -46,9 +49,13 @@ WriteMakefile(
 		'Digest::MD5' => 0,
 		'Digest::SHA' => 0,
 		'Error' => 0,
+		'Exporter' => 0,
+		'Fcntl' => 0,
 		'FCGI' => 0,
 		'FCGI::Buffer' => 0,
+		'File::Basename' => 0,
 		'File::HomeDir' => 0,
+		'File::Path' => 0,
 		'File::pfopen' => 0,
 		'File::Slurp' => 0,		# Display/table.pm
 		'File::Spec' => 0,
@@ -57,19 +64,25 @@ WriteMakefile(
 		'HTML::SocialMedia' => 0,
 		'HTTP::Date' => 0,		# For the Last-Modified header
 		'HTTP::Status' => 0,
+		'IPC::System::Simple' => 0,	# For `use autodie qw(:all)`
 		'JSON::MaybeXS' => 0,
+		'List::Util' => '1.26',		# For sum0()
 		'Log::Abstraction' => 0,
 		'Log::WarnDie' => 0.09,
 		'LWP::Simple::WithCache' => 0,	# Allow.pm, the DShield feed
 		'LWP::UserAgent' => 0,
+		'Math::Trig' => 0,
 		'Module::Runtime' => 0,		# Safe dynamic loading; avoids string eval
 		'Object::Configure' => 0,
 		'Params::Get' => 0.13,
 		'Params::Validate::Strict' => 0,
+		'parent' => 0,
+		'POSIX' => 0,
 		'Readonly' => 0,
 		'Scalar::Util' => 0,
 		'String::Random' => 0,
 		'Sys::MemInfo' => 0,
+		'Sys::Syslog' => 0,
 		'Sys::Uptime' => 0,
 		'System::Info' => 0,
 		'Template' => 0,		# The rendering engine behind the .tmpl files
@@ -105,7 +118,7 @@ WriteMakefile(
 		# Data::Throttler's namespace for that module to find it, which is not
 		# ours for PAUSE to index.
 		no_index => {
-			directory => ['example'],
+			directory => ['example'],	# MakeMaker adds t and inc itself
 			package => ['Data::Throttler::Backend::VWF'],
 		},
 		prereqs => {
@@ -120,7 +133,8 @@ WriteMakefile(
 			develop => {
 				requires => {
 					'Test::Pod' => '1.22',
-					'Test::Pod::Coverage' => '1.04',
+					'Test::Pod::Coverage' => '1.08',	# What t/pod-coverage.t asks for
+					'Pod::Coverage' => '0.18',
 				},
 			},
 			runtime => {
@@ -140,18 +154,10 @@ WriteMakefile(
 				},
 			},
 		},
-		# example/ is a site to copy, not code to index.
-		no_index => {
-			directory => ['example', 't'],
-			# Web::VWF::Throttle also defines this backend for Data::Throttler.
-			# It lives in that distribution's namespace, which this one does not
-			# own, so it must not be offered to PAUSE as ours.
-			package => ['Data::Throttler::Backend::VWF'],
-		},
 		resources => {
 			repository => {
 				type => 'git',
-				url => 'git://github.com/nigelhorne/Web-VWF.git',
+				url => 'https://github.com/nigelhorne/Web-VWF.git',
 				web => 'https://github.com/nigelhorne/Web-VWF',
 			}, bugtracker => {
 				web => 'https://github.com/nigelhorne/Web-VWF/issues',

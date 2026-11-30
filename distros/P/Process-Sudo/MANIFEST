@@ -1,0 +1,9 @@
+lib/Process/Sudo.pm
+Makefile.PL
+MANIFEST			This list of files
+MANIFEST.SKIP
+Sudo.pm
+t/01-load.pl
+test.pl
+META.yml                                 Module YAML meta-data (added by MakeMaker)
+META.json                                Module JSON meta-data (added by MakeMaker)

@@ -19,7 +19,7 @@ use App::FileSync::I18N qw(message throw);
 use App::FileSync::IO qw(sha256_file);
 use App::FileSync::Scan;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # The type of a manifest entry; older entries without "t" are files.  Lexical
 # because it runs several times per path.
@@ -93,10 +93,17 @@ Usage:
 	{
 		type => 'hashref',
 		schema => {
+			root     => { type => 'string', min => 1 },
 			ok       => { type => 'integer', min => 0, max => 1 },
 			modified => { type => 'arrayref' },
 			missing  => { type => 'arrayref' },
 			extra    => { type => 'arrayref' },
+			deep     => { type => 'integer', min => 0, max => 1 },
+			files    => { type => 'integer', min => 0 },
+			known    => { type => 'integer', min => 0 },
+			rehashed => { type => 'integer', min => 0 },
+			trusted  => { type => 'integer', min => 0 },
+			sampled  => { type => 'integer', min => 0 },
 		},
 	}
 
@@ -188,7 +195,6 @@ sub _compare :Private {
 
 		my $type = $type_of->($entry);
 		my $have = $manifest->{$path};
-		my $problem;
 
 		if (!$have) {
 			# The scanner only reports directories that are empty, so an empty

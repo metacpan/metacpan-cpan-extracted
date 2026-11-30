@@ -1,2 +1,10 @@
+1.01  Sun Nov 29 2026
+    - Fix: 1.00 installed no module file, so `use CheerLights::API` failed after
+      `cpanm CheerLights::API` reported success. The module now lives in lib/.
+    - Require LWP::Protocol::https, since the CheerLights feed is HTTPS.
+    - Requests time out after 10 seconds instead of LWP's 180.
+    - Tests, documentation for each function, and the MIT License in the metadata,
+      matching the LICENSE file.
+
 1.00  Wed Nov 5 2024
     - Initial release to CPAN.

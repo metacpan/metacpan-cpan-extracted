@@ -73,6 +73,7 @@ typescript
 mutation.json
 ^xt/mutant_\d
 CLAUDE.md
+\.freebuff
 \.claude
 \.circleci
 

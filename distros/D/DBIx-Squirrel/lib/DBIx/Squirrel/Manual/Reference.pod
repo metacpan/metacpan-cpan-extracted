@@ -2636,11 +2636,6 @@ from only one of them, or calls the other's by its full name.
 
 =item *
 
-B<Text::CSV.> C<:csv>'s names need it, but load it only when one
-is first called, so C<:csv> and C<:all> import without it.
-
-=item *
-
 B<Its own lists.> What each tag holds is the list here, not
 whatever Ekorn::Pipeline::Tooling's tag of the same name holds. A
 name Ekorn::Pipeline adds comes into a tag only in a release of

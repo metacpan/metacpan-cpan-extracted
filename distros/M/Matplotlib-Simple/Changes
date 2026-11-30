@@ -1,6 +1,36 @@
 Revision history for Matplotlib-Simple
 
-0.3346 2026-11-24 CST (Claude Opus 5.5 helped)
+0.3348 2026-11-29 CST
+
+ [Windows]
+
+ - The test suite passes on a Windows machine without Python. 0.3347's `t/23.review.fixes.0.3345.t` died after its 108th test on every Strawberry Perl smoker (CPAN Testers reports f5810224-ec14-11f1-a518-b8f882830fec on perl 5.24.4, 8292692b-8760-1014-87eb-ace88321f4be on 5.42.0 and f9dd1e02-ec14-11f1-a518-b8f882830fec on 5.42.3, all MSWin32-x64-multi-thread), with "no Python 3 interpreter was found". The test was at fault, not the module: block 7 checks what is printed after the script runs, using a stand-in for `run_script` so that it needs no Python, but the matplotlib engine looks for an interpreter before it calls `run_script`, and on Windows that search found none. The block now names an interpreter that the stand-in never runs. On unix the interpreter is `python3`, used without a search, so the suite never hit this here; it was reproduced by setting the module's interpreter cache to "none found".
+
+0.3347 2026-11-29 CST
+
+ [Security]
+
+ - The gnuplot engine no longer runs a command written in backquotes in a label. Every label, data key, tick label, pie label, title and the output path was written into the script as a double-quoted gnuplot string, and gnuplot runs `...` everywhere on its command line except inside single quotes, so a data key or a `df` column named "`rm -rf ~`" ran as gnuplot read the script. Each is now a single-quoted string, with an apostrophe doubled and a newline or tab joined on as "\n" or "\t". A backslash in a label or a Windows path is written as it is. Seen with gnuplot 6.0.
+
+ [Fixed]
+
+ - Nothing but what the generated script itself prints goes to STDOUT. Every call printed "temp file is ..." and an ANSI-colored "will write ..." there, and the dump Data::Printer makes before some errors went there too, which corrupted the output of any program whose STDOUT is data, such as a pipe or a CGI script. All three now go to STDERR, and "will write" is colored only when STDERR is a terminal. An `output_file` with a character above U+00FF in its name, such as "\x{3c1}.svg", no longer dies as "Wide character in say" after the script is written.
+
+ - The keywords of an `add` graph are drawn by the matplotlib and gnuplot engines, as the ggplot2 engine already drew them. An overlay's `title`, `xlabel`, `set_xlim`, `axhline` and the rest were accepted and then dropped without a word, because only the plot's own were ever written. Where an `add` graph and its plot both give one, the plot's wins. An `add` graph's `legend` is the axes' one legend, and giving `legend` in both is refused by name.
+
+ - A simple `bar` or `barh` whose labels are numbers, as with `key_order => [ 2019, 2020 ]` or a `df` column built in Perl, is drawn as labelled bars. matplotlib drew the bars at x = 2019 and 2020, with ticks such as 2019.5, under Cpanel::JSON::XS and JSON::PP, which write such labels as numbers; labels taken from hash keys were always text. A `pie`'s labels and a `hexbin`'s `cblabel` are now written as text too.
+
+ - A grouped `bar` or `barh` can give each series its own error bars, in a hash shaped like `data`: `yerr => { North => { 2024 => 1.5, 2025 => [ 1, 3 ] } }` for a hash of hashes, or `yerr => { North => [ 1.5, [ 1, 3 ] ] }` for a hash of arrays, one error or `[ lower, upper ]` pair per series. Every series was drawn with the same errors, and there was no way to give it others. A hash of arrays with exactly two series whose `yerr` gave each key a two-element array now draws one error per series, where it drew that pair as the lower and upper error of every series; with any other number of series such an array is refused by name. Only the matplotlib engine draws error bars on a grouped plot, as before.
+
+ - `scale`, `scalex` and `scaley` are written as Python numbers, so `scale => '02'` no longer stops the script with a SyntaxError in Python 3.
+
+ - `bar(...)`, `hist(...)` and the other wrappers give their own name in every error message and in the creator note of a saved figure. Each said "plt", since they all called it.
+
+ [Documentation]
+
+ - `hexbin`'s `cb_logscale` is documented as every other switch is: `'True'` or `'False'`, or a number, where 0 is off. The README said any value above 0 turned it on, though -1 does too, and a word other than True or False is refused.
+
+0.3346 2026-11-24 CST
 
  [Fixed]
 
@@ -14,7 +44,7 @@ Revision history for Matplotlib-Simple
 
  - A matplotlib `hist` set whose values are all NaN is drawn as the empty set it bins to. It died in Python as "ValueError: autodetected range of [nan, nan] is not finite" (matplotlib 3.11.2). NaN beside numbers is left for matplotlib to bin around, as before, and the gnuplot and ggplot2 engines already drew such a set.
 
-0.3345 2026-11-20 CST (Claude Opus 5.5 helped)
+0.3345 2026-11-20 CST
 
  [Fixed]
 
@@ -24,7 +54,7 @@ Revision history for Matplotlib-Simple
 
  - The ggplot2 engine's native style stacks the first series of a `bar` or `barh` at the bottom, as matplotlib and gnuplot do. It put the first on top, as `geom_col` does by default, so the same figure stacked the other way up under `engine => 'ggplot2'`, and the other way up from that engine's own bars on a log axis, which already stood the first series at the bottom.
 
-0.3344 2026-11-17 CST (Claude Opus 5.5 helped)
+0.3344 2026-11-17 CST
 
  [Performance]
 
@@ -46,7 +76,7 @@ Revision history for Matplotlib-Simple
 
  - The note of where a figure came from names the calling script by its own directory. It named the working directory instead, so `perl dir/plot.pl` was noted as `<cwd>/plot.pl`, and a script run from `/` as `//plot.pl`.
 
-0.3343 2026-11-09 CST (Claude Fable 5.2 helped)
+0.3343 2026-11-09 CST
 
  [New]
 
@@ -70,7 +100,7 @@ Revision history for Matplotlib-Simple
 
  - A mistyped `show`, `output_file` or `plot_type` is named, with the keyword it resembles: `"shoxw" isn't defined for plot_type "bar", perhaps you meant one of these defined keywords: (show)`. With no `output_file` beside it, `shoxw => 1` died as `either "show" or "output_file" must be defined`, which did not say that `show` had been given, mistyped; `outputfile` died the same way, and `plot_typ` as `either "plot_type" or "plots" must be defined`. What was missing was looked for before any keyword was checked, and is now looked for after. A call whose keywords are all known, and which lacks one of them, dies with the same messages as before. The module was at fault; block 9 of `t/20.review.fixes.0.3342.t` is the 6 tests of it.
 
-0.3342 2026-11-06 CST (Claude Opus 5.5 helped)
+0.3342 2026-11-06 CST
 
  [Documentation]
 
@@ -78,25 +108,25 @@ Revision history for Matplotlib-Simple
  - The "Engines" section now shows the same figure, a `bar`, a `boxplot`, a `hist` and a `plot` in four subplots, drawn by matplotlib, gnuplot and ggplot2, with the call that draws it, so that the look of each engine's default style can be seen before choosing one.
  - The example for `cblabel` in the colorbar table is now `cblabel => 'kJ/mol'`; it was `cblabel => 1`, which is not a label.
 
-0.3341 2026-11-04 CST (Claude Opus 5.5 helped)
+0.3341 2026-11-04 CST
 
  [Fixed]
 
  - `t/16.creator.t` no longer dies after test 26 with "can't write .../gen5.svg: No such file or directory" on perls whose File::Temp is 0.22, those up to 5.16, where no Python is installed. Each test file looks for Python with `qx/$PY --version 2>&1/`, and where there is none, the forked child's "Can't exec" warning was fatal under the tests' `warnings FATAL => 'all'`. The child therefore died instead of exiting quietly and ran the `END` blocks, and File::Temp 0.22 removes every temporary directory in `END` without checking that the process exiting is the one that made it. The child removed the test's directory from under it. File::Temp 0.23, from perl 5.18, checks. The check for Python in all 14 test files that make it now turns off the `exec` warning for that one statement. A CPAN Testers report against 0.334 from perl 5.14.4 on FreeBSD 15.0 found it, as did one against 0.333 from the same smoker; it was reproduced with perl 5.12.5, and perl 5.12.5 and 5.16.3 now pass every test without Python, gnuplot or R.
 
-0.334 2026-11-01 CST (Claude Opus 5.5 helped)
+0.334 2026-11-01 CST
 
  [Fixed]
 
  - `t/16.creator.t` no longer dies after test 31 where `gnuplot --version` does not print "patchlevel" after the version. The test read the version with a pattern that required that word, so on such a gnuplot the version came out undefined, and the warning about it stopped the test under its fatal warnings, with exit status 25, although no test had failed. It now reads only gnuplot's major and minor version, as its gate for gnuplot 5.2 already did. Four CPAN Testers reports against 0.333 found it, from perl 5.36.3, 5.38.5, 5.40.3 and 5.44.0 on Fedora 43 Linux.
 
-0.333 2026-11-01 CST (Claude Opus 5.5 helped)
+0.333 2026-11-01 CST
 
  [Fixed]
 
  - Matplotlib::Simple loads again under perl 5.18. In 0.332 it could not be loaded there at all, so every test file failed before running a test. The pattern that reads Python's `\N{...}` escape wrote its braces as `\{` and `\}` inside an `s{}{}` substitution, which perl 5.18 warns is a useless escape, and under the module's `warnings FATAL => 'all'` that warning stopped it compiling. The braces are now written `[{]` and `[}]`, which match the same characters without a backslash. A CPAN Testers report against 0.332 from perl 5.18.4 on Debian Linux found it; perl 5.10.1, 5.12.5, 5.16.3, 5.32.1 and 5.44.0 loaded it.
 
-0.332 2026-10-31 CDT (Claude Opus 5.5 helped)
+0.332 2026-10-31 CDT
 
  [Fixed]
 
@@ -104,7 +134,7 @@ Revision history for Matplotlib-Simple
 
  - `t/18.ggplot2.t` no longer fails test 291 under Strawberry Perl on Windows. The test names an Rscript that does not exist in `MATPLOTLIB_SIMPLE_RSCRIPT` and expected the module to report that it "failed to start". On MSWin32 perl's `system` never says so: when it cannot find a program it runs it again through `cmd.exe`, which says the name "is not recognized" and exits 1, so the module reports "unexpectedly returned exit value 1", with `cmd.exe`'s message in the STDERR it prints. The test now expects that on MSWin32. Two reports against 0.331 found it, from Strawberry Perl 5.24.4 and 5.42.3 under Windows 10.
 
-0.33 2026-10-30 CDT (Claude Opus 5.5 helped)
+0.33 2026-10-30 CDT
 
  [New]
 
@@ -128,19 +158,19 @@ Revision history for Matplotlib-Simple
 
  - `t/08.python.interpreter.t` no longer fails test 11 on perls whose File::Spec keeps the first temporary directory it finds, such as File::Spec 3.3, 3.3101 and 3.39_02 in perls 5.10.1, 5.12.5 and 5.16.3. The test sets `TMPDIR` to a directory with a space in its name and expected the script to be written there, but such a File::Spec never reads `TMPDIR` again. The test now skips that one check where File::Spec does not follow `TMPDIR`.
 
-0.322 2026-10-21 CDT (Claude Opus 5.5 helped)
+0.322 2026-10-21 CDT
 
  [Changed]
 
  - An SVG holds the `Creator` note in `<dc:title>` and none of the rest of matplotlib's boilerplate. The file no longer opens with `<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">`, which matplotlib writes whatever it is asked and no browser reads, and its `<metadata>` has no `<dc:date>`, `<dc:format>` or `<dc:type>`. The same holds for `.svgz`. PNG, PDF and the other formats are written as before.
 
-0.321 2026-10-15 CDT (Claude Opus 5.5 helped)
+0.321 2026-10-15 CDT
 
  [New]
 
  - `scatter` takes `tooltips`, a label for each point that a web browser shows when the mouse is over it in an SVG: `tooltips => [ 'Sample 1', undef, 'Sample 3' ]` for one set, or a hash of such arrays keyed by set name for several. There must be exactly one entry per point, and `undef` is a point with no label. A point that matplotlib does not draw, NaN or not above 0 on a log axis, takes its label with it, and the rest keep theirs. Eye of GNOME and other image viewers show the same file without the labels. Any `output_file` that is not `.svg` or `.svgz` is drawn without them, with a warning.
 
-0.32 2026-10-12 CDT (Claude Opus 5.5 helped)
+0.32 2026-10-12 CDT
 
  [New]
 

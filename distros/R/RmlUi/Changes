@@ -1,0 +1,32 @@
+Revision history for RmlUi
+
+0.02  2026-11-29
+    - Fix custom clock validation on older Perl versions by replacing
+      POSIX::isfinite with native C++ validation (GitHub issue #1).
+    - Preserve rejection of nonnumeric, negative and nonfinite clock values.
+    - Thanks to Slaven Rezic (eserte) for reporting the issue.
+
+0.01  2026-11-29
+    - First public release, targeting RmlUi 6.3.
+    - Initial headless C++ XS runtime, context, document and DOM bindings.
+    - Borrowed element handles with native observer pointers and generation checks.
+    - Perl event listeners, event snapshots and synthetic dispatch.
+    - Capture callback exceptions and release detached closures outside native calls.
+    - Validate Perl handle identity and reject concurrent interpreter ownership.
+    - Avoid retaining context registry entries across native teardown callbacks.
+    - Load native font faces and expose keyboard, text and mouse input.
+    - Add focus, hover, density, update delay, and layout/scroll inspection.
+    - Add attached DOM construction, traversal, moves and subtree removal.
+    - Expose scoped event propagation controls without leaking native event pointers.
+    - Add a generic Perl rendering backend with copied geometry and textures.
+    - Defer rendering exceptions and preserve resource release on shutdown.
+    - Add optional host system callbacks for time, translation, paths, logging, cursor, clipboard and virtual keyboard.
+    - Preserve native defaults, reject host reentry and defer system callback errors.
+    - Expose advanced rendering callbacks for clip masks, layers, snapshots, filters and shaders.
+    - Copy structured shader/filter parameters and balance layer cleanup after callback failures.
+    - Add experimental native SDL3/OpenGL window backend using upstream renderer and input platform.
+    - Add defer() for safe DOM mutations after native event dispatch.
+    - Support bounded native event waits shortened by RmlUi update deadlines.
+    - Decode native image textures with bundled stb_image and premultiply alpha.
+    - Bundle OFL LatoLatin faces for native windows with an opt-out.
+    - Add RmlUi::Application for native window lifecycle and event loop.

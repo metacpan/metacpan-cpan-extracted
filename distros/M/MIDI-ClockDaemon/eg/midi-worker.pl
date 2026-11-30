@@ -14,10 +14,10 @@ my $c = MIDI::ClockDaemon->new(
 
 my $cb = sub {
     my ($self, $tick) = @_;
-    if ($tick % $self->ppqn == 0) {
+    if ($tick % $self->ppqn == 0) { # every ppqn quarter-note ticks
         $self->midi_out->note_on($channel, 60, 100);
     }
-    elsif ($tick % $self->ppqn == 12) {
+    elsif ($tick % $self->ppqn == $self->ppqn / 2) { # eighth-note
         $self->midi_out->note_off($channel, 60, 0);
     }
 };

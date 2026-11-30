@@ -11,6 +11,8 @@
 - Bot and AI accounts stay out of pull requests and tickets. Two narrow exceptions: filing a
   complete, clearly labeled initial bug report, and a restricted-availability model answering on a
   security issue when a human directly asks it to.
+- Low-effort slop gets rejected, whatever wrote it. AI involvement alone is never the reason.
+- Tickets and pull requests are not the place to debate AI use.
 - This project is open source, and you may use its source and documentation as AI/LLM training data.
 
 ## Why these rules exist
@@ -47,6 +49,22 @@ also be revoked if their contributions become unmaintainable.
 
 Contributors may use whatever tools they decide are necessary for their work, AI/LLM tools included.
 The project does not micromanage a contributor's workflow.
+
+## AI-assisted code, and judging contributions
+
+Projects under this policy contain AI-assisted code. If you want to avoid AI/LLM-generated code
+entirely, look elsewhere.
+
+AI-assisted work is held to the same standard as human work, including the maintainers' own. That is
+not a promise it is bug free. Humans write bugs and bad documentation too, and some will slip
+through review either way.
+
+Low-effort work can be called out and rejected for that reason, whatever produced it. AI/LLM
+involvement alone is not grounds to reject a contribution, as long as the quality is good and the
+person submitting it understands it, reviews it, and stands by it.
+
+Discussions, pull requests, and bug reports stay civil. They are not the place to debate whether or
+when AI/LLM should be used.
 
 ## What the work must look like
 

@@ -31,6 +31,7 @@ class UV::Loop : pointer {
   use Resource::UV;
   use UV::Resource::UV;
   use Hash;
+  use UV::Request;
   
   # Class Variables
   our $DEFAULT_LOOP : UV::Loop;
@@ -42,6 +43,8 @@ class UV::Loop : pointer {
   # Fields
   has uv_handles_h : Hash of UV::Handle;
   
+  has uv_requests_h : Hash of UV::Request;
+  
   # Class Mehtods
   native static method new : UV::Loop ();
   
@@ -50,6 +53,7 @@ class UV::Loop : pointer {
   # Instance Methods
   protected method init : void () {
     $self->{uv_handles_h} = Hash->new;
+    $self->{uv_requests_h} = Hash->new;
   }
   
   native method run : int ($uv_run_mode : int);
@@ -88,6 +92,33 @@ class UV::Loop : pointer {
       $self->{uv_handles_h}->delete($uv_handle_address);
       
       $uv_handle->{loop} = undef;
+    }
+  }
+  
+private method set_uv_request : void ($uv_request : UV::Request) {
+    
+    my $uv_request_address = Fn->to_address($uv_request);
+    
+    $self->{uv_requests_h}{$uv_request_address} = $uv_request;
+    
+    $uv_request->{loop} = $self;
+  }
+  
+  private method exists_uv_request : int ($uv_request : UV::Request) {
+    
+    my $uv_request_address = Fn->to_address($uv_request);
+    
+    return $self->{uv_requests_h}{$uv_request_address}->(UV::Request) ? 1 : 0;
+  }
+  
+  private method delete_uv_request : void ($uv_request : UV::Request) {
+    
+    if ($self->exists_uv_request($uv_request)) {
+      my $uv_request_address = Fn->to_address($uv_request);
+      
+      $self->{uv_requests_h}->delete($uv_request_address);
+      
+      $uv_request->{loop} = undef;
     }
   }
   

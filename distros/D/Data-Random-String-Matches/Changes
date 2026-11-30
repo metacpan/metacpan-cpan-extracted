@@ -1,5 +1,17 @@
 Revision history for Data-Random-String-Matches
 
+0.05	Sun Nov 29 09:34:43 PM EST 2026
+	[ Bug Fixes ]
+	- Fix RT#171399
+	- Corrected the LIMITATIONS documentation
+	- Quantifiers now work after punctuation and escaped literals
+
+	[ Enhancements ]
+	- Groups are numbered by their opening parenthesis, so nested backreferences work
+	- Alternation outside a group now chooses between all of the branches
+	- Alternation is no longer confused by escaped or bracketed | characters
+	- Lookaheads and lookbehinds are now supported
+
 0.04	Mon Nov  3 21:02:16 EST 2025
 	Fixed 'Argument "#" isn't numeric in range (or flop)' with qr/!#-'*+\\-\\.\\^_`|~0-9A-Za-z/
 

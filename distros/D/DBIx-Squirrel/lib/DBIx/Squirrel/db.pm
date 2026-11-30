@@ -20,7 +20,7 @@ use DBIx::Squirrel::Util   qw(
 
 use namespace::clean;
 
-our $VERSION = 'v4.3.0';
+our $VERSION = 'v4.3.1';
 
 our @ISA = ('DBI::db', 'Ekorn::Pipeline::Pipes');
 

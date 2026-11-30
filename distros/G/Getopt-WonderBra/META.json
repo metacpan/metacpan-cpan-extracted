@@ -4,7 +4,7 @@
       "Rich Paul <rpaul@cpan.org>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "unknown"
    ],
@@ -35,6 +35,6 @@
       }
    },
    "release_status" : "stable",
-   "version" : "1.05",
+   "version" : "1.06",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

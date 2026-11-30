@@ -12,9 +12,13 @@ use overload
     'bool' => sub { 1 },
     fallback => 1;
 
-our $VERSION = '3.21.0';
+our $VERSION = '4.0.0';
 
 my %RETRYABLE = (rate_limited => 1, server_error => 1, network => 1);
+
+# What an answer past the organization's allowance raises: no figure, no plan.
+use constant CAPPED_MESSAGE =>
+    "the organization's lookups with every field are used; this answer has the basics";
 
 my %MONTH;
 @MONTH{qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec)} = 0 .. 11;
@@ -30,7 +34,16 @@ sub new {
         message => defined $args{message} ? $args{message} : $args{kind},
         status => $args{status},
         retry_after => $args{retry_after},
+        result => $args{result},
     }, $class;
+}
+
+# The error for an answer that carries cap_reached true: quota_exceeded, never
+# retried, status 200, and the answer itself as its result so a catch still has the
+# basics.
+sub capped {
+    my ($class, $result) = @_;
+    return $class->new(kind => 'quota_exceeded', status => 200, message => CAPPED_MESSAGE, result => $result);
 }
 
 sub throw {
@@ -92,6 +105,7 @@ sub kind { $_[0]->{kind} }
 sub message { $_[0]->{message} }
 sub status { $_[0]->{status} }
 sub retry_after { $_[0]->{retry_after} }
+sub result { $_[0]->{result} }
 
 sub retryable {
     return $RETRYABLE{ $_[0]->{kind} } ? 1 : 0;
@@ -171,6 +185,9 @@ VPNDetection::Error - why a request failed
         die $err unless ref $err && $err->isa('VPNDetection::Error');
         warn $err->kind, ': ', $err->message;
         warn 'worth retrying' if $err->retryable;
+        # An answer past your organization's allowance raises quota_exceeded and
+        # still carries the basics:
+        $result = $err->result if $err->kind eq 'quota_exceeded' && $err->result;
     }
 
 =head1 DESCRIPTION
@@ -186,6 +203,11 @@ string exception.
 One of C<bad_request>, C<unauthorized>, C<forbidden>, C<rate_limited>,
 C<quota_exceeded>, C<server_error> or C<network>.
 
+C<quota_exceeded> is also what an answer past your organization's allowance raises:
+a free key's full lookups for the UTC day, or a paid key's quota with overage off
+or its overage cap. That one has status 200, is never retried and carries the
+answer as L</result>; no option turns it off.
+
 C<rate_limited> and C<quota_exceeded> both arrive as HTTP 429 and are not the
 same thing. A rate limit is the API protecting itself, carries C<Retry-After>,
 and retrying works. A spent quota carries no such header, and retrying will not
@@ -194,7 +216,9 @@ thing that separates them.
 
 =head2 message
 
-The API's explanation, or a fallback naming the status.
+The API's explanation, or a fallback naming the status. For an answer past your
+organization's allowance, always "the organization's lookups with every field are
+used; this answer has the basics".
 
 =head2 status
 
@@ -203,6 +227,13 @@ The HTTP status, or C<undef> for a transport failure.
 =head2 retry_after
 
 Seconds to wait, when the API said so.
+
+=head2 result
+
+The answer, as a L<VPNDetection::Result>, for a C<quota_exceeded> raised because
+the answer carried C<cap_reached> true: the basics, which a catch can still read.
+C<undef> for every other error, a C<quota_exceeded> from a 429 included. A batch
+entry that was capped is this error as its value, and C<result> is its own answer.
 
 =head2 retryable
 

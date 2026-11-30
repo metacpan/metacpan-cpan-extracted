@@ -1,6 +1,6 @@
 package SPVM::UV;
 
-our $VERSION = "0.010";
+our $VERSION = "0.011";
 
 1;
 
@@ -72,25 +72,41 @@ Gets human-readable description for an error code by calling L<uv_strerror_r|htt
 
 =item * L<UV::Constant|SPVM::UV::Constant>
 
+=item * L<UV::ProcessOptions|SPVM::UV::ProcessOptions>
+
+=item * L<UV::StdioContainer|SPVM::UV::StdioContainer>
+
+=item * L<UV::Resource::UV|SPVM::UV::Resource::UV>
+
 =item * L<UV::Handle|SPVM::UV::Handle>
 
 =item * L<UV::Handle::Idle|SPVM::UV::Handle::Idle>
 
 =item * L<UV::Handle::Pipe|SPVM::UV::Handle::Pipe>
 
+=item * L<UV::Handle::TCP|SPVM::UV::Handle::TCP>
+
 =item * L<UV::Handle::Async|SPVM::UV::Handle::Async>
 
 =item * L<UV::Handle::Stream|SPVM::UV::Handle::Stream>
 
+=item * L<UV::Handle::FsEvent|SPVM::UV::Handle::FsEvent>
+
 =item * L<UV::Handle::Timer|SPVM::UV::Handle::Timer>
 
+=item * L<UV::Handle::Process|SPVM::UV::Handle::Process>
+
 =item * L<UV::Handle::Poll|SPVM::UV::Handle::Poll>
+
+=item * L<UV::Handle::Signal|SPVM::UV::Handle::Signal>
 
 =item * L<UV::Request|SPVM::UV::Request>
 
 =item * L<UV::Request::Write|SPVM::UV::Request::Write>
 
 =item * L<UV::Callback::Write|SPVM::UV::Callback::Write>
+
+=item * L<UV::Callback::Signal|SPVM::UV::Callback::Signal>
 
 =item * L<UV::Callback::Idle|SPVM::UV::Callback::Idle>
 
@@ -100,13 +116,19 @@ Gets human-readable description for an error code by calling L<uv_strerror_r|htt
 
 =item * L<UV::Callback::Close|SPVM::UV::Callback::Close>
 
+=item * L<UV::Callback::FsEvent|SPVM::UV::Callback::FsEvent>
+
 =item * L<UV::Callback::Timer|SPVM::UV::Callback::Timer>
 
 =item * L<UV::Callback::Poll|SPVM::UV::Callback::Poll>
 
+=item * L<UV::Callback::Exit|SPVM::UV::Callback::Exit>
+
 =back
 
 =head1 Repository
+
+L<https://github.com/kimoto/SPVM-UV>
 
 =head1 Author
 

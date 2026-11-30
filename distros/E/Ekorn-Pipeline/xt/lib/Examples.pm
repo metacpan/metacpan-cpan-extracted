@@ -10,7 +10,7 @@ package Examples;
 #
 # What an example prints is in its comments:
 #
-# - a comment at the end of a line that prints, with say or print, is
+# - a comment at the end of a line that prints, with say, print or printf, is
 #   what that line prints;
 # - comment lines straight after a line that prints, with no comment of
 #   its own, or after the end of a block that prints, are what it
@@ -89,7 +89,7 @@ sub expected ($code) {
             push @lines, $1 if $after;
         }
         else {
-            my $prints = $line =~ m( \b (?: say | print ) \b )x;
+            my $prints = $line =~ m( \b (?: say | printf? ) \b )x;
             my($said) = $line =~ m( ;? \s{2,} \# \  (.*) \z )x;
             if ($prints && defined $said) {
                 push @lines, $said;

@@ -13,7 +13,7 @@ Text::ANSI::Image - images as lines of text for the terminal
 
 # VERSION
 
-Version 0.03
+Version 0.05
 
 # DESCRIPTION
 
@@ -62,7 +62,8 @@ them.
 
         The size of the terminal, in columns and rows, and the size of a cell
         in pixels.  By default it is read from `/dev/tty`.  A cell of 8x17
-        pixels is taken when its size is not known.
+        pixels is taken when its size is not known.  The size of a cell not
+        given here is **TERM\_CELLSIZE** when it is set; see ["ENVIRONMENT"](#environment).
 
     - **tty** => _FILE_
 
@@ -107,6 +108,13 @@ them.
     image, of a type not in **types**, or cannot be converted.  **width**,
     **rows** and **types** may be given for this call.  An image is as large
     as its pixels, and not larger than the room.
+
+    **size** => \[ _W_, _H_ \] gives the size of the image in points,
+    as the `width` and `height` of an HTML `<img>`: one of them
+    alone (the other `undef` or 0) keeps the aspect ratio.  The image is
+    sent as it is, and the terminal fits it to the cells, so that an image
+    with twice as many pixels as its size is drawn finer on a Retina
+    display, as `2x` of `srcset` in HTML.
 
 - **flush**
 
@@ -159,6 +167,54 @@ Text::ANSI::Image, which has:
     What is sent to the terminal (default: nothing).
 
 **png** is there for a method which needs a PNG of the image.
+
+# ENVIRONMENT
+
+- **TERM\_CELLSIZE**=_W_**x**_H_
+
+    The size of a cell, in the pixels of an image, in place of the size
+    which the terminal tells or which is asked of it.  The numbers may
+    have fractions, as `12x24.5`.  The size given by **term** is taken
+    over it.
+
+    Without it, the terminal is asked for the size of a cell in points
+    by `ReportCellSize` of iTerm2, once in a process, and a pixel of an
+    image is taken as a point (`$Text::ANSI::Image::DENSITY`, 1), as a
+    web browser shows an image: it takes the same cells on a Retina
+    display and on others, as large as in a browser.  The size of an image
+    in points can be given to **rows** by **size**, as the `width` and
+    `height` of an HTML `<img>`.  The terminal is asked, and the answer
+    waited for half a second at most, less when it answers the request of
+    the device attributes which follows.  Other terminals are not known
+    to tell the size in points; then the size of a cell in the pixels of
+    the screen is taken, which a terminal counts twice as many on a
+    Retina display as on others, so that an image takes half as many
+    cells there.
+
+    The variable saves asking the terminal, or gives a size where it
+    cannot be asked.
+
+# FUNCTIONS
+
+- **shellenv**
+
+    Prints the lines which set the variables of ["ENVIRONMENT"](#environment) in a
+    shell, for `eval`, and returns true; a variable which is not known is
+    left out, so that it is not set, and nothing is printed and false
+    returned when none is known.  In a shell, so that the terminal is not
+    asked by each command:
+
+        eval "$(perl -MText::ANSI::Image=shellenv -e shellenv)"
+
+    It prints `export TERM_CELLSIZE=`_W_**x**_H_, the size of a cell in
+    the pixels of an image: the size in points which the terminal tells
+    (iTerm2), or else, on macOS, the size in the pixels of the screen
+    which the tty tells divided by the scale of the main screen, which is
+    asked of macOS by `osascript` (a tenth of a second), both times
+    `$Text::ANSI::Image::DENSITY`: the same size on a Retina display and
+    on others, in any terminal which tells the size of its window in
+    pixels.  The scale is of the screen when it is run, so run it on the
+    screen where the terminal is used.
 
 # SEE ALSO
 

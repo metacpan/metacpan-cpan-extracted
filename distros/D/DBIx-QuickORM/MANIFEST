@@ -37,6 +37,7 @@ lib/DBIx/QuickORM/Manual/Errors.pm
 lib/DBIx/QuickORM/Manual/ForeignKeys.pm
 lib/DBIx/QuickORM/Manual/Joins.pm
 lib/DBIx/QuickORM/Manual/Keys.pm
+lib/DBIx/QuickORM/Manual/Optimizations.pm
 lib/DBIx/QuickORM/Manual/Quickstart.pm
 lib/DBIx/QuickORM/Manual/RowClasses.pm
 lib/DBIx/QuickORM/Manual/Transactions.pm
@@ -66,7 +67,9 @@ lib/DBIx/QuickORM/WhereBuilder/SQLAbstract.pm
 lib/DBIx/QuickORM/WhereBuilder/Simple.pm
 t/01-test-support.t
 t/acceptance/Aggregation.t
+t/acceptance/AutoOmit.t
 t/acceptance/Background.t
+t/acceptance/CanonStatus.t
 t/acceptance/ClassBased.t
 t/acceptance/Connections.t
 t/acceptance/Errors.t
@@ -76,8 +79,10 @@ t/acceptance/Handles.t
 t/acceptance/Identity.t
 t/acceptance/InsertFK.t
 t/acceptance/InsertMany.t
+t/acceptance/InsertManyPaths.t
 t/acceptance/Joins.t
 t/acceptance/KeyGen.t
+t/acceptance/LinkFieldRead.t
 t/acceptance/Manual.t
 t/acceptance/Manual/Aggregates.t
 t/acceptance/Manual/Background.t
@@ -90,6 +95,7 @@ t/acceptance/Manual/Errors.t
 t/acceptance/Manual/ForeignKeys.t
 t/acceptance/Manual/Joins.t
 t/acceptance/Manual/Keys.t
+t/acceptance/Manual/Optimizations.t
 t/acceptance/Manual/Quickstart.t
 t/acceptance/Manual/RowClasses.t
 t/acceptance/Manual/Transactions.t
@@ -97,9 +103,11 @@ t/acceptance/Manual/Types.t
 t/acceptance/Manual/Values.t
 t/acceptance/Map.t
 t/acceptance/Primitives.t
+t/acceptance/RowClassOption.t
 t/acceptance/RowLifecycle.t
 t/acceptance/Rows.t
 t/acceptance/SQLBuilder.t
+t/acceptance/ScanCache.t
 t/acceptance/Session.t
 t/acceptance/Transactions.t
 t/acceptance/Types.t

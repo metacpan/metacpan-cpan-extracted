@@ -7,7 +7,7 @@ package App::FileSync::I18N::en;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 our %MESSAGES = (
 	# ---------------------------------------------------------- i18n itself
@@ -29,7 +29,9 @@ our %MESSAGES = (
 	'args.too_few'     => { _by => 'count', one => '%{what}s must have at least %{count}d entry', other => '%{what}s must have at least %{count}d entries' },
 	'args.too_many'    => { _by => 'count', one => '%{what}s must have at most %{count}d entry', other => '%{what}s must have at most %{count}d entries' },
 	'args.not_one_of'  => q{%{what}s must be one of %{list}s, not '%{value}s'},
+	'args.extra'       => { _by => 'count', one => '%{routine}s: takes at most %{count}d argument, not %{given}d', other => '%{routine}s: takes at most %{count}d arguments, not %{given}d' },
 	'args.bad_form'    => q{%{what}s is not in the expected form: '%{value}s'},
+	'args.not_pairs'   => 'arguments must be a hashref or name => value pairs',
 
 	# ------------------------------------------------------- shared words
 	'word.file'      => { _by => 'count', one => '%{count}d file', other => '%{count}d files' },
@@ -76,11 +78,13 @@ our %MESSAGES = (
 	'io.seek'        => 'Cannot seek in %{path}s: %{error}s',
 	'io.utime'       => 'Cannot set the modification time of %{path}s: %{error}s',
 	'io.short'       => 'Unexpected end of %{path}s',
+	'io.bad_mode'    => q{Unknown open() mode '%{mode}s'},
 
 	# ------------------------------------------------------- configuration
 	'config.no_home'    => 'Cannot determine your home directory; set FILESYNC_HOME',
 	'config.parse'      => 'Cannot parse %{path}s: %{error}s',
 	'config.not_object' => '%{path}s is not a JSON object',
+	'config.bad_repo'   => 'Bad repo name: %{reason}s',
 	'config.no_repo'    => "No such repo '%{repo}s' under %{root}s (run filesync-admin repo create)",
 
 	# ------------------------------------------------------------ scanning
@@ -89,6 +93,7 @@ our %MESSAGES = (
 	'scan.cannot_list' => 'cannot read directory: %{error}s',
 	'scan.symlink'     => 'symbolic link',
 	'scan.special'     => 'not a regular file',
+	'scan.changed'     => 'changed while being read',
 
 	# --------------------------------------------------------------- trash
 	'trash.move'        => 'Cannot move %{from}s to %{to}s: %{error}s',
@@ -117,6 +122,7 @@ our %MESSAGES = (
 	'delta.bad_length'     => 'Signature is %{length}d bytes, expected %{expected}d',
 	'delta.no_output'      => 'Delta: no output handle',
 	'delta.no_block'       => 'Delta: signature has no block length',
+	'delta.bad_block'      => q{Delta: bad block length '%{block}s'},
 	'delta.write'          => 'Cannot write the delta: %{error}s',
 	'delta.read'           => 'Cannot read the delta: %{error}s',
 	'delta.bad_record'     => "Bad delta record '%{type}s'",
@@ -132,6 +138,7 @@ our %MESSAGES = (
 	'protocol.corrupt'      => 'Protocol: corrupt compressed payload',
 	'protocol.too_large'    => 'Protocol: compressed payload expands beyond the limit',
 	'protocol.negative'     => 'Protocol: negative payload length',
+	'protocol.line_too_long' => 'Protocol: a message from the peer is longer than %{max}d bytes',
 	'protocol.read_failed'  => 'Protocol: read error: %{error}s',
 	'protocol.eof'          => 'Protocol: connection closed by the peer',
 
@@ -196,11 +203,13 @@ our %MESSAGES = (
 	'server.conflict_move'   => 'Cannot preserve %{path}s as %{to}s: %{error}s',
 	'server.unfinished'      => 'Session ended before all actions completed: %{paths}s',
 	'server.busy'            => q{Already receiving '%{path}s'},
+	'server.applied'         => q{'%{path}s' has already been changed in this session},
+	'server.out_of_order'    => q{Command '%{command}s' is not allowed at this point in the session},
 	'server.overflow'        => q{Upload of '%{path}s' is larger than announced},
 	'server.hash_mismatch'   => q{Hash mismatch for '%{path}s': expected %{expected}s, got %{got}s},
 	'server.size_mismatch'   => q{Size mismatch for '%{path}s': expected %{expected}s, got %{got}s},
 	'server.cannot_stat'     => 'Cannot stat %{path}s: %{error}s',
-	'server.not_file'        => q{Cannot send a directory for '%{path}s'},
+	'server.not_file'        => q{Cannot send '%{path}s': not a regular file},
 
 	'forced.program'  => q{unexpected program '%{program}s' in the remote command},
 	'forced.argument' => q{unexpected argument '%{token}s' in the remote command},
@@ -243,7 +252,14 @@ our %MESSAGES = (
 	'client.conflict_exists'  => 'Conflict copy already exists: %{path}s',
 	'client.conflict_move'    => 'Cannot preserve %{path}s as %{to}s: %{error}s',
 	'client.unsafe'           => q{Unsafe path '%{path}s': %{reason}s},
+	'client.symlink'          => 'Refusing to go through symlinked directory %{path}s',
+	'client.unreadable_delete' => {
+		_by   => 'count',
+		one   => q{Refusing to delete '%{path}s' from the server: '%{dir}s' could not be read here (%{reason}s), so it only looks deleted; fix its permissions and sync again},
+		other => q{Refusing to delete %{count}d paths, such as '%{path}s', from the server: '%{dir}s' could not be read here (%{reason}s), so they only look deleted; fix its permissions and sync again},
+	},
 	'client.cannot_stat'      => 'Cannot stat %{path}s: %{error}s',
+	'client.changed_during_sync' => q{'%{path}s' changed here while the sync was running, so it was left alone; sync again to pick up the change},
 	'client.need_server_root' => 'Repo %{repo}s needs a server_root for the local transport',
 	'client.need_server'      => 'Repo %{repo}s needs a server (user@host) for the ssh transport',
 	'client.bad_transport'    => q{Unknown transport '%{transport}s' for repo %{repo}s},
@@ -363,6 +379,7 @@ USAGE
 	'cli.unexpected'       => '%{command}s: unexpected arguments: %{args}s',
 	'cli.required'         => '%{command}s: %{what}s is required',
 	'cli.positive'         => '%{command}s: %{option}s must be positive',
+	'cli.not_negative'     => '%{command}s: %{option}s must not be negative',
 	'cli.exit_range'       => 'log: --exit must be between 0 and %{max}d',
 	'cli.no_repos'         => 'No repos configured; run filesync init first',
 	'cli.no_repo'          => q{No repo '%{repo}s' in the configuration},

@@ -10,7 +10,7 @@ use Web::Session::Generate::SHA256;
 use Web::Session::Serialize::JSON;
 use JSON qw(to_json);
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 our @ISA     = qw(Apache::Session);
 
 sub populate {
@@ -95,6 +95,18 @@ sub _searchOnQuery {
 sub _jsonbColumn {
     my ( $class, $args, $dbh ) = @_;
     my $table = $args->{TableName} || $Apache::Session::Store::DBI::TableName;
+    my $known = defined( ( $dbh->{private_asb_pgjson_type} || {} )->{$table} );
+    my $type  = $class->_columnType( $args, $dbh );
+    warn "GinIndex ignored: $table.a_session is not jsonb\n"
+      unless ( $known or $type eq 'jsonb' );
+    return $type eq 'jsonb';
+}
+
+# Type of the a_session column (jsonb, json, text...), '' if unknown, see
+# _jsonbColumn()
+sub _columnType {
+    my ( $class, $args, $dbh ) = @_;
+    my $table = $args->{TableName} || $Apache::Session::Store::DBI::TableName;
     my $cache = $dbh->{private_asb_pgjson_type} ||= {};
     unless ( defined $cache->{$table} ) {
         ( $cache->{$table} ) = $dbh->selectrow_array(
@@ -104,10 +116,34 @@ sub _jsonbColumn {
                  AND NOT a.attisdropped},
             undef, $table
         );
-        warn "GinIndex ignored: $table.a_session is not jsonb\n"
-          unless ( $cache->{$table} || '' ) eq 'jsonb';
     }
-    return ( $cache->{$table} || '' ) eq 'jsonb';
+    return $cache->{$table} // '';
+}
+
+# One statement, the session is not read: the keys that are not in $changes
+# keep the value the database holds, also when another process changed them
+# after the caller read the session. json and text columns go through jsonb
+sub updateKeys {
+    my ( $class, $args, $id, $changes ) = @_;
+    die "updateKeys: no session id\n" unless ( defined $id and length $id );
+    die "updateKeys: changes must be a non-empty hash\n"
+      unless ( ref $changes eq 'HASH' and %$changes );
+    die "updateKeys: _session_id can't be changed\n"
+      if ( exists $changes->{_session_id} );
+    my @delete = sort grep { !defined $changes->{$_} } keys %$changes;
+    my %set    = map { ( $_ => $changes->{$_} ) }
+      grep { defined $changes->{$_} } keys %$changes;
+    my $json = Web::Session::Serialize::JSON::serialize( { data => \%set } );
+
+    my ( $dbh, $loan ) = $class->_borrowDbh($args);
+    my $table = Web::Session::_common->_tableName( $dbh, $args );
+    my $jsonb = $class->_columnType( $args, $dbh ) eq 'jsonb';
+    my $value = '(' . ( $jsonb ? 'a_session' : 'a_session::jsonb' )
+      . ' || ?::jsonb) - ?::text[]';
+    $value = "($value)::json" unless ($jsonb);
+    my $n = $dbh->do( "UPDATE $table SET a_session = $value WHERE id = ?",
+        undef, $json, \@delete, $id );
+    return ( $n and $n > 0 ) ? 1 : 0;
 }
 
 sub searchOnExpr {
@@ -425,7 +461,9 @@ Create table:
 C<UNLOGGED> tables are lost on a crash and not replicated to standby servers:
 see L</POSTGRESQL TUNING>.
 
-Optionally, add indexes on some fields. Example for Lemonldap::NG:
+Optionally, add indexes on some fields. Example for the sessions table of
+Lemonldap::NG (see L</INDEXES FOR LEMONLDAP::NG> for its other tables and
+features):
 
   CREATE INDEX uid1 ON sessions USING BTREE
     ( (a_session ->> '_whatToTrace') text_pattern_ops );
@@ -475,6 +513,102 @@ sessions and add the capability to index some fields to make research faster.
 Web::Session::PgJSON implements it for PosqtgreSQL databases
 using "json" or "jsonb" type to be able to browse sessions. The C<GinIndex>
 option requires "jsonb".
+
+=head1 INDEXES FOR LEMONLDAP::NG
+
+Lemonldap::NG stores each kind of session in its own table (C<globalStorage>,
+C<oidcStorage>, C<persistentStorage>, C<samlStorage>, C<casStorage>), and
+searches each table on a few fields. A search on a field without index reads
+the whole table: on a busy portal, the OpenID Connect table easily holds
+hundreds of thousands of rows. Create the indexes of the features you use,
+with exactly the expressions below (C<a_session -E<gt>E<gt> 'field'>, and the
+C<cast(... AS bigint)> of the purge), else PostgreSQL can't use them. On a
+table in production, add C<CONCURRENTLY> (C<CREATE INDEX CONCURRENTLY>) to
+build an index without blocking the writes.
+
+Each index costs on every update: an update changing the session writes into
+every index of the table (see L</Updates and autovacuum>). Don't create the
+indexes of the features you don't use, and drop the ones that are never used
+(C<idx_scan> stays at 0 in C<pg_stat_user_indexes>).
+
+=head2 Sessions (globalStorage)
+
+  -- Purge (deleteIfLowerThan) and session explorer
+  CREATE INDEX u1   ON sessions ( ( cast(a_session ->> '_utime' AS bigint) ) );
+  CREATE INDEX s1   ON sessions ( (a_session ->> '_session_kind') );
+  -- whatToTrace: explorer, CheckUser, global logout, refresh, single session
+  CREATE INDEX uid1 ON sessions USING BTREE
+    ( (a_session ->> '_whatToTrace') text_pattern_ops );
+  -- Purge with "timeoutActivity"
+  CREATE INDEX ls1  ON sessions
+    ( ( cast(a_session ->> '_lastSeen' AS bigint) ) );
+  -- Session explorer by IP address (prefix searches), single session with
+  -- "singleIP"
+  CREATE INDEX ip1  ON sessions USING BTREE
+    ( (a_session ->> 'ipAddr') text_pattern_ops );
+  -- Session explorer by start date (prefix searches)
+  CREATE INDEX st1  ON sessions USING BTREE
+    ( (a_session ->> '_startTime') text_pattern_ops );
+  -- Trusted browser plugin
+  CREATE INDEX tb1  ON sessions ( (a_session ->> '_session_uid') );
+  -- Password reset by mail, certificate reset
+  CREATE INDEX us1  ON sessions ( (a_session ->> 'user') );
+  CREATE INDEX ml1  ON sessions ( (a_session ->> 'mail') );
+  -- Lemonldap::NG as OpenID Connect relying party: logout from the provider
+  CREATE INDEX osid ON sessions ( (a_session ->> '_oidc_sid') );
+  CREATE INDEX osub ON sessions ( (a_session ->> '_oidc_sub') );
+
+C<uid1> assumes that C<whatToTrace> is C<_whatToTrace> (the default); index
+the field it names otherwise. The session explorer browses users, IP
+addresses and dates by prefix (C<LIKE 'prefix%'>), hence C<text_pattern_ops>:
+with a collation other than "C", a plain btree index can't serve these
+searches, and C<pg_stat_user_indexes> then shows it unused (see
+L</SYNOPSIS>).
+
+=head2 OpenID Connect sessions (oidcStorage)
+
+Authorization codes, access tokens and refresh tokens, when C<oidcStorage>
+is set (else they are in the sessions table, which then needs these indexes):
+
+  -- Purge
+  CREATE INDEX o_u1  ON oidcsessions
+    ( ( cast(a_session ->> '_utime' AS bigint) ) );
+  -- Tokens of a session, updated at each upgrade of the session (second
+  -- factor, authentication level...)
+  CREATE INDEX o_usi ON oidcsessions ( (a_session ->> 'user_session_id') );
+  -- Offline tokens plugin, deletion of a session in the manager
+  CREATE INDEX o_uid ON oidcsessions ( (a_session ->> '_whatToTrace') );
+  -- Relying parties with a refresh token activity timeout
+  CREATE INDEX o_rt1 ON oidcsessions
+    ( ( cast(a_session ->> '_oidcRtUpdate' AS bigint) ) );
+  -- Backup of the refresh tokens (lemonldap-ng-sessions --refresh-tokens)
+  CREATE INDEX o_type ON oidcsessions ( (a_session ->> '_type') );
+
+=head2 Persistent sessions (persistentStorage)
+
+One row per user, read by its id: the table stays small. The persistent
+sessions explorer of the manager browses it by C<_session_uid> prefix:
+
+  CREATE INDEX p_uid ON psessions USING BTREE
+    ( (a_session ->> '_session_uid') text_pattern_ops );
+
+=head2 SAML sessions (samlStorage)
+
+  CREATE INDEX a_u1     ON samlsessions
+    ( ( cast(a_session ->> '_utime' AS bigint) ) );
+  CREATE INDEX a_samlid ON samlsessions ( (a_session ->> '_saml_id') );
+
+and, depending on the SAML features used: C<_nameID> and C<_assert_id>
+(logout and assertion queries), C<_art_id> (artifact binding), C<ProxyID>
+(SAML proxy).
+
+=head2 CAS sessions (casStorage)
+
+  CREATE INDEX c_u1    ON cassessions
+    ( ( cast(a_session ->> '_utime' AS bigint) ) );
+  CREATE INDEX c_casid ON cassessions ( (a_session ->> '_cas_id') );
+  -- CAS proxy tickets
+  CREATE INDEX c_pgt   ON cassessions ( (a_session ->> 'pgtIou') );
 
 =head1 GIN INDEX
 
@@ -609,6 +743,41 @@ Sessions without the field are never returned. This differs from the Perl
 fallback of Lemonldap::NG, where a missing field is compared as 0: searchLt()
 would then return nearly all sessions. Lemonldap::NG doesn't need them: its
 sessions purge ignores sessions without C<_oidcRtUpdate>.
+
+=head2 updateKeys()
+
+  # Set mail, delete _2fDevices, keep the other keys of the session
+  my $updated = Web::Session::PgJSON->updateKeys( $args, $id,
+      { mail => 'dwho@badwolf.org', _2fDevices => undef } );
+
+Updates some keys of a session in one statement, without reading it:
+
+  UPDATE sessions SET a_session = (a_session || ?::jsonb) - ?::text[]
+   WHERE id = ?
+
+Keys with a defined value are set (a top-level key is replaced as a whole),
+keys with C<undef> are deleted: this method can't store a JSON C<null>. The other keys keep the value the database
+holds, also when another process changed them after the caller read the
+session: a tie followed by an untie would write back the whole session read
+at tie. The same key changed by two processes keeps the last value written.
+
+Returns 1 when the session was updated and 0 when no session has this id (the
+caller can then create it with a tie). It dies on a database error, for
+example on a row that isn't JSON (Storable, written by very old versions):
+the caller can fall back to a tie, which rewrites it as JSON. It also dies
+without id, without change, or when C<_session_id> is given. The update is
+committed at once, as with the other class methods.
+
+C<json> and C<text> columns go through C<jsonb>: the keys of the stored text
+are reordered and duplicate keys merged, as with a C<jsonb> column. The
+expression indexes follow the new values. Unlike a tie, the update is written
+even when it doesn't change the session (see "UNCHANGED SESSIONS ARE NOT
+REWRITTEN" in L<Web::Session>). A caller that keeps a copy of the session
+(a local cache) must drop it: the method doesn't return the stored data.
+
+This also applies to L<Web::Session::Postgres> aliases and
+L<Web::Session::Patroni>. The other backends don't have this method: check
+with C<can('updateKeys')>.
 
 =head2 Persistent connection
 

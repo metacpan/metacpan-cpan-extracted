@@ -2,6 +2,23 @@ Revision history for DBIx-Squirrel
 
 Unreleased
 
+v4.3.1 2026-11-29
+
+    Text::CSV comes with Ekorn::Pipeline v0.5.1, now required, and the
+    README points readers who know transducers or streams to
+    Ekorn::Pipeline's section for them.
+
+    It ships roadmap 2026-0068. Requires Ekorn::Pipeline >= v0.5.1,
+    < v0.6.0.
+
+    - from_csv and to_csv, in DBIx::Squirrel::Tooling's :csv, work
+      wherever DBIx::Squirrel is installed: Ekorn::Pipeline v0.5.1
+      requires Text::CSV, so DBIx::Squirrel no longer recommends it
+      (roadmap 2026-0068).
+    - The README's note on Ekorn::Pipeline links to its README's
+      section for readers who know Clojure's transducers, Java's
+      streams or Rust's iterators, from a task of Ekorn-Pipeline's.
+
 v4.3.0 2026-11-27
 
     result_original gives each value its own row past stages that hold

@@ -2,7 +2,7 @@ package DBIx::QuickORM::DSL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 use Importer();
@@ -167,7 +167,7 @@ Using it:
 =cut
 
 my %KEYWORDS = (
-    orm   => [qw/row_class autotype append_autotype retain_cache tables override/],
+    orm   => [qw/row_class autotype append_autotype auto_omit retain_cache tables override/],
     table => [qw/name omit default_fields type fk row_class/],
     row   => [qw/with_role parent/],
 );
@@ -215,6 +215,11 @@ L<DBIx::QuickORM::ORM>, whose C<new> uses what the block collected.
 The L<DBIx::QuickORM's C<new>|DBIx::QuickORM/"PUBLIC METHODS"> arguments of
 the same names. C<autotype> with no types turns autotyping off.
 
+=item auto_omit types => \@types, db_types => \@db_types
+
+The C<auto_omit> argument of L<DBIx::QuickORM's C<new>|DBIx::QuickORM/"PUBLIC METHODS">,
+given as a list. A table class's bare C<omit;> selects every field again.
+
 =item tables $namespace
 
 =item tables \@classes
@@ -231,6 +236,7 @@ sub orm(&) { _run(orm => scalar(caller), @_) }
 sub row_class       { _building('row_class')->{spec}->{row_class}             = $_[0] }
 sub autotype        { _building('autotype')->{spec}->{autotype}               = [@_] }
 sub append_autotype { _building('append_autotype')->{spec}->{append_autotype} = [@_] }
+sub auto_omit       { _building('auto_omit')->{spec}->{auto_omit}             = {@_} }
 sub retain_cache    { _building('retain_cache')->{spec}->{retain_cache}       = $_[0] }
 sub tables          { _building('tables')->{spec}->{tables}                   = $_[0] }
 
@@ -284,7 +290,8 @@ anything.
 =item default_fields @fields
 
 The table's entry in the L<DBIx::QuickORM's C<new>|DBIx::QuickORM/"PUBLIC METHODS">
-argument of the same name. Several calls add up.
+argument of the same name. Several calls add up. A bare C<omit;> selects every
+field, in place of what C<auto_omit> would leave out.
 
 =item row_class $class_or_undef
 

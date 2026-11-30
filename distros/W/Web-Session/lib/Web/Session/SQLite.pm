@@ -20,7 +20,7 @@ use Web::Session::Generate::SHA256;
 use Web::Session::Serialize::JSON;
 use Web::Session::DBI;
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 our @ISA     = qw(Web::Session::DBI Apache::Session);
 
 sub populate {

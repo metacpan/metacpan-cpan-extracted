@@ -8,7 +8,7 @@ package Web::VWF::Display::meta_data;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 use parent 'Web::VWF::Display';
 
@@ -38,7 +38,7 @@ use Time::Piece;
 use Time::Seconds;
 
 # The browser types counted in the breakdown chart.
-# Keep this in step with VWF::Display::_types() and CGI::Info::browser_type().
+# Keep this in step with Web::VWF::Display::_types() and CGI::Info::browser_type().
 Readonly my @BROWSER_TYPES => ('web', 'mobile', 'search', 'robot', 'ai');
 
 # A request cannot have taken longer than the window these charts cover, so a
@@ -93,7 +93,10 @@ sub html {
 	# escapes the labels it writes into the page, so nothing from the access log
 	# is trusted as markup.  A chart with no data is a placeholder, never an
 	# empty frame.
-	my $charts = HTML::D3->new(width => 800, height => 400);
+	# responsive gives each SVG a viewBox, so that it scales to its panel; without
+	# it the chart is a fixed 800x400 and the panel cuts off the axis labels, the
+	# values and the bottom of the pies.
+	my $charts = HTML::D3->new(width => 800, height => 400, responsive => 1);
 	my $browser_chart = (grep { $_->[1] } @browser)
 		? _scoped_snippet($charts->render_pie_chart_snippet({ data => \@browser, id => 'browser_chart', donut => 1, sort_slices => 'value' }))
 		: $NO_REQUESTS;
@@ -267,8 +270,8 @@ sub get_request_rate_24h {
 		my $epoch = $tp->epoch;
 		next if $epoch < $start;
 
-		# Bucket by hour
-		my $bucket = $tp->strftime('%H:00');
+		my $bucket = _hour_key($tp);
+		$buckets{$bucket}{label} = _hour_label($tp);
 
 		$buckets{$bucket}{total}++;
 		if(($entry->{http_code} // 0) >= 400) {
@@ -279,9 +282,10 @@ sub get_request_rate_24h {
 	# One [label, value] pair per hour, ready for HTML::D3
 	my (@total, @errors, @error_pct);
 
-	foreach my $hour (sort keys %buckets) {
-		my $total = $buckets{$hour}{total} // 0;
-		my $errors = $buckets{$hour}{errors} // 0;
+	foreach my $key (sort keys %buckets) {
+		my $hour = $buckets{$key}{label};
+		my $total = $buckets{$key}{total} // 0;
+		my $errors = $buckets{$key}{errors} // 0;
 
 		push @total, [$hour, $total];
 		push @errors, [$hour, $errors];
@@ -300,7 +304,7 @@ sub get_latency_24h {
 
 	my $start = time() - ONE_DAY + _utc_offset();
 
-	my %buckets;
+	my (%buckets, %labels);
 
 	foreach my $entry ($vwf_log->selectall_array({ domain_name => $domain_name })) {
 		next unless ref $entry eq 'HASH';
@@ -316,15 +320,17 @@ sub get_latency_24h {
 		my $epoch = $tp->epoch;
 		next if $epoch < $start;
 
-		my $hour = $tp->strftime('%H:00');
+		my $bucket = _hour_key($tp);
+		$labels{$bucket} = _hour_label($tp);
 
-		push @{ $buckets{$hour} }, $entry->{duration_ms};
+		push @{ $buckets{$bucket} }, $entry->{duration_ms};
 	}
 
 	my (@avg, @p95);
 
-	foreach my $hour (sort keys %buckets) {
-		my @vals = sort { $a <=> $b } @{ $buckets{$hour} };
+	foreach my $key (sort keys %buckets) {
+		my $hour = $labels{$key};
+		my @vals = sort { $a <=> $b } @{ $buckets{$key} };
 		next unless @vals;
 
 		my $count = @vals;
@@ -398,11 +404,34 @@ sub get_slow_endpoints_24h {
 	foreach my $row (@ranked) {
 		my $label = $row->{template};
 		$label =~ s/^.+\/templates\///;
+		# The chart has little room for a label and cuts off the start of a long
+		# one, which is the part that tells them apart.  Keep the page, and the
+		# language and client type, so that two templates never share a label.
+		$label =~ s{\A(.+?)/Web/VWF/Display/(.+)\.tmpl\z}{$2 ($1)};
 
 		push @dp, [$label, $row->{p95_ms}];
 	}
 
 	return \@dp;
+}
+
+# The 24 hours behind us cross midnight, so the hour of the day alone neither
+# puts the points in order nor tells the end of yesterday's hour from the start
+# of today's.  Buckets are keyed, and so sorted, by date and hour.
+sub _hour_key
+{
+	my ($tp) = @_;
+
+	return $tp->strftime('%Y-%m-%d %H');
+}
+
+# The day of the week is enough to tell two days apart, and is short enough for
+# the axis of a chart
+sub _hour_label
+{
+	my ($tp) = @_;
+
+	return $tp->strftime('%a %H:00');
 }
 
 sub _utc_offset
@@ -433,7 +462,7 @@ Web::VWF::Display::meta_data - The status page: the server and its traffic
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 DESCRIPTION
 
@@ -443,6 +472,9 @@ memory, disk and uptime, the counts of requests, and five L<HTML::D3> charts: th
 browser types, the HTTP status codes, requests and errors per hour, latency per
 hour, and the slowest endpoints.  A chart with nothing to draw is replaced by a
 sentence saying so.  It needs L<HTML::D3> 0.30 or later.
+
+An access log with no requests in it, as on a new site or just after the log
+is rotated, is not an error: the charts say that there is nothing to show.
 
 =head1 METHODS
 
@@ -476,12 +508,14 @@ for the last hour.
 =head2 get_request_rate_24h
 
 Takes the log handle and the domain name.  Returns C<{ total, errors, error_pct }>,
-each a list of C<[ hour, value ]> pairs for the last 24 hours.
+each a list of C<[ hour, value ]> pairs for the last 24 hours, oldest first.  An
+hour is labelled with its day, such as C<Mon 13:00>.
 
 =head2 get_latency_24h
 
 Takes the log handle and the domain name.  Returns C<{ avg, p95 }>, each a list of
-C<[ hour, milliseconds ]> pairs for the last 24 hours.  Durations over a day are
+C<[ hour, milliseconds ]> pairs for the last 24 hours, ordered and labelled as
+for L</get_request_rate_24h>.  Durations over a day are
 log rows written by an old bug and are left out.
 
 =head2 get_slow_endpoints_24h

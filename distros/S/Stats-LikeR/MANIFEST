@@ -525,6 +525,7 @@ t/write_table.tex.escape.t
 t/write_table.tex.rownames.t
 t/write_table.tex.stream.t
 t/write_table.tex.t
+t/write_table.warn.utf8.t
 t/write_table.xlsx.book.t
 t/write_table.xlsx.escape.t
 t/write_table.xlsx.number.python.py

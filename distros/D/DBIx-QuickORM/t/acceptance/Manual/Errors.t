@@ -76,7 +76,7 @@ do_for_pg {
     $orm->clear_cache;
     ok(!eval { $stale->update({name => 'Ann B'}); 1 }, "a refused write");
     ok(!ref($@),                                       "is a plain string too");
-    like($@, qr/is not canon/, "naming the problem");
+    like($@, qr/is no longer canonical/, "naming the problem");
 
     # UNKNOWN ERRORS
     # a scalar reference: a handle over SQL you write

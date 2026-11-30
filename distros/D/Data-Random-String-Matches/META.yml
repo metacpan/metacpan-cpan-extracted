@@ -22,8 +22,8 @@ build_requires:
 configure_requires:
   ExtUtils::MakeMaker: '6.64'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
-license: open_source
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015'
+license: gpl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -38,10 +38,10 @@ requires:
   Getopt::Long: '0'
   Params::Get: '0.13'
   Pod::Usage: '0'
-  perl: '5.010'
+  perl: '5.014'
 resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Data-Random-String-Matches
   homepage: https://metacpan.org/pod/Data::Random::String::Matches
   repository: git://github.com/nigelhorne/Data-Random-String-Matches.git
-version: '0.04'
+version: '0.05'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 use DBI();
@@ -300,6 +300,30 @@ result), and C<cancel_async($dbh, $sth)>.
 =cut
 
 sub supports_second_connection { 1 }
+
+=pod
+
+=over 4
+
+=item $key = $dialect->scan_cache_key($dbh, $namespace)
+
+Which database a scan of this handle describes, as a string, or undef when no
+other connection could see the same tables. The Connection keys its scan cache
+by it (see L<DBIx::QuickORM::Connection/"The scan cache">).
+
+By default it joins the driver, the DSN (C<< $dbh->{Name} >>, holding the host,
+port or socket, and database), the user name, and the namespace. A dialect
+adds whatever else changes what its scan sees.
+
+=back
+
+=cut
+
+sub scan_cache_key {
+    my $self = shift;
+    my ($dbh, $namespace) = @_;
+    return join "\0" => map { $_ // '' } $dbh->{Driver}->{Name}, $dbh->{Name}, $dbh->{Username}, $namespace;
+}
 sub supports_async             { 0 }
 
 =pod

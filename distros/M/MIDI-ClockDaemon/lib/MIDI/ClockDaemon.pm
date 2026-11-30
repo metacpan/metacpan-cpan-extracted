@@ -3,7 +3,7 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: Real-time MIDI clock client/server
 
-our $VERSION = '0.0101';
+our $VERSION = '0.0102';
 
 use v5.40;
 use strictures 2;
@@ -101,6 +101,7 @@ has verbose => (
     default => sub { 0 },
 );
 
+
 sub BUILD ($self, $args) {
   my $port = $self->port_num;
   croak "port_num $port is not in port_range"
@@ -197,11 +198,12 @@ MIDI::ClockDaemon - Real-time MIDI clock client/server
 
 =head1 VERSION
 
-version 0.0101
+version 0.0102
 
 =head1 SYNOPSIS
 
   # daemon:
+  use MIDI::ClockDaemon ();
   my $bpm = shift || 60; # beats per minute
   my $c = MIDI::ClockDaemon->new(
     bpm     => $bpm,

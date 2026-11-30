@@ -2354,9 +2354,9 @@ Text::CSV quotes them, those with a space among them:
     # "Knowing Me, Knowing You",4200
 
 The parser is Text::CSV's: Text::CSV_XS where it's installed,
-Text::CSV_PP otherwise. Ekorn only recommends Text::CSV, so the module
-loads without it, and C<from_csv> and C<to_csv> croak when called if it
-isn't installed. A file's text is UTF-8 unless C<encoding> says, so its
+Text::CSV_PP otherwise. Ekorn requires Text::CSV, but loads it only
+when C<from_csv> or C<to_csv> is first called, so a program that never
+reads or writes CSV doesn't load it. A file's text is UTF-8 unless C<encoding> says, so its
 fields are characters; text that won't decode, a character the
 encoding can't hold, and a row that won't parse each croak at its row,
 saying where. A byte order mark that starts the input is dropped.
@@ -2785,7 +2785,8 @@ importing both Toolings gets one of each.
 A stage that maps gives what it made from the value it was just given,
 so the run knows where each value came from. A stage that holds values
 back, to give them later, as C<take_last>, C<batch> and a stage running
-values in other processes do, gives values the run has gone past, so
+values in other processes, such as Ekorn::Pipeline::Workers', do,
+gives values the run has gone past, so
 only it knows which value each came from. It says so, and says which:
 
 =over 4
@@ -3159,6 +3160,10 @@ users run them in Ekorn's pipelines, with Ekorn's parts and their own.
 Don't subclass Ekorn's classes, or wrap them. L<Making each kind of
 part|/"Making each kind of part"> has what each piece is called with
 and returns, with a worked example of each kind of part.
+Ekorn::Pipeline::Futures and Ekorn::Pipeline::Workers are two such
+packages: each delivers stages, made with C<gather>, that hold values
+back and say so, as L<Stages that hold values back|/"Stages that hold values back">
+describes.
 
 =head2 The protocols
 
@@ -3999,13 +4004,9 @@ opened, read, written or closed, or a filehandle read or written.
 
 =item *
 
-B<Can't find Text::CSV, which %s needs; install it from CPAN:>
-C<from_csv> or C<to_csv> was called without Text::CSV installed.
-
-=item *
-
-B<Can't load Text::CSV, which %s needs: %s:> it's installed, but
-failed to load; the second part says why.
+B<Can't load Text::CSV, which %s needs: %s:> C<from_csv> or
+C<to_csv> was called, and Text::CSV, which Ekorn requires, failed to
+load, or isn't installed; the second part says why.
 
 =item *
 

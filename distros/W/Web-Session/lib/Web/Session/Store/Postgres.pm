@@ -9,7 +9,7 @@ use Apache::Session::Store::Postgres;
 
 our @ISA =
   qw(Web::Session::Store::DBI Apache::Session::Store::Postgres);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 # A pool of connections, per process and per data source (DataSource +
 # UserName), lent to one store at a time: two sessions tied together (a
@@ -374,7 +374,7 @@ sub update {
     # If it didn't, an UPDATE would match no row; an INSERT under the
     # current id would create a session under another id
     my $id = $self->{pending_insert}->{data}->{_session_id};
-    my $r  = $self->SUPER::insert(
+    $self->SUPER::insert(
         {
             %$session,
             data => { %{ $session->{data} }, _session_id => $id },
@@ -387,7 +387,7 @@ sub update {
     # is not rewritten (see _unchanged() in Store/DBI.pm)
     $self->_forgetPending;
     $self->_remember($session);
-    return $r;
+    return 1;
 }
 
 sub remove {

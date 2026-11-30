@@ -6,7 +6,7 @@ use warnings;
 use Scalar::Util ();
 use Time::HiRes ();
 
-our $VERSION = '1.22.0';
+our $VERSION = '2.0.0';
 
 # A node is [key, value, expires_at, older, newer]. The hash finds a node, the
 # links order them by recency, so a get, a set and an eviction are each O(1). A
@@ -14,7 +14,7 @@ our $VERSION = '1.22.0';
 # single insert.
 use constant { KEY => 0, VALUE => 1, EXPIRES => 2, OLDER => 3, NEWER => 4 };
 
-# The longest an answer past a free key's full answers, or past a reached cap, is held, in seconds.
+# The longest an answer with `cap_reached` (a key past its allowance: the basics) is held, in seconds.
 use constant REDUCED_TTL => 60;
 
 sub new {
@@ -69,15 +69,14 @@ sub expiry {
     return $node ? $node->[EXPIRES] : undef;
 }
 
-# A reduced answer, a free key's basics or a reached cap's, ends with an upgrade, a
-# raised cap or a paid plan's new window, so it stays a minute at most rather than
-# the TTL. It is still cached, or a busy process would send every repeat of an
-# address to the API.
+# A capped answer, the basics for a key past its allowance, ends with an upgrade, a
+# raised cap or a new window, so it stays a minute at most rather than the TTL. It
+# is still cached, or a busy process would send every repeat of an address to the
+# API, and each hit raises again.
 sub _life_of {
     my ($self, $value) = @_;
-    my $reduced = Scalar::Util::blessed($value) && $value->can('trial_expired')
-        && ($value->trial_expired || $value->cap_reached);
-    return $self->{ttl} unless $reduced;
+    my $capped = Scalar::Util::blessed($value) && $value->can('cap_reached') && $value->cap_reached;
+    return $self->{ttl} unless $capped;
     return $self->{ttl} < REDUCED_TTL ? $self->{ttl} : REDUCED_TTL;
 }
 

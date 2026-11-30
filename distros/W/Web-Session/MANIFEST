@@ -62,12 +62,16 @@ t/Web-Session-PgJSON-classPool.t
 t/Web-Session-PgJSON-GinIndex.t
 t/Web-Session-PgJSON-noPool.t
 t/Web-Session-PgJSON-purgeBatches.t
+t/Web-Session-PgJSON-updateKeys.t
 t/Web-Session-PgJSON.t
 t/Web-Session-populate.t
 t/Web-Session-quoteColumn.t
 t/Web-Session-quoteIdentifier.t
 t/Web-Session-Redis-batches.t
+t/Web-Session-Redis-deleted.t
+t/Web-Session-Redis-hashIndex.t
 t/Web-Session-Redis-keysRe.t
+t/Web-Session-Redis-merge.t
 t/Web-Session-Redis-orphans.t
 t/Web-Session-Redis-purge.t
 t/Web-Session-Redis-searchLtGt.t

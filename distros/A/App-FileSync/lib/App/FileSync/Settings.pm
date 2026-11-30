@@ -31,7 +31,7 @@ use App::FileSync::Args qw(named);
 use App::FileSync::I18N qw(throw);
 use App::FileSync::IO qw(ensure_dir);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # The hook predicates moved to App::FileSync::Platform, which must load before
 # this module's dependencies; these names are kept for existing callers.
@@ -560,6 +560,10 @@ Usage:
 		quiet       => { type => 'boolean', optional => 1 },
 	}
 
+Domain of C<level>: one of C<@VALID_LEVELS> in any case; anything else,
+including a near miss ("warnings", " warn") or non-ASCII text, is
+settings.bad_level.
+
 =head4 OUTPUT
 
 	{ type => 'object', isa => 'Log::Abstraction' }
@@ -771,8 +775,9 @@ sub _labels_for :Private {
 sub _universal_file :Private {
 	my ($config_file) = @_;
 
-	my ($volume, $directory) = File::Spec->splitpath($config_file);
-	my $base = File::Spec->catpath($volume, $directory, '');
+	# dirname, not splitpath: a bare "app.json" has an empty directory part,
+	# which catfile would turn into the root ("/universal.json").
+	my $base = dirname($config_file);
 	my $ext = $config_file =~ /(\.[^.\/\\]+)\z/ ? $1 : '';
 
 	my %seen;

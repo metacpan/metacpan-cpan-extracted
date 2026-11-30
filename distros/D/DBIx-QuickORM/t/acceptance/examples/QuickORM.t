@@ -28,9 +28,7 @@ do_for_pg {
 
     $bob->update({name => 'Robert'});
 
-    my @roberts = $orm->handle('users')
-        ->where({name => 'Robert'})
-        ->all;
+    my @roberts = $orm->handle('users')->where({name => 'Robert'})->all;
 
     $orm->txn(sub {
         $orm->insert(users => {name => 'Ann'});
@@ -109,6 +107,26 @@ do_for_pg {
         ok($user->is_canon, "and canonical again after refresh");
     }
 
+    # debug, and canon_status
+    {
+        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+        my $id          = $bob->field('id');
+
+        my $orm = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
+        ok($orm->debug, "debug => 1 turns recording on");
+
+        # with debug => 1
+        my $one = $orm->find(users => $id);
+        my $two = $orm->handle('users')->fields(['name'])->where({id => $id})->only;
+
+        my $why = $orm->canon_status(users => $one);
+        # {cause => 'replaced', by => ['main', 'app.pl', 3, 'DBIx::QuickORM::Handle::only']}
+
+        is($why->{cause},                     'replaced',                     "canon_status gives the cause");
+        is($why->{by}->[3],                   'DBIx::QuickORM::Handle::only', "and the call");
+        is($orm->canon_status(users => $two), undef,                          "undef for the canonical copy");
+    }
+
     # CRUD operations
     {
         # a row object
@@ -126,6 +144,11 @@ do_for_pg {
         );
 
         $orm->insert(users => {name => 'Cy'});    # void: nothing read back
+
+        # compare-and-swap on any hashref, a bare one included: undef if the name
+        # changed since it was read
+        my ($cy)    = $orm->handle('users')->where({name => 'Cy'})->bare->all;
+        my $renamed = $orm->cas_update(users => $cy, {name => 'Cyrus'});
 
         # an arrayref of rows, or with count => 1, how many went in
         my $rows = $orm->insert_many(users => [{name => 'Di'}, {name => 'Ed'}]);
@@ -146,9 +169,9 @@ do_for_pg {
         my $gone  = $orm->delete_row(users => $fresh);                 # 1
 
         # rows have the same operations as methods
-        $ann->update({email => 'ann@example.com'});    # $orm->update_row(users => $ann, {...})
-        $ann->refresh;                                 # $orm->refresh_row(users => $ann, cache => 0)
-        $ann->delete;                                  # $orm->delete_row(users => $ann)
+        $ann->update({email => 'ann@example.com'});                    # $orm->update_row(users => $ann, {...})
+        $ann->refresh;                                                 # $orm->refresh_row(users => $ann, cache => 0)
+        $ann->delete;                                                  # $orm->delete_row(users => $ann)
 
         isa_ok($ann, ['DBIx::QuickORM::Row'], "insert returns a row object");
         is(ref($ben),                 'HASH',            "data => 1 returns row data");
@@ -157,10 +180,12 @@ do_for_pg {
         is($ann->field('name'),       'Anne',            "update_row updates the row object");
         is($fresh->field('email'),    'ben@example.com', "and returns a row for row data");
         ref_is($again->row_data, $fresh->row_data, "refresh_row uses the cache");
-        is($gone,                                               1, "delete_row returns the count");
+        is($gone,                1,                 "delete_row returns the count");
         is($ann->field('email'), 'ann@example.com', "the row method updates");
         ok($ann->was_deleted, "and deletes");
-        is($orm->handle('users')->where({name => 'Cy'})->count, 1, "a void insert still inserts");
+        is($cy->{name},      'Cy',    "a void insert still inserts");
+        is(ref($renamed),    'HASH',  "cas_update gives row data back for a hashref");
+        is($renamed->{name}, 'Cyrus', "with the change");
     }
 
     # CRUD operations: value markers
@@ -265,10 +290,7 @@ do_for_pg {
     {
         $orm->insert_many(users => [map { +{name => "Extra $_"} } 1 .. 5]);    # ids past 10 for the query
 
-        my @bobs = $orm->handle('users')
-            ->where({name => 'Bob'})
-            ->order_by('id')
-            ->all;
+        my @bobs = $orm->handle('users')->where({name => 'Bob'})->order_by('id')->all;
         my @rows = $orm->handle(\['SELECT id, name FROM users WHERE id > ?', 10])->all;
 
         is(scalar(@bobs), 0, "Bob was renamed, so the table handle finds none");

@@ -19,7 +19,7 @@ use Sub::Private { mode => 'enforce' };
 
 use App::FileSync::I18N qw(message throw strip_location);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 our @EXPORT_OK = qw(named positional with_options);
 
@@ -35,7 +35,7 @@ Readonly my %SIZE_OF => (
 );
 
 # A whole number as the validator accepts one.
-Readonly my $INTEGER => qr/\A[-+]?\d+\z/;
+Readonly my $INTEGER => qr/\A[-+]?\d+\z/a;
 
 # Parameter name => the command-line option it came from, while
 # with_options() is running.  Not part of the API: set it through
@@ -126,10 +126,13 @@ Usage:
 	args.bad_form     a string that fails matches              fix its form
 	args.invalid      any other failure, in the validator's    fix the call
 	                  own words
+	args.invalid      the arguments are not a hashref or       pass name => value
+	                  name => value pairs (args.not_pairs)     pairs
 
 =head3 FORMAL SPECIFICATION
 
 	named : seq VALUE × SCHEMA × NAME ↛ (KEY ⇸ VALUE)
+	pre  #args = 1 ∧ args(1) ∈ HASH ∨ #args mod 2 = 0
 	pre  pairs(args) satisfies schema
 	post result = coerce(pairs(args))
 
@@ -137,8 +140,13 @@ Usage:
 
 sub named {
 	my ($args, $schema, $routine) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
-	my $input = @{$args} ? get_params(undef, $args) : {};
+	# Params::Get croaks "Usage: ..." for an odd-length list or a lone
+	# non-hash value, naming itself rather than the routine that was called.
+	my $input = @{$args} ? eval { get_params(undef, $args) } : {};
+	throw('args.invalid', { routine => $routine, reason => message('args.not_pairs') })
+		unless ref $input eq 'HASH';
 	return _validate($input, $schema, $routine);
 }
 
@@ -151,7 +159,10 @@ Args: C<\@args>, C<\@names> (one per position), C<\%schema>, C<$routine>.
 Returns: a hashref keyed by C<@names>; missing trailing arguments are
 C<undef> and must be C<optional> in the schema.
 
-Side Effects: raises C<args.invalid>.
+Side Effects: raises C<args.extra> when there are more arguments than names;
+otherwise a missing or invalid argument raises the same catalogued C<args.*>
+message as L</named> would (C<args.missing>, C<args.too_short> and so on),
+with C<args.invalid> for anything those do not cover.
 
 Usage:
 
@@ -180,7 +191,8 @@ Usage:
 =head3 MESSAGES
 
 	Key            Meaning                                     Resolution
-	args.invalid   an argument is missing or invalid           fix the call
+	args.extra     more arguments than names                   fix the call
+	args.*         as for L</named>                            fix the call
 
 =head3 FORMAL SPECIFICATION
 
@@ -191,6 +203,11 @@ Usage:
 
 sub positional {
 	my ($args, $names, $schema, $routine) = @_;
+
+	# More arguments than names breaks the precondition #a <= #n; dropping
+	# the extras silently would hide a caller's mistake.
+	throw('args.extra', { routine => $routine, count => scalar @{$names}, given => scalar @{$args} })
+		if @{$args} > @{$names};
 
 	# Map by position directly: get_params treats a lone hashref argument as
 	# named pairs, which is wrong for a positional routine that takes one.
@@ -257,6 +274,23 @@ sub with_options {
 	return $code->();
 }
 
+# _has_nan
+# Purpose:     find a numeric argument whose value is NaN.
+# Entry:       $input and $schema as for _validate.
+# Exit:        returns 1 when a number or integer parameter holds NaN, else 0.
+# Side effects: none.
+sub _has_nan :Private {
+	my ($input, $schema) = @_;
+
+	for my $param (keys %{$input}) {
+		my $rule  = $schema->{$param};
+		my $value = $input->{$param};
+		next unless ref $rule eq 'HASH' && exists $NUMERIC{ $rule->{type} // '' };
+		return 1 if defined $value && !ref $value && looks_like_number($value) && $value != $value;
+	}
+	return 0;
+}
+
 # _validate
 # Purpose:     run Params::Validate::Strict and translate its failure.
 # Entry:       $input is a hashref; $schema a Params::Validate::Strict schema.
@@ -266,9 +300,12 @@ sub with_options {
 # Side effects: none beyond the raise.
 sub _validate :Private {
 	my ($input, $schema, $routine) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $valid = eval { validate_strict(schema => $schema, input => $input) };
-	unless ($valid) {
+	# NaN passes every min and max comparison, so the validator lets it
+	# through; _explain names it as not a number.
+	unless ($valid && !_has_nan($input, $schema)) {
 		my $error = $@;
 		_explain($input, $schema, $routine);
 
@@ -321,7 +358,7 @@ sub _explain :Private {
 
 		if (exists $NUMERIC{$type}) {
 			throw('args.not_integer', \%args) if $NUMERIC{$type} && (ref $value || $value !~ $INTEGER);
-			throw('args.not_number', \%args) if ref $value || !looks_like_number($value);
+			throw('args.not_number', \%args) if ref $value || !looks_like_number($value) || $value != $value;
 			throw('args.too_small', { %args, min => $rule->{min} }) if defined $rule->{min} && $value < $rule->{min};
 			throw('args.too_large', { %args, max => $rule->{max} }) if defined $rule->{max} && $value > $rule->{max};
 		} elsif (exists $SIZE_OF{$type} && defined(my $size = $SIZE_OF{$type}->($value))) {

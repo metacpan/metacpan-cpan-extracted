@@ -2,9 +2,10 @@ use v5.36;
 use Test2::V0;
 use Test2::Plugin::NoWarnings;
 
-# Ekorn::Pipeline::CSV without Text::CSV, which it only recommends
-# (roadmap 2026-0049, D1): the module and Tooling load, and from_csv and
-# to_csv croak when called, whether Text::CSV is missing or won't load.
+# Ekorn::Pipeline::CSV without Text::CSV, which it requires (roadmap
+# 2026-0068) but loads only when it's needed: the module and Tooling
+# load, and from_csv and to_csv croak when called, whether Text::CSV is
+# missing or won't load.
 # A hook at the front of @INC stands in for it, as the source given
 # makes it, or missing when that's undef.
 
@@ -31,10 +32,10 @@ subtest 'The module and Tooling load without it' => sub {
     is [$class->new(take(2))->(1 .. 5)], [1, 2], 'and the rest works';
 };
 
-subtest 'Missing, each function croaks when called' => sub {
+subtest 'Missing, each function croaks when called, with why' => sub {
     for my $function (qw(from_csv to_csv)) {
         like dies { __PACKAGE__->can($function)->(file => 'x.csv') },
-            qr( \ACan't\ find\ Text::CSV,\ which\ $function\ needs;\ install\ it\ from\ CPAN\ at\ \Q$here\E\ line )x,
+            qr( \ACan't\ load\ Text::CSV,\ which\ $function\ needs:\ Can't\ locate\ Text/CSV\.pm\ in\ \@INC\ \(faked\)\ at\ \Q$here\E\ line )x,
             $function;
     }
 };

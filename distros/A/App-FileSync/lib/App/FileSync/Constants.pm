@@ -10,7 +10,7 @@ use warnings;
 use Exporter qw(import);
 use Readonly;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Plain values use Readonly::Scalar: it sets Perl's own read-only flag, where
 # "Readonly our $X" ties the variable and makes every read a method call
@@ -51,8 +51,10 @@ Readonly::Scalar our $STAT_SIZE  => 7;
 Readonly::Scalar our $STAT_MTIME => 9;
 
 # Permission bits worth carrying between machines, and the mode a file gets
-# when the peer did not send one.
-Readonly::Scalar our $MODE_MASK         => oct('7777');
+# when the peer did not send one.  Setuid and setgid (04000, 02000) are left
+# out: a client could otherwise push a set-id program that every other client
+# then installs with those bits.  The sticky bit (01000) is kept.
+Readonly::Scalar our $MODE_MASK         => oct('1777');
 Readonly::Scalar our $DEFAULT_FILE_MODE => oct('644');
 
 # Reserved names inside a sync root or the master.
@@ -94,6 +96,10 @@ Readonly our $SHA256_HEX => qr/\A[0-9a-f]{64}\z/;
 # mtimes in 2-second units).
 Readonly::Scalar our $MTIME_TOLERANCE => 2;
 
+# The largest delta block either side will use or accept.  The server refuses
+# a signature with longer blocks, so the sender must never make one.
+Readonly::Scalar our $MAX_DELTA_BLOCK => 1024 * 1024;
+
 our @EXPORT_OK = qw(
 	$EXIT_OK $EXIT_FATAL $EXIT_LOCKED $EXIT_WARNINGS $EXIT_DRIFT $EXIT_MAX
 	$PROTOCOL_VERSION $DEFAULT_SERVER_ROOT $SERVER_PROGRAM
@@ -105,6 +111,7 @@ our @EXPORT_OK = qw(
 	$MAX_CHUNK_BYTES
 	$TRASH_DAYS $MAX_DELETES $MAX_DELETE_PERCENT $MAX_PERCENT $SNAPSHOT_KEEP
 	$SECONDS_PER_DAY $MAX_ID_LENGTH $SHA_BITS $SHA256_HEX $MTIME_TOLERANCE
+	$MAX_DELTA_BLOCK
 );
 
 our %EXPORT_TAGS = (all => \@EXPORT_OK);

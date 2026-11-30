@@ -11,6 +11,7 @@ use DBIx::QuickORM::Test::Examples;
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
+    $db->connect->do("CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)");    # for the field hints example, before the first scan
     my %credentials = (dsn => $db->connect_string, user => $db->username, pass => $db->password);
 
     package My::Type::Email;
@@ -50,7 +51,6 @@ do_for_pg {
 
     # Field hints
     {
-        $db->connect->do("CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)");
         # CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)
         # -- a legacy table: UUIDs in upper case
         my $orm = DBIx::QuickORM->new(

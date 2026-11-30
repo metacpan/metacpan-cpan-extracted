@@ -21,7 +21,7 @@ use App::FileSync::Constants qw(
 );
 use App::FileSync::I18N qw(message);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # max_delete_percent is a percentage of the repo's size.
 Readonly::Scalar my $PERCENT => 100;
@@ -91,6 +91,15 @@ Returns: a hashref C<{ actions, warnings, deletions, conflicts }>.  Actions are
 hashes with C<a> (pull, push, delete_local, delete_remote or conflict) and
 C<p> (the path); deletions come first, so a type change never writes over a
 directory.  Warnings are translated sentences.
+
+Transfers (C<pull>, C<push>) carry C<t> and, for a file, C<h>, the hash the
+receiver must verify against; C<delete_local> carries C<t>.  A C<conflict>
+action carries C<winner> (C<client> or C<remote>), C<winner_type>, C<h> (the
+winner's hash, for a file), C<loser_type> and, when the loser is a file,
+C<loser_name> (from L<App::FileSync/conflict_name>).  A file beats an empty
+directory; between two files the client wins only when its mtime is more than
+2 seconds newer than the master's, so a tie goes to the master.  C<client_id>
+defaults to C<unknown> and C<now> to the current time.
 
 Side Effects: none.
 
@@ -266,6 +275,17 @@ Usage:
 		max_delete_percent => { type => 'number', min => 0, max => 100, optional => 1 },
 		force              => { type => 'boolean', optional => 1 },
 	}
+
+Domain and boundaries:
+
+	deletions, base_size, max_deletes   integers, 0 or more (else args.invalid)
+	max_delete_percent                  0 .. 100, fractions allowed (else args.invalid)
+	deletions = max_deletes             allowed; max_deletes + 1 is refused
+	deletions = int(base_size * pct / 100), at least 1
+	                                    allowed; one more is refused
+	max_deletes = 0 or pct = 0          that limit is off; both 0 allow anything
+	base_size = 0                       the percentage does not apply
+	force true                          every limit is off
 
 =head4 OUTPUT
 

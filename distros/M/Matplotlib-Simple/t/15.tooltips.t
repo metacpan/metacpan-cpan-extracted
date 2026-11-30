@@ -73,6 +73,7 @@ sub gen {
 	$spec{output_file} //= out_file();
 	$spec{execute} = 0;
 	my ( $out, $err, $pyfile ) = capture { plt( \%spec ) };
+	$err =~ s/^(?:temp file is|will write) .*\n//mg;    # plt's own notes, on STDERR since 0.3347
 	return ( slurp($pyfile), $pyfile, $err );
 }
 

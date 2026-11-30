@@ -1,12 +1,12 @@
 {
-   "abstract" : "A Perl module for accessing the CheerLights API",
+   "abstract" : "A Perl module for accessing the CheerLights API.",
    "author" : [
       "Hans Scharler <nothans@cpan.org>"
    ],
    "dynamic_config" : 1,
    "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
    "license" : [
-      "unknown"
+      "mit"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
@@ -33,11 +33,29 @@
       "runtime" : {
          "requires" : {
             "JSON" : "0",
-            "LWP::UserAgent" : "0"
+            "LWP::Protocol::https" : "0",
+            "LWP::UserAgent" : "0",
+            "perl" : "5.010"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.88"
          }
       }
    },
    "release_status" : "stable",
-   "version" : "1.00",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/cheerlights/cheerlights-perl-module/issues"
+      },
+      "homepage" : "https://cheerlights.com",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/cheerlights/cheerlights-perl-module.git",
+         "web" : "https://github.com/cheerlights/cheerlights-perl-module"
+      }
+   },
+   "version" : "1.01",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

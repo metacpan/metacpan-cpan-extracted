@@ -53,6 +53,17 @@ do_for_pg {
         is($post->field('user_id'),              $alice->field('id'), "insert_fk links the new row");
         is([map { $_->field('title') } @$posts], ['A', 'B'],          "insert_many_fk with a link");
     }
+
+    {
+        my $traced = DBIx::QuickORM->new(connect => sub { $db->connect }, debug => 1);                      # records which call makes a row stale
+        my $row    = $traced->find(users => $ann->field('id'));
+        my $narrow = $traced->handle('users')->fields(['name'])->where({id => $row->field('id')})->only;    # replaces the cached copy
+
+        my $why = $row->canon_status;                                                                       # {cause => 'replaced', by => [$pkg, $file, $line, $sub]}
+
+        is($why->{cause}, 'replaced', "canon_status says why a row is not canonical");
+        like($why->{by}->[3], qr/^DBIx::QuickORM::Handle::only\z/, "and names the call");
+    }
 };
 
 done_testing;

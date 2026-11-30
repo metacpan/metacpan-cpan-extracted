@@ -4,12 +4,12 @@ use strict;
 use warnings;
 use autodie qw(:all);
 
-our $VERSION = '0.003.1';
+our $VERSION = '0.003.2';
 
 use Carp qw(croak carp);
 use POSIX qw(floor);
 use Readonly;
-use List::Util qw(any);
+use List::Util qw(any max);
 use Scalar::Util qw(blessed);
 use Params::Validate::Strict qw(validate_strict);
 use Params::Get;
@@ -37,6 +37,9 @@ Readonly::Scalar my $DEFAULT_DIVISIONS => 24;
 Readonly::Scalar my $MAX_SLUR_NUMBER => 6;
 
 Readonly::Scalar my $QUARTERS_PER_WHOLE => 4;
+
+# Tolerance when comparing times held as floating-point quarter notes.
+Readonly::Scalar my $TIME_EPSILON => 1e-9;
 
 # Event types that occupy time in a measure.
 Readonly::Hash my %SOUNDING_TYPES => map { $_ => 1 } qw(Note Rest Chord);
@@ -168,7 +171,7 @@ Music::NWC2MusicXML::MusicXML - Convert an internal Score object to a MusicXML 4
 
 =head1 VERSION
 
-0.003.1
+0.003.2
 
 =head1 SYNOPSIS
 
@@ -287,7 +290,7 @@ generator strips the suffix to match the tied-to note.
 =head2 Dynamic variance (text markings)
 
 NWC C<DynVariance> (also exported as C<DynamicVariance> by some NWC versions)
-records represent written-out dynamic variance text — not hairpins.
+records represent written-out dynamic variance text -- not hairpins.
 C<Style:Crescendo> produces C<< <words font-style="italic">cresc.</words> >>;
 C<Style:Diminuendo> produces C<< <words font-style="italic">dim.</words> >>;
 C<Style:crescOff> (the end-of-phrase marker for an extended text cresc.) emits
@@ -1149,6 +1152,12 @@ sub _emit_measure {
 	my @sounding = grep { $SOUNDING_TYPES{ $_->type } } @$events;
 	my $bar_rest = (@sounding == 1 && _is_whole_rest($sounding[0])) ? $sounding[0] : undef;
 
+	# Second voices of split chords are collected here, then written after the
+	# first voice.  $position is the tick reached by the first voice.
+	my $split    = grep { $SOUNDING_TYPES{ $_->type } && $_->data->{voice2} } @$events;
+	my $position = 0;
+	my @voices;
+
 	push @out, "${pad}<measure number=\"$number\">";
 
 	if ($prev_bar eq 'MasterRepeatOpen' || $prev_bar eq 'LocalRepeatOpen') {
@@ -1173,6 +1182,10 @@ sub _emit_measure {
 	for my $event (@$events) {
 		my $type   = $event->type;
 		my $ev_ann = $ann->{"$event"} // {};
+
+		if ($split && $SOUNDING_TYPES{$type}) {
+			$ev_ann = { %$ev_ann, stem => _first_voice_stem($event) };
+		}
 
 		if ($type eq 'TimeSig') {
 			$curr_ts = $event->data // $curr_ts;
@@ -1246,7 +1259,23 @@ sub _emit_measure {
 			push @out, $self->_emit_wedge('crescOff', undef, $pad . $i)
 				if $ev_ann->{wedge_stop_after};
 		}
+
+		next unless $SOUNDING_TYPES{$type} && !$event->data->{is_grace};
+		# Rendered now, not after the loop, so accidentals carry in time order.
+		$self->_add_second_voice(
+			\@voices, $position, $event, $curr_clef, $curr_key, $divisions,
+			$pad . $i, $ann->{"$event"} // {}, $bar_accidentals
+		) if $event->data->{voice2};
+		$position += _rational_to_ticks($event->duration, $divisions);
 	}
+
+	my $cursor = $position;
+	for my $voice (@voices) {
+		push @out, _emit_move('backup', $cursor, $pad . $i, $i), @{ $voice->{xml} };
+		$cursor = $voice->{end};
+	}
+	push @out, _emit_move('forward', $position - $cursor, $pad . $i, $i)
+		if @voices && $cursor < $position;
 
 	if ($bar_style eq 'MasterRepeatClose') {
 		push @out, "${pad}${i}<barline location=\"right\">";
@@ -1265,6 +1294,74 @@ sub _emit_measure {
 
 	push @out, "${pad}</measure>";
 	return @out;
+}
+
+# ---------------------------------------------------------------------------
+# Private: second voice of split chords
+# ---------------------------------------------------------------------------
+
+# Append the second voice of $event, which starts at tick $onset, to the first
+# of @$voices that is free by then, opening another voice if none is.
+sub _add_second_voice {
+	my ($self, $voices, $onset, $event, $clef, $key_fifths, $divisions, $pad, $ev_ann, $bar_accidentals) = @_;
+	my $v2 = $event->data->{voice2};
+
+	my $index = 0;
+	$index++ while $index < @$voices && $voices->[$index]{end} > $onset;
+	my $voice  = $voices->[$index] //= { end => 0, xml => [] };
+	my $number = $index + 2;   # voice 1 is the first voice
+
+	if ($onset > $voice->{end}) {
+		push @{ $voice->{xml} },
+			_emit_move('forward', $onset - $voice->{end}, $pad, $self->{_indent}, $number);
+	}
+
+	my $chord = Music::NWC2MusicXML::Event->new(
+		type     => 'Chord',
+		duration => $v2->{duration},
+		data     => $v2,
+	);
+	push @{ $voice->{xml} }, $self->_emit_chord_event(
+		$chord, $clef, $key_fifths, $divisions, $pad,
+		{
+			voice          => $number,
+			stem           => _first_voice_stem($event) eq 'up' ? 'down' : 'up',
+			tie_stop_keys  => $ev_ann->{tie2_stop_keys},
+			tie_start_keys => $ev_ann->{tie2_start_keys},
+			slur_start     => $ev_ann->{slur2_start},
+			slur_stop      => $ev_ann->{slur2_stop},
+		},
+		$bar_accidentals
+	);
+	$voice->{end} = $onset + _rational_to_ticks($v2->{duration}, $divisions);
+	return;
+}
+
+# Stem direction of the first voice in a measure that has two voices: as NWC
+# states it, otherwise away from the second voice.  Empty if neither applies.
+sub _first_voice_stem {
+	my ($event) = @_;
+	my $d    = $event->data;
+	my $stem = lc(($d->{opts} // {})->{Stem} // '');
+	return $stem if $stem eq 'up' || $stem eq 'down';
+	return '' unless $d->{voice2};
+	return 'down' if $event->type eq 'Rest';
+
+	my $highest = sub { max map { /(-?\d+)\^?\z/ ? $1 : 0 } @_ };
+	my @first = $event->type eq 'Chord' ? @{ $d->{nwc_positions} } : $d->{nwc_pos};
+	return $highest->(@{ $d->{voice2}{nwc_positions} }) > $highest->(@first) ? 'down' : 'up';
+}
+
+# <backup> or <forward>: move the time position within a measure.
+sub _emit_move {
+	my ($element, $ticks, $pad, $indent, $voice) = @_;
+	return () unless $ticks > 0;
+	return (
+		"${pad}<$element>",
+		"${pad}${indent}<duration>$ticks</duration>",
+		(defined $voice ? "${pad}${indent}<voice>$voice</voice>" : ()),
+		"${pad}</$element>",
+	);
 }
 
 # ---------------------------------------------------------------------------
@@ -1290,7 +1387,9 @@ sub _annotate_events {
 	my $slur_num      = 0;
 	my $last_slur_ev  = undef;
 	my $last_slur_num = 0;
-	my %pending_tie;   # pos_key => 1 for notes awaiting a tie-stop
+	my $slur2;         # open second-voice arc: { number, end, key }
+	my %pending_tie;   # pos_key => time at which the tied note ends
+	my $now = 0;       # onset of the current event, in quarter notes
 
 	for my $ev (@$events) {
 		my $type = $ev->type;
@@ -1298,24 +1397,58 @@ sub _annotate_events {
 
 		my $key = "$ev";   # stringified reference, unique per object
 
-		# Tie tracking (not applicable to rests)
-		unless ($type eq 'Rest') {
-			my @pos_strs = $type eq 'Chord'
-				? @{$ev->data->{nwc_positions} // []}
-				: ($ev->data->{nwc_pos} // '0');
+		# Tie tracking.  Each voice is [ positions, duration, annotation prefix ].
+		# A rest has no positions, but may carry a second voice that does.
+		my $d      = $ev->data;
+		my $length = $d->{is_grace} ? 0 : $ev->duration->[0] / $ev->duration->[1];
+		my @voices;
+		push @voices, [
+			$type eq 'Chord' ? $d->{nwc_positions} // [] : [ $d->{nwc_pos} // '0' ],
+			$length, 'tie',
+		] unless $type eq 'Rest';
+		if (my $v2 = $d->{voice2}) {
+			push @voices, [
+				$v2->{nwc_positions},
+				$v2->{duration}[0] / $v2->{duration}[1], 'tie2',
+			];
+		}
 
-			for my $ps (@pos_strs) {
+		for my $voice (@voices) {
+			my ($positions, $duration, $prefix) = @$voice;
+			for my $ps (@$positions) {
 				(my $pk = $ps) =~ s/\^\z//;   # strip tie marker to get the key
 
-				if (delete $pending_tie{$pk}) {
-					$ann{$key}{tie_stop_keys}{$pk} = 1;
+				# A long second-voice note cannot be tied to a note it overlaps.
+				if (exists $pending_tie{$pk} && $pending_tie{$pk} <= $now + $TIME_EPSILON) {
+					delete $pending_tie{$pk};
+					$ann{$key}{"${prefix}_stop_keys"}{$pk} = 1;
 				}
 				if ($ps =~ /\^\z/) {
-					$ann{$key}{tie_start_keys}{$pk} = 1;
-					$pending_tie{$pk} = 1;
+					$ann{$key}{"${prefix}_start_keys"}{$pk} = 1;
+					$pending_tie{$pk} = $now + $duration;
 				}
 			}
 		}
+		# Second-voice slur.  The arc lands on the first note that starts once
+		# the slurred note has ended and is not itself slurred; that note is in
+		# the second voice if there is one there, otherwise in the first.
+		my $v2       = $d->{voice2};
+		my $v2_slur  = $v2 && any { $_ eq 'Slur' } @{ $v2->{articulations} // [] };
+		if ($slur2 && !$v2_slur && ($v2 || $type ne 'Rest')
+			&& $slur2->{end} <= $now + $TIME_EPSILON) {
+			$ann{$key}{ $v2 ? 'slur2_stop' : 'slur2_land' } = $slur2->{number};
+			undef $slur2;
+		}
+		if ($v2_slur) {
+			unless ($slur2) {
+				$slur_num = ($slur_num % $MAX_SLUR_NUMBER) + 1;
+				$ann{$key}{slur2_start} = $slur_num;
+				$slur2 = { number => $slur_num };
+			}
+			$slur2->{end} = $now + $v2->{duration}[0] / $v2->{duration}[1];
+			$slur2->{key} = $key;
+		}
+		$now += $length;
 
 		# Slur tracking (not applicable to rests -- rests are inside slur spans
 		# but don't carry the arc endpoint markers)
@@ -1327,10 +1460,10 @@ sub _annotate_events {
 			unless ($in_slur) {
 				$slur_num = ($slur_num % $MAX_SLUR_NUMBER) + 1;
 				$ann{$key}{slur_start} = $slur_num;
+				$last_slur_num = $slur_num;
 				$in_slur = 1;
 			}
 			$last_slur_ev  = $key;   # kept only for the end-of-staff fallback below
-			$last_slur_num = $slur_num;
 		} else {
 			if ($in_slur) {
 				# Stop goes on the landing note (first note WITHOUT Slur), not the
@@ -1345,6 +1478,7 @@ sub _annotate_events {
 
 	# Close any slur still open at the end of the staff
 	$ann{$last_slur_ev}{slur_stop} = $last_slur_num if $in_slur && defined $last_slur_ev;
+	$ann{ $slur2->{key} }{slur2_stop} = $slur2->{number} if $slur2;
 
 	return \%ann;
 }
@@ -1485,12 +1619,13 @@ sub _emit_note_event {
 		push @out, "${pad}${i}<tie type=\"stop\"/>"  if $tie_stop;
 		push @out, "${pad}${i}<tie type=\"start\"/>" if $tie_start;
 	}
-	push @out, "${pad}${i}<voice>1</voice>";
+	push @out, "${pad}${i}<voice>" . ($ev_ann->{voice} // 1) . '</voice>';
 	push @out, "${pad}${i}<type>$type</type>";
 	push @out, "${pad}${i}<dot/>" for 1 .. ($d->{dots} // 0);
 	push @out, "${pad}${i}<accidental>$pitch->{accidental}</accidental>"
 		if $pitch->{accidental};
 	push @out, $self->_emit_time_modification($d, "${pad}${i}");
+	push @out, "${pad}${i}<stem>$ev_ann->{stem}</stem>" if $ev_ann->{stem};
 
 	# <notations> block
 	my @nots;
@@ -1498,6 +1633,8 @@ sub _emit_note_event {
 	push @nots, "${pad}${i}${i}<tied type=\"start\"/>"              if $tie_start;
 	push @nots, "${pad}${i}${i}<slur number=\"$slur_stop\" type=\"stop\"/>"   if $slur_stop;
 	push @nots, "${pad}${i}${i}<slur number=\"$slur_start\" type=\"start\"/>" if $slur_start;
+	push @nots, "${pad}${i}${i}<slur number=\"$ev_ann->{slur2_land}\" type=\"stop\"/>"
+		if !$is_chord_member && $ev_ann->{slur2_land};
 	push @nots, "${pad}${i}${i}<fermata/>" if !$is_chord_member && $ev_ann->{fermata};
 	push @nots, _emit_tuplet($d, "${pad}${i}${i}") unless $is_chord_member;
 
@@ -1627,9 +1764,12 @@ sub _emit_chord_event {
 		my %pos_ann = (
 			tie_stop_keys  => { $pk => ($ev_ann->{tie_stop_keys}  // {})->{$pk} // 0 },
 			tie_start_keys => { $pk => ($ev_ann->{tie_start_keys} // {})->{$pk} // 0 },
+			voice          => $ev_ann->{voice},
+			stem           => $ev_ann->{stem},
 			($first ? (
 				slur_start => $ev_ann->{slur_start},
 				slur_stop  => $ev_ann->{slur_stop},
+				slur2_land => $ev_ann->{slur2_land},
 				lyrics     => $ev_ann->{lyrics},
 				fermata    => $ev_ann->{fermata},
 			) : ()),
@@ -2045,6 +2185,8 @@ sub _calculate_divisions {
 		for my $event (@{ $staff->events }) {
 			my $d = $event->duration->[1];
 			$seen_denoms{$d} = 1 if $d > 0;
+			my $v2 = $SOUNDING_TYPES{ $event->type } && $event->data->{voice2};
+			$seen_denoms{ $v2->{duration}[1] } = 1 if $v2;
 		}
 
 		# A bar rest lasts a full measure, so the measure length of every
@@ -2178,9 +2320,8 @@ B<Resolution:> a regular barline is used.
 
 =item *
 
-Multi-voice staves (two melodic lines on one staff) assign all events to
-MusicXML voice 1.  True voice splitting -- two simultaneous streams with
-independent stems -- is deferred to a future release.
+The second voice of a split chord or C<RestChord> (the C<Dur2> and C<Pos2>
+fields) is written as voice 2, or higher where such notes overlap.
 
 =item *
 
@@ -2194,12 +2335,13 @@ parser.
 
 Nigel Horne C<< <nigel.horne@gmail.com> >>
 
-=head1 LICENSE AND COPYRIGHT
+=head1 LICENSE
 
-This library is free software; you can redistribute it and/or modify it
-under the same terms as Perl itself.
+Copyright 2026 Nigel Horne.
 
-Copyright (C) 2025 Nigel Horne.
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 =head1 FORMAL SPECIFICATION
 

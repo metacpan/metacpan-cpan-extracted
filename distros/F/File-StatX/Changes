@@ -1,5 +1,9 @@
 Revision history for File-StatX
 
+0.006     2026-11-29 21:30:40+01:00 Europe/Brussels
+          - Return Time::Spec objects for time values
+          - Avoid using newSVbool
+
 0.005     2026-03-29 12:56:20+02:00 Europe/Brussels
           - Use correct define in optional methods
           - Fix detecting attribute availability

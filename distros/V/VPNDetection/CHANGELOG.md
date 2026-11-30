@@ -2,6 +2,13 @@
 
 What each release changed for you, newest first. Each line is a commit's summary, linked to its full description and diff. Releases before 3.3.2 are described by their release commits.
 
+## 4.0.0 - 2026-11-29
+
+### Breaking changes
+
+- Raise quota_exceeded for an answer past the organization's allowance ([`b7bf4ca`](https://github.com/vpndetection-io/sdk-perl/commit/b7bf4cac6a577427b414fcc77c141d08e35b384d))
+- Drop trial_expired and vpn.method ([`18fc1cb`](https://github.com/vpndetection-io/sdk-perl/commit/18fc1cb3f917c9308c0b585baad003044ae86046))
+
 ## 3.21.0 - 2026-11-29
 
 ### Features

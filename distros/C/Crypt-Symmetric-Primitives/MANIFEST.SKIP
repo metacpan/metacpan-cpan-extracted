@@ -1,0 +1,21 @@
+# What is not shipped. REGEXES, not globs.
+^Makefile$
+^Makefile\.old$
+^blib/
+^pm_to_blib$
+^MYMETA\.
+^Install/
+^t/abi-build-
+\.o$
+\.obj$
+\.bs$
+^Primitives\.c$
+^include/symprim/config\.h$
+^ctest/symprim_ctest
+^Crypt-Symmetric-Primitives-
+\.tar\.gz$
+^ignore\.txt$
+^cover_db/
+^\.git
+~$
+^tools/

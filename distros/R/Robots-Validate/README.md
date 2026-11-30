@@ -22,19 +22,24 @@ This module allows one to validate a robot user-agent string against the IP addr
 
 # RECENT CHANGES
 
-Changes for version v0.4.17 (2026-11-25)
+Changes for version v0.4.18 (2026-11-29)
 
 - Enhancements
     - Added or updated the robot rules for the following:
-        - AcademicBotRTU
-        - BoehmBot
-        - domains-distillery
-        - GeedoShopProductFinder
-        - ElamurBot
-        - LiberaiteBot
-        - LibrarianBot
-- Tests
-    - Disabled srand initialisation.
+        - 2ip bot (updated network)
+        - AcademicBotRTU (updated network)
+        - CDMSiteBot
+        - ChatGPT-User (updated network)
+        - DomainMetaDataBot
+        - ethicrawl (updated network)
+        - FreeConnector (updated network)
+        - GeneralRetrievalBot (updated network)
+        - Google-User (updated network)
+        - Grounder
+        - KosoBot
+        - NetAPI (updated network)
+        - PerplexityBot (updated network)
+        - SocktBot
 
 See the `Changes` file for more details.
 

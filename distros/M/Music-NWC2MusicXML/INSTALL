@@ -13,28 +13,61 @@ Or via cpanm (preferred):
 
 DEPENDENCIES
 
+Runtime requirements, as declared in Makefile.PL:
+
+  Carp
   Compress::Zlib
-  Readonly
-  Params::Validate
-  Params::Get
+  File::Basename
+  File::Find
   File::Path
+  File::Spec
   Getopt::Long
+  List::Util
+  Object::Configure
+  Params::Get
+  Params::Validate::Strict 0.39
   Pod::Usage
+  POSIX
+  Readonly
+  Scalar::Util
+  autodie
+  strict
+  version
+  warnings
+
+Perl 5.36 or later is required (MIN_PERL_VERSION in Makefile.PL).  strict,
+warnings, autodie and version are bundled with Perl of that vintage.
+
+BUILD DEPENDENCIES
+
+  ExtUtils::MakeMaker 6.64
 
 TEST DEPENDENCIES
 
-  Test::More (0.98+)
+  File::Copy
+  File::Temp
+  Test::DescribeMe
   Test::Exception
+  Test::Memory::Cycle
+  Test::Mockingbird
+  Test::More
+  Test::Most
+  Test::Needs
+  Test::Permissions
+  Test::Returns
+  Test::Without::Module
+  XML::PP
 
-CORPUS TEST FILES
+t/no404s.t also needs Test::Pod::No404s.  It is an author test and is skipped
+when that module is absent or AUTHOR_TESTING is not set.
 
-To run the corpus tests in t/10-nwc.t, place your reference .nwc files in:
+REGRESSION CORPUS
 
-    t/corpus/Pilgrim.nwc
-    t/corpus/y2k.nwc
-
-These files are not distributed with the module.  The corpus tests are
-automatically skipped if the files are absent.
+t/40-input.t converts every .nwc file in t/input/ and, where a matching
+.musicxml file exists, compares the output with it byte for byte.  The
+distribution ships t/input/Pilgrim.nwc.  To extend the regression set, put
+further .nwc files in t/input/ and generate their .musicxml files with
+bin/nwc2musicxml.
 
 PERL VERSION
 

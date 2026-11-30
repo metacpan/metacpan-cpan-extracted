@@ -38,6 +38,8 @@ do_for_pg {
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
     # DEFLATION
+    use DateTime;
+
     my $ann = $orm->insert(
         users => {
             name    => 'Ann',
@@ -137,6 +139,8 @@ do_for_pg {
         },
         raw => 1,
     );
+
+    use DateTime;
 
     my $cutoff = DateTime->new(
         year  => 2024,

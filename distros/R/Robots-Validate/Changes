@@ -1,5 +1,23 @@
 Revision history for Robots-Validate:
 
+v0.4.18   2026-11-29 12:59:26+00:00 Europe/London
+  [Enhancements]
+  - Added or updated the robot rules for the following:
+    - 2ip bot (updated network)
+    - AcademicBotRTU (updated network)
+    - CDMSiteBot
+    - ChatGPT-User (updated network)
+    - DomainMetaDataBot
+    - ethicrawl (updated network)
+    - FreeConnector (updated network)
+    - GeneralRetrievalBot (updated network)
+    - Google-User (updated network)
+    - Grounder
+    - KosoBot
+    - NetAPI (updated network)
+    - PerplexityBot (updated network)
+    - SocktBot
+
 v0.4.17   2026-11-25 19:28:33+00:00 Europe/London
   [Enhancements]
   - Added or updated the robot rules for the following:

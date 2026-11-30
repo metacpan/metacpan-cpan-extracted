@@ -24,7 +24,7 @@ package Matplotlib::Simple::Gnuplot;
 # 4.8 inch figure (rcParams figure.figsize) and 100 dots per inch for a PNG
 # (rcParams figure.dpi).
 require 5.010;
-our $VERSION = 0.3346;
+our $VERSION = 0.3348;
 use Scalar::Util 'looks_like_number';
 use List::Util qw(max min sum);
 use POSIX ();
@@ -38,7 +38,7 @@ BEGIN {
 	*{$_} = \&{"Matplotlib::Simple::$_"} foreach qw(as_double axis_limits axis_scale bar_series bin_counts bool_option
 	 cb_limits check_key_order check_numbers check_scatter_lengths check_scatter_values
 	 check_wide_runs color_hex colormap_colors creator_note decoded_text double_literal finite_values
-	 is_finite is_nan linspace logscale_axes logspace plain_text program_from_env run_script script_handle
+	 is_finite is_nan linspace logscale_axes logspace plain_text program_from_env run_script script_handle tell_caller
 	 svg_creator_metadata table_cells);
 }
 # What this engine draws: plot type => the keywords of %Matplotlib::Simple::opt it reads
@@ -123,19 +123,35 @@ my %tic_labels;    # axis => the category labels tics() wrote on it, for thin_ti
 my ( $panel_w, $panel_h );
 
 sub gp_str {
-	# A Perl string as a gnuplot double-quoted string literal. Every label,
-	# key and path goes through this. Backslash and double quote are escaped,
-	# a newline is \n, and every other control character is left out, since
-	# gnuplot has no escape for most of them. The terminals are set
+	# A Perl string as a gnuplot string expression. Every label, key and path
+	# goes through this.
+	#
+	# Single quotes, never double: gnuplot runs a backquoted command anywhere
+	# on its command line except inside a single-quoted string (gnuplot 6.0,
+	# "help substitution backquotes"), so a data key or a df column named
+	# "`rm -rf ~`" in a double-quoted literal ran as gnuplot read the script.
+	# Until 0.3347 every label was double-quoted. Inside single quotes gnuplot
+	# reads nothing but '' as a quote, so a backslash is written as it is,
+	# and a newline or a tab, which single quotes cannot hold, is joined on
+	# as "\n" or "\t": 'a'."\n".'b'. Every other control character is left
+	# out, since gnuplot has no escape for most of them. The terminals are set
 	# "noenhanced", so "@", "&", "^", "_", "{" and "}" are written as they are.
 	my ($str) = @_;
 	$str = decoded_text( $str // '' );
-	$str =~ s/\\/\\\\/g;
-	$str =~ s/"/\\"/g;
-	$str =~ s/\r?\n/\\n/g;
-	$str =~ s/\t/\\t/g;
+	$str =~ s/\r\n/\n/g;
 	$str =~ s/[\x00-\x08\x0b-\x1f\x7f]//g;
-	return "\"$str\"";
+	my @parts;
+	foreach my $part ( split /([\n\t])/, $str ) {
+		if ( $part eq "\n" ) {
+			push @parts, '"\\n"';
+		} elsif ( $part eq "\t" ) {
+			push @parts, '"\\t"';
+		} elsif ( length $part ) {
+			( my $quoted = $part ) =~ s/'/''/g;
+			push @parts, "'$quoted'";
+		}
+	}
+	return scalar(@parts) ? join( '.', @parts ) : "''";
 }
 sub gp_num {
 	# A number as gnuplot reads it, with NaN for anything not finite: gnuplot
@@ -1606,7 +1622,7 @@ sub thin_tics {
 	# figure of one plot or a log axis. Under style => 'native' too, since a
 	# label running into the next is no part of gnuplot's look: in a native
 	# 2 by 2 grid the counts up a hist and "Mark" and "Matthew" overlapped.
-	my ( $graphs, $plot, $margin ) = @_;
+	my ( $graphs, $plot, $margin ) = @_;    # $plot: the axes keywords, from axes_keywords
 	return () unless defined $panel_w;
 	my @set = map { @{ $_->[1]{set} } } @{$graphs};
 	my @out;
@@ -1657,10 +1673,33 @@ sub thin_tics {
 	}
 	return @out;
 }
+# The keywords of @plot_keywords that say one thing about the axes, each with
+# the others that say the same: the axes have one title, one x range, and so
+# on. "title" wins over "set_title", as plt's rename of one to the other.
+my @axes_keyword_groups = ( [ 'title', 'set_title' ], [ 'xlabel', 'set_xlabel' ], [ 'ylabel', 'set_ylabel' ], ['set_xlim'], [ 'set_ylim', 'ylim' ], [ 'xscale', 'set_xscale' ], [ 'yscale', 'set_yscale' ] );
+sub axes_keywords {
+	# The axes keywords of a plot and its "add" graphs, as one hash: each
+	# group of @axes_keyword_groups from the plot if it gives any of it, else
+	# from the last "add" graph that does. That is the one matplotlib shows,
+	# since it writes an "add" graph's keywords before the plot's, in order.
+	#
+	# Until 0.3347 only the plot's were read, though check_engine accepts
+	# every one of them in an "add" graph, so an "add" graph's "title" or
+	# "set_xlim" was dropped without a word.
+	my ($plot) = @_;
+	my %keywords;
+	foreach my $group (@axes_keyword_groups) {
+		my ($from) = grep { my $graph = $_; grep { defined $graph->{$_} } @{$group} } ( $plot, reverse @{ $plot->{add} // [] } );
+		next unless defined $from;
+		$keywords{$_} = $from->{$_} foreach grep { defined $from->{$_} } @{$group};
+	}
+	return \%keywords;
+}
 sub write_axes {
 	# One plot, with its "add" graphs drawn first, on the same axes, as
 	# matplotlib draws them.
 	my ( $plot, $where ) = @_;
+	my $axes_kw = axes_keywords($plot);
 	my $axes = { lines => 0, patches => 0, native => 0 };    # matplotlib's two color cycles are the axes': one for lines, one for bars, wedges and scatter points; gnuplot's one, under style => 'native' (next_color)
 	@points = ();
 	@extent = ();
@@ -1697,8 +1736,8 @@ sub write_axes {
 	foreach my $pair ( [ 'title', 'set_title' ], [ 'xlabel', 'set_xlabel' ], [ 'ylabel', 'set_ylabel' ] ) {
 		my ( $short, $long ) = @{$pair};
 		# "title" wins over "set_title", as plt's rename of one to the other
-		my $given = defined $plot->{$short} ? $short : defined $plot->{$long} ? $long : undef;
-		$text{$short} = one_text( $plot, $given ) if defined $given;
+		my $given = defined $axes_kw->{$short} ? $short : defined $axes_kw->{$long} ? $long : undef;
+		$text{$short} = one_text( $axes_kw, $given ) if defined $given;
 	}
 	foreach my $axis ( 'x', 'y' ) {
 		next if defined $text{"${axis}label"};
@@ -1709,15 +1748,15 @@ sub write_axes {
 	say {$fh} "set ${_} " . gp_str( $text{$_} ) foreach grep { defined $text{$_} } ( 'xlabel', 'ylabel' );
 	foreach my $range ( [ 'set_xlim', 'x' ], [ 'set_ylim', 'y' ], [ 'ylim', 'y' ] ) {
 		my ( $option, $axis ) = @{$range};
-		next unless defined $plot->{$option};
-		my ( $lo, $hi ) = axis_limits( $plot->{$option}, $option, $engine, $current_sub );
+		next unless defined $axes_kw->{$option};
+		my ( $lo, $hi ) = axis_limits( $axes_kw->{$option}, $option, $engine, $current_sub );
 		say {$fh} "set ${axis}range [" . ( defined $lo ? gp_num($lo) : '*' ) . ':' . ( defined $hi ? gp_num($hi) : '*' ) . ']';
 	}
-	foreach my $option ( grep { defined $plot->{$_} } ( 'xscale', 'set_xscale', 'yscale', 'set_yscale' ) ) {
+	foreach my $option ( grep { defined $axes_kw->{$_} } ( 'xscale', 'set_xscale', 'yscale', 'set_yscale' ) ) {
 		my $axis = ( $option =~ m/x/ ) ? 'x' : 'y';
-		say {$fh} ( ( axis_scale( $plot->{$option}, $option, $engine, $current_sub ) eq 'log' ) ? "set logscale $axis" : "unset logscale $axis" );
+		say {$fh} ( ( axis_scale( $axes_kw->{$option}, $option, $engine, $current_sub ) eq 'log' ) ? "set logscale $axis" : "unset logscale $axis" );
 	}
-	say {$fh} $_ foreach thin_tics( \@graphs, $plot, \%margin );
+	say {$fh} $_ foreach thin_tics( \@graphs, $axes_kw, \%margin );
 	if ( ( grep { $_->[1]{legend} } @graphs ) && $native ) {
 		# gnuplot's own place for the key, but opaque: gnuplot draws each entry
 		# as it draws that clause, so later bars covered the earlier entries of a
@@ -1877,7 +1916,7 @@ sub render {
 			creator_svg( $drawn{ $svg->[0] }->filename, @{$svg}, $version // 'of unknown version' );
 		}
 	}
-	say 'will write ' . "\e[36;103m$file\e[0m";
+	tell_caller( 'will write ', $file );
 	return $out->filename;
 }
 1;

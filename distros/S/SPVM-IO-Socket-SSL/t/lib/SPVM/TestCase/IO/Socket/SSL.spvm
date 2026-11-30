@@ -516,7 +516,7 @@ class TestCase::IO::Socket::SSL {
         my $host = "127.0.0.1";
         
         # Create a context with a negative timeout to ensure an immediate timeout.
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(-1.0);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(-1.0);
         my $ctx = $ctx_derived->context;
         
         my $socket = IO::Socket::SSL->new({
@@ -597,7 +597,7 @@ class TestCase::IO::Socket::SSL {
         });
         
         # Create a context with a short timeout (0.5 seconds)
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(0.5);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
         my $buffer = (mutable string)new_string_len 1024;
@@ -643,7 +643,7 @@ class TestCase::IO::Socket::SSL {
         });
         
         # Create a context with a short timeout (0.5 seconds) for accept.
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(0.5);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
         # This should block and eventually throw IOTimeout because no client connects.
@@ -719,7 +719,7 @@ class TestCase::IO::Socket::SSL {
         });
         
         # Create a context with a very short timeout to ensure it triggers.
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(0.5);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
         # Smaller payload, but send many times to fill the buffer.
@@ -794,7 +794,7 @@ class TestCase::IO::Socket::SSL {
           SSL_verify_mode => SSL->SSL_VERIFY_NONE,
         });
         
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(0.3);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(0.3);
         my $ctx = $ctx_derived->context;
         
         my $buffer = (mutable string)new_string_len 1024;
@@ -867,7 +867,7 @@ class TestCase::IO::Socket::SSL {
           SSL_verify_mode => SSL->SSL_VERIFY_NONE,
         });
         
-        my $ctx_derived = Go::Context->background->with_timeout_sec_v2(0.3);
+        my $ctx_derived = Go::Context->background->with_timeout_sec(0.3);
         my $ctx = $ctx_derived->context;
         
         my $payload = Fn->repeat("a", 8192);

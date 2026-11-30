@@ -100,8 +100,14 @@ do_for_pg {
         my @data = $orm->handle('users')->data_only->all;
         my $name = $data[0]->{name};
 
+        # hashrefs the row cache never sees
+        my @bare = $orm->handle('users')->bare->all;
+
         is(ref($data[0]), 'HASH', "rows are hashrefs");
-        ok(length($name), "holding the row data");
+        ok(length($name),                     "holding the row data");
+        ok($orm->is_canon(users => $data[0]), "data_only rows are the cache's copies");
+        is([sort map { $_->{name} } @bare], [sort map { $_->{name} } @data], "bare gives the same rows");
+        ok(!$orm->is_canon(users => $bare[0]), "which the cache never saw");
     }
 
     # EXAMPLES: Query with your own SQL

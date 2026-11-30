@@ -24,7 +24,7 @@ subtest results => sub {
     my ($rows, $build) = $q->results($orm, $raw, 1);
     ref_is($rows, $raw, "The rows are kept as fetched");
     isa_ok($build->($raw->[0]), ['DBIx::QuickORM::Row'], "and built with the ORM's row class");
-    is(($q->results($orm, $raw, 1, undef))[1], undef, "or the handle's, here undef: no build, the row data is handed out");
+    is(($q->results($orm, $raw, 1, row_class => undef))[1], undef, "or the handle's, here undef: no build, the row data is handed out");
 };
 
 like(dies { DBIx::QuickORM::Source::Query->new(sql => ' ') },                    qr/^A query source needs its SQL as a string/, "Blank SQL croaks");

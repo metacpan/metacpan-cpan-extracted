@@ -5,7 +5,7 @@ use warnings;
 
 use Carp ();
 
-our $VERSION = '1.22.0';
+our $VERSION = '2.0.0';
 
 our @FLAGS = qw(
     is_vpn is_tor is_relay is_resproxy is_dcproxy is_mobproxy is_pubproxy is_hosting is_cdn
@@ -33,12 +33,11 @@ our %MEMBERS = (
     whois => [qw(id name org country status source domain abuse_email asn)],
     rwhois => [qw(id name country source domain abuse_email)],
 );
-# On answers to a key on the free plan only, and so never on a bogon's: false
-# while its organization's lookups of the UTC day answer every field, true once
-# those are used up and the answer has the basics. cap_reached is
-# its paid-plan twin: false while the answer has every field, true once the
-# organization's overage cap is reached.
-our @MARKERS = qw(trial_expired cap_reached);
+# On answers to a key, and so never on a bogon's or a keyless answer: false while
+# the answer has every field, true once the organization's allowance is used (a free
+# key's full answers for the UTC day, a paid key's quota or overage cap) and the
+# answer has the basics. A true one raises quota_exceeded from the client.
+our @MARKERS = qw(cap_reached);
 # What the user agent sent with the lookup names, and whether the address bears
 # it out: on an answer with every field to a lookup that sent one, and on no
 # other, so never on a bogon's.
@@ -55,7 +54,7 @@ sub from_wire {
     my ($class, $body) = @_;
     my %answer = (ip => $body->{ip});
     # A served null stays undef, as a detail's does: read as 0 it would say the
-    # address is no hosting server, or that the day's full answers last, when nothing was said.
+    # address is no hosting server, when nothing was said.
     for my $flag ('is_bogon', @FLAGS, @MARKERS) {
         next unless exists $body->{$flag};
         $answer{$flag} = defined $body->{$flag} ? ($body->{$flag} ? 1 : 0) : undef;
@@ -218,17 +217,13 @@ confirm, and C<not_bot> for a browser, an app or a script.
     my $verdict = ($r->user_agent // {})->{verdict} // '';
     deny() if $verdict eq 'spoofed';
 
-=head2 trial_expired
-
-On answers to a key on the free plan only: C<0> while its organization's lookups
-of the UTC day answer every field, C<1> once those are used up and the answer has
-the basics, and C<undef> on any other answer.
-
 =head2 cap_reached
 
-On answers to a key on a paid plan only: C<0> while the answer has every field,
-C<1> once its organization's overage cap is reached and the answer has
-the basics, which is not billed, and C<undef> on any other answer.
+On answers to a key only: C<0> while the answer has every field, C<1> once its
+organization's allowance is used (a free key's full answers for the UTC day, a
+paid key's quota or overage cap) and the answer has the basics, and C<undef> on
+any other answer. The client never returns a C<1>: the call dies with a
+C<quota_exceeded> L<InternetData::Error> whose C<result> is this answer.
 
 =head2 has($field)
 

@@ -400,6 +400,17 @@ do_for_all_dbs {
         is(names($it->all), [qw/a b c/], "and the parent still can");
         is($h->count,       3,           "the parent's connection survives the child");
 
+        # An ORM built from a dbh cannot reconnect in a child, so touching its connection there would croak instead.
+        # Sending the query leaves the handle's own iterator pending.
+        my $ah     = DBIx::QuickORM->new(dbh => $db->connect)->handle('items')->order_by('id')->async;
+        my $shared = $ah->iter;
+        my $read   = in_child(sub {
+            my $err = (dies { $ah->next }) // '';
+            return $err =~ m/^This iterator's query was started in process \d+; it cannot be read in process $$/ ? 0 : 1;
+        });
+        is($read,               0,           "a child reading the pending query through the handle gets the same refusal, before touching the connection");
+        is(names($shared->all), [qw/a b c/], "and the parent still collects it");
+
         subtest child_exit => sub {
             skip_all "DBD::Pg may crash in a child exiting with an inherited async query pending on $^O (bucardo/dbdpg#218)"
                 if $set->{family} eq 'PostgreSQL' && pg_fork_exit_crashes();

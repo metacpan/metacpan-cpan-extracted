@@ -1,0 +1,147 @@
+{
+   "abstract" : "Parse MediaWiki wikicode into a navigable node tree",
+   "author" : [
+      "Valerii Dundukov aka chicagoist <le.legioner@gmail.com>"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.64, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Text-MediaWiki-Parser",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "Module::Metadata" : "0"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Exporter" : "0",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "0.98"
+         }
+      }
+   },
+   "provides" : {
+      "Text::MediaWiki::Parser" : {
+         "file" : "lib/Text/MediaWiki/Parser.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Builder" : {
+         "file" : "lib/Text/MediaWiki/Parser/Builder.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Contexts" : {
+         "file" : "lib/Text/MediaWiki/Parser/Contexts.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Definitions" : {
+         "file" : "lib/Text/MediaWiki/Parser/Definitions.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Entities" : {
+         "file" : "lib/Text/MediaWiki/Parser/Entities.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Argument" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Argument.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Attribute" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Attribute.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Comment" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Comment.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::ExternalLink" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/ExternalLink.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::HTMLEntity" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/HTMLEntity.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Heading" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Heading.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Parameter" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Parameter.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Tag" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Tag.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Template" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Template.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Text" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Text.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Node::Wikilink" : {
+         "file" : "lib/Text/MediaWiki/Parser/Node/Wikilink.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::NodeList" : {
+         "file" : "lib/Text/MediaWiki/Parser/NodeList.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Token" : {
+         "file" : "lib/Text/MediaWiki/Parser/Token.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Tokenizer" : {
+         "file" : "lib/Text/MediaWiki/Parser/Tokenizer.pm",
+         "version" : "0.003"
+      },
+      "Text::MediaWiki::Parser::Wikicode" : {
+         "file" : "lib/Text/MediaWiki/Parser/Wikicode.pm",
+         "version" : "0.003"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/chicagoist/Text-MediaWiki-Parser/issues"
+      },
+      "license" : [
+         "https://opensource.org/license/mit"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/chicagoist/Text-MediaWiki-Parser.git",
+         "web" : "https://github.com/chicagoist/Text-MediaWiki-Parser"
+      }
+   },
+   "version" : "0.003",
+   "x_serialization_backend" : "JSON::PP version 4.07"
+}

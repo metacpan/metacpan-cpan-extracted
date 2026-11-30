@@ -11,10 +11,6 @@ print $fh <<'END';
 #include "perl.h"
 #include "XSUB.h"
 
-#ifndef newSVbool
-#define newSVbool(value) newSVsv(boolSV(value))
-#endif
-
 
 typedef struct statx* File__StatX;
 
@@ -25,6 +21,7 @@ typedef struct statx* File__StatX;
 
 #define STATX_TYPEMODE (STATX_TYPE | STATX_MODE)
 
+typedef struct timespec* Time__Spec;
 typedef int SysRet;
 typedef int FileDescriptor;
 typedef int DirDescriptor;
@@ -33,6 +30,7 @@ MODULE = File::StatX				PACKAGE = File::StatX		PREFIX = statx_
 
 TYPEMAP: <<TYPEMAP
 	File::StatX T_OPAQUEOBJ
+	Time::Spec T_OPAQUEOBJ
 	FileDescriptor  T_FILE_DESCRIPTOR
 	DirDescriptor T_DIR_DESCRIPTOR
 TYPEMAP
@@ -43,14 +41,14 @@ BOOT:
 
 END
 
-my @constants = qw/
-	STATX_MODE STATX_NLINK STATX_UID STATX_GID STATX_ATIME STATX_MTIME STATX_CTIME
-	STATX_INO STATX_SIZE STATX_BLOCKS STATX_BASIC_STATS STATX_BTIME STATX_ALL
-	AT_NO_AUTOMOUNT AT_SYMLINK_NOFOLLOW AT_STATX_SYNC_AS_STAT AT_STATX_FORCE_SYNC AT_STATX_DONT_SYNC
-/;
-for my $constant (@constants) {
-	print $fh qq/\tav_push(exports, newSVpvs("$constant"));\n\n/;
-	print $fh qq/\tnewCONSTSUB(stash, "$constant", newSVuv($constant));\n/;
+my @stat_constants = map { "STATX_$_" } qw/MODE NLINK UID GID ATIME MTIME CTIME INO SIZE BLOCKS BASIC_STATS BTIME ALL/;
+my @at_constants = map { "AT_$_" } qw/NO_AUTOMOUNT SYMLINK_NOFOLLOW STATX_SYNC_AS_STAT STATX_FORCE_SYNC STATX_DONT_SYNC/;
+for my $constant (@stat_constants, @at_constants) {
+	print $fh <<"END";
+	av_push(exports, newSVpvs("$constant"));
+	newCONSTSUB(stash, "$constant", newSVuv($constant));
+
+END
 }
 
 my @constants_maybe = qw/MNT_ID DIOALIGN MNT_ID_UNIQUE SUBVOL WRITE_ATOMIC DIO_READ_ALIGN/;
@@ -115,12 +113,15 @@ my %time_methods = (
 );
 for my $key (sort keys %time_methods) {
 	print $fh <<"END";
-SV* $key(File::StatX self)
+Time::Spec $key(File::StatX self)
 CODE:
-	if (self->stx_mask & STATX_$time_methods{$key})
-		RETVAL = newSVnv(self->stx_$key.tv_sec + (self->stx_$key.tv_nsec / 1000000000.0));
+	if (self->stx_mask & STATX_$time_methods{$key}) {
+		RETVAL = safecalloc(1, sizeof(struct timespec));
+		RETVAL->tv_sec = self->stx_$key.tv_sec;
+		RETVAL->tv_nsec = self->stx_$key.tv_nsec;
+	}
 	else
-		RETVAL = &PL_sv_undef;
+		XSRETURN_UNDEF;
 OUTPUT:
 	RETVAL
 
@@ -164,7 +165,7 @@ SV* $key(File::StatX self)
 CODE:
 #ifdef STATX_ATTR_\U$key\E
 	if (self->stx_attributes_mask & STATX_ATTR_\U$key\E)
-		RETVAL = newSVbool(self->stx_attributes & STATX_ATTR_\U$key\E);
+		RETVAL = boolSV(self->stx_attributes & STATX_ATTR_\U$key\E);
 	else
 #endif
 		RETVAL = &PL_sv_undef;

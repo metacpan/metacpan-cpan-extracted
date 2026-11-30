@@ -7,7 +7,7 @@ package Web::VWF::Display::index;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 use Carp;
 use Web::VWF::Display;
@@ -54,9 +54,9 @@ sub html {
 	delete local $params->{'fbclid'};
 	delete local $params->{'gclid'};
 
-	# Database handle
+	# Database handle.  A site without data files has none, and only the contact
+	# form needs it.
 	my $index = $args{'index'};
-	croak("Missing 'index' handle") unless($index);
 
 	# B::Lint reads `keys %{$params}` in scalar context as an implicit scalar
 	# context for a hash - a false positive, since the dereference is exactly
@@ -65,7 +65,10 @@ sub html {
 	my @remaining = keys %{$params};
 	if(!@remaining) {
 		# No parameters to process: display the main index page
-		return $self->SUPER::html(updated => $index->updated());
+		# When the contacts were last changed, if there are any: the handle
+		# opens its file only now, and dies if there is none
+		my $updated = $index ? eval { $index->updated() } : undef;
+		return $self->SUPER::html(defined($updated) ? (updated => $updated) : ());
 	}
 
 	my $cache;
@@ -108,6 +111,8 @@ sub html {
 	if(!defined($info->person())) {
 		return $self->SUPER::html({ error => 'Who do you want to contact?' });
 	}
+
+	croak("Missing 'index' handle") unless($index);
 
 	# Look in the index.db for the name given as the CGI argument and
 	# find their e-mail address
@@ -163,7 +168,7 @@ Web::VWF::Display::index - The home page, with its contact form
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 DESCRIPTION
 
@@ -183,8 +188,9 @@ the code and it must be replaced before a site relies on it.
 =head2 html
 
 Takes C<config>, C<logger>, C<cachedir> and the C<index> data handle, which
-L<Web::VWF> passes to every page.  Croaks without C<_info> or the C<index>
-handle, or when the person named has no address.  Returns the HTML, or a string
+L<Web::VWF> passes to every page.  Croaks without C<_info>, when asked to
+contact someone without the C<index> handle, or when the person named has no
+address.  The page itself needs no data.  Returns the HTML, or a string
 starting C<Location:> for a redirect.
 
 =head3 API SPECIFICATION
@@ -192,7 +198,7 @@ starting C<Location:> for a redirect.
 =head4 INPUT
 
 	{
-		index => { type => 'object' },
+		index => { type => 'object', optional => 1 },
 		config => { type => 'object', optional => 1 },
 		logger => { type => 'object', optional => 1 },
 		cachedir => { type => 'string', optional => 1 },

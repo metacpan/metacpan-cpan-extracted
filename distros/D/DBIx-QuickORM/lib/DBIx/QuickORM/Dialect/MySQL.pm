@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MySQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use DBI();
 
@@ -184,6 +184,53 @@ sub namespace {
     my ($dbh) = @_;
     my ($ns)  = $dbh->selectrow_array('SELECT DATABASE()');
     return $ns;
+}
+
+=pod
+
+=over 4
+
+=item $key = $dialect->scan_cache_key($dbh, $namespace)
+
+The base key, plus what else decides what the scan sees: the server's host
+name, port, and socket (connection attributes outside the DSN can pick the
+server), the account the session resolved to, its C<sql_select_limit> (which
+truncates the catalog queries), its active roles where the
+server has roles (they can change which tables the catalog shows), and, on
+MySQL 8.0.30 and later, whether the catalog shows generated invisible primary
+keys.
+
+=back
+
+=cut
+
+sub scan_cache_key {
+    my $self = shift;
+    my ($dbh, $namespace) = @_;
+    my @session = $dbh->selectrow_array('SELECT ' . join(', ' => '@@hostname', '@@port', '@@socket', 'CURRENT_USER()', '@@session.sql_select_limit', $self->_scan_key_columns));
+    return join "\0" => map { $_ // '' } $self->SUPER::scan_cache_key($dbh, $namespace), @session;
+}
+
+=pod
+
+=over 4
+
+=item @sql = $dialect->_scan_key_columns
+
+The server-specific session values C<scan_cache_key> adds: C<CURRENT_ROLE()>
+from MySQL 8.0, and the generated invisible primary key setting from 8.0.30.
+
+=back
+
+=cut
+
+sub _scan_key_columns {
+    my $self    = shift;
+    my $version = $self->server_version;
+    return (
+        ($version >= 8_000_000 ? 'CURRENT_ROLE()'                                                : ()),
+        ($version >= 8_000_030 ? '@@session.show_gipk_in_create_table_and_information_schema' : ()),
+    );
 }
 
 =pod

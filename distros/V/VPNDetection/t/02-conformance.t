@@ -4,6 +4,7 @@ use warnings;
 use lib 't/lib';
 
 use Test::More;
+use Time::HiRes ();
 use VPNDetection;
 use VPNDetection::Error;
 use VPNDetectionTest;
@@ -13,6 +14,9 @@ use VPNDetectionTest::Origin;
 # terms, so a Perl-only drift fails here rather than surfacing as two client
 # libraries quietly disagreeing about one address.
 my $corpus = VPNDetectionTest::corpus();
+
+use constant CAPPED_MESSAGE =>
+    "the organization's lookups with every field are used; this answer has the basics";
 
 my (%routes, @batch_sizes, @batch_sent);
 my $origin = VPNDetectionTest::Origin->new(sub {
@@ -97,13 +101,30 @@ my @COMPARED = qw(
     vpn hosting dcproxy pubproxy bot carrier satellite ssh smtp web dns_resolver bittorrent
     location asn company hostname abuse
 );
-my %READ = map { $_ => 1 } qw(ip isBogon present absent emptyPresent), @COMPARED;
+my %READ = map { $_ => 1 } qw(ip isBogon present absent emptyPresent raises heldAbsent), @COMPARED;
 
 subtest 'lookup preserves absent-versus-false across every plan shape' => sub {
     for my $case (@{ $corpus->{lookup} }) {
         serve({ ip => $case->{body}{ip}, status => $case->{status}, body => $case->{body} });
-        my $result = client()->lookup($case->{body}{ip});
         my $expect = $case->{expect};
+        my $result = eval { client()->lookup($case->{body}{ip}) };
+        my $error = $@;
+        if ($expect->{raises}) {
+            # A capped answer raises, and the error carries the answer as its result.
+            my $raises = $expect->{raises};
+            ok(!defined $result, "$case->{name}: the call raised");
+            isa_ok($error, 'VPNDetection::Error', "$case->{name}: error type") or next;
+            is($error->kind, $raises->{kind}, "$case->{name}: raises $raises->{kind}");
+            is($error->retryable, $raises->{retryable} ? 1 : 0, "$case->{name}: retryable");
+            is($error->status, $raises->{status}, "$case->{name}: status");
+            is($error->message, CAPPED_MESSAGE, "$case->{name}: message");
+            isa_ok($error->result, 'VPNDetection::Result', "$case->{name}: result") or next;
+            $result = $error->result;
+        }
+        else {
+            ok(defined $result, "$case->{name}: the call answered") or diag($error);
+            ok(!ref $error, "$case->{name}: and raised nothing");
+        }
         my @unread = sort grep { !$READ{$_} } keys %$expect;
         is_deeply(\@unread, [], "$case->{name}: the runner reads every key it expects");
 
@@ -123,6 +144,19 @@ subtest 'lookup preserves absent-versus-false across every plan shape' => sub {
         for my $field (@{ $expect->{emptyPresent} || [] }) {
             ok($result->has($field), "$case->{name}: $field was served");
             is_deeply($result->$field, {}, "$case->{name}: $field is present and empty");
+        }
+        # A held member reads as the language's absence: no key, undef, never 0 or ''.
+        for my $path (@{ $expect->{heldAbsent} || [] }) {
+            my ($head, @rest) = split /\./, $path;
+            my $holder = $result->has($head) ? $result->$head : undef;
+            if (@rest) {
+                ok(ref $holder eq 'HASH' && !exists $holder->{ $rest[0] }, "$case->{name}: $path has no key at all");
+                is(ref $holder eq 'HASH' ? $holder->{ $rest[0] } : 'no parent', undef, "$case->{name}: $path reads as undef");
+            }
+            else {
+                is($result->has($head), 0, "$case->{name}: $path is not served");
+                is($result->$head, undef, "$case->{name}: $path reads as undef, never false");
+            }
         }
         for my $object (@COMPARED) {
             next unless exists $expect->{$object};
@@ -241,6 +275,59 @@ subtest 'an entry error is classified by its status' => sub {
         is($answers->{$ip}->message, $routes{"/$ip"}{body}{error}, "$ip says why in the entry's words");
     }
     is($origin->count, $case->{expect}{httpRequests}, 'the call was made once and no entry was retried');
+};
+
+subtest 'a capped entry is that entry\'s error and the batch returns' => sub {
+    my $case = VPNDetectionTest::batch_case('a-capped-entry-is-that-entrys-error');
+    serve(map { +{ ip => $_, body => $case->{served}{$_} } } sort keys %{ $case->{served} });
+    my $answers = client(retries => 3)->lookup_batch($case->{input});
+
+    is_deeply([sort keys %$answers], [sort @{ $case->{expect}{keys} }], 'every address is keyed');
+    my %error = map { $_ => 1 } @{ $case->{expect}{errorKeys} };
+    for my $ip (@{ $case->{expect}{keys} }) {
+        next if $error{$ip};
+        isa_ok($answers->{$ip}, 'VPNDetection::Result', "$ip is answered");
+    }
+    for my $ip (@{ $case->{expect}{errorKeys} }) {
+        my $entry = $answers->{$ip};
+        isa_ok($entry, 'VPNDetection::Error', "$ip carries its error") or next;
+        is($entry->kind, $case->{expect}{errorKinds}{$ip}, "$ip is $case->{expect}{errorKinds}{$ip}");
+        is($entry->retryable, $case->{expect}{errorRetryable}{$ip} ? 1 : 0, "$ip is not retryable");
+        is($entry->status, $case->{expect}{errorStatus}{$ip}, "$ip keeps the status 200");
+        is($entry->message, CAPPED_MESSAGE, "$ip says the answer has the basics");
+        isa_ok($entry->result, 'VPNDetection::Result', "$ip result");
+        is($entry->result->ip, $case->{expect}{errorResultIp}{$ip}, "$ip result is its own answer");
+    }
+    is($origin->count, $case->{expect}{httpRequests}, 'one request, nothing retried');
+};
+
+subtest 'a capped answer raises again from the cache, held for a minute at most' => sub {
+    my $case = VPNDetectionTest::batch_case('a-capped-answer-raises-again-from-cache');
+    serve(map { +{ ip => $_, body => $case->{served}{$_} } } sort keys %{ $case->{served} });
+    my $ip = $case->{input}[0];
+
+    my $batches = client();
+    my @rounds;
+    for (1 .. $case->{repeat}) {
+        my $entry = $batches->lookup_batch($case->{input})->{$ip};
+        push @rounds, $entry;
+        isa_ok($entry, 'VPNDetection::Error', "batch round $_: the entry") or next;
+        is($entry->kind, $case->{expect}{errorKinds}{$ip}, "batch round $_: $case->{expect}{errorKinds}{$ip}");
+        isa_ok($entry->result, 'VPNDetection::Result', "batch round $_: result");
+    }
+    is($origin->count, $case->{expect}{httpRequests}, 'the repeat was served from the cache');
+    my $left = ($batches->{cache}->expiry($ip) // 0) - Time::HiRes::time();
+    cmp_ok($left, '<=', $case->{expect}{maxTtlSeconds}, "held at most $case->{expect}{maxTtlSeconds} s under a 3600 s TTL");
+
+    $origin->reset;
+    my $lookups = client();
+    for (1 .. $case->{repeat}) {
+        my $result = eval { $lookups->lookup($ip) };
+        my $error = $@;
+        ok(!defined $result, "lookup round $_: no answer returned");
+        is(ref $error && $error->kind, $case->{expect}{errorKinds}{$ip}, "lookup round $_: raised, fresh or cached");
+    }
+    is($origin->count, $case->{expect}{httpRequests}, 'one request for the lookups too');
 };
 
 subtest 'two clients never share a cached answer' => sub {

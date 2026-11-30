@@ -3,7 +3,7 @@ requires 'Carp';
 requires 'DBI';
 requires 'Data::Dumper';
 requires 'Digest::SHA';
-requires 'Ekorn::Pipeline', '>= v0.5.0, < v0.6.0';
+requires 'Ekorn::Pipeline', '>= v0.5.1, < v0.6.0';
 requires 'Exporter';
 requires 'List::Util';
 requires 'Ref::Util';
@@ -15,11 +15,6 @@ requires 'namespace::clean';
 # installed (Ekorn 2026-0038); installers don't follow a dependency's
 # recommendations, so ours names it too.
 recommends 'Text::Redact::Secrets', '>= v1.0.0, < v2.0.0';
-
-# Ekorn::Pipeline::CSV's from_csv and to_csv, which Tooling exports in
-# :csv, read and write with it, and load it only when they're called
-# (roadmap 2026-0044).
-recommends 'Text::CSV';
 
 on test => sub {
     requires 'DBD::SQLite';

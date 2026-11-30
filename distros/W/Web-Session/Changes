@@ -1,5 +1,21 @@
 Revision history for Perl extension Web::Session (formerly Apache::Session::Browseable).
 
+1.1.0
+    - Redis: new utimeOffset option (Redis >= 7.4 or Valkey >= 9): sessions
+      and their index entries expire at _utime + utimeOffset (persistent
+      sessions excluded), see Web::Session::Store::Redis
+    - Security: Redis: concurrent updates of a session are merged key by key
+      instead of losing one of them, and a session or token deleted (logout,
+      revocation, purge) while another request was updating it is no longer
+      written back: update() dies (see Web::Session::Store::Redis)
+    - SQL backends: a session deleted or expired while it was tied makes
+      update() die, so that a wrapper that caches sessions doesn't keep it;
+      update() returns true otherwise, also for an unchanged session (see
+      "SESSIONS DELETED WHILE THEY ARE TIED" in Web::Session)
+    - PgJSON and Patroni: new updateKeys() class method, sets or deletes some
+      keys of a session in one statement, without reading it, see
+      Web::Session::PgJSON
+
 1.0.0 (Web::Session, fork of Apache::Session::Browseable 1.4.0)
     - Fork of Apache::Session::Browseable, renamed Web::Session
       (https://github.com/linagora/perl-Web-Session)

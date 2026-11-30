@@ -1459,8 +1459,7 @@ Given no file, each is a stage, decoding each value it's given:
 =head2 Read CSV, or TSV
 
 C<from_csv> reads a CSV file a row at a time, as the rows are pulled,
-with Text::CSV, which Ekorn recommends: install it from CPAN if
-C<from_csv> says it isn't there. Each row is an array of its fields.
+with Text::CSV, which comes with Ekorn. Each row is an array of its fields.
 With C<< header => 1 >>, it's a hash keyed by the first row's names, and
 C<< munge => 'db' >> makes those names fit for code, or for a database's
 placeholders:
@@ -3209,7 +3208,7 @@ your users' mistakes are reported at their lines.
 B<Require the versions of Ekorn::Pipeline you tested with,> up to
 the next change of the middle number, which is when the way stages
 behave can change. In a C<cpanfile>:
-C<< requires 'Ekorn::Pipeline', '>= v0.4.0, < v0.5.0'; >>
+C<< requires 'Ekorn::Pipeline', '>= v0.5.0, < v0.6.0'; >>
 
 =back
 
@@ -3505,13 +3504,33 @@ values from its last call have all gone through.
 
 =head2 Does it run stages in parallel, or asynchronously?
 
-No. A pipeline runs in the calling thread, one value at a time, from
-start to end, and a stage that blocks blocks the run. That keeps it
-simple and predictable, with no locks and no surprises in the order of
-results, but it isn't a tool for concurrency. An event loop can still
-feed a pipeline, though: push each message as it arrives, and stop
-listening once a stage has ended the run (see L<Feed values in as they
-arrive|/"Feed values in as they arrive">).
+Not by itself. A pipeline runs in the calling thread, one value at a
+time, from start to end, and a stage that blocks blocks the run. That
+keeps it simple and predictable, with no locks and no surprises in the
+order of results. An event loop can still feed a pipeline: push each
+message as it arrives, and stop listening once a stage has ended the
+run (see L<Feed values in as they arrive|/"Feed values in as they arrive">).
+
+Two distributions add stages that work on many values at once, beside
+the call, with nothing of the function that takes the stages changed:
+
+=over 4
+
+=item *
+
+L<Ekorn::Pipeline::Futures|https://metacpan.org/pod/Ekorn::Pipeline::Futures>,
+for I/O a library can wait on asynchronously, such as web requests
+through Mojo::UserAgent: one process waits on many at once.
+
+=item *
+
+L<Ekorn::Pipeline::Workers|https://metacpan.org/pod/Ekorn::Pipeline::Workers>,
+for work that blocks, as the DBI's does, or keeps the CPU busy: each
+value runs in a worker process.
+
+=back
+
+Each has a guide of its own, which starts by saying which to choose.
 
 =head2 Does it need a database?
 
@@ -3541,7 +3560,7 @@ Perl 5.36 or later. Its version is 0.x, so its interface may still
 change before 1.0, but the version number says when: a release that
 only fixes or adds moves the last number, and one that changes how
 stages behave, or renames something, moves the middle one. Require
-C<< >= v0.4.0, < v0.5.0 >>, and you get fixes without surprises.
+C<< >= v0.5.0, < v0.6.0 >>, and you get fixes without surprises.
 
 =head2 Where does it shine, and where does it fall short?
 
@@ -3592,7 +3611,9 @@ C<grep> are much faster;
 
 B<on concurrency,> which it doesn't do itself: an event loop can
 feed it, but its stages run one value at a time, in the calling
-thread;
+thread, unless they're the stages of the two distributions that
+L<Does it run stages in parallel, or asynchronously?|/"Does it run stages in parallel, or asynchronously?">
+names;
 
 =item *
 

@@ -250,6 +250,7 @@ my %bars = ( A => 1, B => 2 );
 		my $died;
 		my ( $out, $err ) = capture { $died = eval { plt( plot_type => 'bar', data => \%bars, output_file => out_file('.png') ); 1 } ? '' : "$@" };
 		$died =~ s/\n\t.*\z//s;
+		$err =~ s/^(?:temp file is|will write) .*\n//mg;    # plt's own notes, on STDERR since 0.3347
 		return ( $out, $err, $died );
 	};
 	my ( $out, $err, $died ) = $run_with->( $standin->( 'warns.pl', "print STDERR qq{UserWarning: stand-in warning\\n};\nprint STDOUT qq{stand-in report\\n};\nexit 0;\n" ) );

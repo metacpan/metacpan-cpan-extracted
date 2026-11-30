@@ -6,7 +6,7 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = 1.005;
+our $VERSION = 1.006;
 
 use Exporter qw(import);
 use IP::Geolocation::MMDB;
@@ -22,43 +22,55 @@ my @directories = qw(
 );
 
 my @country_databases = qw(
-    GeoIP2-Country.mmdb
-    GeoIP2-City.mmdb
     dbip-country.mmdb
-    dbip-city.mmdb
-    GeoLite2-Country.mmdb
-    GeoLite2-City.mmdb
     dbip-country-lite.mmdb
+    GeoIP2-Country.mmdb
+    GeoLite2-Country.mmdb
+);
+
+my @city_databases = qw(
+    dbip-city.mmdb
     dbip-city-lite.mmdb
+    GeoIP2-City.mmdb
+    GeoLite2-City.mmdb
 );
 
 my @asn_databases = qw(
-    GeoIP2-ASN.mmdb
     dbip-asn.mmdb
-    GeoLite2-ASN.mmdb
     dbip-asn-lite.mmdb
+    GeoIP2-ASN.mmdb
+    GeoLite2-ASN.mmdb
 );
 
-my $country_reader = eval {
-    my $filename = $ENV{COUNTRY_DB}
-        || _first_database(\@directories, \@country_databases);
-    IP::Geolocation::MMDB->new(file => $filename);
-};
-
-my $asn_reader = eval {
-    my $filename = $ENV{ASN_DB}
-        || _first_database(\@directories, \@asn_databases);
-    IP::Geolocation::MMDB->new(file => $filename);
-};
+my $country_reader;
+my $asn_reader;
 
 sub country_code {
     my $ip_address = shift;
+
+    if (!defined $country_reader) {
+        $country_reader = eval {
+            my $path
+                = $ENV{COUNTRY_DB}
+                || _find_newest_database(\@directories, \@country_databases)
+                || _find_newest_database(\@directories, \@city_databases);
+            IP::Geolocation::MMDB->new(file => $path);
+        };
+    }
 
     return eval { $country_reader->getcc($ip_address) };
 }
 
 sub asn_lookup {
     my $ip_address = shift;
+
+    if (!defined $asn_reader) {
+        $asn_reader = eval {
+            my $path = $ENV{ASN_DB}
+                || _find_newest_database(\@directories, \@asn_databases);
+            IP::Geolocation::MMDB->new(file => $path);
+        };
+    }
 
     my $asn_tag;
     my $asn = eval { $asn_reader->record_for_address($ip_address) };
@@ -75,16 +87,25 @@ sub asn_lookup {
     return $asn_tag;
 }
 
-sub _first_database {
+sub _find_newest_database {
     my ($directories, $databases) = @_;
 
+    my %path_for;
     for my $dir (@{$directories}) {
         for my $db (@{$databases}) {
-            my $filename = $dir . q{/} . $db;
-            if (-r $filename) {
-                return $filename;
+            my $path = $dir . q{/} . $db;
+            if (-r $path) {
+                my @status_info = stat $path;
+                if (@status_info > 0) {
+                    my $time = $status_info[9];
+                    $path_for{$time} = $path;
+                }
             }
         }
+    }
+    my @times = sort { $b <=> $a } keys %path_for;
+    if (@times > 0) {
+        return $path_for{$times[0]};
     }
     return;
 }
@@ -100,7 +121,7 @@ Mail::Exim::ACL::Geolocation - Map IP addresses to location information
 
 =head1 VERSION
 
-version 1.005
+version 1.006
 
 =head1 SYNOPSIS
 
@@ -108,11 +129,14 @@ version 1.005
 
     warn
       domains = +local_domains : +relay_to_domains
-
       set acl_m_country_code = ${perl{country_code}{$sender_host_address}}
+      condition = ${if def:acl_m_country_code}
       add_header = X-Sender-Host-Country: $acl_m_country_code
 
+    warn
+      domains = +local_domains : +relay_to_domains
       set acl_m_asn = ${perl{asn_lookup}{$sender_host_address}}
+      condition = ${if def:acl_m_asn}
       add_header = X-Sender-Host-ASN: $acl_m_asn
 
 =head1 DESCRIPTION
@@ -161,11 +185,14 @@ the message header.
 
     warn
       domains = +local_domains : +relay_to_domains
-
       set acl_m_country_code = ${perl{country_code}{$sender_host_address}}
+      condition = ${if def:acl_m_country_code}
       add_header = X-Sender-Host-Country: $acl_m_country_code
 
+    warn
+      domains = +local_domains : +relay_to_domains
       set acl_m_asn = ${perl{asn_lookup}{$sender_host_address}}
+      condition = ${if def:acl_m_asn}
       add_header = X-Sender-Host-ASN: $acl_m_asn
 
 =head2 SpamAssassin
@@ -203,19 +230,20 @@ module searches the directories F</var/lib/GeoIP>, F</usr/local/share/GeoIP>,
 F</usr/share/GeoIP>, F</opt/share/GeoIP> and F</var/db/GeoIP> for the
 following database files:
 
-  GeoIP2-Country.mmdb
-  GeoIP2-City.mmdb
   dbip-country.mmdb
-  dbip-city.mmdb
-  GeoLite2-Country.mmdb
-  GeoLite2-City.mmdb
   dbip-country-lite.mmdb
-  dbip-city-lite.mmdb
+  GeoIP2-Country.mmdb
+  GeoLite2-Country.mmdb
 
-  GeoIP2-ASN.mmdb
+  dbip-city.mmdb
+  dbip-city-lite.mmdb
+  GeoIP2-City.mmdb
+  GeoLite2-City.mmdb
+
   dbip-asn.mmdb
-  GeoLite2-ASN.mmdb
   dbip-asn-lite.mmdb
+  GeoIP2-ASN.mmdb
+  GeoLite2-ASN.mmdb
 
 =head1 INCOMPATIBILITIES
 
@@ -235,7 +263,7 @@ Andreas Vögele E<lt>voegelas@cpan.orgE<gt>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2025 Andreas Vögele
+Copyright (C) 2026 Andreas Vögele
 
 This module is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.

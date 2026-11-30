@@ -26,7 +26,6 @@ no_index:
     - t
     - inc
     - example
-    - t
   package:
     - Data::Throttler::Backend::VWF
 recommends:
@@ -56,9 +55,13 @@ requires:
   Digest::MD5: '0'
   Digest::SHA: '0'
   Error: '0'
+  Exporter: '0'
   FCGI: '0'
   FCGI::Buffer: '0'
+  Fcntl: '0'
+  File::Basename: '0'
   File::HomeDir: '0'
+  File::Path: '0'
   File::Slurp: '0'
   File::Spec: '0'
   File::pfopen: '0'
@@ -66,19 +69,24 @@ requires:
   HTML::SocialMedia: '0'
   HTTP::Date: '0'
   HTTP::Status: '0'
+  IPC::System::Simple: '0'
   JSON::MaybeXS: '0'
   LWP::Simple::WithCache: '0'
   LWP::UserAgent: '0'
+  List::Util: '1.26'
   Log::Abstraction: '0'
   Log::WarnDie: '0.09'
+  Math::Trig: '0'
   Module::Runtime: '0'
   Object::Configure: '0'
+  POSIX: '0'
   Params::Get: '0.13'
   Params::Validate::Strict: '0'
   Readonly: '0'
   Scalar::Util: '0'
   String::Random: '0'
   Sys::MemInfo: '0'
+  Sys::Syslog: '0'
   Sys::Uptime: '0'
   System::Info: '0'
   Template: '0'
@@ -95,10 +103,14 @@ requires:
   Try::Tiny: '0'
   XML::LibXML: '0'
   YAML: '0'
+  autodie: '0'
+  base: '0'
+  constant: '0'
+  parent: '0'
   perl: '5.020000'
   version: '0.77'
 resources:
   bugtracker: https://github.com/nigelhorne/Web-VWF/issues
-  repository: git://github.com/nigelhorne/Web-VWF.git
-version: 0.004.1
+  repository: https://github.com/nigelhorne/Web-VWF.git
+version: 0.004.2
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

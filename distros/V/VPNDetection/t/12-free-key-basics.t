@@ -7,61 +7,75 @@ use Test::More;
 use VPNDetection;
 use VPNDetectionTest::Origin;
 
-# A free key past its organization's full answers for the day gets the basics: no
-# `is_vpn`, no AS `type`, and `trial_expired` true. Such an answer is read, in a
-# lookup, my_ip and a batch entry alike, and `is_vpn` reads as absent: the key is
-# not in the hash and the reader gives undef. One that is served still reads as
-# served, and a null or a wrong type is still a retried server_error. A lookup
-# with no key past its address's lookups for the day is a 429 without Retry-After,
-# sent once, with the API's own words.
+# A key past its organization's allowance gets the basics: no `is_vpn`, no AS
+# `type`, and `cap_reached` true. Such an answer raises `quota_exceeded` in a
+# lookup, my_ip and a batch entry alike, carrying the basics as its `result`, and
+# there `is_vpn` reads as absent: the key is not in the hash and the reader gives
+# undef. One that is served still reads as served, and a null or a wrong type is
+# still a retried server_error. A lookup with no key past its address's lookups
+# for the day is a 429 without Retry-After, sent once, with the API's own words.
 
 my $basics = {
-    ip => '9.9.9.9', is_relay => \0, is_tor => \0, is_anycast => \0, trial_expired => \1,
+    ip => '9.9.9.9', is_relay => \0, is_tor => \0, is_anycast => \0, cap_reached => \1,
     asn => { asn => 9009, name => 'M247 Europe SRL', domain => 'm247global.com', prefix => '146.70.116.0/24',
         country => 'US', rpki_status => 'valid' },
 };
-my $full = { %$basics, is_vpn => \1, trial_expired => \0 };
+my $full = { %$basics, is_vpn => \1, cap_reached => \0 };
 
 my $body;
 my $origin = VPNDetectionTest::Origin->new(sub { $_[0]->render(json => $body) });
 my $client = VPNDetection->new(base_url => $origin->url, retries => 1);
 
-subtest 'a lookup without is_vpn is read, and is_vpn reads as absent' => sub {
+# The basics a capped call raised, or the error that says why not.
+sub basics_of {
+    my ($error) = @_;
+    return undef unless ref $error && $error->isa('VPNDetection::Error') && $error->kind eq 'quota_exceeded';
+    return $error->result;
+}
+
+subtest 'a lookup without is_vpn raises, and is_vpn reads as absent in its result' => sub {
     ($body, my $count) = ($basics, $origin->count);
-    my $result = eval { $client->lookup('9.9.9.9') };
-    ok($result, 'the answer is read') or return diag($@);
+    my $answer = eval { $client->lookup('9.9.9.9') };
+    my $result = basics_of($@);
+    ok(!defined $answer, 'no answer is returned');
+    ok($result, 'the error carries the basics') or return diag($@);
 
     is($origin->count, $count + 1, 'in one request');
     is($result->is_vpn, undef, 'is_vpn reads as undef');
-    is($result->has('is_vpn'), 0, 'and has says the plan left it out');
+    is($result->has('is_vpn'), 0, 'and has says the answer left it out');
     ok(!exists $result->raw->{is_vpn}, 'with no key at all in the raw answer');
-    is($result->trial_expired, 1, 'trial_expired says why');
+    is($result->cap_reached, 1, 'cap_reached says why');
     ok((!grep { $_ eq 'is_vpn' } $result->fields), 'and fields does not list it');
     is($result->is_relay, 0, 'the rest of the answer reads');
 };
 
-subtest 'a cached answer without is_vpn is still without it' => sub {
+subtest 'a cached answer without is_vpn raises again, without it' => sub {
     ($body, my $count) = ($basics, $origin->count);
     my $cached = VPNDetection->new(base_url => $origin->url, retries => 1);
-    my $first = $cached->lookup('9.9.9.8');
-    my $second = $cached->lookup('9.9.9.8');
+    eval { $cached->lookup('9.9.9.8') };
+    my $first = basics_of($@);
+    eval { $cached->lookup('9.9.9.8') };
+    my $second = basics_of($@);
 
     is($origin->count, $count + 1, 'the second lookup came from the cache');
     for my $result ($first, $second) {
+        ok($result, 'it raised with the basics') or next;
         is($result->is_vpn, undef, 'is_vpn reads as undef');
         is($result->has('is_vpn'), 0, 'and is not among the fields served');
     }
 };
 
-subtest 'my_ip without is_vpn is read' => sub {
+subtest 'my_ip without is_vpn raises, and is_vpn reads as absent' => sub {
     $body = $basics;
-    my $result = eval { $client->my_ip };
-    ok($result, 'the answer is read') or return diag($@);
+    my $answer = eval { VPNDetection->new(base_url => $origin->url, retries => 1, api_key => 'k')->my_ip };
+    my $result = basics_of($@);
+    ok(!defined $answer, 'no answer is returned');
+    ok($result, 'the error carries the basics') or return diag($@);
     is($result->is_vpn, undef, 'is_vpn reads as undef');
     ok(!exists $result->raw->{is_vpn}, 'with no key at all');
 };
 
-subtest 'a batch entry without is_vpn is an answer, not an error' => sub {
+subtest 'a batch entry without is_vpn is an error carrying it, the rest answers' => sub {
     my %entry = (
         '9.9.9.1' => { %$basics, ip => '9.9.9.1' },
         '9.9.9.2' => { %$full, ip => '9.9.9.2' },
@@ -70,9 +84,11 @@ subtest 'a batch entry without is_vpn is an answer, not an error' => sub {
     my $answers = VPNDetection->new(base_url => $origin->url, retries => 1, cache_size => 0)
         ->lookup_batch([sort keys %entry]);
 
-    isa_ok($answers->{'9.9.9.1'}, 'VPNDetection::Result', 'the entry without is_vpn');
-    is($answers->{'9.9.9.1'}->is_vpn, undef, 'reads it as undef');
-    is($answers->{'9.9.9.1'}->has('is_vpn'), 0, 'and has says it was left out');
+    isa_ok($answers->{'9.9.9.1'}, 'VPNDetection::Error', 'the entry without is_vpn');
+    my $result = basics_of($answers->{'9.9.9.1'});
+    ok($result, 'carrying the basics') or return;
+    is($result->is_vpn, undef, 'reads it as undef');
+    is($result->has('is_vpn'), 0, 'and has says it was left out');
     isa_ok($answers->{'9.9.9.2'}, 'VPNDetection::Result', 'the entry with one');
     is($answers->{'9.9.9.2'}->is_vpn, 1, 'reads it as served');
 };

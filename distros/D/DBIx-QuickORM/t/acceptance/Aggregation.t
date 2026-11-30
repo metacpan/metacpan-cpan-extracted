@@ -105,6 +105,11 @@ do_for_all_dbs {
         ok(!ref($row->raw_field('last')), "raw_field gives the value as fetched");
         is([$row->fields(qw/n label/)], [3, 'x'], "Untyped columns read as fetched");
         is($row->pk,                    undef,    "An aggregate row has no primary key");
+        ref_is($row->orm, $orm, "A handle-built row holds its ORM");
+        is(ref($row->columns),  'HASH', "its columns");
+        is($row->row_data->{n}, 3,      "and its row data");
+        like(dies { $row->field('bogus') }, qr/^The aggregate row has no column 'bogus'/, "field croaks for a missing column");
+        is($by_customer->fields({customer_id => 'customer_id', total => [sum => 'amount']})->first->field('total'), 129, "A summed column reads directly");
 
         my $h = $row->follow_fk('customers');
         is($h->state,               'single', "A plain field keeps its foreign key; to a primary key it is single");

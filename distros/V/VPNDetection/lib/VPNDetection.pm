@@ -19,7 +19,7 @@ use VPNDetection::Error;
 use VPNDetection::Oauth;
 use VPNDetection::Result;
 
-our $VERSION = '3.21.0';
+our $VERSION = '4.0.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.vpndetection.io';
@@ -49,7 +49,7 @@ my %OPTIONS = map { $_ => 1 } qw(
 use constant NOT_NULL => 2;
 
 my $VPN_DETAIL = [fields => [
-    (map { [$_ => ['string']] } qw(provider provider_name confidence method)), [last_seen => ['date']],
+    (map { [$_ => ['string']] } qw(provider provider_name confidence)), [last_seen => ['date']],
 ]];
 my $CLASS_DETAIL = [fields => [(map { [$_ => ['string']] } qw(provider provider_name confidence)), [last_seen => ['date']]]];
 my $PROXY_DETAIL = [fields => [
@@ -121,7 +121,7 @@ our $LOOKUP = [fields => [
     (map { [$_ => ['boolean']] } qw(
         is_hosting is_relay is_tor is_cdn is_bot is_resproxy is_dcproxy is_mobproxy is_pubproxy
         is_anycast is_carrier is_satellite is_ssh is_smtp is_web is_dns_resolver is_bittorrent
-        trial_expired cap_reached
+        cap_reached
     )),
     [vpn => $VPN_DETAIL],
     (map { [$_ => $CLASS_DETAIL] } qw(hosting relay tor cdn)), [bot => $BOT_DETAIL],
@@ -219,7 +219,9 @@ sub is_bogon {
 }
 
 # Classify one address. A bogon is answered locally and never reaches the
-# network; everything else is served, then cached for this client.
+# network; everything else is served, then cached for this client. An answer past
+# the organization's allowance, carrying cap_reached true, raises quota_exceeded
+# with that answer as its result, fresh or from the cache.
 sub lookup {
     my $self = shift;
     $self->_assert_blocking_ok('lookup');
@@ -243,7 +245,7 @@ sub lookup_p {
     my $key = _key($ip, $agent);
     if ($self->{cache}) {
         my $hit = $self->{cache}->get($key);
-        return Mojo::Promise->resolve($hit) if $hit;
+        return _answer_p($hit) if $hit;
         # A miss for an address already in flight, for a lookup or a batch,
         # takes that request's answer rather than sending its own.
         return $self->{flights}{$key}->then(sub { shift }) if $self->{flights}{$key};
@@ -265,8 +267,14 @@ sub lookup_p {
             my $result = VPNDetection::Result->from_wire(shift);
             # Only a served answer is cached, and before it lands, so a miss
             # after the flight is gone finds it. Errors never are, and bogons
-            # never reach this far.
+            # never reach this far. A capped answer is one: the cache holds the
+            # answer, so a hit raises again, and the raise happens here, after
+            # the retries, which a capped answer never gets.
             $self->{cache}->set($key, $result) if $self->{cache};
+            if (my $capped = _capped($result)) {
+                $self->_land($key, $flight, 0, $capped);
+                die $capped;
+            }
             $self->_land($key, $flight, 1, $result);
             return $result;
         },
@@ -276,6 +284,21 @@ sub lookup_p {
             return Mojo::Promise->reject($error);
         },
     );
+}
+
+# The error a capped answer raises, or undef for one within the allowance: only
+# cap_reached true is capped, so false, null, absent and a bogon's answer are not.
+sub _capped {
+    my ($result) = @_;
+    return $result->cap_reached ? VPNDetection::Error->capped($result) : undef;
+}
+
+# An answer already in hand, as the promise of it: resolved, or rejected with the
+# error a capped one raises.
+sub _answer_p {
+    my ($result) = @_;
+    my $capped = _capped($result);
+    return $capped ? Mojo::Promise->reject($capped) : Mojo::Promise->resolve($result);
 }
 
 # Concurrent misses for one address share ONE request: 3.3.2 sent one per
@@ -344,7 +367,7 @@ sub my_ip_p {
     my $url = $self->_url('/myip', _agent_query(_agent('my_ip', $options{user_agent})));
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
     return $self->_retry_p($retries, sub { $self->_json_p($url, undef, $options{timeout}, undef, $LOOKUP) })
-        ->then(sub { VPNDetection::Result->from_wire(shift) });
+        ->then(sub { _answer_p(VPNDetection::Result->from_wire(shift)) });
 }
 
 # What this key is entitled to and what it has spent. Deliberately not cached:
@@ -412,7 +435,7 @@ sub lookup_batch_p {
         my $key = _key($ip, $agents{$ip});
         my $hit = $self->{cache} ? $self->{cache}->get($key) : undef;
         if ($hit) {
-            $answers{$ip} = $hit;
+            $answers{$ip} = _capped($hit) || $hit;
             next;
         }
         # Already in flight with the same agent, for a lookup or another batch:
@@ -513,7 +536,9 @@ sub _lookup_chunk_p {
                 if (defined $results->{$ip} && !defined _nonconforming($LOOKUP, $results->{$ip}, [])) {
                     my $result = VPNDetection::Result->from_wire($results->{$ip});
                     $self->{cache}->set(_key($ip, $agents->{$ip}), $result) if $self->{cache};
-                    $answers{$ip} = $result;
+                    # A capped entry is its error, as a failing address's is, and
+                    # the batch returns with the others answered.
+                    $answers{$ip} = _capped($result) || $result;
                 }
                 elsif (defined $errors->{$ip} && !defined _nonconforming($BATCH_ERROR, $errors->{$ip}, [])) {
                     $answers{$ip} = VPNDetection::Error->from_entry(

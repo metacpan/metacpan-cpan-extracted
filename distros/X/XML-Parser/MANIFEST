@@ -54,6 +54,7 @@ share/x-sjis-jisx0221.enc	x-sjis-jisx0221 encoding map
 share/x-sjis-unicode.enc	x-sjis-unicode encoding map
 t/astress.t			Test script
 t/bare_glob_filehandle.t
+t/blessed_glob_handle.t
 t/cdata.t			Test script
 t/char_end_doc.t
 t/checklib_findcc.t
@@ -71,9 +72,12 @@ t/dtd_pe_default.t
 t/element_decl.t
 t/element_inspection.t
 t/encoding.t			Test script
+t/encoding_bounds.t
+t/encoding_path_cwd.t
 t/error_hint.t
 t/error_string.t
 t/expat_guards.t
+t/expat_options_method.t
 t/expat_version.t
 t/expat_xs_coverage.t
 t/ext.ent			External entity for parament.t test
@@ -90,6 +94,7 @@ t/g_void.t
 t/get_base.t
 t/handler_die.t
 t/load_encoding.t
+t/lwp_max_entity_size.t
 t/memory_leak_symtab.t
 t/namespaces.t			Test script
 t/nolwp.t
@@ -101,6 +106,7 @@ t/parsefile_base_restore.t
 t/parser_api.t
 t/partial.t			Test script
 t/position_overflow.t
+t/predefined_entity_redefinition.t
 t/recognized_string.t
 t/return_undef_list_context.t
 t/security_api.t

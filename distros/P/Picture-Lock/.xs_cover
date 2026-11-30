@@ -1,0 +1,13 @@
+# What a bare xs_cover does in this distribution.
+#
+# The C side alone: the three module files are their versions, what they
+# export and their documentation, 46 lines of Perl in all.
+-no_perl
+# The suite, and then the harness that has no perl in it, linked with the
+# objects of this very build. What only C can hand the engine, a NULL, a
+# count out of its range or an allocation that fails, is reached by the
+# harness and by nothing in t/.
+-test t
+-test xt/harness-objects.t
+# A test that hangs is ended with everything it started.
+-timeout 900

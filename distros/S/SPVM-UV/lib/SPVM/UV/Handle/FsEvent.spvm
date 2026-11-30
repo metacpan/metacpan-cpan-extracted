@@ -22,4 +22,11 @@ class UV::Handle::FsEvent extends UV::Handle {
   
   native method getpath : string ();
   
+  method close : void ($close_cb : UV::Callback::Close = undef) {
+    
+    $self->stop;
+    
+    $self->SUPER::close($close_cb);
+  }
+  
 }

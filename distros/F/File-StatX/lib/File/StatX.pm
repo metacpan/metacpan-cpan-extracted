@@ -1,5 +1,5 @@
 package File::StatX;
-$File::StatX::VERSION = '0.005';
+$File::StatX::VERSION = '0.006';
 use strict;
 use warnings;
 
@@ -18,6 +18,7 @@ our %EXPORT_TAGS = (
 );
 
 use Carp 'croak';
+use Time::Spec;
 
 sub statx {
 	my ($path, $flags, $mask) = @_;
@@ -56,7 +57,7 @@ File::StatX - StatX for Perl
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 
@@ -67,7 +68,7 @@ version 0.005
 
 =head1 DESCRIPTION
 
-This module exposes C<statx> to Perl. This allows XXX
+This module exposes C<statx> to Perl. This allows one to retrieve detailed information about a file or directory.
 
 =head1 FUNCTIONS
 

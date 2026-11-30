@@ -631,8 +631,7 @@ or a filehandle, and a stage given neither. The how-to walks through
 how a module like it is put together.
 
 =item * L<Ekorn::Pipeline::CSV>: C<from_csv> and C<to_csv>, which read
-and write CSV and TSV, in the same way, with L<Text::CSV>, which Ekorn
-recommends: rows as arrays, or as hashes keyed by a header, whose names
+and write CSV and TSV, in the same way, with L<Text::CSV>: rows as arrays, or as hashes keyed by a header, whose names
 are the run's columns.
 
 =item * L<Ekorn::Pipeline::Sugar>: pipelines named as the program
@@ -717,9 +716,32 @@ C<collect { sort @_ }> does, and saves nothing. Where the source can
 sort, as a database can with C<ORDER BY>, let it.
 
 =item * B<Concurrency.> A pipeline runs in the calling thread, one
-value at a time, and a stage that blocks blocks the run.
+value at a time, and a stage that blocks blocks the run. Two
+distributions add stages that work on many values at once, beside the
+call: L<Ekorn::Pipeline::Futures>, for I/O a library can wait on
+asynchronously, such as web requests; and L<Ekorn::Pipeline::Workers>,
+for work that blocks, as the DBI's does, or keeps the CPU busy, in
+worker processes.
 
 =back
+
+=head2 If you know transducers or streams
+
+The idea is the one behind Clojure's transducers: stages say what's
+done to each value, apart from where the values come from, so the same
+stages serve a list, a file, a web API or, in DBIx::Squirrel, a
+database's rows. As with Java's streams or Rust's iterators, values go
+through one at a time, and a run that stops early reads no further.
+
+Three things differ. A stage may have side effects: nothing checks
+that it's pure, and taps such as C<peek> are there for them. A stage
+stops the run by throwing a stop, with C<Stop>, not by returning a
+marked value, so a sub it calls can stop the run too. And there's no
+parallel mode or sorting stage: a pipeline runs in the calling thread,
+though the stages of L<Ekorn::Pipeline::Futures> and
+L<Ekorn::Pipeline::Workers> work on many values at once, and a sort is
+a C<collect> that waits for every value, as
+L</When to use something else> says.
 
 =head2 Where it came from
 

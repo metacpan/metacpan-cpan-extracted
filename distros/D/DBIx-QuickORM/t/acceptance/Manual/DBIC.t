@@ -352,7 +352,7 @@ SQL
         is($orm->handle('users')->where({name => ['Fay', 'Gus']})->count, 2,      "a void insert_many inserts");
         is([$changed, $removed],                                          [1, 0], "bulk writes return counts");
         ok(!$post->is_canon, "a bulk update leaves the rows you hold not canonical");
-        like(dies { $post->update({title => 'Changed'}) }, qr/not canon/, "so writing through one croaks");
+        like(dies { $post->update({title => 'Changed'}) }, qr/no longer canonical/, "so writing through one croaks");
         is($post->refresh->field('views'), 1, "until refresh, which reads the new data");
     }
 
@@ -469,8 +469,8 @@ SQL
         my $dbh               = $db->connect;
         my @create_statements = ("CREATE TABLE deployed (id SERIAL PRIMARY KEY)");
 
-        $dbh->do($_) for @create_statements;           # your own SQL, or your migration tool
-        my $orm = DBIx::QuickORM->new(dbh => $dbh);    # scans what is there
+        $dbh->do($_) for @create_statements;                        # your own SQL, or your migration tool
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);    # scans what is there now
 
         ok($orm->db_map->table('deployed'), "the ORM scans the tables the SQL created");
     }

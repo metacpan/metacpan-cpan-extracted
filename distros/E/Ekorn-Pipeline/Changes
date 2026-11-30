@@ -2,6 +2,47 @@ Revision history for Ekorn-Pipeline
 
 Unreleased
 
+v0.5.2 2026-11-29
+
+    The docs point to Futures and Workers, and the how-to's version
+    ranges are v0.5's.
+
+    Ekorn::Pipeline::Futures and Ekorn::Pipeline::Workers, out the same
+    day, add stages that work on many values at once, so where the
+    docs say a pipeline does none of that itself, they now say where
+    to find it (roadmap 2026-0064's D18). Only the docs change, so it's
+    a v0.5.2.
+
+    - Where the docs say Ekorn does no concurrency itself, in the
+      README, the how-to's questions and the reference, they point to
+      Ekorn::Pipeline::Futures and Ekorn::Pipeline::Workers, whose
+      stages work on many values at once (roadmap 2026-0064 and
+      2026-0065).
+    - The how-to's advice to require a range of versions names v0.5's,
+      `>= v0.5.0, < v0.6.0`, rather than v0.4's, which no longer has
+      the current release in it.
+
+v0.5.1 2026-11-29
+
+    Text::CSV is required, and the README places stages beside
+    transducers and streams.
+
+    Text::CSV comes with Ekorn, so what's built on it needn't name it
+    (roadmap 2026-0068), and the README has a section for readers who
+    know transducers, streams or iterators (roadmap 2026-0063). Nothing
+    a stage depends on changes, so it's a v0.5.1.
+
+    - Text::CSV is required, no longer only recommended, so from_csv
+      and to_csv work wherever Ekorn is, and what's built on Ekorn
+      needn't name it for itself (roadmap 2026-0068). It's still loaded
+      only when from_csv or to_csv is first called. Its message for
+      Text::CSV missing, "Can't find Text::CSV, which %s needs; install
+      it from CPAN", is gone: missing, as when it won't load, it's
+      "Can't load Text::CSV, which %s needs: %s", saying why.
+    - The README has a section for readers who know Clojure's
+      transducers, Java's streams or Rust's iterators: what's the same,
+      and the three things that differ (roadmap 2026-0063).
+
 v0.5.0 2026-11-27
 
     Stages that hold values back say where what they give came from.

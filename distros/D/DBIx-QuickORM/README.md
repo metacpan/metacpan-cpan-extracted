@@ -2,11 +2,51 @@
 
 DBIx::QuickORM - An ORM that quickly gives you what you need with minimal boilerplate, and easily extends to more complex use cases.
 
+# EXPERIMENTAL STATUS
+
+This distribution is still considered experimental and may change
+significantly without warning.
+
+Once we release version 1.x, we will have a settled final shape and will be
+careful about breaking public APIs. Until then there is no guarantee of
+compatibility between releases.
+
 # WHERE TO START
 
 New to the ORM? Read [DBIx::QuickORM::Manual::Quickstart](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3AQuickstart): short examples of
 everything most applications need. See [DBIx::QuickORM::Manual](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual) for
 additional resources.
+
+# AI/LLM POLICY AND INFORMATION
+
+This project does allow the use of AI/LLM in contributions. However, it is not a
+low-effort "slop" project. The project was originally entirely hand-coded
+without AI/LLM, and its intended audience is humans writing code, not bots. It
+has since been reworked several times and AI/LLM tools have been used to
+shuffle around and restructure much of the code. It was never unreviewed or
+low-effort.
+
+I cannot promise some hard to read AI documentation will not slip through, and
+I cannot promise the AI/LLM portions of the code are bug free. But I can say
+they have been held to the same standard as any human contribution, including
+my own. Humans can also write bugs and bad documentation. I do review what
+agents produce, and I have caught many cases of terrible documentation wording,
+terrible code, and bugs where the agent was a moron. I am sure plenty of others
+have slipped through despite my thorough review.
+
+If you want to avoid AI/LLM code completely, use another distribution. If you
+want to send me slop or unreviewed and terrible low-effort PRs then use
+another distribution. Responsible and vetted AI use is perfectly acceptable.
+
+Discussions, PRs and bug reports should remain civil, and must not become a
+place to debate if or when AI/LLM should be used. That said, we absolutely can
+call out low-effort slop, and reject it for that reason. But AI/LLM being
+involved is not in itself enough to reject submissions, so long as the quality
+is good, and the person submitting it understands it, reviews it, and stands by
+it.
+
+The full AI/LLM policy is covered in the AI\_AND\_LLM\_POLICY.md file included with
+this distribution.
 
 # DESCRIPTION
 
@@ -28,9 +68,6 @@ Larger applications can declare the ORM and its row classes in their own
 modules. See [DBIx::QuickORM::ORM](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AORM).
 
 Supported databases: PostgreSQL, MySQL, MariaDB, SQLite, and DuckDB.
-
-This distribution is still considered experimental and may change
-significantly without warning.
 
 # SYNOPSIS
 
@@ -109,8 +146,8 @@ significantly without warning.
     with `AutoCommit` off, or with a transaction already open, croaks.
 
     The remaining arguments adjust the map. The database is scanned into a
-    [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap) unless `db_map` is given. These arguments then change
-    it, in this order. Each type or row class they name is loaded during `new`.
+    [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap) unless `db_map` is given, once per process (see
+    `rescan`). These arguments then change it, in this order. Each type or row class they name is loaded during `new`.
 
     Naming a table or field not in the map croaks, as does an argument of the
     wrong type.
@@ -120,6 +157,22 @@ significantly without warning.
         A [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap), or a hashref of map data, used instead of a scan.
         It is deep-copied, so the original is never changed. The arguments below
         adjust the copy.
+
+    - rescan => 1
+
+        Scans the database even when this process scanned it before.
+
+        The first scan of a database in a process is kept, and every later `new`
+        without a `db_map` starts from a copy of it, so building an ORM again (after
+        a lost connection, say) does not scan again. Each ORM still applies its own
+        arguments to its copy. The cache is keyed by which database the connection
+        reaches and what the session sees of it: the server, database, user, and
+        schema (or search path, or active roles), or the database file. In-memory
+        SQLite and DuckDB databases are never cached.
+
+        Tables changed after the first scan are not seen. Pass `rescan` after
+        changing tables in a running process, as a migration script does, or restart
+        the process. ["The scan cache" in DBIx::QuickORM::Connection](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AConnection#The-scan-cache) has the details.
 
     - autotype => \\@types
     - autotype => undef
@@ -182,6 +235,27 @@ significantly without warning.
         Croaks when both name the same table, when `omit` names a primary key field,
         or when no field is left.
 
+    - auto\_omit => {types => \\@types, db\_types => \\@db\_types}
+
+        Leaves fields of these types out of default selects, on every table `omit`
+        and `default_fields` do not name. Nothing is left out unless asked. For
+        example, `auto_omit => {types => ['JSON'], db_types => ['bytea']}`.
+
+        `types` names ORM types as `types` does (`JSON`, `+My::Type`), matching a
+        field whose `orm_type` is that class or a subclass. Each is loaded, and one
+        that cannot be croaks. `db_types` names database types, matched against the
+        field's base type (`type` in [DBIx::QuickORM::Map](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AMap)): lowercased, without
+        sizes or array markers, so `bytea` also matches `bytea[]`.
+
+        A field left out is fetched the first time a row reads it (see
+        ["FIELDS LEFT OUT OF A SELECT" in DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ACaching#FIELDS-LEFT-OUT-OF-A-SELECT)).
+
+        Primary, unique, and foreign key fields are never left out, and neither is any
+        field of a table without a primary key, which a row could not fetch later. A
+        given `db_map` keeps the default fields it carries, including ones an
+        earlier `auto_omit` set. Name a table in `omit` or `default_fields` to
+        change it. In a table class, a bare `omit;` selects every field again.
+
     - row\_classes => {table => $class\_or\_undef}
 
         The row class for one table's rows. Undef means hashrefs.
@@ -216,7 +290,7 @@ significantly without warning.
         the default.
 
     `row_class`, `sql_builder`, `where_builders`, and `like_aggregates` are
-    described under ["ATTRIBUTES"](#attributes). `retain_cache`, `enforce_canon`,
+    described under ["ATTRIBUTES"](#attributes). `retain_cache`, `enforce_canon`, `debug`,
     `isolation`, `time_zone` (or `tz`), and `datetime_parsers` are described
     under ["Settings"](#settings). A setting of the wrong type croaks.
 
@@ -261,6 +335,21 @@ significantly without warning.
 
     Change `enforce_canon` on the current Connection, for every write after the
     call.
+
+- $bool = $orm->debug
+
+    Whether the ORM records which call made row data stop being canonical, for
+    `canon_status` and the non-canonical croak. Default 0. Pass
+    `debug => 1` to `new` to turn it on.
+
+        my $orm = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
+
+    It adds about 1 to 5 µs to each single-row write and about 1 µs to each
+    `find`, and nothing per row to a fetch of many rows unless a row it reads
+    replaces a copy already held: 3% to 12% on a loop of small writes, and about
+    1% of a web request's query time.
+    ["WHY A ROW IS NOT CANONICAL" in DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ACaching#WHY-A-ROW-IS-NOT-CANONICAL) says what it
+    records, and gives the numbers.
 
 - $level = $orm->isolation
 
@@ -330,6 +419,64 @@ database right now.
     So a row missing part of its key (a new row from `vivify`, say) croaks here,
     while the row's own `is_canon` answers false.
 
+- $status = $orm->canon\_status($table, $row\_or\_data)
+
+    Why the row data (or a row object's `row_data`) is not the canonical copy:
+    undef while it is, otherwise a hashref with its `cause`. A row's own
+    `canon_status` calls this.
+
+    - `replaced`
+
+        Another copy took its place: a read of changed data or of fewer fields, a
+        write, or a primary key change.
+
+    - `cache_cleared`
+
+        Its copy was cleared on its own (`clear_cache($table => $pk)`).
+
+    - `txn`
+
+        It was read before the open transaction began.
+
+    - `deleted`
+
+        The row was deleted, or found gone.
+
+    - `not_in_db`
+
+        The row is not in the database: built by `vivify`, or its insert was rolled
+        back.
+
+    - `not_cached`
+
+        The row cache holds no copy of it: it was read around the cache (`no_cache`,
+        `bare`), its transaction rolled back, or its table or the whole cache was
+        cleared.
+
+    `by` is the call behind a `replaced`, `cache_cleared`, or `deleted`, and
+    `last_clear` the call that last cleared the table or the whole cache for a
+    `not_cached`, each when known, as a `caller` frame: package, file, line, and
+    the public method called. When a public method calls another, the outer one is
+    recorded. They are recorded only with `debug => 1` (see `debug`).
+
+    Without `debug` the cause is what can be worked out when asked: row data
+    whose key another hash holds is `replaced` (a copy that was never canonical
+    looks the same), and a cleared key is `not_cached`.
+
+        # with debug => 1
+        my $one = $orm->find(users => $id);
+        my $two = $orm->handle('users')->fields(['name'])->where({id => $id})->only;
+
+        my $why = $orm->canon_status(users => $one);
+        # {cause => 'replaced', by => ['main', 'app.pl', 3, 'DBIx::QuickORM::Handle::only']}
+
+    Writing non-canonical row data croaks naming the same cause and call. A row
+    object that is deleted or not in the database is refused earlier by the row
+    method, with its own error.
+
+    A deleted or `not_in_db` row needs no primary key here. Any other croaks as
+    `is_canon` does when the key cannot be determined.
+
 - $orm->clear\_cache
 - $orm->clear\_cache($table)
 - $orm->clear\_cache($table => $pk)
@@ -375,6 +522,11 @@ database right now.
 
     $orm->insert(users => {name => 'Cy'});    # void: nothing read back
 
+    # compare-and-swap on any hashref, a bare one included: undef if the name
+    # changed since it was read
+    my ($cy)    = $orm->handle('users')->where({name => 'Cy'})->bare->all;
+    my $renamed = $orm->cas_update(users => $cy, {name => 'Cyrus'});
+
     # an arrayref of rows, or with count => 1, how many went in
     my $rows = $orm->insert_many(users => [{name => 'Di'}, {name => 'Ed'}]);
     my $n    = $orm->insert_many(
@@ -389,6 +541,7 @@ database right now.
         {email => 'ben@example.com'},
         cas => ['email'],
     );
+
 
     my $again = $orm->refresh_row(users => {id => $ben->{id}});    # a row object, from the cache
     my $gone  = $orm->delete_row(users => $fresh);                 # 1
@@ -409,7 +562,9 @@ row, croaks before anything is sent.
 Each CRUD operation croaks on an argument it does not know.
 
 The CRUD operations that return rows (`insert`, `insert_many`,
-`update_row`, and `refresh_row`) share one rule:
+`update_row`, and `refresh_row`) share one rule. `find`,
+`find_or_insert`, `insert_fk`, and `insert_many_fk` follow it too, and
+`vivify` takes `row_class`:
 
 - In void context they do the work and return nothing.
 - Given a row object, `update_row` and `refresh_row` return that same object,
@@ -417,6 +572,11 @@ now holding the new row data (it takes the new data in void context too).
 - `data => 1` returns the row data instead of a row. A given row object
 still takes the new data. A handle's `data_only` does the same for the
 rows it returns.
+- `row_class => $class` builds the rows with that class for this call,
+loading it when needed. `row_class => undef` returns the row data. With
+`data => 1` too, `data` wins. A given row object still takes the new
+data. A handle passes its own `row_class` this
+way.
 - Otherwise they return a new row object. The class is the table's
 `row_class` in the map when set (even to undef), else the ORM's
 `row_class`. When that class is undef (as with `row_class => undef`
@@ -431,12 +591,15 @@ For row class authors: the object is built with
 blessed from those directly when the class's `fast_bless` is true.
 
 Writes replace the canonical copy for that primary key. A read keeps the
-canonical copy when every fetched value matches it, adding any new fields.
-Otherwise the read replaces it.
+canonical copy when every fetched value matches it and it fetched every field
+the copy holds, adding any new fields. Otherwise the read replaces it, and
+row objects holding the old copy are no longer canonical
+(["FIELDS LEFT OUT OF A SELECT" in DBIx::QuickORM::Manual::Caching](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AManual%3A%3ACaching#FIELDS-LEFT-OUT-OF-A-SELECT)).
 
 A row written through `RETURNING` comes back with the table's default
-fields. Without `RETURNING` (MySQL always, MariaDB for updates) it holds only
-the primary key.
+fields, the fields written, and for an update the fields the row held.
+Without `RETURNING` (MySQL always, MariaDB for updates) it holds only the
+primary key.
 
 Values sent are never copied into the returned row data (except with
 `insert`'s `as_given`): defaults, triggers, and generated columns can change
@@ -600,6 +763,35 @@ turn off server-side prepares (DBD::Pg's `pg_server_prepare`).
 
         Compare-and-swap on every field present in both the row data and the changes.
 
+- \\%data = $orm->cas\_update($table, \\%data, \\%changes)
+- $row = $orm->cas\_update($table, $row, \\%changes, cas => \\@fields)
+
+    `update_row` as a compare-and-swap: writes the changes only while the
+    database still holds the row data's values for the changed fields (or the
+    `cas` fields), and returns undef otherwise, changing nothing.
+
+    The row data need not be canonical, so it takes any hashref holding the
+    primary key and the compared fields, a `bare` one included, and returns the
+    new row data, or a row of `row_class` when that option is given. Given a row
+    object it returns that object, holding the new data (["CRUD operations"](#crud-operations)). A
+    row's own `cas_update` calls this.
+
+    The row data's values, its primary key included, are used as the database
+    returned them, as a fetch gives them, not deflated as `update_row` deflates
+    them. A hand-built hashref must hold stored values, or wrap an inflated one in
+    `inflated()` ([DBIx::QuickORM::Value](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3AValue)). The changes are deflated as for
+    `update_row`, unless `raw` is true.
+
+    It croaks on any option but `cas`, `raw`, and `row_class`, on an empty
+    `cas` list (an unconditional write), on row data not in the database
+    (vivified, or deleted), and when the row data lacks a field it compares.
+
+    Inside a transaction, the returned row data keeps the row's
+    inserted-in-this-transaction mark when the given hashref or the row's cached
+    copy carries it. When neither does (say a hashref fetched again with `bare`
+    after `clear_cache`), it cannot. If a rollback then undoes the insert, it may
+    still report being in the database. Find the row again before relying on it.
+
 - $count = $orm->delete\_row($table, $row\_or\_data, enforce\_canon => $bool, raw => $bool)
 
     Deletes the row with the row data's primary key and returns how many rows were
@@ -620,7 +812,8 @@ turn off server-side prepares (DBD::Pg's `pg_server_prepare`).
 
     A row object given follows the rule in ["CRUD operations"](#crud-operations).
 
-    It reads `fields` plus the primary key, or the table's default fields.
+    It reads `fields` plus the primary key, or the table's default fields plus
+    the fields the given row data holds.
 
     By default it returns the canonical copy when that has every field asked for,
     and reads the database otherwise. `cache => 0` always reads the database.
@@ -702,6 +895,7 @@ A row can exist in memory before it is inserted. Change it with `modify`,
 then write it with its `insert`.
 
 - $row = $orm->vivify($table => \\%fields)
+- $row = $orm->vivify($table => \\%fields, row\_class => $class\_or\_undef)
 
     A new row that is not in the database yet. Nothing is written until you call
     its `insert`. Until then, `modify` changes it (see
@@ -710,6 +904,7 @@ then write it with its `insert`.
     The fields are checked and deflated as `insert` does, into a new hashref. An
     empty hashref is fine. Fill it in with `modify`. The row is built as the
     CRUD operations build rows, so with no row class it is the row data.
+    `row_class` picks the class for this row, as for the CRUD operations.
 
 ## Following foreign keys
 
@@ -790,8 +985,8 @@ be written back into this one.
     `$table`, written `{our_field => their_field}` as `follow_fk` takes it.
     `via` gives a mapping with no key behind it, as for `follow_fk`. The new
     rows' right-hand fields are filled from this row's left-hand fields.
-    The other options are those of `insert` (`raw`, `data`, `as_given`) or
-    `insert_many` (`raw`, `data`, `count`).
+    The other options are those of `insert` (`raw`, `data`, `as_given`,
+    `row_class`) or `insert_many` (`raw`, `data`, `count`, `row_class`).
 
     Croaks, before anything is inserted, when the fields set a link field, when
     the row's linked value is NULL, when the row is not in the database, and on a
@@ -942,6 +1137,7 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
 - \\%options = $orm->type\_options
 - \\@types = $orm->autotype
 - \\@types = $orm->append\_autotype
+- \\%auto\_omit = $orm->auto\_omit
 - \\%fks = $orm->fks
 
     The arguments as given to `new`, or undef. See `new` for what each does.
@@ -986,16 +1182,17 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
 
 # PRIVATE METHODS
 
-- $out = $orm->\_primitive($method, \\@class, $table, $row\_or\_data, @args)
+- $out = $orm->\_primitive($method, $table, $row\_or\_data, @args)
 
     Runs the Connection's CRUD operation and returns its result by the rule the
     CRUD operations share. In void context it returns nothing. Given a row object
     for `update_row` or `refresh_row`, it returns that row after `set_row_data`
     (which runs in void context too). With `data => 1` it returns the row
-    data. Otherwise it returns a new row built by `_row` with `@class`.
+    data. Otherwise it returns a new row built by `_row`, with the `row_class`
+    option when given (see `_row_class_opt`). Handles pass their `row_class`
+    that way, before the caller's options.
 
-    An undef result is undef, and the row is left alone. Handles pass their
-    `row_class` as `@class`.
+    An undef result is undef, and the row is left alone.
 
     An arrayref result (`insert_many`) comes back as an arrayref, of rows or of
     row data. A plain result (`insert_many`'s `count`) comes back as it is.
@@ -1004,35 +1201,37 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
     `update_row` or `refresh_row` cannot take new data: it has no
     `set_row_data`, or it is an aggregate row.
 
-- $out = $orm->\_find\_or\_insert(\\@frame, \\@class, $table, \\%fields, %opts)
+- $out = $orm->\_find\_or\_insert(\\@frame, $table, \\%fields, %opts)
 
-    `find_or_insert`, building the row with `@class` as `_row` does and
-    reporting its errors at `@frame`. Handles pass their `row_class` as
-    `@class`.
+    `find_or_insert`, reporting its errors at `@frame`, the public method's
+    `caller(0)` frame, which its reads and insert also run under in the lookup
+    table's `caller` slot. Handles pass their `row_class` as the option of that
+    name, before the caller's options.
 
-- $out = $orm->\_find(\\@class, $table, $pk, %opts)
-
-    `find`: `_primitive` running `refresh_row` on the key, with a row object
-    given as the key replaced by its row data. Handles pass their `row_class` as
-    `@class`.
-
-- $row = $orm->\_row($table, \\%data)
-- $row = $orm->\_row($table, \\%data, $class)
+- $row = $orm->\_row($table, \\%data, %opts)
 
     The row data, or a row object over it when the table has a row class. Undef
-    for undef. A given `$class` (even undef) replaces the table's. Handles pass
-    their `row_class` this way. Built by `_row_builder`.
+    for undef. A `row_class` option, when present (even undef), replaces the
+    table's class. Handles and the `row_class` CRUD option pass it this way.
+    Built by `_row_builder`.
 
-- $build = $orm->\_row\_builder($table)
-- $build = $orm->\_row\_builder($table, $class)
+- $build = $orm->\_row\_builder($table, %opts)
 
     What turns row data into rows of the table, resolved once for a whole result
     set: a code reference taking the row data and returning the row object, or
-    undef when rows are hashrefs (no row class). `$class` is as for `_row`.
+    undef when rows are hashrefs (no row class). The `row_class` option is as for
+    `_row`.
 
     Every place that builds table rows uses it. When the class's `fast_bless` is
     true the row is blessed directly, otherwise built with `new`. The ORM asks
     each class for `fast_bless` once and remembers the answer.
+
+- @args = $orm->\_row\_class\_opt(\\%opts)
+
+    Takes the `row_class` option out of a CRUD call's options and returns it as
+    named arguments for `_row` and `_row_builder`: `(row_class => $class)`
+    when present (undef for row data), or an empty list when absent. Loads a class
+    that is not loaded yet. Croaks for a reference.
 
 - $class = $orm->\_row\_class($table)
 
@@ -1062,14 +1261,16 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
 
 - $h = $orm->\_follow\_fk(\\@frame, $table, $row\_or\_data, $other\_table, %params)
 
-    `follow_fk`, reporting its errors at `@frame`: the `caller` frame of the
-    public `follow_fk` (the ORM's or a row's).
+    `follow_fk`, reporting its errors at `@frame`: the `caller(0)` frame of the
+    public `follow_fk` (the ORM's or a row's). When the row lacks link fields,
+    the read of them runs under `@frame` in the lookup table's `caller` slot.
 
 - $out = $orm->\_insert\_fk(\\@frame, $method, $table, $row\_or\_data, $other\_table, @args)
 
     `insert_fk` (`$method` `insert`) or `insert_many_fk` (`insert_many`),
-    reporting its errors at `@frame`: the `caller` frame of the public method
-    (the ORM's or a row's).
+    reporting its errors at `@frame`: the `caller(0)` frame of the public method
+    (the ORM's or a row's), which its reads and inserts also run under in the
+    lookup table's `caller` slot.
 
 - \\%link = $orm->\_link\_for(\\@frame, $map, $table, $other, {link => \\%link, via => \\%via}, $insert\_method)
 
@@ -1100,6 +1301,21 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
     The table's [DBIx::QuickORM::Source::Table](https://metacpan.org/pod/DBIx%3A%3AQuickORM%3A%3ASource%3A%3ATable), built on first use and then
     kept: sources are immutable, so every handle over the table shares it. Croaks
     as the source's `new` does, keeping nothing.
+
+- \\%fields = $orm->\_table\_fields($table)
+
+    The table's field records from the map, kept after the first call. Rows read
+    them on every field read, and this skips the walk through `connection`. The
+    map does not change after the ORM is built.
+
+    In a forked child it goes through `connection` first, so the child
+    reconnects (or croaks) as before, whatever the parent read.
+
+- \\@fields = $orm->\_with\_held($table, \\%data, @missing)
+
+    The fields the row data holds, then `@missing`: what to read so that a read
+    of missing fields holds everything the row already had, and so cannot
+    replace its canonical copy with a narrower one.
 
 - $h = $orm->\_fk\_handle($other, {$their\_field => $value, ...})
 
@@ -1173,7 +1389,7 @@ or its default. `connector`, `sql_builder`, and `where_builders` hold what
 - $orm->\_apply\_default\_fields($map)
 
     Applies `omit` and `default_fields`, setting each named table's default
-    fields, with the croaks `new` lists.
+    fields, with the croaks `new` lists, then `auto_omit` on the other tables.
 
 - $orm->\_apply\_row\_classes($map)
 

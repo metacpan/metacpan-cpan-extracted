@@ -11,13 +11,15 @@ package Matplotlib::Simple;
 # alone, so the keywords are matplotlib's names throughout, and an engine that
 # has no counterpart for one refuses it by name rather than leaving it out (check_engine).
 require 5.010;
-our $VERSION = 0.3346;
+our $VERSION = 0.3348;
 use Scalar::Util 'looks_like_number';
 use List::Util qw(max sum min);
 use POSIX ();
 use File::Spec;
 use File::Temp;
-use DDP { output => 'STDOUT', array_max => 10, show_memsize => 1 };
+# STDERR, never STDOUT: what these dump goes before a death, and a caller's
+# STDOUT may be data -- a pipe, a CGI page -- which it would have corrupted.
+use DDP { output => 'STDERR', array_max => 10, show_memsize => 1 };
 use Devel::Confess 'color';
 use FindBin qw($RealBin $RealScript);
 use Exporter 'import';
@@ -2131,8 +2133,26 @@ sub script_handle {
 		binmode( $fh, ':encoding(UTF-8)' )
 		 or die "Can't binmode(" . $fh->filename . ", ':encoding(UTF-8)'): $!";
 	}
-	say 'temp file is ' . $fh->filename;
+	tell_caller( 'temp file is ', $fh->filename );
 	return $fh;
+}
+sub tell_caller {
+	# A note to whoever runs the program, such as "will write <file>": text,
+	# then a file name, highlighted in color when STDERR is a terminal.
+	#
+	# To STDERR, as DDP's dumps go: until 0.3347 these went to STDOUT, and
+	# corrupted the output of any caller whose STDOUT is data, such as a pipe
+	# or a CGI script. Encoded here unless the caller has given STDERR a UTF-8
+	# layer, since this file's fatal warnings made "Wide character in say" a
+	# death: a call with output_file => "\x{3c1}.svg" died after writing its
+	# script.
+	my ( $text, $file ) = @_;
+	$file = "\e[36;103m$file\e[0m" if -t STDERR;    # cyan on bright yellow
+	my $line = $text . $file;
+	if ( ( $line =~ m/[^\x00-\xff]/ ) && ( not grep { m/utf-?8/i } PerlIO::get_layers(*STDERR) ) ) {
+		$line = Encode::encode( 'UTF-8', $line );
+	}
+	say STDERR $line;
 }
 sub run_script {
 	# Run a command, the engine's interpreter and its script, and print what
@@ -2361,8 +2381,15 @@ sub colormap_colors {
 	return $reversed ? reverse @colors : @colors;
 }
 sub plt {
-	my $current_sub = ( split( /::/, ( caller(0) )[3] ) )[-1]
-	; # https://stackoverflow.com/questions/2559792/how-can-i-get-the-name-of-the-current-subroutine-in-perl
+	return draw_figure( 'plt', @_ );
+}
+sub draw_figure {
+	# plt, and each of its wrappers, under the name it was called by: the
+	# name every message begins with, and the one the creator note says the
+	# figure was "called using". It was read from caller() inside plt, so
+	# bar(...) and the other wrappers, which called plt, said "plt:" in every
+	# message and "called using "plt"" in every figure. Until 0.3347.
+	my $current_sub = shift;
 	# Accept BOTH calling conventions:
 	#   new style:       plt( key => value, ... )
 	#   back-compatible: plt({ key => value, ... })
@@ -2741,8 +2768,7 @@ foreach my $sub_name (@wrappers) {
 		if (defined $args->{p}) {
 			die "\"p\" is meant for the subroutine \"plt\"; $sub_name is single-only";
 		}
-		# Call plt
-		plt({ %{ $args }, plot_type => $sub_name });
+		draw_figure( $sub_name, { %{ $args }, plot_type => $sub_name } );
 	};
 }
 # The default engine, loaded with the module rather than on the first figure,
@@ -3642,6 +3668,30 @@ two-element array giving asymmetric C<[ lower, upper ]> errors:
      ylabel        => '# of Nuclear Warheads',
  );
 
+Each of those is drawn alike on every series of a grouped bar plot.  To give
+each series its own errors, give a hash shaped like C<data>: for a hash of
+hashes, each key's errors are a hash keyed by the series (the inner keys); for
+a hash of arrays, an array of one error per series, in the order of the data
+arrays.  Each error is one number or a C<[ lower, upper ]> pair, and every key
+must give one for every series that has a bar there:
+
+ bar(
+     output_file => '/tmp/grouped.errors.svg',
+     data        => {
+         North => { 2024 => 12, 2025 => 15 },
+         South => { 2024 => 9,  2025 => 11 },
+     },
+     yerr        => {
+         North => { 2024 => 1.5, 2025 => [ 1, 3 ] },
+         South => { 2024 => 0.5, 2025 => 2 },
+     },
+ );
+
+For a hash of arrays, C<< yerr =E<gt> { North =E<gt> [ 1.5, [ 1, 3 ] ], ... } >>.  With two
+series, an array of two numbers there is one error per series, not a
+C<[ lower, upper ]> pair.  Only the matplotlib engine draws error bars on a
+grouped plot; gnuplot and ggplot2 refuse them by name.
+
 =head3 Options
 
 =for html
@@ -4314,7 +4364,7 @@ labels.  Use C<key_order> to say which is which rather than relying on the sort:
 <tbody>
 <tr><td>Option</td><td>Description</td><td>Example</td></tr>
 <tr><td>--------</td><td>-------</td><td>-------</td></tr>
-<tr><td>cb_logscale</td><td>colorbar log scale <code>from matplotlib.colors import LogNorm</code></td><td>default 0, any value > 0 enables</td></tr>
+<tr><td>cb_logscale</td><td>color the hexagons on a log scale (matplotlib's <code>LogNorm</code>): <code>'True'</code> or <code>'False'</code> (in any case), or a number, where 0 is off; anything else is refused</td><td><code>cb_logscale => 1</code>, default off</td></tr>
 <tr><td>cblabel</td><td>the label on the colorbar, i.e. what the cell counts mean; <code>Density</code> if not given</td><td><code>cblabel => 'observations'</code></td></tr>
 <tr><td>cmap</td><td>The Colormap instance or registered colormap name used to map scalar data to colors</td><td>default <code>gist_rainbow</code></td></tr>
 <tr><td>key_order</td><td>define the keys in an order (an array reference)</td><td><code>key_order => ['X-rays', 'Yak Butter'],</code></td></tr>

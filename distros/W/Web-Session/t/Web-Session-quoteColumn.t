@@ -96,6 +96,7 @@ plan skip_all => 'DBI is needed for this test' unless eval { require DBI };
     sub fetchrow_arrayref { ['{}'] }
     sub fetchall_arrayref { [] }
     sub finish            { 1 }
+    sub rows              { 1 }
 }
 
 my $index =

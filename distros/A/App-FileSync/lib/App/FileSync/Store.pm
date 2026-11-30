@@ -30,7 +30,7 @@ use App::FileSync::Lock;
 use App::FileSync::Scan;
 use App::FileSync::Trash;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # A month's journal file name: 2026-11.jsonl.
 Readonly::Scalar my $JOURNAL_NAME => '%Y-%m.jsonl';
@@ -89,7 +89,7 @@ Usage:
 =head3 MESSAGES
 
 	Key              Meaning                       Resolution
-	args.invalid     root or repo missing          pass both
+	args.missing     root or repo missing          pass both
 	store.bad_repo   the repo name is not an id    use letters, digits, '.', '_', '-'
 	config.no_repo   the repo does not exist       filesync-admin repo create
 
@@ -429,8 +429,8 @@ Purpose: read and write the master's index and a client's base.
 Args: C<save_index(\%entries)>; C<load_base($client)>;
 C<save_base($client, \%entries)>.
 
-Returns: the entries hashref (empty when the file does not exist); 1 for the
-save methods.
+Returns: the entries hashref (empty when the file does not exist, or when it
+holds no C<entries> hash); 1 for the save methods.  The file is C<{ version, entries }>.
 
 Side Effects: the save methods replace the file atomically.
 
@@ -460,9 +460,10 @@ Usage:
 
 =head3 MESSAGES
 
-	Key            Meaning                       Resolution
-	config.parse   the file is not valid JSON    run filesync-admin reindex
-	io.write       the file cannot be written    check space
+	Key               Meaning                       Resolution
+	config.parse      the file is not valid JSON    run filesync-admin reindex
+	store.bad_client  the client id is invalid      use letters, digits, . _ -
+	io.write          the file cannot be written    check space
 
 =head3 FORMAL SPECIFICATION
 
@@ -501,7 +502,8 @@ Purpose: scan the master, reusing indexed hashes where size and mtime match.
 
 Args: optional C<\%cache> (usually the current index; C<{}> forces a rehash).
 
-Returns: the L<App::FileSync::Scan/scan> result: C<{ manifest, stats, skipped }>.
+Returns: the L<App::FileSync::Scan/scan> result: C<{ manifest, stats, skipped,
+unreadable }>.
 
 Side Effects: reads the master tree.
 
@@ -909,6 +911,7 @@ sub _assert_no_symlinked_parent :Private {
 # Side effects: raises config.parse for a corrupt file.
 sub _load_entries :Private {
 	my ($self, $path) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	return {} unless -e $path;
 

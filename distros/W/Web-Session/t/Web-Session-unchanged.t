@@ -422,6 +422,7 @@ is(
           unless eval { require Web::Session::Store::Patroni; 1 };
         local *Web::Session::Store::Patroni::_try = sub {
             my ( $self, $op, $session ) = @_;
+            $self->{update_sth} = bless {}, 'OneRow';
             return $fake->( $op, $session );
         };
         $db = $jsonb;
@@ -431,8 +432,10 @@ is(
         require Web::Session::Store::MariaDBJSON;
         local *Apache::Session::Store::DBI::materialize =
           sub { $fake->( 'materialize', $_[1] ) };
-        local *Apache::Session::Store::DBI::update =
-          sub { $fake->( 'update', $_[1] ) };
+        local *Apache::Session::Store::DBI::update = sub {
+            $_[0]->{update_sth} = bless {}, 'OneRow';
+            $fake->( 'update', $_[1] );
+        };
         local *Apache::Session::Store::DBI::insert =
           sub { $fake->( 'insert', $_[1] ) };
         $db = $jsonb;
@@ -441,3 +444,7 @@ is(
 }
 
 done_testing();
+
+# Statement handle of a faked UPDATE that matched the session
+package OneRow;
+sub rows { 1 }

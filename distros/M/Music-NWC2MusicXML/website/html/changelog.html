@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes — Music::NWC2MusicXML</title>
-<meta name="description" content="What changed in each release of Music::NWC2MusicXML, from the first CPAN release to 0.003.1.">
+<meta name="description" content="What changed in each release of Music::NWC2MusicXML, from the first CPAN release to 0.003.2.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="changelog.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Music::NWC2MusicXML">
 <meta property="og:title" content="Changes — Music::NWC2MusicXML">
-<meta property="og:description" content="What changed in each release of Music::NWC2MusicXML, from the first CPAN release to 0.003.1.">
+<meta property="og:description" content="What changed in each release of Music::NWC2MusicXML, from the first CPAN release to 0.003.2.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -44,6 +44,13 @@
 		and documentation changes, is in the <code>Changes</code> file that ships
 		with the distribution.
 	</p>
+
+	<h2>0.003.2 <span class="muted small">— 29 November 2026</span></h2>
+	<ul>
+		<li>A split chord's second voice — the <code>Dur2</code> and <code>Pos2</code> fields — was ignored, so its notes never reached the output.</li>
+		<li><code>RestChord</code> records, a rest over a second voice, were discarded entirely, losing both the rest and its notes and leaving the bar short.</li>
+		<li>Second voices are now written as voice 2, or 3 and above where their notes overlap, with <code>&lt;backup&gt;</code> and <code>&lt;forward&gt;</code> keeping the voices aligned, their own ties and slurs, and stem directions in bars that have two voices.</li>
+	</ul>
 
 	<h2>0.003.1 <span class="muted small">— 27 November 2026</span></h2>
 	<ul>
@@ -117,7 +124,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>Music::NWC2MusicXML 0.002.4 — Copyright 2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
+		<p>Music::NWC2MusicXML 0.003.2 — Copyright 2026 Nigel Horne. Released under the GNU General Public License, version 2.</p>
 		<p>
 			<a href="https://metacpan.org/pod/Music::NWC2MusicXML">MetaCPAN</a> ·
 			<a href="https://metacpan.org/pod/nwc2musicxml">nwc2musicxml</a> ·

@@ -21,7 +21,7 @@ use InternetData::Error;
 use InternetData::Oauth;
 use InternetData::Result;
 
-our $VERSION = '1.22.0';
+our $VERSION = '2.0.0';
 our @EXPORT_OK = ('is_bogon');
 
 use constant DEFAULT_BASE_URL => 'https://api.internetdata.io';
@@ -48,7 +48,8 @@ my %OPTIONS = map { $_ => 1 } qw(
 # member, a seen day among them, is `date`: RFC 3339's full-date on a day that exists.
 # A field's third element is 1 for a member that is required, and NOT_NULL for one an
 # answer may lack (a plan without it) but never serves as null, `company` and `abuse`
-# among them: a present object still requires its own members.
+# and `cap_reached` among them: a present object still requires its own members. A
+# `cap_reached` read as absent would let a capped answer pass for a whole one.
 use constant NOT_NULL => 2;
 
 my $CLASS_DETAIL = [fields => [
@@ -144,8 +145,7 @@ our $LOOKUP = [fields => [
     [abuse => $ABUSE, NOT_NULL], [whois => $WHOIS], [rwhois => $RWHOIS],
     [hosted_domains => [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]]],
     [user_agent => [fields => [map { [$_ => ['string'], 1] } qw(agent kind verdict)]]],
-    [trial_expired => ['boolean']],
-    [cap_reached => ['boolean']],
+    [cap_reached => ['boolean'], NOT_NULL],
 ]];
 my $AS_PREFIX = [fields => [
     [prefix => ['string'], 1], [peer_count => ['integer'], 1],
@@ -160,8 +160,7 @@ our $ASN_LOOKUP = [fields => [
     [rank => ['integer']], [tier1 => ['boolean']],
     (map { (["num_$_" => ['integer']], [$_ => [list => ['integer']]]) } qw(upstreams peers downstreams)),
     [hosted_domains => [fields => [[total => ['integer'], 1], [domains => [list => ['string']]]]]],
-    [trial_expired => ['boolean']],
-    [cap_reached => ['boolean']],
+    [cap_reached => ['boolean'], NOT_NULL],
 ]];
 my $DNS_ADDRESS = [fields => [[ip => ['string'], 1], [last_seen => ['date'], 1]]];
 my $DOMAIN_DNS = [fields => [
@@ -197,8 +196,7 @@ our $DOMAIN_LOOKUP = [fields => [
         (map { [$_ => ['date']] } qw(first_seen last_seen)),
     ]]],
     [web => $DOMAIN_WEB], (map { [$_ => $DOMAIN_REFERRERS] } qw(redirects backlinks)),
-    [trial_expired => ['boolean']],
-    [cap_reached => ['boolean']],
+    [cap_reached => ['boolean'], NOT_NULL],
 ]];
 our $BATCH_ERROR = [fields => [[status => ['integer'], 1], [error => ['string'], 1]]];
 # Each entry is judged alone, by _lookup_chunk_p.
@@ -316,10 +314,10 @@ sub lookup_p {
     my $key = _key($ip, $agent);
     if ($self->{cache}) {
         my $hit = $self->{cache}->get($key);
-        return Mojo::Promise->resolve($hit) if $hit;
+        return _answer_p($hit) if $hit;
         # A miss for an address already in flight, for a lookup or a batch,
         # takes that request's answer rather than sending its own.
-        return $self->{flights}{$key}->then(sub { shift }) if $self->{flights}{$key};
+        return $self->{flights}{$key}->then(\&_answer_p) if $self->{flights}{$key};
     }
 
     my $flight = $self->_board($key);
@@ -341,7 +339,7 @@ sub lookup_p {
             # never reach this far.
             $self->{cache}->set($key, $result) if $self->{cache};
             $self->_land($key, $flight, 1, $result);
-            return $result;
+            return _answer_p($result);
         },
         sub {
             my $error = shift;
@@ -349,6 +347,22 @@ sub lookup_p {
             return Mojo::Promise->reject($error);
         },
     );
+}
+
+# A capped answer, one carrying `cap_reached`, is a failed call: it raises a
+# quota_exceeded that holds the answer. The answer is still what the cache keeps and
+# the flights carry, so each caller, fresh, cached or joined, raises for itself.
+sub _capped {
+    my ($answer) = @_;
+    return undef unless Scalar::Util::blessed($answer) && $answer->can('cap_reached') && $answer->cap_reached;
+    return InternetData::Error->capped($answer);
+}
+
+# The answer as a promise: resolved, or rejected when it is capped.
+sub _answer_p {
+    my ($answer) = @_;
+    my $capped = _capped($answer);
+    return $capped ? Mojo::Promise->reject($capped) : Mojo::Promise->resolve($answer);
 }
 
 # Concurrent misses for one address share ONE request. The first miss boards the
@@ -416,7 +430,7 @@ sub lookup_asn_p {
     my $url = $self->_url('/asn/' . _path_segment($asn));
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
     return $self->_retry_p($retries, sub { $self->_json_p($url, undef, $options{timeout}, undef, $ASN_LOOKUP) })
-        ->then(sub { InternetData::AsnResult->from_wire(shift) });
+        ->then(sub { _answer_p(InternetData::AsnResult->from_wire(shift)) });
 }
 
 # What every database says about one domain, neither cached nor batched.
@@ -434,7 +448,7 @@ sub lookup_domain_p {
     my $url = $self->_url('/domain/' . _path_segment($domain));
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
     return $self->_retry_p($retries, sub { $self->_json_p($url, undef, $options{timeout}, undef, $DOMAIN_LOOKUP) })
-        ->then(sub { InternetData::DomainResult->from_wire(shift) });
+        ->then(sub { _answer_p(InternetData::DomainResult->from_wire(shift)) });
 }
 
 # The address our edge observed this client calling from. Deliberately not
@@ -453,7 +467,7 @@ sub my_ip_p {
     my $url = $self->_url('/myip', _agent_query(_agent('my_ip', $options{user_agent})));
     my $retries = defined $options{retries} ? $options{retries} : $self->{retries};
     return $self->_retry_p($retries, sub { $self->_json_p($url, undef, $options{timeout}, undef, $LOOKUP) })
-        ->then(sub { InternetData::Result->from_wire(shift) });
+        ->then(sub { _answer_p(InternetData::Result->from_wire(shift)) });
 }
 
 # What this key is entitled to and what it has spent. Deliberately not cached:
@@ -552,8 +566,12 @@ sub lookup_batch_p {
             );
         } sort keys %joined,
     ) : $batch->{promise};
+    # A capped answer, fresh, cached or joined, is that address's quota_exceeded.
     return $done->then(sub {
-        return { map { ($_ => $answers{ InternetData::Bogon::unmapped($_) }) } @asked };
+        return { map {
+            my $answer = $answers{ InternetData::Bogon::unmapped($_) };
+            ($_ => _capped($answer) || $answer);
+        } @asked };
     });
 }
 
@@ -1033,8 +1051,8 @@ before writing an C<if>.
 Your API key. Without one a lookup answers the basics: C<ip>, C<is_bogon>, the
 Tor, relay and anycast flags, C<location> to the country, C<asn> and
 C<hostname>. A free key answers every field on its organization's first lookups
-each UTC day, then the basics; a paid plan answers every field, and a batch
-needs one. The database calls need a key carrying the C<db.download> scope, and
+each UTC day, then the basics, which a lookup raises as C<quota_exceeded> (see
+L</lookup>); a paid plan answers every field, and a batch needs one. The database calls need a key carrying the C<db.download> scope, and
 keys are default-deny, so an existing key reaches them only once the scope is
 added to it. An empty or blank key is the same as none, and sends no
 C<Authorization> header.
@@ -1053,7 +1071,8 @@ Addresses held in this client's cache. Defaults to 10000; B<0 disables caching>.
 =item cache_ttl
 
 How long an answer stays fresh, in seconds. Defaults to 3600. An answer whose
-C<trial_expired> or C<cap_reached> is true stays a minute at most.
+C<cap_reached> is true stays a minute at most, and each call it answers raises
+again.
 
 =item concurrency
 
@@ -1095,6 +1114,20 @@ Returns an L<InternetData::Result>, or dies with an L<InternetData::Error>.
 C<retries> and C<timeout> are the per-call options, as they are on C<lookup_asn>,
 C<lookup_domain>, C<my_ip> and C<my_entitlement>.
 
+When your organization's lookups with every field are used up (a free key's for
+the UTC day, a paid key's quota or overage cap), the API still answers with the
+basics and C<cap_reached>, and the call dies with a C<quota_exceeded>
+L<InternetData::Error> whose C<result> is that answer, so a lookup never runs on
+without the fields it was built on unnoticed. Catching the error is the one way to
+carry on, and no option turns it off. It is never retried, and a bogon and an
+answer without a key never raise it.
+
+    my $result = eval { $client->lookup($ip) };
+    if (my $err = $@) {
+        die $err unless ref $err && $err->isa('InternetData::Error') && $err->kind eq 'quota_exceeded';
+        $result = $err->result;     # the basics, with cap_reached 1
+    }
+
 C<$ip> is an IPv4 or IPv6 address. Anything else is refused before it is sent,
 as a C<bad_request> naming C<lookup_asn> and C<lookup_domain>.
 
@@ -1115,14 +1148,17 @@ answered locally, with no C<user_agent>.
     my $as = $client->lookup_asn(9009);
 
 What every database says about one AS, as an L<InternetData::AsnResult>. The AS
-number is sent as given, so C<'AS9009'> works too. Not cached and not batched.
+number is sent as given, so C<'AS9009'> works too. Not cached and not batched. An
+answer with C<cap_reached> dies as a lookup's does, with the answer as the error's
+C<result>.
 
 =head2 lookup_domain
 
     my $domain = $client->lookup_domain('example.com');
 
 What every database says about one domain, as an L<InternetData::DomainResult>.
-Not cached and not batched.
+Not cached and not batched. An answer with C<cap_reached> dies as a lookup's does,
+with the answer as the error's C<result>.
 
 =head2 my_ip
 
@@ -1130,7 +1166,7 @@ Not cached and not batched.
 
 Looks up the address this client is calling from, returning an
 L<InternetData::Result>. It takes C<retries>, C<timeout> and C<user_agent>, as
-C<lookup> does.
+C<lookup> does, and dies as it does on an answer with C<cap_reached>.
 
 The same answer C<lookup> would give for that address, at the same cost against
 your allowance. The address is the one our edge observed, so a call made through
@@ -1170,7 +1206,9 @@ answer is a wrong one within seconds of the next request.
 
 Returns a hash reference keyed by address. Duplicates in C<@ips> collapse to one
 request, bogons never reach the network, and an address that failed carries its
-L<InternetData::Error> as its value instead of failing the batch. C<retries>,
+L<InternetData::Error> as its value instead of failing the batch, an answer with
+C<cap_reached> included: that address's value is a C<quota_exceeded> error whose
+C<result> is the answer, and the batch still returns. C<retries>,
 C<concurrency> and C<timeout> are the per-call options, and the timeout bounds
 each chunk.
 

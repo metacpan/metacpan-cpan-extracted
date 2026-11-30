@@ -22,6 +22,13 @@ sub lookup_body {
     return InternetDataTest::lookup(@_);
 }
 
+# What the method of an InternetData::Error says, or undef for anything else: a test that read
+# the answer a raise should have prevented fails at its own assertion and does not end the file.
+sub err {
+    my ($error, $method) = @_;
+    return Scalar::Util::blessed($error) && $error->isa('InternetData::Error') ? $error->$method : undef;
+}
+
 subtest 'a batch honors the per-call concurrency, measured as peak in flight' => sub {
     # Peak in flight is the only measurement that separates a real ceiling from
     # an option that was accepted and ignored: counting total requests passes
@@ -277,7 +284,7 @@ subtest 'the paid flags, company and abuse are absent from an answer of the basi
 subtest 'an AS or a domain answer keeps absent apart from false too' => sub {
     my $origin = InternetDataTest::Origin->new(sub {
         my ($c) = @_;
-        return $c->render(json => InternetDataTest::asn(trial_expired => \1)) if $c->req->url->path->to_string =~ m{^/asn/};
+        return $c->render(json => InternetDataTest::asn(cap_reached => \0)) if $c->req->url->path->to_string =~ m{^/asn/};
         $c->render(json => InternetDataTest::domain(is_disposable => \0, has_mx => \1));
     });
     my $client = InternetData->new(base_url => $origin->url);
@@ -287,8 +294,8 @@ subtest 'an AS or a domain answer keeps absent apart from false too' => sub {
     is($as->asn, 9009, 'the AS number comes back');
     is($as->type, undef, 'a paid member reads as undef');
     is($as->has('type'), 0, 'and the plan does not carry it');
-    is($as->trial_expired, 1, 'the trial marker reads as 1');
-    is_deeply([$as->fields], [qw(name country registry allocated domain trial_expired)], 'fields lists what was served');
+    is($as->cap_reached, 0, 'a served cap_reached of false reads as 0');
+    is_deeply([$as->fields], [qw(name country registry allocated domain cap_reached)], 'fields lists what was served');
     is($domain->is_disposable, 0, 'a served false is 0');
     is($domain->has('is_disposable'), 1, 'and served');
     is($domain->has_mx, 1, 'a served true is 1');
@@ -309,7 +316,7 @@ subtest 'presence is exists, not defined' => sub {
     my $origin = InternetDataTest::Origin->new(sub {
         my ($c) = @_;
         my $body = Mojo::JSON::encode_json(lookup_body(ip => '9.9.9.10'));
-        $body =~ s/\}\z/,"vpn":null,"is_hosting":null,"trial_expired":null}/;
+        $body =~ s/\}\z/,"vpn":null,"is_hosting":null}/;
         $c->res->headers->content_type('application/json');
         $c->render(data => $body);
     });
@@ -318,12 +325,9 @@ subtest 'presence is exists, not defined' => sub {
     is($result->has('vpn'), 1, 'a served null is still a served field');
     ok(!defined $result->vpn, 'even though its value is undef');
     is($result->has('hosting'), 0, 'an unserved field is still absent');
-    # A null flag or marker read as 0 would say no hosting server, or a trial
-    # that lasts, which nothing served said.
-    for my $flag (qw(is_hosting trial_expired)) {
-        is($result->has($flag), 1, "a served null $flag is a served field");
-        ok(!defined $result->$flag, "and reads as undef, never 0");
-    }
+    # A null flag read as 0 would say no hosting server, which nothing served said.
+    is($result->has('is_hosting'), 1, 'a served null is_hosting is a served field');
+    ok(!defined $result->is_hosting, 'and reads as undef, never 0');
 };
 
 subtest 'an IPv6 address reaches the API with its colons intact' => sub {
@@ -354,6 +358,119 @@ subtest 'the cache expires and evicts' => sub {
     my $small = InternetData->new(base_url => $origin->url, cache_size => 2);
     $small->lookup($_) for qw(9.9.9.6 9.9.9.7 9.9.9.8 9.9.9.6);
     is($origin->count, 4, 'the least recently used address was evicted');
+};
+
+subtest 'a capped answer raises quota_exceeded from every call, and no option turns it off' => sub {
+    my $message = q{this organization's lookups with every field are used up; this answer has the basics};
+    my $capped = lookup_body(ip => '9.9.9.1', cap_reached => \1);
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        my $path = $c->req->url->path->to_string;
+        return $c->render(json => InternetDataTest::asn(cap_reached => \1)) if $path =~ m{^/asn/};
+        return $c->render(json => InternetDataTest::domain(cap_reached => \1)) if $path =~ m{^/domain/};
+        return $c->render(json => { %$capped, ip => '9.9.9.7' }) if $path eq '/myip';
+        (my $ip = $path) =~ s{^/}{};
+        return $c->render(json => lookup_body(ip => $ip)) if $ip eq '9.9.9.4';
+        $c->render(json => lookup_body(ip => $ip, cap_reached => $ip =~ /\A9\.9\.9\.[12]\z/ ? \1 : \0));
+    });
+    my $client = InternetData->new(base_url => $origin->url, api_key => 'k', retries => 2);
+
+    my %calls = (
+        lookup => [sub { $client->lookup('9.9.9.1') }, 'InternetData::Result'],
+        my_ip => [sub { $client->my_ip }, 'InternetData::Result'],
+        lookup_asn => [sub { $client->lookup_asn(9009) }, 'InternetData::AsnResult'],
+        lookup_domain => [sub { $client->lookup_domain('example.com') }, 'InternetData::DomainResult'],
+    );
+    for my $name (sort keys %calls) {
+        my ($call, $class) = @{ $calls{$name} };
+        $origin->reset;
+        my $answer = eval { $call->() };
+        my $error = $@;
+        ok(!defined $answer, "$name: no answer came back");
+        isa_ok($error, 'InternetData::Error', "$name: it raised");
+        is(err($error, 'kind'), 'quota_exceeded', "$name: quota_exceeded");
+        is(err($error, 'retryable'), 0, "$name: not retryable");
+        is(err($error, 'status'), 200, "$name: with the answer's status");
+        is(err($error, 'message'), $message, "$name: and exactly the message");
+        isa_ok(err($error, 'result'), $class, "$name: the result");
+        is((err($error, 'result') || {})->{cap_reached}, 1, "$name: is the capped answer");
+        is($origin->count, 1, "$name: never retried");
+
+        # The _p twin rejects with the same error, never resolves with the answer.
+        my $method = "${name}_p";
+        my @args = $name eq 'lookup' ? ('9.9.9.2') : $name eq 'lookup_asn' ? (9009)
+            : $name eq 'lookup_domain' ? ('example.com') : ();
+        my ($resolved, $rejected);
+        $client->$method(@args)->then(sub { $resolved = shift }, sub { $rejected = shift })->wait;
+        ok(!defined $resolved, "$name\_p: did not resolve");
+        is(err($rejected, 'kind'), 'quota_exceeded', "$name\_p: rejected as quota_exceeded");
+    }
+
+    # An answer that is whole, or has no marker at all, never raises.
+    is(eval { $client->lookup('9.9.9.3')->cap_reached }, 0, 'cap_reached false is an answer');
+    my $keyless = InternetData->new(base_url => $origin->url);
+    is(eval { $keyless->lookup('9.9.9.4')->has('cap_reached') }, 0, 'an answer with no marker is an answer');
+    my $bogon = eval { $client->lookup('10.0.0.1') };
+    is($bogon && $bogon->is_bogon, 1, 'a bogon is answered, never raised');
+
+    # No option turns it off, so none is accepted.
+    eval { InternetData->new(base_url => $origin->url, raise => 0) };
+    like($@, qr/unknown option/, 'the client takes no option for it');
+    eval { $client->lookup('9.9.9.1', raise => 0) };
+    like($@, qr/unknown option/, 'nor does a call');
+};
+
+subtest 'a capped answer raises for every waiter on its request, and a batch keeps the entry' => sub {
+    my $origin = InternetDataTest::Origin->new(sub {
+        my ($c) = @_;
+        my $path = $c->req->url->path->to_string;
+        if ($path eq '/batch') {
+            return InternetDataTest::Origin::slow_json($c, {
+                results => { map { ($_ => lookup_body(ip => $_, cap_reached => \1)) } @{ $c->req->json->{ips} } },
+                errors => {},
+            }, 0.2);
+        }
+        (my $ip = $path) =~ s{^/}{};
+        InternetDataTest::Origin::slow_json($c, lookup_body(ip => $ip, cap_reached => \1), 0.2);
+    });
+    my $client = InternetData->new(base_url => $origin->url, api_key => 'k', retries => 0);
+
+    # Twenty lookups join one request, and each of the twenty raises.
+    my @outcomes;
+    Mojo::Promise->all(map {
+        $client->lookup_p('9.9.9.1')->then(sub { push @outcomes, 'answered' }, sub { push @outcomes, shift })
+    } 1 .. 20)->wait;
+    is($origin->count, 1, 'twenty concurrent lookups send one request');
+    is(scalar(grep { (err($_, 'kind') // '') eq 'quota_exceeded' && (err($_, 'result') || {})->{cap_reached} } @outcomes), 20,
+        'and all twenty raise with the answer');
+
+    # A batch joining a lookup's flight, and a lookup joining a batch's, raise or keep the entry the same.
+    $origin->reset;
+    my ($single, $batch);
+    Mojo::Promise->all(
+        $client->lookup_p('9.9.9.2')->then(sub { $single = 'answered' }, sub { $single = shift }),
+        $client->lookup_batch_p(['9.9.9.2', '9.9.9.3'])->then(sub { $batch = shift }),
+    )->wait;
+    is(err($single, 'kind'), 'quota_exceeded', 'the lookup raised');
+    is(err($batch->{'9.9.9.2'}, 'kind'), 'quota_exceeded', 'the batch that joined it holds the error');
+    is(err($batch->{'9.9.9.3'}, 'kind'), 'quota_exceeded', 'and its own entry');
+    is((err($batch->{'9.9.9.2'}, 'result') || {})->{ip}, '9.9.9.2', 'each with its own answer');
+
+    $origin->reset;
+    my ($late, $first);
+    Mojo::Promise->all(
+        $client->lookup_batch_p(['9.9.9.4', '9.9.9.5'])->then(sub { $first = shift }),
+        $client->lookup_p('9.9.9.5')->then(sub { $late = 'answered' }, sub { $late = shift }),
+    )->wait;
+    is_deeply([$origin->paths], ['/batch'], 'a lookup of an address a batch is fetching sends nothing');
+    is(err($late, 'kind'), 'quota_exceeded', 'and raises for the batch\'s capped answer');
+    is(err($first->{'9.9.9.5'}, 'kind'), 'quota_exceeded', 'which the batch holds as the entry');
+
+    # Cached for the next call, and a hit raises with the cached answer.
+    $origin->reset;
+    my $again = eval { $client->lookup('9.9.9.4') };
+    is($origin->count, 0, 'the capped answer was cached');
+    is((err($@, 'result') || {})->{ip}, '9.9.9.4', 'and a hit raises with it');
 };
 
 subtest 'concurrent misses for one address share one request' => sub {
@@ -618,8 +735,9 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup, abuse validated of "false"', 'lookup', { %$lookup, abuse => { email => 'e', validated => 'false' } }],
         ['lookup, a whois of no asn', 'lookup', { %$lookup, whois => { map { ($_ => '') } qw(id name org country status source domain abuse_email) } }],
         ['lookup, hosted_domains of "3"', 'lookup', { %$lookup, hosted_domains => { total => '3' } }],
-        ['lookup, trial_expired of "true"', 'lookup', { %$lookup, trial_expired => 'true' }],
         ['lookup, cap_reached of "true"', 'lookup', { %$lookup, cap_reached => 'true' }],
+        ['lookup, cap_reached of null', 'lookup', { %$lookup, cap_reached => undef }],
+        ['my_ip, cap_reached of 1', 'my_ip', { %$lookup, cap_reached => 1 }],
         ['my_ip, a flag of "yes"', 'my_ip', { %$lookup, is_relay => 'yes' }],
         ['lookup_asn, an AS number of "9009"', 'lookup_asn', InternetDataTest::asn(asn => '9009')],
         ['lookup_asn, no registry', 'lookup_asn', InternetDataTest::asn(registry => undef)],
@@ -627,6 +745,7 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup_asn, a rank of "341"', 'lookup_asn', InternetDataTest::asn(rank => '341')],
         ['lookup_asn, a tier1 of "false"', 'lookup_asn', InternetDataTest::asn(tier1 => 'false')],
         ['lookup_asn, a cap_reached of 1', 'lookup_asn', InternetDataTest::asn(cap_reached => 1)],
+        ['lookup_asn, a cap_reached of null', 'lookup_asn', InternetDataTest::asn(cap_reached => undef)],
         ['lookup_asn, upstreams of ["174"]', 'lookup_asn', InternetDataTest::asn(upstreams => ['174'])],
         ['lookup_asn, downstreams of [null]', 'lookup_asn', InternetDataTest::asn(downstreams => [undef])],
         ['lookup_asn, hosted_domains without total', 'lookup_asn', InternetDataTest::asn(hosted_domains => { domains => [] })],
@@ -641,6 +760,7 @@ subtest 'a member of the wrong type or a null is a retried server_error' => sub 
         ['lookup_domain, is_registered of null', 'lookup_domain', InternetDataTest::domain(is_registered => undef)],
         ['lookup_domain, has_mx of 1', 'lookup_domain', InternetDataTest::domain(has_mx => 1)],
         ['lookup_domain, a cap_reached of "false"', 'lookup_domain', InternetDataTest::domain(cap_reached => 'false')],
+        ['lookup_domain, a cap_reached of null', 'lookup_domain', InternetDataTest::domain(cap_reached => undef)],
         ['lookup_domain, dns without cname', 'lookup_domain', InternetDataTest::domain(dns => { a => [], aaaa => [], mx => [], ns => [] })],
         ['lookup_domain, a range of no name', 'lookup_domain', InternetDataTest::domain(ip_ranges => {
             domain => 'd', redirects_to => '', total => 1, ipv4 => 256, ranges => [{ range => 'r', country => 'US' }],

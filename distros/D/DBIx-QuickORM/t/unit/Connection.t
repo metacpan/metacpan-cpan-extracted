@@ -65,6 +65,62 @@ subtest lookup => sub {
     ok($conn->lookup->retain, "retain follows retain_cache (on)");
 };
 
+subtest fetch => sub {
+    my $map    = DBIx::QuickORM::Map->new(tables => {files => {fields => {id => {}, data => {affinity => 'binary'}}, pk => ['id']}});
+    my $rows   = sub { my ($conn, $sql) = @_; my $sth = $conn->dbh->prepare($sql); $sth->execute; $conn->_fetch($map->table('files')->{fields}, $sth) };
+    my $bytes  = "\xc3\xa9\xff";
+    my $seeded = sub {
+        my $conn = DBIx::QuickORM::Connection->new(dbh => dbh(@_), time_zone => 'UTC', db_map => $map);
+        $conn->dbh->do("CREATE TABLE files (id INTEGER PRIMARY KEY, data BLOB, note TEXT)");
+        $conn->dbh->do("INSERT INTO files (id, data, note) VALUES (1, X'C3A9FF', NULL), (2, NULL, 'two')");
+        return $conn;
+    };
+
+    my $conn = $seeded->();
+    my $got  = $rows->($conn, "SELECT id, data, note FROM files ORDER BY id");
+    is($got, [{id => 1, data => $bytes, note => undef}, {id => 2, data => undef, note => 'two'}], "Rows come back keyed by column name, with NULL as undef");
+    ok(!utf8::is_utf8($got->[0]->{data}), "and bytes as bytes");
+    is($rows->($conn, "SELECT 1 AS a, 2 AS a"),        [{a => 2}], "With two columns of one name, the last wins");
+    is($rows->($conn, "SELECT id FROM files WHERE 0"), [],         "No rows is an empty list");
+
+    is($rows->($seeded->(FetchHashKeyName => 'NAME_lc'), "SELECT id AS Id FROM files WHERE id = 1"), [{Id => 1}], "Keys are the column names as given, whatever the handle's FetchHashKeyName");
+
+    my $fetched = 0;
+    my $called  = $seeded->(Callbacks => {ChildCallbacks => {fetchrow_arrayref => sub { $fetched++; return }}});
+    is($rows->($called, "SELECT id FROM files ORDER BY id"), [{id => 1}, {id => 2}], "A handle with fetch callbacks gets the same rows");
+    is($fetched,                                             3,                      "fetched one at a time, so the callbacks run");
+
+    {
+
+        package My::Test::DBI;
+        our @ISA = ('DBI');
+
+        package My::Test::DBI::db;
+        our @ISA = ('DBI::db');
+
+        package My::Test::DBI::st;
+        our @ISA = ('DBI::st');
+
+        sub fetchrow_arrayref {
+            my $row = shift->SUPER::fetchrow_arrayref(@_) or return undef;
+            [map { "custom:$_" } @$row];
+        }
+    }
+    is($rows->($seeded->(RootClass => 'My::Test::DBI'), "SELECT id FROM files WHERE id = 1"), [{id => 'custom:1'}], "A statement handle of another class is fetched through its own methods");
+
+    # A stand-in that marks the values it converts, and leaves the column names (plain ASCII here) as they are.
+    my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (
+        add => [
+            text_from_db => sub {
+                shift;
+                $_ = "<$_>" for grep { defined($_) && !m/^(?:id|data|note)\z/ } @_;
+                return;
+            }
+        ]
+    );
+    is($rows->($seeded->(), "SELECT id, data, note FROM files WHERE id = 1"), [{id => '<1>', data => $bytes, note => undef}], "A dialect that converts text gets every value but binary ones");
+};
+
 subtest no_namespace => sub {
     my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [namespace => sub { undef }]);
     like(dies { DBIx::QuickORM::Connection->new(dbh => dbh(), time_zone => 'UTC') }, qr/^The connection has no current schema or database; select one in the DSN/, "No namespace croaks");

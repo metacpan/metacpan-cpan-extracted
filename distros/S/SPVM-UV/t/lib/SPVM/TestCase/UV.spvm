@@ -236,7 +236,6 @@ class TestCase::UV {
       
       my $write_req = UV::Request::Write->new;
       $write_req->write($fd2_pipe, "hello", 5, [$fd2_pipe : UV::Handle::Pipe] method : void ($req : UV::Request::Write, $status : int) {
-        $req->set_write_cb(undef);
         $fd2_pipe->close_safe;
       });
       
@@ -294,7 +293,6 @@ class TestCase::UV {
       
       my $write_req = UV::Request::Write->new;
       $write_req->write($fd1_pipe, "hello", 5, [$fd1_pipe : UV::Handle::Pipe] method : void ($req : UV::Request::Write, $status : int) {
-        $req->set_write_cb(undef);
         $fd1_pipe->close_safe;
       });
       
@@ -594,7 +592,6 @@ class TestCase::UV {
       my $write_req = UV::Request::Write->new;
       my $write_buf = "world\n";
       $write_req->write($stdin_pipe, $write_buf, 6, [ $stdin_pipe : ] method : void ($req : UV::Request::Write, $status : int) {
-        $req->set_write_cb(undef);
         $stdin_pipe->close_safe;
       });
       
@@ -1139,7 +1136,6 @@ class TestCase::UV {
       
       my $write_req = UV::Request::Write->new;
       $write_req->write($fd2_tcp, "hello", 5, [$fd2_tcp : UV::Handle::TCP] method : void ($req : UV::Request::Write, $status : int) {
-        $req->set_write_cb(undef);
         $fd2_tcp->close_safe;
       });
       
@@ -1199,7 +1195,6 @@ class TestCase::UV {
       
       my $write_req = UV::Request::Write->new;
       $write_req->write($fd1_tcp, "hello", 5, [$fd1_tcp : UV::Handle::TCP] method : void ($req : UV::Request::Write, $status : int) {
-        $req->set_write_cb(undef);
         $fd1_tcp->close_safe;
       });
       

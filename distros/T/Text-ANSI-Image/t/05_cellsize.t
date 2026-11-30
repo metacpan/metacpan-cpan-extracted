@@ -1,0 +1,63 @@
+use strict;
+use warnings;
+use Test::More 0.98;
+
+use lib 't/lib';
+use Images;
+use Text::ANSI::Image;
+
+# TERM_CELLSIZE: the pixels of an image which a cell takes, in place of
+# those of the screen, which the tty tells (twice as many on a Retina
+# display), so that an image takes the same cells on any display
+
+sub term { [ Text::ANSI::Image->terminal(shift) ] }
+
+{
+    local $ENV{TERM_CELLSIZE} = '8x17';
+    is_deeply(term('100x30'), [ 100, 30, 8, 17 ], 'TERM_CELLSIZE: the size of a cell');
+    is_deeply(term('80x24:16x34'), [ 80, 24, 16, 34 ], 'the size given in term is taken over it');
+    my $img = Text::ANSI::Image->new(method => 'kitty', term => '100x30');
+    is_deeply([ $img->cells(640, 340) ], [ 80, 20 ], 'cells: by its size');
+    $img = Text::ANSI::Image->new(method => 'kitty', term => '100x30:16x34');
+    is_deeply([ $img->cells(640, 340) ], [ 40, 10 ], 'cells: by the size of term');
+}
+{
+    local $ENV{TERM_CELLSIZE} = '8x17.5';
+    is_deeply(term('100x30'), [ 100, 30, 8, 17.5 ], 'TERM_CELLSIZE: in fractions, as iTerm2 tells');
+}
+for my $wrong ('large', '8', '0x17', '8x17x2') {
+    local $ENV{TERM_CELLSIZE} = $wrong;
+    my @warn;
+    local $SIG{__WARN__} = sub { push @warn, @_ };
+    is_deeply(term('100x30'), [ 100, 30, 0, 0 ], "TERM_CELLSIZE=$wrong: not taken");
+    like($warn[0] // '', qr/WxH expected for TERM_CELLSIZE/, "TERM_CELLSIZE=$wrong: warned");
+}
+{
+    local $ENV{TERM_CELLSIZE} = '';
+    my @warn;
+    local $SIG{__WARN__} = sub { push @warn, @_ };
+    is_deeply(term('100x30'), [ 100, 30, 0, 0 ], 'TERM_CELLSIZE empty: none');
+    is(scalar @warn, 0, 'TERM_CELLSIZE empty: no warning');
+}
+
+# size: the size of the image in points, as the width and height of an
+# HTML <img>; a point is $DENSITY (1) pixel of the size of a cell, so
+# that an image of 640 pixels given 320 points takes half the cells
+{
+    use File::Temp qw(tempdir);
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = png("$dir/a.png", 640, 320);
+    my $img = Text::ANSI::Image->new(method => 'kitty', term => '200x60:16x34');
+    my $n = sub { my @r = $img->rows($file, @_); (scalar(() = $r[0] =~ /\x{10EEEE}/g), scalar @r) };
+    is_deeply([ $n->() ], [ 40, 10 ], 'no size: the pixels of the image');
+    is_deeply([ $n->(size => [ 320 ]) ], [ 20, 5 ], 'size: the width in points, the height by the ratio');
+    is_deeply([ $n->(size => [ undef, 160 ]) ], [ 20, 5 ], 'size: the height alone');
+    is_deeply([ $n->(size => [ 320, 320 ]) ], [ 20, 10 ], 'size: both');
+    is_deeply([ $n->(size => [ 4000 ]) ], [ 200, 48 ], 'size: not wider than the terminal');
+}
+
+# shellenv is exported for the shell
+ok(do { Text::ANSI::Image->import('shellenv'); defined &main::shellenv },
+   'shellenv can be imported');
+
+done_testing;

@@ -1,5 +1,32 @@
 Revision history for Web-VWF
 
+0.004.2	Sun Nov 29 08:38:11 PM EST 2026
+	[ Bug Fixes ]
+	- The Content-Security-Policy blocked D3, leaving the meta_data charts empty, and
+	reCAPTCHA, leaving the CAPTCHA page with nothing to solve.
+	- The meta_data charts are scaled to their panels instead of being cut off, and
+	the slowest endpoints have labels short enough to read.
+	- The 24-hour charts run from oldest to newest rather than by the time of day,
+	and no longer add yesterday's part of the present hour to today's.  Hours are
+	labelled with their day.
+	- meta_data no longer fails when there is no access log yet.
+	- The index page no longer needs the index database unless it is asked to
+	contact someone.
+	- A log that cannot be written no longer stops the request or loses the syslog
+	record, an empty log is given its header row, and creating the log can no longer
+	truncate it.
+	- Declare IPC::System::Simple, which `use autodie qw(:all)` needs, and the other
+	modules that were used without being declared.
+	[ Enhancements ]
+	- security.content_security_policy adds sources to the Content-Security-Policy.
+	- The instructions for a new website leave the public meta_data dashboard out
+	unless it is asked for.
+	- Correct the namespace in a documented example, and document the
+	Content-Security-Policy and the missing API specifications.
+	- The example meta_data.tmpl takes its title from SiteTitle, so that it can be
+	copied to a site unchanged.
+	- Document what to copy to set up a new website.
+
 0.004.1	Mon Nov 23 08:02:40 PM EST 2026
 	[ Bug Fixes ]
 	- A missing default databases directory is no longer an error: it is logged at notice

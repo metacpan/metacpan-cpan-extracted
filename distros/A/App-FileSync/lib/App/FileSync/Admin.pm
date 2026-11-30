@@ -29,7 +29,7 @@ use App::FileSync::Store;
 use App::FileSync::Trash;
 use App::FileSync::Verify;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # The per-repo metadata directories a new repo starts with.
 Readonly my @META_DIRS => qw(clients trash journal locks);
@@ -38,7 +38,7 @@ Readonly my @META_DIRS => qw(clients trash journal locks);
 Readonly my $JOURNAL_FILE => qr/\.jsonl\z/;
 
 # A trash date argument.
-Readonly my $DATE => qr/\A\d{4}-\d{2}-\d{2}\z/;
+Readonly my $DATE => qr/\A\d{4}-\d{2}-\d{2}\z/a;
 
 # Arguments most methods take.
 my %REPO = (repo => { type => 'string', min => 1 });
@@ -255,6 +255,7 @@ sub repo_create {
 		max_delete_percent => { type => 'integer', min => 0, max => $MAX_PERCENT, optional => 1 },
 		ignore             => { type => 'arrayref', optional => 1 },
 	}, 'Admin::repo_create');
+	local $@;	# its evals must not clear the caller's $@
 
 	my $name = $self->_valid_repo($args->{name});
 
@@ -505,6 +506,7 @@ Usage:
 
 sub client_list {
 	my ($self, $repo) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $store = $self->_store($repo);
 	my $clients = $store->config->{clients};
@@ -572,6 +574,7 @@ Usage:
 sub client_forget {
 	my $self = shift;
 	my $args = named(\@_, { %REPO, client => { type => 'string', min => 1 } }, 'Admin::client_forget');
+	local $@;	# its evals must not clear the caller's $@
 
 	# base_path validates the id, so "../x" cannot reach outside the repo.
 	my $path = $self->_store($args->{repo})->base_path($args->{client});
@@ -935,6 +938,8 @@ Usage:
 	admin.no_version_on  no version from that day                pick a listed date
 	admin.not_dir        the export target is not a directory    choose another
 	admin.exists         the destination exists                  move it aside first
+	store.symlink        a directory on the way into the master  remove the symlink
+	                     is a symlink
 
 =head3 FORMAL SPECIFICATION
 
@@ -984,7 +989,9 @@ sub restore {
 		$self->_throw('admin.not_dir', { path => $base }) unless -d $base;
 	}
 
-	my $destination = File::Spec->catfile($base, split m{/}, $path);
+	# Into the master through abs_path, which refuses a symlinked directory
+	# on the way, as every other write into the master does.
+	my $destination = $into_master ? $store->abs_path($path) : File::Spec->catfile($base, split m{/}, $path);
 	$self->_throw('admin.exists', { path => $destination }) if -e $destination || -l $destination;
 
 	App::FileSync::Trash::restore(src => $chosen, to => $destination);
@@ -1103,6 +1110,7 @@ sub _event_filter :Private {
 #              killed run) are skipped, not fatal.
 sub _read_events :Private {
 	my ($file) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $fh = open_file($file, '<');
 	my @events = grep { ref($_) eq 'HASH' } map { chomp; length ? eval { json_decode($_) } : () } <$fh>;

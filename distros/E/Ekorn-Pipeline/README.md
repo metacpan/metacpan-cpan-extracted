@@ -589,8 +589,7 @@ which read and write JSON Lines: each a source or a sink given a file
 or a filehandle, and a stage given neither. The how-to walks through
 how a module like it is put together.
 - [Ekorn::Pipeline::CSV](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3ACSV): `from_csv` and `to_csv`, which read
-and write CSV and TSV, in the same way, with [Text::CSV](https://metacpan.org/pod/Text%3A%3ACSV), which Ekorn
-recommends: rows as arrays, or as hashes keyed by a header, whose names
+and write CSV and TSV, in the same way, with [Text::CSV](https://metacpan.org/pod/Text%3A%3ACSV): rows as arrays, or as hashes keyed by a header, whose names
 are the run's columns.
 - [Ekorn::Pipeline::Sugar](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3ASugar): pipelines named as the program
 compiles, each with a function of its name.
@@ -656,7 +655,30 @@ stage sees one value at a time, so a sort has to wait for them all, as
 `collect { sort @_ }` does, and saves nothing. Where the source can
 sort, as a database can with `ORDER BY`, let it.
 - **Concurrency.** A pipeline runs in the calling thread, one
-value at a time, and a stage that blocks blocks the run.
+value at a time, and a stage that blocks blocks the run. Two
+distributions add stages that work on many values at once, beside the
+call: [Ekorn::Pipeline::Futures](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3AFutures), for I/O a library can wait on
+asynchronously, such as web requests; and [Ekorn::Pipeline::Workers](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3AWorkers),
+for work that blocks, as the DBI's does, or keeps the CPU busy, in
+worker processes.
+
+## If you know transducers or streams
+
+The idea is the one behind Clojure's transducers: stages say what's
+done to each value, apart from where the values come from, so the same
+stages serve a list, a file, a web API or, in DBIx::Squirrel, a
+database's rows. As with Java's streams or Rust's iterators, values go
+through one at a time, and a run that stops early reads no further.
+
+Three things differ. A stage may have side effects: nothing checks
+that it's pure, and taps such as `peek` are there for them. A stage
+stops the run by throwing a stop, with `Stop`, not by returning a
+marked value, so a sub it calls can stop the run too. And there's no
+parallel mode or sorting stage: a pipeline runs in the calling thread,
+though the stages of [Ekorn::Pipeline::Futures](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3AFutures) and
+[Ekorn::Pipeline::Workers](https://metacpan.org/pod/Ekorn%3A%3APipeline%3A%3AWorkers) work on many values at once, and a sort is
+a `collect` that waits for every value, as
+["When to use something else"](#when-to-use-something-else) says.
 
 ## Where it came from
 

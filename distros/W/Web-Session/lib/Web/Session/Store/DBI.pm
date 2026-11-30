@@ -4,7 +4,7 @@ use strict;
 use Apache::Session::Store::DBI;
 use Web::Session::_common;
 our @ISA     = qw(Apache::Session::Store::DBI);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 # Connection reuse (default): returns a handle cached by DBI->connect_cached()
 # (which pings it and reconnects if needed), opened with the attributes $attr
@@ -131,7 +131,7 @@ sub update {
     # Indexed columns are computed from the session data only: same data,
     # same columns (unless Index lists a column added since the row was
     # written: see RewriteUnchanged)
-    return if ( _unchanged( $self, $session ) );
+    return 1 if ( _unchanged( $self, $session ) );
 
     $self->connection($session);
 
@@ -162,8 +162,35 @@ sub update {
 
     $self->{update_sth}->execute;
 
+    # DBI doesn't guarantee rows() after finish()
+    my $rows = $self->{update_sth}->rows;
     $self->{update_sth}->finish;
+    $self->_checkStored( $session, $rows );
     _remember( $self, $session );
+    return 1;
+}
+
+# Dies if the UPDATE just run matched no row: the session was deleted (logout,
+# purge...) since it was read, and it is not written back. A wrapper that
+# caches sessions must not keep it, and a die is the only error that every
+# store reports. Some MySQL and MariaDB connections count the rows changed,
+# not the rows found: the row is looked up before concluding. $rows defaults
+# to rows() of the UPDATE (Patroni and MariaDBJSON, whose UPDATE is run, and
+# finished, by Apache::Session: DBD::Pg, DBD::mysql and DBD::MariaDB still
+# return it)
+sub _checkStored {
+    my ( $self, $session, $rows ) = @_;
+    $rows //= $self->{update_sth}->rows;
+    return unless ( defined $rows and $rows == 0 );
+    my $id  = $session->{data}->{_session_id};
+    my $sth = $self->{dbh}->prepare_cached( 'SELECT id FROM '
+          . _quoteTable( $self, $self->{table_name} )
+          . ' WHERE id = ?' );
+    $sth->execute($id);
+    my $found = $sth->fetchrow_arrayref;
+    $sth->finish;
+    die "Session '$id' was deleted or expired, not stored again\n"
+      unless ($found);
 }
 
 # Unchanged sessions are not rewritten

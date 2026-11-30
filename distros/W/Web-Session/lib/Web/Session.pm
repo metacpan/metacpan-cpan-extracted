@@ -1,6 +1,6 @@
 package Web::Session;
 
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 print STDERR "Use a sub module of Web::Session such as Web::Session::File";
 
@@ -184,6 +184,42 @@ as previous versions did.
 =back
 
 Redis, File and LDAP backends still write every modified session.
+
+=head1 SESSIONS DELETED WHILE THEY ARE TIED
+
+A session deleted by another request or process (logout, revocation, purge)
+or expired while a process holds it tied is not written back by that process.
+Its C<update()> dies instead, with the message
+C<Session 'id' was deleted or expired, not stored again>:
+
+=over
+
+=item *
+
+SQL backends (PgJSON, Patroni, MySQLJSON, MariaDBJSON, SQLite, and their
+aliases): the C<UPDATE> matches no row, so nothing is written; the row is then
+looked up, since some MySQL and MariaDB connections count the rows changed
+rather than the rows found. A session stored back unchanged (see above) is
+not written nor checked: its deletion is not detected. Cassandra writes are
+upserts: a deleted session is written again, as before;
+
+=item *
+
+Redis: see L<Web::Session::Store::Redis>.
+
+=back
+
+Otherwise, with these SQL backends and Redis, C<update()> returns true, also
+when it skips an unchanged session. LDAP already died (C<LDAP error 32>, no such object). File writes to the file
+it opened at tie: a deleted file is not created again, but nothing is
+reported.
+
+A wrapper that caches sessions, such as the local cache of Lemonldap::NG,
+must not keep a session that wasn't stored. Dying is the way every store
+reports a failure, for example a database error: such a wrapper doesn't need
+to know which store it wraps. At untie, Apache::Session saves the session
+from C<DESTROY>, which loses the error, as it loses a database error: call
+C<< tied(%session)->save >> before C<untie> to get it.
 
 =head1 AVAILABLE MODULES
 
@@ -392,6 +428,12 @@ database error prints the error on STDERR and returns a false first value
 before the failure: C<0>, unless a purge that deletes in several steps (LDAP,
 for example) failed midway. Lemonldap::NG then falls back to its slower purge,
 reading all sessions. Redis dies if the server fails.
+
+=item updateKeys()
+
+PgJSON and Patroni only. Returns 1 when the session was updated, 0 when no
+session has this id; a database error dies, so that the caller can fall back
+to a tie. See "updateKeys()" in L<Web::Session::PgJSON>.
 
 =back
 

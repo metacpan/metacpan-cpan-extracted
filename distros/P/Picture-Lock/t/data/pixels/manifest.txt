@@ -1,0 +1,16 @@
+# Four pictures for the tests of the picker, and what is known of each. They are
+# four of the pictures of Image::Pixels' second set, t/data/pixels there, which
+# was this dist's own until the decoders went to that module, and the lines
+# below are that set's list for them: the file, its kind, the word drawn, its
+# width, its height, the SHA-256 of its pixels at four bytes a pixel, and where
+# those pixels were read from. The line above each says how it was made.
+# t/71-pixels.t holds each to its line. This file is also what t/72-picker.t
+# offers the picker as a file that is no picture.
+# cjpeg -sample 1x1, colour at full size. Its pixels are to the bit what djpeg gives.
+jpeg-444.jpg jpeg drawn 61 43 6cf84a58cd885208a0ebcc9f527b0efbada186a87f994e4d5d0b9d5ab3360a71 djpeg
+# magick, colour and how solid at 8 bits. Its pixels are to the bit what magick gives.
+png-t6-d8.png png drawn 40 30 ca0612612dd00f1eca058359251cfc3d558ac94d950c552677dfc3d5922d80bb magick
+# magick, colour at 8 bits. Its pixels are to the bit what magick gives.
+png-t2-d8.png png drawn 40 30 7d8b940967e55559f775042058c6ee7904f5fd68f3ab10c3995939d47c3809bf magick
+# magick, a picture of an awkward size. Its pixels are to the bit what magick gives.
+png-one.png png drawn 1 1 05c68c9ac09fb4fd44cb2b106d167ee2a05018ba2fbceb6bfefefb2f4b525b94 magick

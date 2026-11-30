@@ -58,6 +58,8 @@
          "requires" : {
             "File::Copy" : "0",
             "File::Temp" : "0",
+            "IPC::Open3" : "0",
+            "Symbol" : "0",
             "Test::DescribeMe" : "0",
             "Test::Exception" : "0",
             "Test::Memory::Cycle" : "0",
@@ -86,6 +88,6 @@
          "web" : "https://github.com/nigelhorne/NWC2MusicXML"
       }
    },
-   "version" : "0.003.1",
+   "version" : "0.003.2",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

@@ -3,7 +3,7 @@
 
 class UV {
   
-  version "0.010";
+  version "0.011";
   
   use Resource::UV;
   use UV::Resource::UV;

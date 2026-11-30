@@ -1,14 +1,15 @@
 ---
-abstract: 'A Perl module for accessing the CheerLights API'
+abstract: 'A Perl module for accessing the CheerLights API.'
 author:
   - 'Hans Scharler <nothans@cpan.org>'
 build_requires:
   ExtUtils::MakeMaker: '0'
+  Test::More: '0.88'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
 generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
-license: unknown
+license: mit
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: '1.4'
@@ -19,6 +20,12 @@ no_index:
     - inc
 requires:
   JSON: '0'
+  LWP::Protocol::https: '0'
   LWP::UserAgent: '0'
-version: '1.00'
+  perl: '5.010'
+resources:
+  bugtracker: https://github.com/cheerlights/cheerlights-perl-module/issues
+  homepage: https://cheerlights.com
+  repository: https://github.com/cheerlights/cheerlights-perl-module.git
+version: '1.01'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

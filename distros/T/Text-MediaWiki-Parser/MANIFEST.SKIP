@@ -1,0 +1,13 @@
+^\.git
+^blib/
+^_build/
+^Makefile$
+^Makefile\.old$
+^pm_to_blib$
+^MYMETA\.
+^Text-MediaWiki-Parser-
+\.bak$
+\.swp$
+^\.build$
+^cover_db/
+^nytprof

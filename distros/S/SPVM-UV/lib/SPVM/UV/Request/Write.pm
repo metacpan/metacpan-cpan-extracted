@@ -56,7 +56,7 @@ Writes data from $buffer with length $buffer_length and offset $buffer_offset to
 
 The callback $cb is stored in L</"write_cb"> field. The buffer $buffer is stored in L</"write_buffer"> field.
 
-The callback $cb is invoked when the write operation completes.
+The callback $cb is invoked when the write operation completes. After the callback is invoked, the callback in L</"write_cb"> field is set to C<undef>.
 
 Exceptions:
 

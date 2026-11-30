@@ -29,6 +29,8 @@ on 'configure' => sub {
 on 'test' => sub {
 	requires 'File::Copy';
 	requires 'File::Temp';
+	requires 'IPC::Open3';
+	requires 'Symbol';
 	requires 'Test::DescribeMe';
 	requires 'Test::Exception';
 	requires 'Test::Memory::Cycle';

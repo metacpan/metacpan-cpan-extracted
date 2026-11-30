@@ -223,7 +223,7 @@ do_for_all_dbs {
 
         my $txn = $orm->txn;
         ok(!$canon->($before), "but not inside one begun after it");
-        like(dies { $orm->update_row('t', $before, {name => 'x'}) }, qr/is not canon/, "so writing it croaks");
+        like(dies { $orm->update_row('t', $before, {name => 'x'}) }, qr/is no longer canonical/, "so writing it croaks");
         ref_is($orm->refresh_row('t', {id => 60}), $before, "Read again with the same data, the row held from before is reused");
         ok($canon->($before), "and canon inside the transaction");
         $txn->commit;
@@ -268,7 +268,7 @@ do_for_all_dbs {
 
         ok(lives { $lax->update_row('t', {id => 70}, {name => 'b'}) }, "Outside a transaction the ORM's enforce_canon (off here) applies");
         my $txn = $lax->txn;
-        like(dies { $lax->update_row('t', {id => 70}, {name => 'c'}) }, qr/is not canon/, "Inside one canon is enforced by default");
+        like(dies { $lax->update_row('t', {id => 70}, {name => 'c'}) }, qr/is no longer canonical/, "Inside one canon is enforced by default");
         ok(lives { $lax->update_row('t', {id => 70}, {name => 'c'}, enforce_canon => 0) }, "unless the call turns it off");
         $txn->rollback;
     };

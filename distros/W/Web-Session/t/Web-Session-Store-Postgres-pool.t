@@ -80,6 +80,7 @@ plan skip_all => 'DBI and Apache::Session are needed for this test'
     }
     sub fetchrow_arrayref { $FakeDbh::noRow ? undef : ['{}'] }
     sub finish            { 1 }
+    sub rows              { 1 }
 }
 
 my $class = 'Web::Session::Store::Postgres';

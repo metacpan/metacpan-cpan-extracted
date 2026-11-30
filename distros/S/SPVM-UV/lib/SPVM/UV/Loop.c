@@ -275,9 +275,14 @@ static void SPVM__UV__Loop__exit_cb(uv_process_t* uv_process, int64_t exit_statu
     env->call_instance_method_by_name(env, stack, "", 4, &error_id, __func__, FILE_NAME, __LINE__);
     if (error_id) {
       spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n%s", env->get_exception_chars(env, stack));
-      return;
     }
   }
+  
+  env->set_field_object_by_name(env, stack, obj_uv_process, "exit_cb", NULL, &error_id, __func__, FILE_NAME, __LINE__);
+  if (error_id) {
+    spvm_diag("[An exception is converted to a warning in SPVM__UV__Loop__exit_cb]\n%s", env->get_exception_chars(env, stack));
+  }
+  
 }
 
 int32_t SPVM__UV__Loop__spawn(SPVM_ENV* env, SPVM_VALUE* stack) {

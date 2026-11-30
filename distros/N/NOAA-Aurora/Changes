@@ -1,4 +1,8 @@
 Revision history for NOAA-Aurora
 
+0.2     2026-11-30
+        - Map signed point lookups onto NOAA's longitude grid without changing
+          whole-grid responses.
+
 0.1     2025-12-24
         - Initial release.

@@ -1,0 +1,122 @@
+=encoding utf8
+
+=begin markdown
+
+[![CPAN](https://img.shields.io/cpan/v/Ekorn-Pipeline-Workers)](https://metacpan.org/release/Ekorn-Pipeline-Workers) [![Kwalitee](https://cpants.cpanauthors.org/dist/Ekorn-Pipeline-Workers.svg)](https://cpants.cpanauthors.org/dist/Ekorn-Pipeline-Workers)
+
+=end markdown
+
+=head1 Ekorn-Pipeline-Workers
+
+Stages for L<Ekorn::Pipeline> that run each value in a worker process:
+blocking work, beside the call, in parallel, on Unix and Windows alike.
+
+A function that takes stages from its caller, as L<Ekorn::Pipeline>'s
+do, runs each value it hands out through them, one at a time. When what
+a caller wants done with each value blocks, a query through the DBI, a
+call to a library that waits, or work for the CPU, one at a time is
+slow. C<in_workers> runs it in a pool of workers, with nothing of the
+function changed:
+
+    # In My/Thumbs.pm, which each worker loads:
+    package My::Thumbs;
+    use v5.36;
+    sub make ($path) { ...; return "$path.thumb.png" }
+
+    # In the program:
+    use Ekorn::Pipeline;
+    use Ekorn::Pipeline::Workers qw(in_workers);
+
+    my @paths  = glob 'photos/*.jpg';
+    my @thumbs = Ekorn::Pipeline->new(
+        in_workers(8, 'My::Thumbs::make'),
+    )->(@paths);
+
+=head2 This, Futures, or neither?
+
+Ekorn::Pipeline has two distributions for doing many things at once.
+Which fits depends on what each value's work waits for:
+
+=over
+
+=item * B<Waiting on I/O a library can do asynchronously,> giving
+Futures or promises, as L<Mojo::UserAgent> and L<IO::Async> do:
+L<Ekorn::Pipeline::Futures>. One process waits on many requests at
+once.
+
+=item * B<Work that blocks,> as the DBI's does, or a module's with only
+a synchronous interface; or B<work for the CPU>: this one. Each value's
+work runs in a worker, a perl of its own, so it's a function in a
+module.
+
+=item * B<Neither,> as each value's work takes microseconds: an
+ordinary stage.
+
+=back
+
+=head2 What it does
+
+=over
+
+=item * B<Fresh perls, never clones.> Each worker is a new perl, on a
+socket of its own, so it inherits nothing the program holds, a
+database handle included, and works the same on Windows as on Unix.
+
+=item * B<Named functions.> As a worker is a new perl, what it runs is
+a function in a module, named as C<'Module::function'> or given as
+C<\&Module::function>, never an anonymous sub. C<init> sets a worker
+up once, given C<init_args>, such as a DSN to connect from; C<done>
+tears it down.
+
+=item * B<In order, or as they're back.> C<in_workers> passes results
+on in the order the values came; C<in_workers_as_ready> as each is back;
+C<once_per> runs the function once a key, and joins each value with
+its key's results.
+
+=item * B<Where each result came from.> The stages after it see each
+result's own original, as Ekorn::Pipeline v0.5.0 lets a stage that
+holds values back say.
+
+=item * B<Failures and stops in their turn.> A worker that dies is an
+error naming the value it had; a stop after it ends the workers.
+
+=back
+
+=head2 What it isn't for
+
+Starting a perl isn't free: about 13 milliseconds a worker on macOS,
+and a quarter to half a second for 4 workers on Windows. So these
+stages pay for work of milliseconds a value over many values, not for
+short runs.
+
+=head2 Documentation
+
+L<Ekorn::Pipeline::Workers::Manual::HowTo>, the user guide, is the
+place to start: recipes, each a whole program and the module it uses,
+tested as it stands on Linux, macOS and Windows.
+L<Ekorn::Pipeline::Workers::Manual::Reference> says what the stages
+promise, at length, each promise linked to the recipes that show it.
+L<Ekorn::Pipeline::Workers> says the same briefly, and is the
+authority where they differ.
+
+=head2 Installing
+
+=for not-run
+
+    cpanm Ekorn::Pipeline::Workers
+
+It needs Perl 5.36 or later and L<Ekorn::Pipeline> v0.5.x, and nothing
+else beyond Perl's own modules.
+
+=head2 Licence
+
+Copyright (c) 2026 by Iain Campbell. This is free software; you can
+redistribute it and/or modify it under the same terms as the Perl 5
+programming language system itself.
+
+=head2 Acknowledgements
+
+Designed and created by Iain Campbell, in collaboration with Claude,
+Anthropic's AI model.
+
+=cut

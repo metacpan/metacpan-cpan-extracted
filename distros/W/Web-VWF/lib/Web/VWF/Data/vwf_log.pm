@@ -6,7 +6,7 @@ package Web::VWF::Data::vwf_log;
 use strict;
 use warnings;
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 use Database::Abstraction;
 use DBD::CSV;
@@ -31,7 +31,7 @@ Web::VWF::Data::vwf_log - The access log, as a database
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 DESCRIPTION
 
@@ -44,6 +44,28 @@ C<duration_ms>.  Lines starting with C<#> are not skipped.
 The framework builds this handle itself and gives it to every page as
 C<vwf_log>, which is what L<Web::VWF::Display::meta_data> reads.  It is not one
 of the C<data> drivers a site declares.
+
+=head1 METHODS
+
+It has none of its own.  C<new> and the queries are those of
+L<Database::Abstraction>.
+
+=head2 new
+
+=head3 API SPECIFICATION
+
+=head4 INPUT
+
+	{
+		directory => { type => 'string' },	# of the log
+		filename => { type => 'string' },	# of the log, without the directory
+		no_entry => { type => 'boolean', optional => 1 },	# the framework sets it
+		logger => { type => 'object', optional => 1 },
+	}
+
+=head4 OUTPUT
+
+	{ type => 'object', isa => 'Web::VWF::Data::vwf_log' }
 
 =head1 AUTHOR
 

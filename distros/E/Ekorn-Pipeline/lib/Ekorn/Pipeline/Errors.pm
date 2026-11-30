@@ -7,7 +7,7 @@ use Exporter qw(import);
 
 use namespace::clean -except => 'import';
 
-our $VERSION = 'v0.5.0';
+our $VERSION = 'v0.5.2';
 
 our @EXPORT_OK = qw(croakf);
 

@@ -6,7 +6,7 @@ use 5.016;
 use warnings;
 use utf8;
 
-our $VERSION = 1.006;
+our $VERSION = 1.007;
 
 use Exporter qw(import);
 use IO::Uncompress::Unzip;
@@ -52,9 +52,12 @@ our %MACRO_ENABLED = (
 our %BLOCKED_BY_OUTLOOK = (
     ade           => 'Access Project Extension',
     adp           => 'Access Project',
+    apk           => 'Android Application Package',
     app           => 'Executable Application',
+    'appcontent-ms' => 'Microsoft Windows Application Content',
     application   => 'ClickOnce Deployment Manifest File',
     'appref-ms'   => 'ClickOnce Application Reference File',
+    appx          => 'Windows application package file',
     asp           => 'Active Server Page',
     aspx          => 'Active Server Page Extended',
     asx           => 'ASF Redirector file',
@@ -62,6 +65,7 @@ our %BLOCKED_BY_OUTLOOK = (
     bat           => 'Batch Processing',
     bgi           => 'Borland Graphics Interface',
     cab           => 'Windows Cabinet File',
+    cdxml         => 'ChemDraw XM',
     cer           => 'Internet Security Certificate File',
     chm           => 'Compiled HTML Help',
     cmd           => 'Command File',
@@ -80,6 +84,7 @@ our %BLOCKED_BY_OUTLOOK = (
     hpj           => 'AppWizard Help project',
     hta           => 'Hypertext Application',
     htc           => 'HTML component file',
+    img           => 'Image',
     inf           => 'Information or Setup File',
     ins           => 'IIS Internet Communications Settings',
     iso           => 'Optical Disk Media File System',
@@ -90,6 +95,7 @@ our %BLOCKED_BY_OUTLOOK = (
     js            => 'JavaScript Source Code',
     jse           => 'JScript Encoded Script File',
     ksh           => 'UNIX Shell Script',
+    'library-ms'  => 'Windows Library Description File format',
     lnk           => 'Windows Shortcut File',
     mad           => 'Access Module Shortcut',
     maf           => 'Access',
@@ -110,6 +116,8 @@ our %BLOCKED_BY_OUTLOOK = (
     mdw           => 'Access Workgroup Information',
     mdz           => 'Access Wizard Template',
     msc           => 'Microsoft Management Console Snap-in Control File',
+    mht           => 'Web HTM',
+    mhtml         => 'Web HTM',
     msh           => 'Microsoft Shell',
     msh1          => 'Microsoft Shell',
     msh2          => 'Microsoft Shell',
@@ -137,7 +145,8 @@ our %BLOCKED_BY_OUTLOOK = (
     psc2          => 'Windows PowerShell',
     psd1          => 'Windows PowerShell',
     psdm1         => 'Windows PowerShell',
-    pst           => 'Outlook Personal Folder File',
+    pssc          => 'Windows PowerShell Session Configuration',
+    pst           => 'MS Exchange Address Book File, Outlook Personal Folder File (Microsoft)',
     py            => 'Python script',
     pyc           => 'Python script',
     pyo           => 'Python script',
@@ -148,10 +157,13 @@ our %BLOCKED_BY_OUTLOOK = (
     scf           => 'Windows Explorer Command',
     scr           => 'Windows Screen Saver',
     sct           => 'Windows Script Component',
+    'search-ms'   => 'Microsoft Vista Saved Search file',
+    'settingcontent-ms' => 'Windows Shortcut file',
     shb           => 'Windows Shortcut into a Document',
     shs           => 'Shell Scrap Object File',
     theme         => 'Desktop theme file settings',
     tmp           => 'Temporary File/Folder',
+    udl           => 'Universal Data Link',
     url           => 'Internet Location',
     vb            => 'VBScript File or Any Visual Basic Source',
     vbe           => 'VBScript Encoded Script File',
@@ -164,6 +176,7 @@ our %BLOCKED_BY_OUTLOOK = (
     webpnp        => 'Internet printing file',
     website       => 'Pinned site shortcut from Internet Explorer',
     ws            => 'Windows Script File',
+    wsb           => 'Windows Sandbox File',
     wsc           => 'Windows Script Component',
     wsf           => 'Windows Script File',
     wsh           => 'Windows Script Host Settings File',
@@ -287,7 +300,7 @@ Mail::Exim::ACL::Attachments - Reject email attachments
 
 =head1 VERSION
 
-version 1.006
+version 1.007
 
 =head1 SYNOPSIS
 
@@ -427,7 +440,7 @@ Andreas Vögele E<lt>voegelas@cpan.orgE<gt>
 
 =head1 LICENSE AND COPYRIGHT
 
-Copyright (C) 2024 Andreas Vögele
+Copyright (C) 2026 Andreas Vögele
 
 This module is free software; you can redistribute it and/or modify it under
 the same terms as Perl itself.

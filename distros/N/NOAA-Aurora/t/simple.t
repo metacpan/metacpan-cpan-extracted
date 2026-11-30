@@ -73,16 +73,17 @@ subtest 'get_image' => sub {
 };
 
 subtest 'get_probability' => sub {
-    $content = '{"coordinates":[[0,0,50], [10,15,60]]}';
-    $aurora = NOAA::Aurora->new();
+    $content = '{"coordinates":[[0,0,50], [10,15,60], [180,51,23], [358,51,37], [359,51,17]]}';
+    $aurora  = NOAA::Aurora->new();
 
-    my $cnt = $counter;
+    my $cnt  = $counter;
     my $prob = $aurora->get_probability();
-    is($prob, '{"coordinates":[[0,0,50], [10,15,60]]}', 'Got JSON string');
+    is($prob, $content, 'Got original JSON string');
     is($counter, $cnt+1, 'Fetched fresh results');
 
     $prob = $aurora->get_probability(hash => 1);
-    is($prob, {0=>{0=>50},10=>{15=>60}}, 'Got Hash');
+    my $grid = {0=>{0=>50},10=>{15=>60},180=>{51=>23},358=>{51=>37},359=>{51=>17}};
+    is($prob, $grid, 'Hash uses original NOAA longitude keys');
 
     my $val = $aurora->get_probability(lat => 0, lon => 0);
     is($val, 50, 'Got specific value');
@@ -93,8 +94,58 @@ subtest 'get_probability' => sub {
     $val = $aurora->get_probability(lat => 15.4, lon => 9.8);
     is($val, 60, 'Float is OK');
 
+    is(
+        $aurora->get_probability(
+            lat => 51.2,
+            lon => -1.8
+        ),
+        37,
+        'West rounds to NOAA column 358'
+    );
+    is(
+        $aurora->get_probability(
+            lat => 51,
+            lon => -1
+        ),
+        17,
+        'West integer maps to column 359'
+    );
+    is(
+        $aurora->get_probability(
+            lat => 0,
+            lon => -0.2
+        ),
+        50,
+        'Longitude just west of Greenwich rounds to zero'
+    );
+    is(
+        $aurora->get_probability(
+            lat => -0.2,
+            lon => 0
+        ),
+        50,
+        'Latitude just south of the equator rounds to zero'
+    );
+    is(
+        $aurora->get_probability(
+            lat => 51,
+            lon => -180
+        ),
+        23,
+        'West antimeridian'
+    );
+    is(
+        $aurora->get_probability(
+            lat => 51,
+            lon => 180
+        ),
+        23,
+        'East antimeridian'
+    );
+
     $val = $aurora->get_probability(lat => 50, lon => 50);
     is($val, 0, 'Got zero for unknown location');
+    is($aurora->get_probability(hash => 1), $grid, 'Point lookups leave the cached grid unchanged');
 
     is($counter, $cnt+1, 'No further fetches');
 };

@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.33";
+our $VERSION = "1.34";
 
 1;
 =encoding utf-8
@@ -67,7 +67,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.33
+Version 1.34
 
 =cut
 =head1 DESCRIPTION
@@ -139,6 +139,7 @@ Others are always processed for structural integrity.
     --show    header, h1-h6    (# heading)
     --show    horizontal_rule  (---, ***, ___)
     --show    blockquote       (> quote)
+    --show    definition_mark  (: definition)
     always    code_mark        (``` or ~~~)
               code_block
               code_info
@@ -769,6 +770,7 @@ Available labels:
     link_mark         Link/image brackets (overrides emphasis_mark)
     br_mark           <br> breaking a table cell (overrides emphasis_mark)
     blockquote        Blockquote marker (>)
+    definition_mark   Definition colon (:)
     horizontal_rule   Horizontal rules (---, ***, ___)
     comment           HTML comments (<!-- ... -->)
     code_mark         Code block delimiters (``` and ~~~)
@@ -1009,11 +1011,27 @@ Nothing is fetched from the network for a diagram either: the browser
 of B<mmdc> is given a proxy that is not there, so that a remote image
 in a diagram is not shown, and B<mmdr> does not fetch anything.
 
-B<mmdc> draws in a browser of puppeteer, which looks only for its
-own, and the mermaid-cli of Homebrew comes without one: mdee gives it
-Google Chrome or Chromium when one is found, in F</Applications> of
-macOS or in C<PATH> (C<google-chrome>, C<chromium> and others).
-C<PUPPETEER_EXECUTABLE_PATH>, when set, is used instead.
+B<mmdc> draws in a browser started by puppeteer, which looks only for
+its own browser of its own version, and the mermaid-cli of Homebrew
+comes without one.  mdee gives it the newest chrome-headless-shell in
+the cache of puppeteer (C<PUPPETEER_CACHE_DIR>, or
+F<~/.cache/puppeteer>), of any version: a browser made to run without
+a screen, which starts several times faster than Google Chrome, so
+that new diagrams are drawn in about a second instead of four.
+Without one, mdee gives it Google Chrome or Chromium when one is
+found, in F</Applications> of macOS or in C<PATH> (C<google-chrome>,
+C<chromium> and others).  C<PUPPETEER_EXECUTABLE_PATH>, when set, is
+used instead of both, and a C<mermaid_command> with its own C<-p> is
+given no browser.
+
+Homebrew has no package of chrome-headless-shell, and its cask of
+Chromium is disabled (2026-11).  It is downloaded by the tool of
+puppeteer, with B<npx> of Node.js, which mermaid-cli needs anyway:
+
+    npx @puppeteer/browsers install chrome-headless-shell --path ~/.cache/puppeteer
+
+Without C<--path>, it goes to the current directory, where mdee does
+not look for it.
 
 The look is set by C<--config>: C<mermaid_theme=NAME> (C<default>,
 C<dark>, C<forest> or C<neutral>), C<mermaid_background=COLOR> (a color
@@ -1036,7 +1054,8 @@ a browser, and takes less than a second for a diagram.  It draws the
 text in a font of its own, DejaVu Sans, which has no glyphs for
 Japanese, Chinese or Korean: such text is shown as boxes.
 A command with its own C<-p> (the options of puppeteer) is not given
-the proxy, and B<mmdr> with its own C<-c> is not given the background.
+the proxy or the browser, and B<mmdr> with its own C<-c> is not given
+the background.
 
 B<mmdc> is given the config of Mermaid in a file of C<-c>, with
 C<useMaxWidth: false> for each type of diagram: without it, Mermaid
@@ -1220,6 +1239,10 @@ Theme files are searched in the following order:
 =item 2. Share theme directory: installed with the distribution under C<auto/share/dist/App-mdee/theme/>
 
 =back
+
+A name with a slash, such as C<--theme=./my.sh>, is the file of that
+path, and is not searched.  A name without one is never taken from
+the current directory.
 
 Theme files are Bash scripts that can modify C<theme_light[]>,
 C<theme_dark[]>, C<md_config[]>, and/or C<pass_md[]>:

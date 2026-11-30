@@ -169,8 +169,8 @@ srand();
 foreach my $name ( sort keys %figure ) {
 	my ($gp) = lives( { %{ $figure{$name} }, title => $name }, "$name: the script is written" );
 	next unless defined $gp;
-	like( $gp, qr/^reset session\n.*^set terminal svg .*^set output ".*^plot .*^unset output\n/ms, "$name: reset, terminal, output, plot and unset output, in that order" );
-	like( $gp, qr/^set title "\Q$name\E"/m, "$name: the title is written" );
+	like( $gp, qr/^reset session\n.*^set terminal svg .*^set output '.*^plot .*^unset output\n/ms, "$name: reset, terminal, output, plot and unset output, in that order" );
+	like( $gp, qr/^set title '\Q$name\E'/m, "$name: the title is written" );
 	like( $gp, qr/^\$d0 << EOD$/m, "$name: the data is in a datablock" );
 }
 
@@ -179,12 +179,12 @@ foreach my $name ( sort keys %figure ) {
 # ----------------------------------------------------------------------------
 {
 	my ($gp) = gen( plot_type => 'plot', data => { A => [ [ 1, 2 ], [ 3, 4 ] ] }, xlabel => 'time', set_ylabel => 'speed', set_xlim => '0, 10', ylim => '(None, 5)', yscale => 'log', suptitle => 'all', scale => 2 );
-	like( $gp, qr/^set xlabel "time"$/m,  'xlabel' );
-	like( $gp, qr/^set ylabel "speed"$/m, 'set_ylabel' );
+	like( $gp, qr/^set xlabel 'time'$/m,  'xlabel' );
+	like( $gp, qr/^set ylabel 'speed'$/m, 'set_ylabel' );
 	like( $gp, qr/^set xrange \[0:10\]$/m, 'set_xlim' );
 	like( $gp, qr/^set yrange \[\*:5\]$/m, 'ylim, with None for an end left where it falls' );
 	like( $gp, qr/^set logscale y$/m,      'yscale => "log"' );
-	like( $gp, qr/^set multiplot layout 1,1 title "all"$/m, 'suptitle, as the title of a multiplot' );
+	like( $gp, qr/^set multiplot layout 1,1 title 'all'$/m, 'suptitle, as the title of a multiplot' );
 	like( $gp, qr/^set terminal svg size 1280,960 /m, 'scale doubles matplotlib\'s 6.4 by 4.8 inches, at 100 pixels to the inch' );
 	($gp) = gen( plot_type => 'bar', data => { A => 1, B => 2 }, color => { A => 'tab:orange', B => 'C2' }, yerr => { A => 0.1, B => [ 0.1, 0.3 ] }, scalex => 1.5 );
 	like( $gp, qr/^0 0\.5 -0\.4 0\.4 0 1 16744206$/m, 'bar color by key, as matplotlib\'s tab:orange' );
@@ -192,10 +192,10 @@ foreach my $name ( sort keys %figure ) {
 	like( $gp, qr/with yerrorbars/,               'yerr is drawn as error bars' );
 	like( $gp, qr/^set terminal svg size 960,480 /m, 'scalex widens the figure alone' );
 	($gp) = gen( plot_type => 'scatter', data => { X => [ 1, 2 ], Y => [ 2, 1 ], Z => [ 1, 3 ] }, cmap => 'viridis_r', cb_logscale => 1, cblabel => 'zed' );
-	like( $gp, qr/^set palette defined \(0 "#fde725",/m, 'cmap, reversed with "_r"' );
+	like( $gp, qr/^set palette defined \(0 '#fde725',/m, 'cmap, reversed with "_r"' );
 	like( $gp, qr/^set logscale cb$/m,           'cb_logscale' );
-	like( $gp, qr/^set cblabel "zed"$/m,          'cblabel' );
-	like( $gp, qr/^set xlabel "X"$/m,             'scatter labels its axes with its keys' );
+	like( $gp, qr/^set cblabel 'zed'$/m,          'cblabel' );
+	like( $gp, qr/^set xlabel 'X'$/m,             'scatter labels its axes with its keys' );
 	($gp) = gen( plot_type => 'hist2d', data => { E => [ 1, 2, 3 ], N => [ 1, 2, 3 ] }, xbins => 2, ybins => 2, show_colorbar => 0, cb_min => 0, cb_max => 9 );
 	like( $gp, qr/^unset colorbox$/m,             'show_colorbar => 0' );
 	like( $gp, qr/^set cbrange \[0:9\]$/m,        'cb_min and cb_max' );
@@ -212,8 +212,8 @@ foreach my $name ( sort keys %figure ) {
 	like( $gp, qr/^set yrange \[0\.794328234724281\d*:125\.89254117941\d*\]$/m, 'the log axis runs as far as matplotlib\'s, 5% of its decades past the bars' );
 	like( $gp, qr/^0 \S+ -0\.4 0\.4 0\.794328234724281\d* 1 \d+$/m, 'and a bar of 1 starts at the foot of the axis, a sliver, as matplotlib draws it' );
 	($gp) = gen( plot_type => 'pie', data => { A => 1, B => 3 }, autopct => '%.0f%%', labeldistance => 1.3 );
-	like( $gp, qr/^set label "75%" at /m, 'autopct, formatted in Perl' );
-	like( $gp, qr/^set label "A" at 0\.91923881554\d*,0\.91923881554\d* left front$/m, 'labeldistance' );
+	like( $gp, qr/^set label '75%' at /m, 'autopct, formatted in Perl' );
+	like( $gp, qr/^set label 'A' at 0\.91923881554\d*,0\.91923881554\d* left front$/m, 'labeldistance' );
 }
 
 # ----------------------------------------------------------------------------
@@ -247,13 +247,16 @@ foreach my $name ( sort keys %figure ) {
 {
 	my $key = qq{Bob's "x" \\n @ & ^ _ {ρ}};
 	my ($gp) = gen( plot_type => 'bar', data => { $key => 1, "two\nlines" => 2 }, title => 'a\b', xlabel => q{'it\'s'} );
-	like( $gp, qr/^set xtics \("Bob's \\"x\\" \\\\n \@ & \^ _ \{ρ\}" 0, "two\\nlines" 1\)$/m, 'a key with quotes, a backslash, gnuplot\'s enhanced-text characters and a newline' );
-	like( $gp, qr/^set title "a\\\\b" font/m, 'a backslash in a title is doubled' );
-	like( $gp, qr/^set xlabel "it's"$/m, 'a python literal is read as the text it holds' );
+	# Single-quoted, the one form inside which gnuplot runs no backquoted
+	# command: an apostrophe is doubled, a backslash read as it is, and a
+	# newline joined on as "\n". See block 6 of t/23.review.fixes.0.3345.t.
+	like( $gp, qr/^set xtics \('Bob''s "x" \\n \@ & \^ _ \{ρ\}' 0, 'two'\."\\n"\.'lines' 1\)$/m, 'a key with quotes, a backslash, gnuplot\'s enhanced-text characters and a newline' );
+	like( $gp, qr/^set title 'a\\b' font/m, 'a backslash in a title is written as it is' );
+	like( $gp, qr/^set xlabel 'it''s'$/m, 'a python literal is read as the text it holds' );
 	like( $gp, qr/^set terminal svg .* noenhanced /m, 'the terminal is noenhanced, so "@", "^", "_" and "{" read as given' );
 	($gp) = gen( plot_type => 'bar', data => { A => 1 }, output_file => q{C:\new\x's dir\out.svg} );
-	like( $gp, qr/^set output "C:\\\\new\\\\x's dir\\\\out\.svg"$/m, 'a Windows path with an apostrophe arrives whole' );
-	unlike( $gp, qr/^[^#]*C:\\new/m, 'and no backslash is left single, outside the comment' );
+	like( $gp, qr/^set output 'C:\\new\\x''s dir\\out\.svg'$/m, 'a Windows path with an apostrophe arrives whole' );
+	unlike( $gp, qr/^[^#]*C:\\\\new/m, 'and no backslash is doubled, since a single-quoted string reads none as an escape' );
 }
 
 # ----------------------------------------------------------------------------
@@ -273,7 +276,7 @@ foreach my $name ( sort keys %figure ) {
 	is( scalar( () = $gp =~ m/^plot /mg ), 3, 'one plot command per subplot' );
 	is( scalar( () = $gp =~ m/^reset$/mg ), 3, 'and each subplot starts from gnuplot\'s defaults' );
 	like( $gp, qr/^unset multiplot$/m, 'the multiplot is closed' );
-	like( $gp, qr/with lines lw 1\.5 lc rgb "#1f77b4" notitle, \\\n\t\$d\d+ using 1:2 with points pt 7 [^\n]* lc rgb "#1f77b4"/, 'an "add" line is drawn first, and lines and points each start matplotlib\'s cycle at C0' );
+	like( $gp, qr/with lines lw 1\.5 lc rgb '#1f77b4' notitle, \\\n\t\$d\d+ using 1:2 with points pt 7 [^\n]* lc rgb '#1f77b4'/, 'an "add" line is drawn first, and lines and points each start matplotlib\'s cycle at C0' );
 }
 
 # ----------------------------------------------------------------------------
@@ -350,7 +353,7 @@ foreach my $name ( 'bar, one bar per key', 'boxplot, a hash', 'hist, a hash', 'v
 {
 	my %n = ( style => 'native' );
 	my ($gp) = gen( %{ $figure{'boxplot, a hash'} }, %n );
-	like( $gp, qr/\$d\d+ using \(1\):1 with boxplot lc rgb "#9400d3" notitle, \\\n\t\$d\d+ using \(2\):1 with boxplot lc rgb "#009e73" notitle$/m, 'boxplot: gnuplot\'s "with boxplot", one per set, in its linetype colors' );
+	like( $gp, qr/\$d\d+ using \(1\):1 with boxplot lc rgb '#9400d3' notitle, \\\n\t\$d\d+ using \(2\):1 with boxplot lc rgb '#009e73' notitle$/m, 'boxplot: gnuplot\'s "with boxplot", one per set, in its linetype colors' );
 	unlike( $gp, qr/with points/, 'boxplot: and no mean, which gnuplot\'s boxplot does not mark' );
 	($gp) = gen( %{ $figure{'boxplot, a hash'} }, %n, showfliers => 0, showcaps => 0, showmeans => 1 );
 	like( $gp, qr/^set style boxplot nooutliers$/m, 'boxplot: showfliers => 0 is "nooutliers"' );
@@ -358,7 +361,7 @@ foreach my $name ( 'bar, one bar per key', 'boxplot, a hash', 'hist, a hash', 'v
 	like( $gp, qr/^stats \$d\d+ using 1 name "box1" nooutput$/m, 'boxplot: showmeans => 1, the mean from gnuplot\'s stats' );
 	like( $gp, qr/using \(1\):\(box1_mean\) with points/, 'boxplot: drawn at the box' );
 	($gp) = gen( %{ $figure{'hist, a hash'} }, %n );
-	like( $gp, qr/\$d\d+ using 1 bins=10 with boxes lc rgb "#9400d3" title "A"/m, 'hist: gnuplot\'s own "bins", 10 of them, as the ggplot2 engine draws' );
+	like( $gp, qr/\$d\d+ using 1 bins=10 with boxes lc rgb '#9400d3' title 'A'/m, 'hist: gnuplot\'s own "bins", 10 of them, as the ggplot2 engine draws' );
 	unlike( $gp, qr/fs transparent/, 'hist: gnuplot\'s own fill, none, with no "alpha" given' );
 	($gp) = gen( %{ $figure{'hist, an array'} }, %n, alpha => 0.4 );
 	like( $gp, qr/using 1 bins=5 with boxes fs transparent solid 0\.4 lc rgb/, 'hist: bins => 5 and alpha => 0.4 are kept' );
@@ -379,14 +382,14 @@ foreach my $name ( 'bar, one bar per key', 'boxplot, a hash', 'hist, a hash', 'v
 	like( $gp, qr/^set key default\nset key opaque$/m, 'the key where gnuplot puts it, opaque, so that no bar covers it' );
 	like( $gp, qr/^set terminal svg size 640,480 dynamic noenhanced$/m, 'the terminal\'s own font and lines, at the same size, still noenhanced' );
 	unlike( $gp, qr/^set (?:offsets|autoscale fix|tics out)/m, 'none of matplotlib\'s margins or tics' );
-	like( $gp, qr/with lines lc rgb "#9400d3" title "sin", \\\n\t\$d\d+ using 1:2 with lines lc rgb "#009e73"/, 'plot: gnuplot\'s linetype colors and widths' );
+	like( $gp, qr/with lines lc rgb '#9400d3' title 'sin', \\\n\t\$d\d+ using 1:2 with lines lc rgb '#009e73'/, 'plot: gnuplot\'s linetype colors and widths' );
 	($gp) = gen( plot_type => 'bar', data => { A => 1, B => 100 }, log => 1, %n );
 	like( $gp, qr/^0 \S+ -0\.4 0\.4 0\.1 1 \d+$/m, 'a log bar starts at the decade below, and gnuplot ranges the axis' );
 	unlike( $gp, qr/^set yrange/m, 'with no range of matplotlib\'s' );
 	($gp) = gen( %{ $figure{'colored_table'} }, %n );
 	like( $gp, qr/:4 with labels center tc rgb variable/, 'colored_table: each number in white or black by its cell, since gnuplot\'s palette starts at black' );
 	($gp) = gen( %{ $figure{'scatter, sets of arrays'} }, %n );
-	like( $gp, qr/with points lc rgb "#9400d3" title "A", \\\n\t\$d\d+ using 1:2 with points lc rgb "#009e73" title "B"/, 'scatter: each set the next linetype, lines and points counted as one, as gnuplot counts them' );
+	like( $gp, qr/with points lc rgb '#9400d3' title 'A', \\\n\t\$d\d+ using 1:2 with points lc rgb '#009e73' title 'B'/, 'scatter: each set the next linetype, lines and points counted as one, as gnuplot counts them' );
 }
 
 # ----------------------------------------------------------------------------
@@ -397,15 +400,15 @@ foreach my $name ( 'bar, one bar per key', 'boxplot, a hash', 'hist, a hash', 'v
 	my ($gp) = gen( plot_type => 'bar', data => { A => 1, B => 2 }, color => 'red', %n );
 	like( $gp, qr/^0 0\.5 -0\.4 0\.4 0 1 16711680$/m, 'bar: color => "red"' );
 	($gp) = gen( %{ $figure{'boxplot, a hash'} }, colors => { A => 'tab:orange', B => 'C2' }, %n );
-	like( $gp, qr/with boxplot fs solid 1\.0 border lc rgb "black" lc rgb "#ff7f0e"/, 'boxplot: colors => { ... }, filled as matplotlib fills them' );
+	like( $gp, qr/with boxplot fs solid 1\.0 border lc rgb "black" lc rgb '#ff7f0e'/, 'boxplot: colors => { ... }, filled as matplotlib fills them' );
 	($gp) = gen( %{ $figure{'hist, a hash'} }, color => { A => 'red', B => 'blue' }, %n );
-	like( $gp, qr/lc rgb "#ff0000" title "A"/, 'hist: color => { ... }' );
+	like( $gp, qr/lc rgb '#ff0000' title 'A'/, 'hist: color => { ... }' );
 	($gp) = gen( %{ $figure{'scatter, three keys'} }, cmap => 'viridis', %n );
-	like( $gp, qr/^set palette defined \(0 "#440154",/m, 'scatter: cmap => "viridis"' );
+	like( $gp, qr/^set palette defined \(0 '#440154',/m, 'scatter: cmap => "viridis"' );
 	($gp) = gen( %{ $figure{'violin'} }, colors => { A => 'red', B => 'blue' }, edgecolor => 'black', %n );
-	like( $gp, qr/fs solid 0\.5 border lc rgb "#000000" lc rgb "#ff0000"/, 'violin: colors and edgecolor' );
+	like( $gp, qr/fs solid 0\.5 border lc rgb '#000000' lc rgb '#ff0000'/, 'violin: colors and edgecolor' );
 	($gp) = gen( %{ $figure{'plot, a hash of pairs'} }, title => 'kept', xlabel => 'x', set_ylim => '-2, 2', yscale => 'linear', %n );
-	like( $gp, qr/^set title "kept"$/m, 'the title' );
+	like( $gp, qr/^set title 'kept'$/m, 'the title' );
 	like( $gp, qr/^set yrange \[-2:2\]$/m, 'the limits' );
 	($gp) = gen( %{ $figure{'pie'} }, scale => 2, %n );
 	like( $gp, qr/^set terminal svg size 1280,960 /m, 'and the size' );
@@ -521,10 +524,10 @@ SKIP: {
 
 	($gp) = gen( plot_type => 'wide', data => [ [ [ 1, 2, 3 ], [ 1, 2, 3 ] ], [ [ 1, 2, 3 ], [ 2, 3, 4 ] ] ], color => '#ff000080' );
 	unlike( $gp, qr/"#ff000080"/, 'wide: a color with alpha is not written as gnuplot would misread it, #aarrggbb' );
-	like( $gp, qr/lc rgb "#7fff0000"/, 'wide: but as gnuplot\'s transparency before the red' );
+	like( $gp, qr/lc rgb '#7fff0000'/, 'wide: but as gnuplot\'s transparency before the red' );
 	foreach my $native ( [ 'boxplot', { color => '#ff000080' } ], [ 'violin', { edgecolor => '#ff000080' } ] ) {
 		($gp) = gen( plot_type => $native->[0], data => { A => [ 1, 2, 3, 4 ] }, %{ $native->[1] }, style => 'native' );
-		like( $gp, qr/rgb "#7fff0000"/, "$native->[0], native: and so is its color with alpha" );
+		like( $gp, qr/rgb '#7fff0000'/, "$native->[0], native: and so is its color with alpha" );
 	}
 
 	($gp) = gen( plot_type => 'colored_table', data => { A => { A => 1234567, B => 0.123456789 } }, show_numbers => 1 );

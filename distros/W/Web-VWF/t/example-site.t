@@ -128,4 +128,49 @@ like(render('page=nosuch'), qr/^Status: 404 Not Found/m, 'an unknown page is 404
 	like(render('page=states'), qr/<td>NY<\/td>/, 'the drivers <data> declares are still loaded');
 }
 
+# A site that has only just been set up: no access log yet, and no data files.
+# The log goes somewhere of its own, so that nothing has written it before.  The
+# command line always says "Status: 200 OK" in its debug output, so the failures
+# are looked for by what they say.
+{
+	my $dir = tempdir(CLEANUP => 1);
+	$site = File::Spec->catdir($dir, 'example');
+	File::Copy::Recursive::dircopy(File::Spec->catdir($root, 'example'), $site) or die "Cannot copy the example: $!";
+	File::Path::remove_tree(File::Spec->catdir($site, 'databases'));
+	my $log = File::Spec->catfile($dir, 'new.log');
+
+	my $conf = File::Spec->catfile($site, 'conf', 'default');
+	open(my $out, '>', $conf) or die "$conf: $!";
+	print $out '<?xml version="1.0"?><config>',
+		"<vwflog>$log</vwflog>",
+		'<display><page><name>index</name></page><page><name>meta_data</name></page></display>',
+		'<memory_cache><driver>Null</driver></memory_cache>',
+		'<disc_cache><driver>Null</driver></disc_cache>',
+		'</config>';
+	close($out);
+
+	my $first = render('page=meta_data');
+	unlike($first, qr/Can't find a file|Software error|Access Denied/, 'meta_data works as the first request ever');
+	like($first, qr{<h2>Server Metrics</h2>}, 'and renders its page');
+	like($first, qr/No requests logged yet/, 'saying that nothing is logged');
+
+	# One header, however many requests have been made
+	render('page=meta_data');
+	open(my $in, '<', $log) or die "$log: $!";
+	my @lines = <$in>;
+	close($in);
+	is(scalar(grep { /\A"domain_name"/ } @lines), 1, 'the log has one header');
+	is(scalar(@lines), 3, 'and a line for each request');
+
+	my $index = render('page=index');
+	unlike($index, qr/Missing 'index' handle|Software error|Access Denied/, 'page=index works without a database');
+	like($index, qr{<title>VWF example site</title>}, 'and renders its page');
+
+	# A databases directory with no index.csv in it
+	mkdir(File::Spec->catdir($site, 'databases')) or die "mkdir: $!";
+	$index = render('page=index');
+	unlike($index, qr/Software error|Access Denied|Can't find a file called 'index'/, 'page=index works without index.csv');
+	like($index, qr{<title>VWF example site</title>}, 'and renders its page');
+}
+
 done_testing();

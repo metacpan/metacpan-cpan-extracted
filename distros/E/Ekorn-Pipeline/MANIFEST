@@ -72,6 +72,7 @@ xt/dbix-squirrel-links.t
 xt/examples.t
 xt/howto.t
 xt/lib/Examples.pm
+xt/lib/RandomPipelines.pm
 xt/manuals.t
 xt/reference-index.t
 xt/scaling.t

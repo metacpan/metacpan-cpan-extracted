@@ -2,13 +2,9 @@ package DBIx::QuickORM::Type::DateTime;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
-use DateTime();
-use DateTime::Format::ISO8601();
-use DateTime::Format::MySQL();
-use DateTime::Format::Pg();
 use Hash::Util::FieldHash qw/fieldhash/;
 use Scalar::Util qw/blessed/;
 
@@ -327,6 +323,28 @@ sub _zone {
 
 =over 4
 
+=item $type->_load_datetime
+
+Loads L<DateTime> and the dialects' formatters. C<_parse> and C<_format> call
+it, so loading this type (the default C<autotype> does) does not load them.
+Leaves C<$@> alone.
+
+=back
+
+=cut
+
+sub _load_datetime {
+    local $@;
+    require DateTime;
+    require DateTime::Format::ISO8601;
+    require DateTime::Format::MySQL;
+    require DateTime::Format::Pg;
+}
+
+=pod
+
+=over 4
+
 =item $dt = $type->_parse($parser, \@parsers, $kind, $raw, $zone, \%field)
 
 The DateTime for a raw value. One without a zone of its own is put in
@@ -349,6 +367,7 @@ sub _parse {
     my $class = shift;
     my ($parser, $extra, $kind, $raw, $zone, $field) = @_;
 
+    $class->_load_datetime;
     local $@;
     my $method = $parser->can("parse_$kind") ? "parse_$kind" : 'parse_datetime';
     my @tries  = (
@@ -393,6 +412,7 @@ sub _format {
     my $class = shift;
     my ($formatter, $kind, $dt, $zone) = @_;
 
+    $class->_load_datetime;
     $dt = $dt->clone;
     $dt->set_time_zone($zone) if defined($zone) && $dt->time_zone->is_floating;
     return $class->_format_own($kind, $dt) unless $formatter;

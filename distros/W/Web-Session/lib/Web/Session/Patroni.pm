@@ -8,7 +8,7 @@ use Web::Session::Generate::SHA256;
 use Web::Session::Serialize::JSON;
 
 our @ISA     = qw(Web::Session::PgJSON);
-our $VERSION = '1.0.0';
+our $VERSION = '1.1.0';
 
 sub populate {
     my $self = shift;

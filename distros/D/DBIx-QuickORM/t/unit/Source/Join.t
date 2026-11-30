@@ -54,7 +54,7 @@ subtest croaks => sub {
     like(dies { $two->extend(inner => 'people', as => 'x', from => 'x', link => {}) },      qr/^The join has no component named 'x'/,           "A from naming the component itself croaks");
     like(dies { $two->extend(right => 'people') },                                          qr/^A join is 'inner' or 'left'/,                   "Only inner and left joins");
     like(dies { $two->component_table('nope') },                                            qr/^The join has no component named 'nope'/,        "component_table croaks for an unknown name");
-    like(dies { $two->results($orm, [], 1, 'DBIx::QuickORM::Row') },                        qr/^A join handle's row_class can only be undef/,   "results croaks for a row class");
+    like(dies { $two->results($orm, [], 1, row_class => 'DBIx::QuickORM::Row') },           qr/^A join handle's row_class can only be undef/,   "results croaks for a row class");
 };
 
 subtest results => sub {
@@ -73,7 +73,7 @@ subtest results => sub {
     is($one->row('pets'),         {name => 'rex', owner_id => 1}, "A component without a primary key is built from its fields");
     is($one->data->{'pets.name'}, 'rex',                          "data is keyed component.field");
 
-    my ($raw_rows, $raw_build) = $all->results($orm, $raw, 1, undef);
+    my ($raw_rows, $raw_build) = $all->results($orm, $raw, 1, row_class => undef);
     is($raw_build->($raw_rows->[0]), $one->data, "row_class undef builds each row's data");
 
     $orm->clear_cache;

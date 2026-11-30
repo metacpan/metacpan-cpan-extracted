@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 
@@ -158,7 +158,7 @@ sub from_sql {
 
 =over 4
 
-=item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, @class)
+=item (\@rows, \&build) = $source->results($orm, \@raw, $ingest, %opts)
 
 The rows, built as the ORM builds rows of the table, with the handle's
 C<row_class> when given.
@@ -173,17 +173,17 @@ fetched.
 
 sub results {
     my $self = shift;
-    my ($orm, $raw, $ingest, @class) = @_;
+    my ($orm, $raw, $ingest, %opts) = @_;
 
     my $table = $self->{+TABLE};
     my $pk    = $self->pk;
     my $rows  = $raw;
     if ($ingest && $pk && @$pk) {
         my $lookup = $orm->connection->lookup;
-        $rows = [map { $lookup->ingest($table, $_) } @$raw];
+        $rows = $lookup->ingest_many($table, $raw);
     }
 
-    return ($rows, $orm->_row_builder($table, @class));
+    return ($rows, $orm->_row_builder($table, %opts));
 }
 
 1;

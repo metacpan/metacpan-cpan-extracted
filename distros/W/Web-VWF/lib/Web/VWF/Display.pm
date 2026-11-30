@@ -11,7 +11,7 @@ Web::VWF::Display - The base class of the pages
 
 =head1 VERSION
 
-Version 0.004.1
+Version 0.004.2
 
 =head1 DESCRIPTION
 
@@ -109,7 +109,7 @@ server-side form handling and do not need CSRF tokens at all:
 
 # -----------------------------------------------------------------------
 
-use version; our $VERSION = version->declare('0.004.1');
+use version; our $VERSION = version->declare('0.004.2');
 
 use v5.20;
 use strict;
@@ -158,7 +158,7 @@ sub new
 	my $params = Params::Get::get_params(undef, @_);
 
 	if(!defined($class)) {
-		# Called as VWF::Display::new() rather than VWF::Display->new().
+		# Called as Web::VWF::Display::new() rather than Web::VWF::Display->new().
 		# FIXME: this only works when no arguments are given
 		$class = __PACKAGE__;
 	} elsif(Scalar::Util::blessed($class)) {
@@ -663,8 +663,8 @@ right place because each page knows exactly which assets its template needs.
 
 Typical use inside a page subclass:
 
-  package VWF::Display::index;
-  use parent 'VWF::Display';
+  package Web::VWF::Display::index;
+  use parent 'Web::VWF::Display';
 
   sub new {
       my ($class, @args) = @_;
@@ -698,7 +698,7 @@ An above-the-fold hero image (no C<crossorigin> needed for images):
 
 =head3 Why the base class preloads nothing by default
 
-C<VWF::Display> ships no assets of its own, so there is nothing framework-level
+C<Web::VWF::Display> ships no assets of its own, so there is nothing framework-level
 to preload.  Additionally, C<http()> runs I<before> C<html()>, which means the
 template has not yet been processed when the headers are emitted - the base
 class has no way to inspect template contents to discover asset references
@@ -741,6 +741,29 @@ sub add_preload
 =head2 http
 
 Returns the HTTP header section, terminated by an empty line
+
+=head3 Content-Security-Policy
+
+Every page is sent with a policy that allows scripts from the site itself,
+inline scripts, Leaflet 1.9.4 from unpkg.com, D3 v7 from d3js.org, and Google
+reCAPTCHA.  Browsers block scripts from anywhere else, including any that your
+own templates load.  The block is only seen in the browser's console, not on the
+server or from the command line.
+
+A site adds sources in its configuration, one element for each directive, with
+several sources separated by spaces or commas:
+
+	<security>
+		<content_security_policy>
+			<script-src>https://www.googletagmanager.com/gtag/js</script-src>
+			<connect-src>https://www.google-analytics.com</connect-src>
+		</content_security_policy>
+	</security>
+
+The directives that can be added to are C<script-src>, C<style-src>,
+C<img-src>, C<frame-src>, C<connect-src>, C<font-src> and C<media-src>.  The
+sources are added to the framework's own and cannot replace them.  Anything else,
+or a source with a semicolon or a control character, is ignored with a warning.
 
 =cut
 
@@ -817,6 +840,12 @@ sub http
 	#   Maps made by HTML::OSM load Leaflet from unpkg.com and tiles from
 	#   openstreetmap.org.  Only the version of Leaflet that HTML::OSM uses is
 	#   allowed, since unpkg.com serves every package on npm.
+	#   The charts on the meta_data page are drawn by D3, from HTML::D3, so
+	#   the one file that the template loads is allowed from d3js.org.
+	#   reCAPTCHA, on the captcha page, loads a script from google.com, which
+	#   loads more from gstatic.com and draws its widget in a frame, so
+	#   frame-src is needed too: without it default-src would block the frame.
+	#   A site adds its own sources with security.content_security_policy.
 	# Strict-Transport-Security: instructs the browser to use HTTPS for the
 	#   next year; includeSubDomains covers all sub-sites.
 	return $rc .
@@ -824,11 +853,66 @@ sub http
 		"X-Content-Type-Options: nosniff\n" .
 		"X-XSS-Protection: 1; mode=block\n" .
 		"Referrer-Policy: strict-origin-when-cross-origin\n" .
-		"Content-Security-Policy: default-src 'self'; " .
-			"script-src 'self' 'unsafe-inline' https://unpkg.com/leaflet\@1.9.4/; " .
-			"style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet\@1.9.4/; " .
-			"img-src 'self' data: https://unpkg.com/leaflet\@1.9.4/ https://*.tile.openstreetmap.org\n" .
+		'Content-Security-Policy: ' . $self->_content_security_policy() . "\n" .
 		"Strict-Transport-Security: max-age=31536000; includeSubDomains\n\n";
+}
+
+# The Content-Security-Policy: the sources the framework's own pages need,
+# followed by any that the site adds in security.content_security_policy
+sub _content_security_policy
+{
+	my $self = shift;
+
+	my @order = qw(default-src script-src frame-src style-src img-src);
+	my %policy = (
+		'default-src' => [q{'self'}],
+		'script-src' => [q{'self'}, q{'unsafe-inline'}, 'https://unpkg.com/leaflet@1.9.4/',
+			'https://d3js.org/d3.v7.min.js', 'https://www.google.com/recaptcha/', 'https://www.gstatic.com/recaptcha/'],
+		'frame-src' => [q{'self'}, 'https://www.google.com/recaptcha/', 'https://recaptcha.google.com/recaptcha/'],
+		'style-src' => [q{'self'}, q{'unsafe-inline'}, 'https://unpkg.com/leaflet@1.9.4/'],
+		'img-src' => [q{'self'}, 'data:', 'https://unpkg.com/leaflet@1.9.4/', 'https://*.tile.openstreetmap.org'],
+	);
+
+	my $security = $self->{'config'} ? $self->{'config'}->{'security'} : undef;
+	my $extra = (ref($security) eq 'HASH') ? $security->{'content_security_policy'} : undef;
+
+	if(ref($extra) eq 'HASH') {
+		foreach my $directive (sort keys %{$extra}) {
+			unless($directive =~ /\A(?:script|style|img|frame|connect|font|media)-src\z/) {
+				$self->_warn_csp("unknown directive '$directive'");
+				next;
+			}
+			my $value = $extra->{$directive};
+			foreach my $source (grep { length } map { split(/[\s,]+/) } grep { defined } ((ref($value) eq 'ARRAY') ? @{$value} : $value)) {
+				# This goes straight into a header: nothing that could end the
+				# directive or the line
+				if($source =~ /[^\x21-\x7e]|;/) {
+					$self->_warn_csp("unusable source in $directive");
+					next;
+				}
+				# A directive of our own no longer falls back to default-src, so
+				# it has to say 'self' for itself
+				unless($policy{$directive}) {
+					$policy{$directive} = [q{'self'}];
+					push @order, $directive;
+				}
+				# The configuration loader can give repeated elements twice
+				push @{$policy{$directive}}, $source unless(grep { $_ eq $source } @{$policy{$directive}});
+			}
+		}
+	} elsif(defined($extra)) {
+		$self->_warn_csp('it needs one element for each directive');
+	}
+
+	return join('; ', map { join(' ', $_, @{$policy{$_}}) } @order);
+}
+
+# Say why part of security.content_security_policy was ignored
+sub _warn_csp
+{
+	my ($self, $why) = @_;
+
+	$self->{'logger'}->warn("Ignoring security.content_security_policy: $why") if($self->{'logger'});
 }
 
 # Run the given data through the template to create HTML

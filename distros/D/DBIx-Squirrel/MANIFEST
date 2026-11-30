@@ -60,7 +60,9 @@ t/28-tooling.t
 t/29-objects.t
 t/30-execute-array.t
 t/31-versions.t
+xt/agreement.t
 xt/examples.t
+xt/lib/RandomPipelines.pm
 xt/manuals.t
 xt/part-one.t
 xt/reference-index.t

@@ -2,7 +2,7 @@ package DBIx::QuickORM::Iterator;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Carp qw/croak/;
 
@@ -107,10 +107,13 @@ The query's C<rows> and C<build>.
 #                Rows go out as they are without it. Set on collection.
 #   pending   => {ready => \&ready, collect => \&collect, cancel => \&cancel},
 #                a query still running: ready checks without waiting, collect
-#                waits and returns (\@rows, \&build), cancel gives up. At most
+#                (given the reading call's caller(0) frame) waits and returns
+#                (\@rows, \&build), cancel gives up. At most
 #                one of collect and cancel is called, once, never in global
 #                destruction. An optional blocked returns why the query
 #                cannot be read now, or undef.
+#   frame     => while a handle reader collects, that reader's caller(0)
+#                frame, passed to collect in place of the iterator's own
 #   pid       => the process that may collect the pending query
 #   error     => a failed collection's error, rethrown on every read
 #   iterators => how many live iterators hold it. The last one freed cancels
@@ -296,7 +299,11 @@ sub _collect {
     return unless $query->{pending};
     $self->_check_pid;
     my $pending = delete $query->{pending};
-    return if eval { @{$query}{qw/rows build/} = $pending->{collect}->(); 1 };
+
+    # The public call the rows arrive under: a handle reader's frame when one is reading, else the iterator reader
+    # that called this, one frame up.
+    my $frame = $query->{frame} // ($query->{debug} ? [(caller(1))[0 .. 3]] : undef);
+    return if eval { @{$query}{qw/rows build/} = $pending->{collect}->($frame); 1 };
     die($query->{error} = $@);
 }
 

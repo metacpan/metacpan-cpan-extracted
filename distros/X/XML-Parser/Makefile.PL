@@ -83,14 +83,30 @@ if ( !$expat_libpath && !$expat_incpath ) {
     }
 }
 
-unless (
-    check_lib(    # fill in what you prompted the user for here
-        lib     => [qw(expat)],
-        header  => ['expat.h'],
-        incpath => $expat_incpath,
-        ( $expat_libpath ? ( libpath => $expat_libpath ) : () ),
-    )
-) {
+# MSVC builds of libexpat (CMake) name the import library libexpat.lib
+# rather than expat.lib.  Devel::CheckLib's MSVC probe links "<lib>.lib"
+# literally, so also try "libexpat" on Windows.  ExtUtils::Liblist already
+# resolves -lexpat to libexpat.lib, so the actual build works either way.
+# (GH#299)
+my @expat_lib_candidates = ('expat');
+push @expat_lib_candidates, 'libexpat' if $^O eq 'MSWin32';
+
+my $expat_libname;
+for my $candidate (@expat_lib_candidates) {
+    if (
+        check_lib(
+            lib     => [$candidate],
+            header  => ['expat.h'],
+            incpath => $expat_incpath,
+            ( $expat_libpath ? ( libpath => $expat_libpath ) : () ),
+        )
+    ) {
+        $expat_libname = $candidate;
+        last;
+    }
+}
+
+unless ($expat_libname) {
     warn <<'Expat_Not_Installed;';
 
 Expat must be installed prior to building XML::Parser and I can't find
@@ -142,6 +158,7 @@ if ( not $expat_libpath and $^O ne 'MSWin32' ) {
 # (subdirectory Makefile.PLs run as separate processes)
 $ENV{EXPATLIBPATH} = $expat_libpath if $expat_libpath;
 $ENV{EXPATINCPATH} = $expat_incpath if $expat_incpath;
+$ENV{XML_PARSER_EXPAT_LIBNAME} = $expat_libname;
 
 # Don't try to descend into Expat directory for testing
 

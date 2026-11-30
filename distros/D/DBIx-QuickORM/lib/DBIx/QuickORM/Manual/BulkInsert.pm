@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::BulkInsert;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 =pod
 
@@ -17,6 +17,8 @@ DBIx::QuickORM::Manual::BulkInsert - Insert many rows at once with insert_many, 
 C<insert_many> inserts an arrayref of rows in as few statements as the
 database allows, all or nothing. C<insert_many_fk> does the same for rows
 linked to one row (L<DBIx::QuickORM::Manual::ForeignKeys/INSERTING LINKED ROWS>).
+For timings against a loop of C<insert>, see
+L<DBIx::QuickORM::Manual::Optimizations/WRITING>.
 
 =head1 SCHEMA
 
@@ -63,8 +65,8 @@ without their whole primary key:
 
 Otherwise C<insert_many> returns an arrayref of the new rows, never a list.
 Through C<RETURNING> they hold the table's default fields (every field,
-unless C<omit> or C<default_fields> narrows them), keys and defaults
-included.
+unless C<omit>, C<default_fields>, or C<auto_omit> narrows them) plus the
+fields written.
 
 Every row must have the same field names. Values are deflated as C<insert>
 deflates them (L<DBIx::QuickORM::Manual::Values>), and a typed primary key a

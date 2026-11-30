@@ -27,7 +27,7 @@ WriteMakefile(
 	VERSION_FROM       => 'lib/App/FileSync.pm',
 	AUTHOR             => 'Nigel Horne (njh@nigelhorne.com)',
 	LICENSE            => 'gpl_2',
-	MIN_PERL_VERSION   => '5.014',	# s///r
+	MIN_PERL_VERSION   => '5.026',	# Params::Validate::Strict, Log::Abstraction and Object::Configure need 5.26
 	EXE_FILES          => [ 'bin/filesync', 'bin/filesync-server', 'bin/filesync-admin' ],
 	clean		=> { FILES => 'App-FileSync-*' },
 	dist               => $dist,
@@ -40,6 +40,7 @@ WriteMakefile(
 		'Config::Abstraction' => '0.41',	# explain_sources()
 		'Cwd'            => 0,
 		'Digest::SHA'    => 0,
+		'Errno'          => 0,
 		'Exporter'       => 0,
 		'Fcntl'          => 0,
 		'File::Basename' => 0,
@@ -57,6 +58,7 @@ WriteMakefile(
 		'List::Util'     => '1.54',
 		'Log::Abstraction' => '0.36',	# structured fields
 		'Object::Configure' => 0,
+		'parent'         => 0,
 		'Params::Get'    => '0.17',
 		'Params::Validate::Strict' => '0.41',
 		'POSIX'          => 0,
@@ -66,17 +68,25 @@ WriteMakefile(
 		'Sub::Protected' => '0.03',
 		'Sys::Hostname'  => 0,
 		'Time::HiRes'    => 0,
-		'Time::Local'    => 0,
+		'Time::Local'    => '1.27',	# timegm_modern
 		'version'        => '0.77',
 		%windows_only,
 	}, TEST_REQUIRES   => {
-		'Errno'          => 0,
+		'Encode'         => 0,
 		'File::Find'     => 0,
 		'File::Temp'     => 0,
-		'Test::Exception' => 0,
+		'IPC::Open2'     => 0,
+		'Math::BigInt'   => 0,
+		'Storable'       => 0,
+		'Test::Exception' => '0.43',
+		'Test::Memory::Cycle' => '1.06',
+		'Test::Mockingbird' => '0.14',
 		'Test::Mockingbird::TimeTravel' => '0.14',
+		'Test::More'     => '0.96',	# done_testing and plan skip_all inside a subtest
 		'Test::Most'     => 0,
-		'Test::Permissions' => 0,
+		'Test::Permissions' => '0.001.3',	# :revoke, :guard, :report; FreeBSD st_dev fix
+		'Test::Returns'  => '0.05',	# no uninitialized-value warning on undef
+		'Test::Without::Module' => 0,
 		'Tie::Hash'      => 0,
 	}, META_MERGE      => {
 		'meta-spec' => { version => 2 },

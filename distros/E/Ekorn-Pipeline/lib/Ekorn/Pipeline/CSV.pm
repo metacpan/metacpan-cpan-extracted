@@ -16,7 +16,7 @@ use Ekorn::Pipeline::Errors    qw(croakf);
 use Ekorn::Pipeline::Factories qw(gather sink_one source stage);
 use namespace::clean -except => 'import';
 
-our $VERSION = 'v0.5.0';
+our $VERSION = 'v0.5.2';
 
 our @EXPORT_OK   = qw(from_csv to_csv);
 our %EXPORT_TAGS = (all => \@EXPORT_OK);
@@ -115,13 +115,11 @@ sub _options ($function, $known, @given) {
     return %option;
 }
 
-# Load Text::CSV, croaking for the function given if it can't be.
+# Load Text::CSV, croaking for the function given if it can't be. It's
+# required, but loaded only when it's needed.
 sub _load ($function) {
     return if eval { require Text::CSV; 1 };
     my $error = $@;
-    return croakf q(Can't find Text::CSV, which %s needs; install it from CPAN),
-        $function
-        if $error =~ m( \A Can't\ locate\ Text/CSV\.pm\ in\ \@INC )x;
     return croakf q(Can't load Text::CSV, which %s needs: %s), $function,
         $error =~ s( \s* \n .* )()xsr;
 }
@@ -475,10 +473,9 @@ run, so a source read twice reads its header twice, and a run's parser
 is its own, unless you give one of your own.
 
 The parser is L<Text::CSV>'s: L<Text::CSV_XS> where it's installed,
-L<Text::CSV_PP> otherwise. Ekorn::Pipeline only recommends Text::CSV,
-so it may not be installed: it's loaded when C<from_csv> or C<to_csv>
-is first called, which croaks if it can't be, and this module, and
-L<Ekorn::Pipeline::Tooling>, load without it.
+L<Text::CSV_PP> otherwise. Ekorn::Pipeline requires Text::CSV, but
+loads it only when C<from_csv> or C<to_csv> is first called, so a
+program that never reads or writes CSV doesn't load it.
 
 A file is read and written as UTF-8 unless C<encoding> says otherwise,
 so its fields are characters. Text that won't decode, or a character
@@ -613,14 +610,11 @@ C<raw>, a field holding a character that isn't a byte croaks.
 
 =over
 
-=item Can't find Text::CSV, which %s needs; install it from CPAN
-
-C<from_csv> or C<to_csv>, named in the message, was called, and
-L<Text::CSV> isn't installed. Ekorn::Pipeline only recommends it.
-
 =item Can't load Text::CSV, which %s needs: %s
 
-Text::CSV is installed, but failed to load; the second part says why.
+C<from_csv> or C<to_csv>, named in the message, was called, and
+L<Text::CSV>, which Ekorn::Pipeline requires, failed to load, or isn't
+installed; the second part says why.
 
 =item Expected options as name => value pairs
 

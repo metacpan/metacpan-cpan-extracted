@@ -2,10 +2,8 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
-use DateTime();
-use DateTime::TimeZone();
 use Scalar::Util qw/blessed/;
 
 use overload(
@@ -67,8 +65,9 @@ it is fetched.
 =item $lazy = DBIx::QuickORM::Type::DateTime::Lazy->new(\&build, $kind)
 
 A lazy value. C<build> returns the DateTime, and is called once, on first
-need. C<$kind> is the field's: C<date>, C<timestamp>, or C<timestamptz>. It
-picks the C<string> form.
+need. L<DateTime> is loaded just before it runs, so C<build> may call
+C<< DateTime->new >> without loading it. C<$kind> is the field's: C<date>,
+C<timestamp>, or C<timestamptz>. It picks the C<string> form.
 
 =back
 
@@ -79,7 +78,13 @@ sub new {
     my ($build, $kind) = @_;
 
     my $dt;
-    return bless(sub { $_[0] ? $kind : ($dt //= $build->()) }, $class);
+    my $value = sub {
+        return $kind if $_[0];
+        return $dt   if defined $dt;
+        { local $@; require DateTime }
+        return $dt = $build->();
+    };
+    return bless($value, $class);
 }
 
 =pod

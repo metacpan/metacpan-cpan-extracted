@@ -131,7 +131,7 @@ subtest 'Positive lookahead' => sub {
 	my $str = $gen->generate_smart();
 
 	ok(defined $str, 'Positive lookahead generates');
-	like($str, qr/^\d{3}$/, 'Lookahead doesn\'t consume');
+	like($str, qr/^\d{3}ABC$/, 'Text required by the lookahead is included');
 };
 
 subtest 'Negative lookahead' => sub {
@@ -143,11 +143,18 @@ subtest 'Negative lookahead' => sub {
 };
 
 subtest 'Multiple lookaheads' => sub {
-	my $gen = Data::Random::String::Matches->new(qr/\w{4}(?=\d)(?=[A-Z])/);
+	my $gen = Data::Random::String::Matches->new(qr/(?=\w*\d)(?=\w*[A-Z])\w{4}/);
 	my $str = $gen->generate_smart();
 
-	ok(defined $str, 'Multiple lookaheads generate');
 	like($str, qr/^\w{4}$/, 'Multiple lookaheads don\'t consume');
+	like($str, qr/\d/, 'First lookahead is satisfied');
+	like($str, qr/[A-Z]/, 'Second lookahead is satisfied');
+};
+
+subtest 'Contradictory lookaheads' => sub {
+	my $gen = Data::Random::String::Matches->new(qr/\w{4}(?=\d)(?=[A-Z])/);
+
+	throws_ok { $gen->generate_smart() } qr/Failed to generate/, 'Nothing can match';
 };
 
 # Test Lookbehinds
@@ -156,7 +163,7 @@ subtest 'Positive lookbehind' => sub {
 	my $str = $gen->generate_smart();
 
 	ok(defined $str, 'Positive lookbehind generates');
-	like($str, qr/^\d{3}$/, 'Lookbehind doesn\'t add to result');
+	like($str, qr/^ABC\d{3}$/, 'Text required by the lookbehind is included');
 };
 
 subtest 'Negative lookbehind' => sub {
@@ -201,7 +208,7 @@ subtest 'Unicode properties with lookahead' => sub {
 	my $gen = Data::Random::String::Matches->new(qr/\p{L}{3}(?=\d)/);
 	my $str = $gen->generate_smart();
 
-	like($str, qr/^\p{L}{3}$/, 'Unicode with lookahead works');
+	like($str, qr/^\p{L}{3}\d$/, 'Unicode with lookahead works');
 };
 
 subtest 'All features combined' => sub {
@@ -210,7 +217,7 @@ subtest 'All features combined' => sub {
 	my $str = $gen->generate_smart();
 
 	ok(defined $str, 'Complex combination generates');
-	like($str, qr/^(\p{Lu}{2})\d+\1$/, 'Complex pattern matches');
+	like($str, qr/^(\p{Lu}{2})\d+\1[A-Z]$/, 'Complex pattern matches');
 };
 
 # Test edge cases

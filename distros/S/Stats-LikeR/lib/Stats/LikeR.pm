@@ -3,7 +3,7 @@
 require 5.010001;
 use strict;
 package Stats::LikeR;
-our $VERSION = '0.3501';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
+our $VERSION = '0.3502';	# quoted: a bare version ending in 0, such as 0.320, is the number 0.32, which the dist would be named
 require XSLoader;
 use warnings FATAL => 'all';
 use Exporter 'import';
@@ -3523,15 +3523,18 @@ sub _open_decompressed {
 	return $fh;
 }
 
-# A copy of $s as the bytes read_table compares it with. Every field comes
-# back from the file as the bytes it holds -- UTF-8 ones for an .xlsx and for
-# any CSV written as UTF-8 -- and a literal sep or comment marker already meets
-# them that way, since the parser takes its bytes from SvPV. A name or token
-# the caller holds as characters (under `use utf8`, or decoded from anywhere)
-# is encoded the same way here before it is compared with a field. Up to
-# 0.3213 na_strings => "\x{2014}", sheet => "Donn\x{e9}es" and a filter or
-# row_names key of the same kind never matched what the file plainly held. A
-# string perl holds as bytes is returned as it is.
+# A copy of $s as the bytes read_table compares it with. Every field of a
+# delimited file (a VCF among them) comes back as the bytes it holds -- UTF-8
+# ones for a CSV written as UTF-8 -- and a literal sep or comment marker already
+# meets them that way, since the parser takes its bytes from SvPV. A name or
+# token the caller holds as characters (under `use utf8`, or decoded from
+# anywhere) is encoded the same way here before it is compared with a field. Up
+# to 0.3213 na_strings => "\x{2014}" and a filter or row_names key of the same
+# kind never matched what the file plainly held. A string perl holds as bytes
+# is returned as it is.
+#
+# An .xlsx's or .ods's text has come back as characters since 0.3426, so a
+# workbook's names and tokens go through _as_chars() instead.
 #
 # The encoded copy is made by stringifying, because the argument may be a copy
 # of a shared hash key (a filter's or colClasses' key), and on perl 5.32
@@ -6833,7 +6836,7 @@ Stats::LikeR - Get basic statistical functions, like in R, but with Perl using X
 
 =head1 VERSION
 
-version 0.3501
+version 0.3502
 
 =head1 Synopsis
 

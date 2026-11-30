@@ -18,7 +18,7 @@ use Scalar::Util qw(blessed);
 
 use App::FileSync::I18N::en;
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 our @EXPORT_OK = qw(message throw warning os_error strip_location);
 
@@ -259,6 +259,18 @@ Usage:
 =head4 INPUT
 
 	[ { name => 'locale', type => 'string', optional => 1 } ]
+
+Domain:
+
+	Partition     Example                    Result
+	ll, lll       de, eng                    language only
+	ll_CC, ll-cc  de_DE, de-de               language and country
+	+ .codeset    de_DE.UTF-8, ca_ES@valencia the suffix is ignored
+	LL            DE                         country only
+	nothing       undef, "", C, POSIX,       both undef
+	              C.UTF-8
+	malformed     e, engl, de_DEU, 1de, any  both undef
+	              non-ASCII text
 
 =head4 OUTPUT
 
@@ -710,11 +722,16 @@ sub strip_location {
 
 	# throw() ends its message with a newline, so croak's location (and a
 	# confess trace) always starts on a fresh line and cannot be confused
-	# with a path inside the message.
-	$text =~ s/\n\s*at [^\n]+ line \d+[^\n]*\.\n(?:\t[^\n]*\n?)*\z/\n/;
+	# with a path inside the message.  Each trace line but the last ends in
+	# a newline: with that newline optional, a run of tabs could be split
+	# into lines in exponentially many ways before the match failed.
+	$text =~ s/\n\s*at [^\n]+ line \d+[^\n]*\.\n(?:\t[^\n]*\n)*(?:\t[^\n]*)?\z/\n/;
 
-	# autodie and plain die put the location on the same line instead.
-	$text =~ s/ at \S+ line \d+\.?\s*\z//;
+	# autodie and plain die put the location on the same line instead.  A
+	# die inside a string eval names "(eval N)", which has a space in it.
+	# A string eval's location may name where it was compiled, as autodie's
+	# generated code does: "at (eval 284)[.../Fatal.pm:1712] line 146."
+	$text =~ s/ at (?:\(eval \d+\)(?:\[[^\]]*\])?|\S+) line \d+\.?\s*\z//;
 	$text =~ s/\s+\z//;
 
 	return $text;

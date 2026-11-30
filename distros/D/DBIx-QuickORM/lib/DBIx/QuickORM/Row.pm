@@ -2,7 +2,7 @@ package DBIx::QuickORM::Row;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Object::HashBase qw{
     <orm
@@ -162,9 +162,9 @@ Subclass this class and name it for a table:
 A row has every method of L<DBIx::QuickORM::Role::Row>, which documents them:
 C<orm>, C<table>, C<row_data>, C<set_row_data>, C<field>, C<fields>,
 C<inflated_field>, C<inflated_fields>, C<raw_field>, C<raw_fields>, C<pk>,
-C<update>, C<cas_update>, C<delete>, C<refresh>, C<is_canon>, C<is_in_db>,
-C<was_deleted>, C<insert>, C<modify>, C<follow_fk>, C<insert_fk>, and
-C<insert_many_fk>. It overrides one, C<fast_bless>:
+C<update>, C<cas_update>, C<delete>, C<refresh>, C<is_canon>,
+C<canon_status>, C<is_in_db>, C<was_deleted>, C<insert>, C<modify>,
+C<follow_fk>, C<insert_fk>, and C<insert_many_fk>. It overrides one, C<fast_bless>:
 
 =over 4
 

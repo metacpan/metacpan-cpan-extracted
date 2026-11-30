@@ -1,0 +1,10 @@
+# What a bare xs_cover does in this distribution.
+#
+# The C side alone: the module file is its version, its use lines and its
+# documentation, and holds no Perl to count.
+-no_perl
+# The suite, and then the harness that has no perl in it, linked with the
+# objects of this very build. What only C can hand the engine, a NULL or a
+# count out of its range, is reached by the harness and by nothing in t/.
+-test t
+-test xt/harness-objects.t

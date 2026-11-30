@@ -1,0 +1,110 @@
+name: Native build
+on: [push, pull_request]
+jobs:
+  share:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            perl: '5.16'
+          - os: ubuntu-latest
+            perl: '5.24'
+          - os: ubuntu-latest
+            perl: '5.32'
+          - os: ubuntu-latest
+            perl: '5.40'
+          - os: ubuntu-24.04-arm
+            perl: '5.40'
+    runs-on: ${{ matrix.os }}
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev
+      - name: Bootstrap configure prerequisites
+        run: env -u ALIEN_INSTALL_TYPE cpanm -v 'ExtUtils::MakeMaker~7.12' 'Alien::Build::MM~2.84' Alien::cmake3
+      - run: cpanm -v --installdeps .
+      - run: perl Makefile.PL INSTALL_BASE="$RUNNER_TEMP/sdl-perl"
+      - run: make
+      - run: make test
+      - name: Check release archive
+        run: |
+          make dist
+          tar -tzf Alien-SDL3-Native-0.02.tar.gz | grep -F 'Alien-SDL3-Native-0.02/META.json'
+      - run: make install
+      - name: Verify relocated installation
+        run: |
+          mv "$RUNNER_TEMP/sdl-perl" "$RUNNER_TEMP/sdl-relocated"
+          perl tools/test-installed.pl "$RUNNER_TEMP/sdl-relocated"
+      - name: Verify independent pkg-config discovery
+        run: |
+          share=$(PERL5LIB="$RUNNER_TEMP/sdl-relocated/lib/perl5" perl -MAlien::SDL3::Native -e 'print Alien::SDL3::Native->dist_dir')
+          native="$RUNNER_TEMP/native-sdl3"
+          mkdir -p "$native"
+          cp -a "$share/include" "$share/lib" "$native/"
+          make realclean
+          export ALIEN_INSTALL_TYPE=system
+          export PKG_CONFIG_PATH="$native/lib/pkgconfig"
+          perl Makefile.PL
+          make
+          perl -Mblib -MAlien::SDL3::Native -e 'die "not system discovery" unless Alien::SDL3::Native->install_type eq "system"; die "wrong native path" unless index(Alien::SDL3::Native->cflags, $ARGV[0]) >= 0' "$native"
+          make test
+
+  minimal:
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    env:
+      ALIEN_INSTALL_TYPE: share
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+      DEBIAN_FRONTEND: noninteractive
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools without desktop dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git perl cpanminus build-essential cmake pkg-config libssl-dev zlib1g-dev
+      - uses: actions/checkout@v4
+      - name: Bootstrap configure prerequisites
+        run: env -u ALIEN_INSTALL_TYPE cpanm -v 'ExtUtils::MakeMaker~7.12' 'Alien::Build::MM~2.84' Alien::cmake3
+      - run: cpanm -v --installdeps .
+      - name: Missing desktop dependencies give the original error
+        run: |
+          perl Makefile.PL
+          if make > /tmp/sdl-build.log 2>&1; then
+            cat /tmp/sdl-build.log
+            echo 'Unexpected success without a desktop backend'
+            exit 1
+          fi
+          cat /tmp/sdl-build.log
+          grep -F 'Alien::SDL3::Native requires X11 or Wayland development libraries' /tmp/sdl-build.log
+          if grep -F 'Cannot read ' /tmp/sdl-build.log | grep -F 'sdl3.pc'; then exit 1; fi
+          make realclean
+      - name: Explicit headless build
+        run: |
+          export ALIEN_SDL3_NATIVE_HEADLESS=1
+          perl Makefile.PL
+          make
+          unset ALIEN_SDL3_NATIVE_HEADLESS
+          make test
+          make realclean
+      - name: Partial X11 development stack without XScreenSaver
+        run: |
+          apt-get install -y --no-install-recommends libx11-dev libxext-dev libgl-dev
+          if pkg-config --exists xscrnsaver; then
+            echo 'Unexpected XScreenSaver dependency present'
+            exit 1
+          fi
+          perl Makefile.PL
+          set -o pipefail
+          make 2>&1 | tee /tmp/sdl-partial.log
+          grep -F 'optional XSCRNSAVER unavailable' /tmp/sdl-partial.log
+          make test

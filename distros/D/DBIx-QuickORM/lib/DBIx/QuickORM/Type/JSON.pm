@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000031';
+our $VERSION = '0.000032';
 
 use Cpanel::JSON::XS();
 
@@ -31,13 +31,15 @@ So C<'foo'> is not valid JSON, but C<'"foo"'> is: encode a string with a JSON
 encoder, or write proper JSON. To write back a decoded top-level string, such
 as C<foo> read from the JSON C<"foo">, encode it or send C<raw_field>'s text.
 
-Inflated data can be changed by whoever holds it, so a row hands every read a
-deep copy (see L<DBIx::QuickORM::Role::Type/Cached inflated values>):
-changing the data read from a row changes neither the row nor the next read.
-Write changes back with C<< $row->update >>.
+Inflated data can be changed by whoever holds it, so every read decodes the
+JSON text again and gets data of its own (C<inflate_on_each_read>, see
+L<DBIx::QuickORM::Role::Type/Cached inflated values>): changing the data read
+from a row changes neither the row nor the next read. Decoding is faster than
+deep-copying decoded data at every size measured. Write changes back with
+C<< $row->update >>.
 
-Reading a large document often means copying it each time, but
-C<< $row->raw_field >> gives the JSON text without copying.
+Reading a large document often means decoding it each time, but
+C<< $row->raw_field >> gives the JSON text without decoding.
 
 =head1 SYNOPSIS
 
@@ -91,12 +93,18 @@ C<json> and C<jsonb>.
 True for a reference, which is never JSON text. Undef for a plain value: it
 cannot tell, so the value is sent as given.
 
+=item $bool = $type->inflate_on_each_read
+
+True: rows decode the JSON text for every read instead of caching decoded
+data and copying it.
+
 =back
 
 =cut
 
-sub base_types  { qw/json jsonb/ }
-sub is_inflated { ref($_[1]) ? 1 : undef }
+sub base_types           { qw/json jsonb/ }
+sub is_inflated          { ref($_[1]) ? 1 : undef }
+sub inflate_on_each_read { 1 }
 
 =pod
 

@@ -26,7 +26,7 @@ use App::FileSync qw(json_encode json_decode);
 use App::FileSync::Args qw(named);
 use App::FileSync::I18N qw(os_error strip_location);
 
-use version; our $VERSION = version->declare('0.002.2');
+use version; our $VERSION = version->declare('0.003.0');
 
 # Payloads are raw-deflated when that makes them smaller.  Small payloads and
 # already-compressed data are left alone, so the flag costs more than it saves.
@@ -34,11 +34,19 @@ our $COMPRESS_MIN = 256;
 our $MAX_WIRE     = 64 * 1024 * 1024;
 our $MAX_INFLATED = 64 * 1024 * 1024;
 
+# The longest control line accepted.  The plan for a large tree is one line,
+# about 100 MB per million files, so this leaves room for some 2.5 million;
+# without a cap a peer that never sends a newline grows the buffer forever.
+our $MAX_LINE     = 256 * 1024 * 1024;
+
 # zlib level: the default trade-off between speed and size.
 Readonly::Scalar my $DEFLATE_LEVEL => 6;
 
 # Bytes asked of the pipe per sysread.
 Readonly::Scalar my $READ_SIZE => 65_536;
+
+# Bytes zlib may produce per inflate call; see _inflate.
+Readonly::Scalar my $INFLATE_BUFFER => 1024 * 1024;
 
 =encoding utf8
 
@@ -101,7 +109,8 @@ Usage:
 =head3 MESSAGES
 
 	Key            Meaning                       Resolution
-	args.invalid   a handle is missing           pass in and out
+	args.missing   a handle is missing           pass in and out
+	args.invalid   in or out is not a handle     pass in and out
 
 =head3 FORMAL SPECIFICATION
 
@@ -232,6 +241,7 @@ Usage:
 
 sub recv {	## no critic (Subroutines::ProhibitBuiltinHomonyms)
 	my ($self) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $line = $self->read_line();
 	my $message = eval { json_decode($line) };
@@ -384,6 +394,11 @@ Usage:
 		{ name => 'message', type => 'hashref' },
 	]
 
+Domain of C<< $message->{len} >>: absent or 0 .. C<$MAX_WIRE> ASCII digits
+(64 MiB).  C<$MAX_WIRE + 1>, a sign, a point, an exponent, a blank or other
+digits are protocol.bad_length; a length past the end of the stream is
+protocol.eof.
+
 =head4 OUTPUT
 
 	{ type => 'string' }
@@ -410,7 +425,7 @@ sub read_data {
 
 	my $length = defined $message->{len} ? $message->{len} : 0;
 	$self->_throw('protocol.bad_length')
-		unless $length =~ /\A\d+\z/ && $length <= $MAX_WIRE;
+		unless $length =~ /\A\d+\z/a && $length <= $MAX_WIRE;
 
 	my $wire = $length ? $self->read_bytes($length) : '';
 	$self->{received_bytes} += length $wire;
@@ -450,6 +465,9 @@ Usage:
 		{ name => 'length', type => 'integer', min => 0 },
 	]
 
+Domain of a line (read_line): 0 .. C<$MAX_LINE> bytes before the newline,
+any bytes; one more is protocol.line_too_long.
+
 =head4 OUTPUT
 
 	{ type => 'string' }
@@ -458,6 +476,8 @@ Usage:
 
 	Key                       Meaning                          Resolution
 	protocol.negative         a negative length was asked for  a caller bug
+	protocol.line_too_long    a line longer than $MAX_LINE     a peer bug, or a plan too
+	                          bytes arrived                    large: split the repo
 	protocol.eof              the peer closed the connection   see the peer's log
 	protocol.read_failed      the pipe failed                  see the transport's stderr
 
@@ -471,8 +491,18 @@ Usage:
 sub read_line {
 	my ($self) = @_;
 
-	my $position;
-	$self->_fill() while ($position = index($self->{buffer}, "\n")) < 0;
+	# Search only the bytes added since the last look: rescanning the whole
+	# buffer after each read made a long line quadratic.
+	my ($position, $from) = (-1, 0);
+	while (($position = index($self->{buffer}, "\n", $from)) < 0) {
+		$from = length $self->{buffer};
+		$self->_throw('protocol.line_too_long', { max => $MAX_LINE }) if $from > $MAX_LINE;
+		$self->_fill();
+	}
+
+	# The loop only notices a long line between reads, so one that ended
+	# inside the last read could be up to a read's worth past the limit.
+	$self->_throw('protocol.line_too_long', { max => $MAX_LINE }) if $position > $MAX_LINE;
 
 	my $line = substr($self->{buffer}, 0, $position);
 	substr($self->{buffer}, 0, $position + 1, '');
@@ -668,6 +698,7 @@ sub _write :Private {
 #              (and closed, for end of file) and raises.
 sub _fill :Private {
 	my ($self) = @_;
+	local $@;	# its evals must not clear the caller's $@
 
 	my $chunk;
 	my $read = eval { sysread($self->{in}, $chunk, $READ_SIZE) };
@@ -714,20 +745,38 @@ sub _deflate :Private {
 # Entry:       $wire is raw deflate data.
 # Exit:        returns the original bytes.
 # Side effects: raises protocol.inflate, protocol.corrupt or protocol.too_large.
+#              Inflates a buffer at a time, so a payload that expands past
+#              $MAX_INFLATED is refused before it is all in memory: deflate
+#              packs zeros about 1000 to 1, so a 64 MiB frame could otherwise
+#              need 64 GiB.
 sub _inflate :Private {
 	my ($self, $wire) = @_;
 
 	my ($inflater, $status) = Compress::Raw::Zlib::Inflate->new(
-		-WindowBits => -Compress::Raw::Zlib::MAX_WBITS(),
+		-WindowBits  => -Compress::Raw::Zlib::MAX_WBITS(),
+		-LimitOutput => 1,
+		-Bufsize     => $INFLATE_BUFFER,
 	);
 	$self->_throw('protocol.inflate')
 		unless $inflater && $status == Compress::Raw::Zlib::Z_OK();
 
 	my $out = '';
-	$status = $inflater->inflate($wire, $out);
-	$self->_throw('protocol.corrupt')
-		unless $status == Compress::Raw::Zlib::Z_OK() || $status == Compress::Raw::Zlib::Z_STREAM_END();
-	$self->_throw('protocol.too_large') if length($out) > $MAX_INFLATED;
+	while (1) {
+		my $chunk = '';
+		$status = $inflater->inflate($wire, $chunk);
+		$out .= $chunk;
+		$self->_throw('protocol.too_large') if length($out) > $MAX_INFLATED;
+		last if $status == Compress::Raw::Zlib::Z_STREAM_END();
+		$self->_throw('protocol.corrupt')
+			unless $status == Compress::Raw::Zlib::Z_OK() || $status == Compress::Raw::Zlib::Z_BUF_ERROR();
+
+		# No output this time: either everything has been read (a stream
+		# without its end marker, accepted as before) or zlib is stuck on
+		# input it cannot use.
+		next if length $chunk;
+		last unless length $wire;
+		$self->_throw('protocol.corrupt');
+	}
 
 	return $out;
 }
@@ -740,12 +789,10 @@ __END__
 
 =over 4
 
-=item * There is no cap on the length of a control line, because the plan for
-a large tree is one line; see L<App::FileSync/LIMITATIONS>.
-
-=item * The size check on a compressed payload happens after inflating it, so
-a hostile peer can make the receiver allocate a large buffer once.  The peer
-is authenticated by ssh before it can send anything.
+=item * A control line may be up to C<$MAX_LINE> (256 MiB) long, because the
+plan for a large tree is one line; see L<App::FileSync/LIMITATIONS>.  A hostile
+peer can make the receiver buffer that much once.  The peer is authenticated by
+ssh before it can send anything.
 
 =item * The method names C<send>, C<recv> and C<close> shadow Perl builtins;
 call them as methods only.

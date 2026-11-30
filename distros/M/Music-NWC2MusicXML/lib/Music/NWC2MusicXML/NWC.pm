@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use autodie qw(open close);
 
-our $VERSION = '0.003.1';
+our $VERSION = '0.003.2';
 
 use Carp qw(croak carp);
 use Readonly;
@@ -56,7 +56,7 @@ Music::NWC2MusicXML::NWC - Binary NWC container decoder.
 
 =head1 VERSION
 
-0.003.1
+0.003.2
 
 =head1 SYNOPSIS
 
@@ -477,7 +477,10 @@ Nigel Horne C<< <njh@nigelhorne.com> >>
 
 =head1 LICENSE
 
-This library is free software; you can redistribute it and/or modify it
-under the same terms as Perl itself.
+Copyright 2026 Nigel Horne.
+
+Usage is subject to the GPL2 licence terms.
+If you use it,
+please let me know.
 
 =cut

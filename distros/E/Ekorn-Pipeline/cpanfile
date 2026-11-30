@@ -6,16 +6,16 @@ requires 'JSON::MaybeXS';
 requires 'Ref::Util';
 requires 'Scalar::Util';
 requires 'Sub::Util';
+
+# from_csv and to_csv read and write with it, loading it only when
+# they're called (roadmap 2026-0049); required since 2026-0068.
+requires 'Text::CSV';
 requires 'experimental';
 requires 'namespace::clean';
 
 # dump_to redacts secrets with it when it's installed (roadmap 2026-0038).
 # A v2.0.0 changes what redact takes or returns, so dump_to takes v1.x.
 recommends 'Text::Redact::Secrets', '>= v1.0.0, < v2.0.0';
-
-# from_csv and to_csv read and write with it, and load it only when
-# they're called (roadmap 2026-0049).
-recommends 'Text::CSV';
 
 on test => sub {
     requires 'Test2::V0';
