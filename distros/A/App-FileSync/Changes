@@ -1,5 +1,16 @@
 Revision history for App-FileSync
 
+0.003.1	Mon Nov 30 12:15:17 PM EST 2026
+	[ Bug Fixes ]
+	- When ssh failed at once (a rejected key, a bad option), the client
+	  could die silently with exit status 141 (SIGPIPE) while sending its
+	  hello, instead of reporting ssh's own error.  The client now ignores
+	  SIGPIPE during a session, so ssh's diagnostic is shown.
+
+	[ Testing ]
+	- A regression test makes ssh exit before the client writes, which
+	  t/ssh.t hit only by chance on a busy machine.
+
 0.003.0	Sun Nov 29 09:16:35 AM EST 2026
 	[ Security ]
 	- Text from another machine (a file name, or a path a hostile

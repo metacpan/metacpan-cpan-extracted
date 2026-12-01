@@ -1,3 +1,178 @@
+Wed Nov 18 17:53:13 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.2]:
+
+	* VERSION: bump
+	* Makefile: +MODULINO_ENABLED (default: enabled)
+	* README.md: generated
+	* cmb_md4sums.txt: generated
+	* .includes/bash-completion.mk
+	- only create modulinos if enabled
+
+Thu Nov  5 16:16:42 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.1]:
+	* VERSION: bump
+	* README.md: generated
+	* .includes/git.mk
+	- add build-mirrors, builder, cpanfile, builder.env, config.mk, project.mk, share/, t/ to RECOMMENDED_ARTIFACTS
+	- fix indentation of RECOMMENDED_ARTIFACTS list
+	* .includes/local.mk
+	- rename CPM_CONFIG default from cpm-config.yaml to cpm-config.json
+	* .includes/perl.mk
+	- set SYNTAX_CHECKING ?= on unconditionally (default was previously unset)
+	- add scan_on variable
+	- remove ifneq/endif guard around deps.mk include and deps.mk recipe so they are always active
+	* .includes/test.mk
+	(test-requires.cpanfile)
+	- write to tempfile and move only when content changes to avoid rewriting unchanged file
+	* .includes/update.mk
+	- move BOOTSTRAPPER_DIST_DIR after MANAGED_SOURCE_FILES
+	- derive MANAGED_MK_FILES dynamically via wildcard on BOOTSTRAPPER_DIST_DIR instead of static list
+	- derive INCLUDES_FILES from MANAGED_MK_FILES
+	* .includes/version.mk
+	(next-release): new
+	- checkout main, bump patch version, create branch, prepend ChangeLog stub, commit
+	* Makefile
+	- derive MANAGED_MK_FILES dynamically via wildcard on BOOTSTRAPPER_DIST_DIR instead of static list
+	- derive INCLUDES_FILES from MANAGED_MK_FILES; remove hardcoded MANAGED_MK_FILES list
+	(cpanfile.runtime)
+	- write to tempfile and move only when content changes to avoid rewriting unchanged file
+	(provides)
+	- add buildspec.yml as explicit prerequisite
+	* deps.mk
+	- remove ConfigReader dependency from Role/Init.pm
+	- remove all tmp/Bedrock intra-project dependency entries
+	* lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm.in
+	(_build_config)
+	- emit SYNTAX_CHECKING only when $defaults{syntax_checking} is set, omit key otherwise
+	* lib/CPAN/Maker/Bootstrapper/Role/Provides.pm.in
+	(cmd_provides)
+	- change @provides array to %provides hash to deduplicate entries
+	- read buildspec.yml provides list when present and seed %provides with explicit module names
+	- validate each explicit module name against package name pattern
+	- use Scalar::Util reftype to validate provides is an ARRAY ref
+	* cmb_md5sums.txt: generated
+
+Mon Oct 26 16:08:35 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.6.0]:
+	* VERSION: bump
+	* README.md: generated
+	* release-notes.md: updated
+	* release-notes/release-notes-2.6.0.md: new
+	* cpan-maker-bootstrapper.yml
+	- add import-dist command mapped to CPAN::Maker::Bootstrapper::Role::DistImporter
+	* lib/CPAN/Maker/Bootstrapper/Role/DistImporter.pm.in: new
+	* lib/CPAN/Maker/Bootstrapper/Role/CreateDeps.pm.in
+	(find_deps)
+	- pass recommend_require => $TRUE to Module::ScanDeps::Static->new
+	* lib/CPAN/Maker/Bootstrapper/Role/Importer.pm.in
+	(_manifest_file_listing)
+	- add debug warn printing resolved path of Importer.pm from %INC
+	* lib/CPAN/Maker/Bootstrapper/Role/Installer.pm.in
+	(_import_project)
+	- accept post_build named arg; invoke as coderef with $tmpdir after successful build
+	- log warning on post-build inspection failure rather than propagating exception
+	* t/import-dist-comparison.t: new
+	* t/import-dist-dependencies.t: new
+	* t/import-dist-inspection.t: new
+	* .includes/git.mk
+	- add suggests, recommends to RECOMMENDED_ARTIFACTS (test-requires listed twice; harmless)
+	- extend find prune to exclude local/ directory in addition to .git
+	* .includes/local.mk
+	- add CPM_CONFIG and CPM_CONFIG_ARGS
+	- pass --experimental-config to cpm install when cpm-config.yaml exists
+	- add commented example distribution_custom block
+	* .includes/test.mk
+	(test-author)
+	- replace hardcoded -I lib -I local/lib/perl5 with $(PERLINCLUDE)
+	-  remove mkdir -p xt/author
+	* cmb_md5sums.txt
+	- update checksums for .includes/git.mk, .includes/local.mk, .includes/test.mk
+	* deps.mk
+	- add tmp/Bedrock intra-project dependency entries (scanner output from imported Bedrock tree)
+	* requires
+	- +CPAN::Meta 2.150010
+	* cpanfile
+	- +CPAN::Meta 2.150010
+	* .includes/perl.mk: default SYNTAX_CHECKING to on
+
+Thu Oct 15 17:03:39 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[2.5.1]:
+	* VERSION: bump
+	* README.md: generated
+	* release-notes.md: updated (symlink -> release-notes/release-notes-2.5.1.md)
+	* .gitignore
+	- add !cpanfile.darkpan negation rule
+	* .includes/add-plugin.mk: new
+	* .includes/update.mk
+	- add INCLUDES_DIR and BOOTSTRAPPER_DIST_DIR variable definitions
+	- add pre-update phony target and make it a prerequisite of post-update
+	- move Makefile copy and chmod into post-update; invoke pre-update from update before managed file copies
+	* MANIFEST
+	- +add-plugin.mk
+	- -publish.mk, -release-notes.mk, -change-log.mk
+	* Makefile
+	- +add-plugin.mk to MANAGED_MK_FILES
+	- -publish.mk, -release-notes.mk, -change-log.mk from MANAGED_MK_FILES
+	- include $(wildcard .roles/*/role.mk) for project-registered command role extensions
+	* buildspec.yml
+	(extra-files)
+	- +.includes/add-plugin.mk
+	- -.includes/publish.mk, .includes/release-notes.mk, .includes/change-log.mk
+	- -.prompts/code-review.prompt, -.prompts/pod-review.prompt, -.prompts/release-notes.prompt
+	- -.prompts/change-log.prompt
+	* cmb_md5sums.txt
+	- +.includes/add-plugin.mk
+	- -.includes/publish.mk, -.includes/release-notes.mk, -.includes/change-log.mk checksums
+	- update checksums for Makefile, .includes/update.mk
+	* cpan-maker-bootstrapper.yml
+	- remove annotate, change-log, code-finding, code-review, models, pod-finding, pod-review, publish-to-cpan, release-notes, update-annotations commands
+	- add add-plugin command mapped to CPAN::Maker::Bootstrapper::Role::AddPlugin
+	- add uninstall command mapped to CPAN::Maker::Bootstrapper::Role::Uninstall
+	- remove --max-tokens|-t and --model|-M options
+	- remove llm and llm_api_key_helper extra_options
+	* deps.mk
+	- remove LLM::* role dependencies (Annotator, ChangeLog, Models, ReleaseNotes, Reviewer, Utils)
+	- remove LLM::Utils dependency from Bootstrapper.pm
+	* lib/CPAN/Maker/Bootstrapper.pm.in
+	- change CLI::Simple->import to load .roles/*/role.yml in addition to :roles
+	- remove 'with CPAN::Maker::Bootstrapper::Role::LLM::Utils'
+	* lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm.in: new
+	* lib/CPAN/Maker/Bootstrapper/Role/Init.pm.in
+	(_init_config)
+	- remove set_llm_api_key_helper and set_max_tokens calls
+	(init)
+	- remove set_max_tokens default initialization
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/Annotator.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/ChangeLog.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/Models.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/ReleaseNotes.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/Reviewer.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/LLM/Utils.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/PAUSEUpload.pm.in: deleted
+	* lib/CPAN/Maker/Bootstrapper/Role/ShowDefaults.pm.in
+	(_resolve_defaults)
+	- remove llm_api_key_helper and max_tokens entries from config list
+	* lib/CPAN/Maker/Bootstrapper/Role/Uninstall.pm.in: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-LLM/role.mk: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-LLM/role.yml: new
+	* .prompts/cli-tool.prompt: deleted
+	* .prompts/code-review.prompt: deleted
+	* .prompts/pod-review.prompt: deleted
+	* .includes/publish.mk: deleted
+	* .includes/release-notes.mk: deleted
+	* .includes/change-log.mk: deleted
+	* requires
+	- -IO::Scalar 2.113
+	- -Pod::Extract 1.0.2
+	* cpanfile: likewise
+	* suggests
+	- -LLM::API 1.0.1
+	- -Term::ANSI::Color
+
 Mon Oct 12 06:14:03 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[2.5.0]:
@@ -125,6 +300,11 @@ Thu Oct  8 17:08:00 2026  Rob Lauer  <rclauer@gmail.com>
 	- document perlcritic and perltidy CI gates
 	* lib/CPAN/Maker/Bootstrapper/ConfigReader.pm.in
 	- fix SYNOPSIS package name
+	(new)
+	- uses environment, .cpan-makerrc, .git/config and $HOME/.gitconfig as sources
+	- POD updates
+	(cpan_maker_max_tokens): removed
+	(cpan_maker_llm_api_key_helper): removed
 	* lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm.in: new
 	(cmd_create_build_config)
 	- generate build-config.mk assignments
@@ -149,6 +329,8 @@ Thu Oct  8 17:08:00 2026  Rob Lauer  <rclauer@gmail.com>
 	- separate dependency filtering from command output
 	* lib/CPAN/Maker/Bootstrapper/Role/Init.pm.in
 	(_init_config): save config reader on application
+	(init)
+	- initialize undefined options from config
 	* lib/CPAN/Maker/Bootstrapper/Role/PAUSEUpload.pm.in
 	- lazy load HTTP::Tiny and MIME::Base64
 	* lib/CPAN/Maker/Bootstrapper/Role/PerlCritic.pm.in: new

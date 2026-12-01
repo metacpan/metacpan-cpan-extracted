@@ -1,0 +1,23 @@
+{
+   "request" : {
+      "body" : {
+         "content_type" : "text/plain",
+         "tags" : {
+            "purpose" : "protocol-fixture"
+         },
+         "value" : "captured alpha"
+      },
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kv+json",
+         "content-type" : "application/vnd.microsoft.appconfig.kv+json",
+         "if-match" : "\"fixture-etag\""
+      },
+      "method" : "PUT",
+      "path_and_query" : "/kv/phase5-fixture-alpha?api-version=1.0"
+   },
+   "response" : {
+      "body" : null,
+      "headers" : {},
+      "status" : 412
+   }
+}

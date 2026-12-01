@@ -391,7 +391,7 @@ SKIP: {
         is($ok, 'ok', 'a tree with a setuid file is written');
         is(entries($stream) =~ /\|F set (\d+) / ? $1 : 'not there', '755', 'with its permission bits and no other');
         SKIP: {
-            skip 'no second name for a file on this disk', 3 unless link "$bits/set", "$bits/twin";
+            skip 'no second name for a file on this disk', 3 unless eval { link "$bits/set", "$bits/twin" };
             ($ok, $stream, $told) = Picture::Lock::_tree_pack($bits);
             is($ok, 'ok', 'a tree with a file of two names is written');
             is_deeply([ map { "$_->[0] $_->[1]" } @$told ], [ 'many names set', 'many names twin' ], 'the caller is told of each name, once');
@@ -513,6 +513,9 @@ SKIP: {
 
         # A pipe in its place: opening it must not wait for a writer. The
         # alarm ends the test itself, for a handler would wait for the call.
+        # Most systems open the pipe, and it is seen to be no file. One
+        # will not open it at all where a link would not be followed, and
+        # it is then what cannot be read. Either way nothing is kept.
         SKIP: {
             $dir = $moving->();
             skip 'no named pipes here', 1 unless eval { require POSIX; POSIX::mkfifo("$dir/pipe", 0600) } && -p "$dir/pipe";
@@ -520,7 +523,9 @@ SKIP: {
             alarm 10;
             my $answer = eval { $walked->($dir, touch_when => 'listed', touch_how => 'swap', touch_with => "$dir/pipe") } // $@;
             alarm 0;
-            is($answer, "$CHANGED | no stream | changed moving", 'a pipe moved into a file\'s place is not waited on, and is not the file that was listed');
+            ok((grep { $answer eq $_ } "$CHANGED | no stream | changed moving", "$REFUSED | no stream | unreadable moving"),
+                'a pipe moved into a file\'s place is not waited on, and is not the file that was listed')
+                or diag "the walk said: $answer";
         }
 
         for my $wrong ([ touch_when => 'never' ], [ touch_how => 'burn' ], [ touch_how => 'swap' ], [ touch_with => "$dir/twin" ]) {

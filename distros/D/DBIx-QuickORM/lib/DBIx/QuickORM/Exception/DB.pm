@@ -2,7 +2,7 @@ package DBIx::QuickORM::Exception::DB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Object::HashBase qw{
     <kind
@@ -37,7 +37,15 @@ strings.
 
     use Scalar::Util qw/blessed/;
 
-    my $ok  = eval { $orm->insert(users => {email => $email}); 1 };
+    my $ok = eval {
+        $orm->insert(
+            users => {
+                name  => $name,
+                email => $email,
+            },
+        );
+        1;
+    };
     my $err = $@;
     unless ($ok) {
         die $err unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
@@ -94,6 +102,23 @@ sub init {
 =item $bool = $err->retriable
 
 Whether running the transaction again may get past the error.
+
+    use Scalar::Util qw/blessed/;
+
+    sub worth_retrying {
+        my ($err) = @_;
+        return 0 unless blessed($err) && $err->isa('DBIx::QuickORM::Exception::DB');
+        return $err->retriable;
+    }
+
+    eval { $orm->insert(users => {email => 'nobody@example.com'}) };
+    my $not_null = worth_retrying($@);    # 0: users.name is NOT NULL, so it fails every time
+
+    eval { $orm->handle(\'SELECT * FROM no_such_table')->all };
+    my $missing = worth_retrying($@);     # undef: the dialect cannot classify it
+
+C<< $orm->txn(sub { ... }, retry => $n) >> does this for you: it runs the whole
+outermost block again, but only after an error whose C<retriable> is true.
 
 1 for a deadlock, a serialization failure, or a lock timeout, 0 for the
 constraint violations, and undef when the kind is unknown.

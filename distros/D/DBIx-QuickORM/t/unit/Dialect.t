@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBI;
 use DBIx::QuickORM::Dialect;
 
@@ -67,6 +70,13 @@ subtest namespace_and_release => sub {
     my %h;
     $D->release_inherited(\%h);
     is(\%h, {InactiveDestroy => 1}, "Releasing sets InactiveDestroy");
+};
+
+subtest scan_cache_key => sub {
+    my $dbh = {Driver => {Name => 'Pg'}, Name => 'dbname=app;host=db1', Username => 'alice'};
+    is($D->scan_cache_key($dbh, 'public'), join("\0" => 'Pg', 'dbname=app;host=db1', 'alice', 'public'), "The key joins the driver, the DSN, the user name, and the namespace");
+    isnt($D->scan_cache_key($dbh, 'app'), $D->scan_cache_key($dbh, 'public'), "so another namespace gives another key");
+    is($D->scan_cache_key({Driver => {Name => 'Pg'}}, undef), join("\0" => 'Pg', '', '', ''), "A missing part is empty");
 };
 
 subtest binds => sub {
@@ -199,6 +209,21 @@ subtest scan => sub {
         },
         "The scan queries become map data; rows for tables not scanned are ignored",
     );
+};
+
+subtest unsupported => sub {
+    my $old = DBIx::QuickORM::Dialect->for_name('mariadb', '10.4.3');
+    is($old->unsupported, 'QuickORM needs MariaDB 10.5 or later for RETURNING, found 10.4.3', "MariaDB before 10.5 is unsupported");
+    is(DBIx::QuickORM::Dialect->for_name('mariadb', '10.5.0')->unsupported, undef, "10.5 is fine");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.34.1')->unsupported, 'QuickORM needs SQLite 3.35 or later for RETURNING, found 3.34.1', "SQLite before 3.35 is unsupported");
+    is(DBIx::QuickORM::Dialect->for_name('sqlite', '3.35.0')->unsupported, undef, "3.35 is fine");
+    is(DBIx::QuickORM::Dialect->for_name($_, '1.0.0')->unsupported, undef, "$_ has no minimum") for qw/postgresql mysql duckdb/;
+    is(DBIx::QuickORM::Dialect::MariaDB->unsupported, undef, "a class has no version to check");
+
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    require DBIx::QuickORM::Connection;
+    my $mock = mock 'DBIx::QuickORM::Dialect::SQLite' => (override => [unsupported => sub { 'too old' }]);
+    like(dies { DBIx::QuickORM::Connection->new(dbh => $dbh) }, qr/^too old/, "connecting croaks with the reason");
 };
 
 done_testing;

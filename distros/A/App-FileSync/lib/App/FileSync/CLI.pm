@@ -35,7 +35,7 @@ use App::FileSync::Server;
 use App::FileSync::Settings;
 use App::FileSync::Transport::SSH;
 
-use version; our $VERSION = version->declare('0.003.0');
+use version; our $VERSION = version->declare('0.003.1');
 
 # What the marker file says to anyone who finds it.  File content, not a
 # message: it must not change with the reader's language.

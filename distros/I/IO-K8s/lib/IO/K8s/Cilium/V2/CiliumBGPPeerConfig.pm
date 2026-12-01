@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumBGPPeerConfig;
 # ABSTRACT: CiliumBGPPeerConfig
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2',
     resource_plural => 'ciliumbgppeerconfigs',
@@ -25,7 +25,7 @@ IO::K8s::Cilium::V2::CiliumBGPPeerConfig - CiliumBGPPeerConfig
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

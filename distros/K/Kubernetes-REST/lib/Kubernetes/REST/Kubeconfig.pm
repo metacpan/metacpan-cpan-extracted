@@ -1,6 +1,6 @@
 package Kubernetes::REST::Kubeconfig;
 # ABSTRACT: Parse kubeconfig files and create Kubernetes::REST instances
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 use Moo;
 use Carp qw(croak);
 use Config ();
@@ -23,12 +23,34 @@ has kubeconfig_path => (
 
 sub _default_kubeconfig_path {
     my $self = shift;
-    return $ENV{KUBECONFIG} if defined $ENV{KUBECONFIG} and length $ENV{KUBECONFIG};
+    if (defined $ENV{KUBECONFIG} and length $ENV{KUBECONFIG}) {
+        $self->_set_kubeconfig_path_from_env(1);
+        return $ENV{KUBECONFIG};
+    }
     return undef unless defined $ENV{HOME} and length $ENV{HOME};
     return "$ENV{HOME}/.kube/config";
 }
 
+# Whether kubeconfig_path is the KUBECONFIG environment variable, for the one
+# message that has to say where a value came from. Only the default knows: once
+# constructed, an explicit kubeconfig_path => $ENV{KUBECONFIG} looks the same.
+has _kubeconfig_path_from_env => (
+    is => 'ro',
+    init_arg => undef,
+    writer => '_set_kubeconfig_path_from_env',
+);
+
 my $PATH_SEP = $Config::Config{path_sep} || ':';
+
+# The kubeconfig content where its file name belongs - kubeconfig_path => $yaml,
+# KUBECONFIG="$(cat config)". No file name a caller means holds a line break or
+# a NUL, and none opens like a JSON or YAML document. Stat-ing such a value
+# warns, and naming it in "Kubeconfig not found" put every token and key of the
+# kubeconfig into the logs.
+sub _is_document {
+    my ($self, $value) = @_;
+    return $value =~ /[\n\r\0]/ || $value =~ /\A\s*(?:[{\[]|---)/;
+}
 
 has kubeconfig_paths => (
     is => 'lazy',
@@ -38,6 +60,20 @@ has kubeconfig_paths => (
         my $path = $self->kubeconfig_path;
         return [] unless defined $path;
         my @entries = ref $path eq 'ARRAY' ? @$path : split /\Q$PATH_SEP\E/, $path, -1;
+        # Per entry, so a document appended to a list ("path:{...}") is caught
+        # too. The split leaves line breaks and NULs where they were, so for
+        # those this is the same as looking at the whole value.
+        if (grep { defined and $self->_is_document($_) } @entries) {
+            # Reached through lazy builders (api -> _config -> here): trusting
+            # Moo's generated accessors for this croak names the caller's line,
+            # not one in this file. Names the option or the variable, never the
+            # value: the value is the secret.
+            local our @CARP_NOT = ('Method::Generate::Accessor::_Generated');
+            croak 'kubeconfig expects a path, got a document in '
+                . ($self->_kubeconfig_path_from_env
+                    ? 'the environment variable KUBECONFIG' : 'kubeconfig_path')
+                . ' - pass the name of a kubeconfig file, not its content';
+        }
         return [ grep { defined and length } @entries ];
     },
 );
@@ -248,12 +284,23 @@ sub _resolve_cert {
 }
 
 sub api {
-    my ($self, $context_name) = @_;
+    my ($self, $context_name, @options) = @_;
 
+
+    # Checked before the kubeconfig is read: a mistake in the call, not in the
+    # kubeconfig. The message names the key, never the value.
+    croak 'api() takes a context name and then key/value options,'
+        . ' got an odd number of option elements'
+        if @options % 2;
+    my %options = @options;
+    for my $key (qw(server credentials)) {
+        croak "api() builds $key from the kubeconfig, $key is not an option"
+            if exists $options{$key};
+    }
 
     # If no kubeconfig, try in-cluster
     unless ($self->_config) {
-        return $self->_in_cluster_api
+        return $self->_in_cluster_api(%options)
             // croak $self->_not_found_error . " and not running in-cluster";
     }
 
@@ -301,6 +348,7 @@ sub api {
     }
 
     return Kubernetes::REST->new(
+        %options,
         server => Kubernetes::REST::Server->new(%server),
         credentials => $credentials,
     );
@@ -334,7 +382,7 @@ our $SA_TOKEN = '/var/run/secrets/kubernetes.io/serviceaccount/token';
 our $SA_CA    = '/var/run/secrets/kubernetes.io/serviceaccount/ca.crt';
 
 sub _in_cluster_api {
-    my ($self) = @_;
+    my ($self, %options) = @_;
     return undef unless -f $SA_TOKEN;
 
     my $host = $ENV{KUBERNETES_SERVICE_HOST} // 'kubernetes.default.svc';
@@ -342,6 +390,7 @@ sub _in_cluster_api {
     $host = "[$host]" if $host =~ /:/ && $host !~ /^\[/;
 
     return Kubernetes::REST->new(
+        %options,
         server => Kubernetes::REST::Server->new(
             endpoint          => "https://$host:$port",
             ssl_ca_file       => $SA_CA,
@@ -367,7 +416,7 @@ Kubernetes::REST::Kubeconfig - Parse kubeconfig files and create Kubernetes::RES
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -396,6 +445,9 @@ version 1.110
 
     # Get API for specific context
     my $api = $kc->api('production');
+
+    # Without asking the cluster for its resource map
+    my $api = $kc->api(undef, resource_map_from_cluster => 0);
 
     # Inside a Kubernetes pod: no kubeconfig needed, auto-detects service account
     my $api = Kubernetes::REST::Kubeconfig->new->api;
@@ -448,6 +500,16 @@ croaks naming the two missing variables instead of reaching for C</.kube/config>
 
 The split list, without empty entries, is L</kubeconfig_paths>.
 
+It takes the name of a file, never the kubeconfig's content. A value that looks
+like content - one with a line break or a NUL byte in it, or one that starts
+with C<{>, C<[> or C<--->, as a list entry too - is a mistake and dies with
+C<kubeconfig expects a path, got a document in kubeconfig_path - pass the name of a kubeconfig file, not its content>
+(C<in the environment variable KUBECONFIG> when the default came from there),
+at the first method that needs the kubeconfig. The message does not quote the
+value, which holds tokens and keys, and L</api> does not fall back to in-cluster
+authentication: this is not a kubeconfig that is missing. A kubeconfig held in
+memory has to be written to a file first.
+
 =head2 kubeconfig_paths
 
 Arrayref of the individual kubeconfig paths L</kubeconfig_path> names, in the
@@ -456,7 +518,8 @@ C<kubeconfig_path> and not settable on its own. Empty when neither
 C<KUBECONFIG> nor C<HOME> is set.
 
 The paths are not checked for existence here - see L</MERGING> for what happens
-to entries that are not there.
+to entries that are not there. A document where a path belongs dies here, see
+L</kubeconfig_path>.
 
 =head2 context_name
 
@@ -512,8 +575,14 @@ Look up a user entry by name and return its C<user> hashref (with keys such as C
 
     my $api = $kc->api;
     my $api = $kc->api('production');
+    my $api = $kc->api(undef, resource_map_from_cluster => 0);
+    my $api = $kc->api('production', resource_map_from_cluster => 0);
 
 Create a L<Kubernetes::REST> instance (with a L<Kubernetes::REST::Server> built from the cluster entry and credentials built from the user entry) configured from the kubeconfig. If C<$context_name> is provided, uses that context; otherwise uses the current context.
+
+Anything after the context name is a list of options and is passed on, as given, to C<< Kubernetes::REST->new >> next to the C<server> and C<credentials> built here - on the in-cluster fallback as well. They are not checked here; any attribute of L<Kubernetes::REST> will do. Use C<undef> as the context name to keep the current context. C<server> and C<credentials> are not options and croak with C<api() builds server from the kubeconfig, server is not an option> (likewise for C<credentials>), as does an odd-length option list with C<api() takes a context name and then key/value options, got an odd number of option elements>, in both cases before the kubeconfig is read.
+
+The usual use is C<< resource_map_from_cluster => 0 >>: the client then never reads C</api> and C</apis>, so a discovery that fails adds nothing to STDERR, and the built-in L<IO::K8s> resource map is used. See L<Kubernetes::REST/resource_map_from_cluster>.
 
 Certificate and key material can come from either an inline base64 C<*-data> field or a plain file-path field in the kubeconfig. Inline data is decoded and passed to L<Kubernetes::REST::Server> as an in-memory PEM string (C<ssl_ca_pem>/C<ssl_cert_pem>/C<ssl_key_pem>) rather than written to a temporary file, so the returned L<Kubernetes::REST> instance keeps working after this C<Kubernetes::REST::Kubeconfig> object is garbage-collected. A file path is passed on as C<ssl_ca_file>/C<ssl_cert_file>/C<ssl_key_file>, absolute: a relative one is resolved against the directory of the kubeconfig that defined the entry, see L</MERGING>.
 
@@ -535,6 +604,10 @@ C</var/run/secrets/kubernetes.io/serviceaccount/token>. In that case the API
 server address comes from the C<KUBERNETES_SERVICE_HOST>/C<KUBERNETES_SERVICE_PORT>
 environment variables (defaulting to C<kubernetes.default.svc:443>), and the
 cluster CA is read from C</var/run/secrets/kubernetes.io/serviceaccount/ca.crt>.
+
+A kubeconfig's content in C<kubeconfig_path> or C<KUBECONFIG> is not "no
+kubeconfig found": it dies as described at L</kubeconfig_path>, with no
+in-cluster fallback, even when a service account token is mounted.
 
 =head1 MERGING
 
@@ -639,7 +712,7 @@ C<expirationTimestamp> it reported comes near.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -671,5 +744,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

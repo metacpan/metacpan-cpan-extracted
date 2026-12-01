@@ -14,7 +14,7 @@ use AWS::S3::ResponseParser;
 use AWS::S3::Owner;
 use AWS::S3::Bucket;
 
-our $VERSION = '2.00';
+our $VERSION = '3.00';
 
 has [qw/access_key_id secret_access_key/] => ( is => 'ro', isa => 'Str' );
 
@@ -32,11 +32,13 @@ has 'region' => (
     default => sub { $ENV{AWS_REGION} },
 );
 
+# use https unless told otherwise, over http the request can be read and
+# modified on the network, including the session token and the contents
 has 'secure' => (
     is      => 'ro',
     isa     => 'Bool',
     lazy    => 1,
-    default => 0
+    default => 1
 );
 
 has 'endpoint' => (
@@ -158,10 +160,6 @@ __END__
 
 AWS::S3 - Lightweight interface to Amazon S3 (Simple Storage Service)
 
-=for html
-<a href='https://travis-ci.org/leejo/AWS-S3?branch=master'><img src='https://travis-ci.org/leejo/AWS-S3.svg?branch=master' /></a>
-<a href='https://coveralls.io/r/leejo/AWS-S3?branch=master'><img src='https://coveralls.io/repos/leejo/AWS-S3/badge.png?branch=master' alt='Coverage Status' /></a>
-
 =head1 SYNOPSIS
 
   use AWS::S3;
@@ -271,7 +269,12 @@ Provided by Amazon, this is your secret access key.
 
 Optional.  Boolean.
 
-Default is C<0>
+Default is C<1>, requests are made over C<https>. Set to C<0> to use plain
+C<http> (for example for a local S3 compatible service for testing), but be
+aware the requests, including the session token and any data, can then be read
+or modified on the network.
+
+L<LWP::Protocol::https> is required for C<https>.
 
 =head2 endpoint
 
@@ -336,6 +339,13 @@ and, as per the AWS docs, will default to "us-east-1".
 On success, returns the new L<AWS::S3::Bucket>
 
 On failure, dies with the error message.
+
+Bucket names are validated before any request is made: they must start with a
+letter or number, contain only letters, numbers, C<.>, C<_> and C<->, and be at
+most 255 characters. A name that does not match dies with an C<Invalid S3 bucket
+name> error. This is looser than the current S3 rules so that legacy bucket
+names continue to work, but it prevents a name from altering the URL (and so
+the host) the request is sent to.
 
 See L<AWS::S3::Bucket> for details on how to use buckets (and access their files).
 

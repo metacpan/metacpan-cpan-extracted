@@ -19,14 +19,13 @@ use MojoX::Authentication::Model::SAML2::Hash;
 }
 
 SKIP: {
-   skip 'MojoX::MojoDbWrap and Mojo::SQLite needed', 2
-      unless eval { require Mojo::SQLite; require MojoX::MojoDbWrap; 1 };
+   skip 'MojoX::MojoDbWrap 0.100 and Mojo::SQLite needed', 2
+      unless eval { require Mojo::SQLite; require MojoX::MojoDbWrap;
+         MojoX::MojoDbWrap->VERSION('0.100'); 1 };
    require MojoX::Authentication::Model::SAML2::Db;
 
    my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
    my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
-   $wmdb->db->query(
-      'CREATE TABLE logged_in (k TEXT, expire INTEGER, data TEXT)');
    my $cache = MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wmdb);
 
    $cache->set({ ts => 1 }, "stale-$_", time() - 10) for 1 .. 3;

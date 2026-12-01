@@ -111,6 +111,54 @@ class TestCase::UV {
       }
     }
     
+    # close - Safetiness;
+    {
+      {
+        my $signal = UV::Handle::Signal->new;
+        $signal->close;
+      }
+
+      {
+        my $idle = UV::Handle::Idle->new;
+        $idle->close;
+      }
+
+      {
+        my $pipe = UV::Handle::Pipe->new;
+        $pipe->close;
+      }
+
+      {
+        my $tcp = UV::Handle::TCP->new;
+        $tcp->close;
+      }
+
+      {
+        my $async = UV::Handle::Async->new;
+        $async->close;
+      }
+
+      {
+        my $fs_event = UV::Handle::FsEvent->new;
+        $fs_event->close;
+      }
+
+      {
+        my $timer = UV::Handle::Timer->new;
+        $timer->close;
+      }
+
+      {
+        my $process = UV::Handle::Process->new;
+        $process->close;
+      }
+
+      {
+        my $poll = UV::Handle::Poll->new;
+        $poll->close;
+      }    
+    }
+    
     return 1;
   }
   
@@ -176,11 +224,21 @@ class TestCase::UV {
       $async_handle->close_safe;
     });
     
+    unless ($async->async_cb) {
+      diag;
+      return 0;
+    }
+    
     $async->send;
     
     $loop->run(UV_C->UV_RUN_DEFAULT);
     
     unless ($called_count_ref->[0] == 1) {
+      return 0;
+    }
+    
+    if ($async->async_cb) {
+      diag;
       return 0;
     }
     

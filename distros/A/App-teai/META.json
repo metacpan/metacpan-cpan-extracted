@@ -1,0 +1,85 @@
+{
+   "abstract" : "mailbox for AI agent sessions over NATS JetStream",
+   "author" : [
+      "vividsnow"
+   ],
+   "dynamic_config" : 1,
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150015",
+   "license" : [
+      "perl_5"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "App-teai",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "xt",
+         "eg"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "runtime" : {
+         "recommends" : {
+            "Feersum" : "1.509"
+         },
+         "requires" : {
+            "Cpanel::JSON::XS" : "4.19",
+            "Cwd" : "0",
+            "Digest::SHA" : "0",
+            "EV" : "0",
+            "EV::Nats" : "0.09",
+            "Encode" : "0",
+            "Errno" : "0",
+            "Exporter" : "0",
+            "Fcntl" : "0",
+            "File::Path" : "0",
+            "File::Spec" : "0",
+            "Getopt::Long" : "0",
+            "IO::Handle" : "0",
+            "IO::Select" : "0",
+            "IO::Socket::IP" : "0",
+            "MIME::Base64" : "0",
+            "POSIX" : "0",
+            "Scalar::Util" : "0",
+            "Time::HiRes" : "0",
+            "Time::Local" : "1.27",
+            "perl" : "5.036"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "File::Temp" : "0",
+            "IO::Socket::INET" : "0",
+            "JSON::PP" : "0",
+            "Test::More" : "0.96"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/vividsnow/perl5-app-teai/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/vividsnow/perl5-app-teai.git",
+         "web" : "https://github.com/vividsnow/perl5-app-teai"
+      }
+   },
+   "version" : "0.08",
+   "x_serialization_backend" : "JSON::PP version 4.18"
+}

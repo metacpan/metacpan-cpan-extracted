@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Error>
+  <Code>ContainerAlreadyExists</Code>
+  <Message>The specified container already exists.
+RequestId:848b6bce-c4d2-4739-a0b9-9f1db1a37a88
+Time:2026-07-26T05:26:02.805Z</Message>
+</Error>

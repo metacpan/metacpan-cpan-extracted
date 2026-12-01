@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::SQLBuilder;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Role::Tiny;
 
@@ -44,17 +44,40 @@ ignores them renders every C<where> itself.
 
 =head1 SYNOPSIS
 
-    package My::Builder;
+A builder that tags the SQL of C<select>, handing everything to the default
+builder:
+
+    package My::SQLBuilder;
     use Role::Tiny::With qw/with/;
     with 'DBIx::QuickORM::Role::SQLBuilder';
 
-    sub new { bless {}, shift }    # the ORM constructs a class it is given
+    use DBIx::QuickORM::SQLBuilder::SQLAbstract;
 
-    sub select { my ($self, $source, $dialect, %request) = @_; ... return ($sql, \@binds) }
-    sub count  { ... }
-    sub update { ... }
-    sub delete { ... }
-    sub combine_where { my ($self, %params) = @_; ... return $where }
+    # the ORM calls new() without arguments on a class it is given
+    sub new { bless {inner => DBIx::QuickORM::SQLBuilder::SQLAbstract->new}, shift }
+
+    sub select {
+        my ($self, $source, $dialect, %request) = @_;
+        my ($sql, $binds) = $self->{inner}->select($source, $dialect, %request);
+        return ("/* my-app */ $sql", $binds);
+    }
+
+    sub count         { my $self = shift; $self->{inner}->count(@_) }
+    sub update        { my $self = shift; $self->{inner}->update(@_) }
+    sub delete        { my $self = shift; $self->{inner}->delete(@_) }
+    sub combine_where { my $self = shift; $self->{inner}->combine_where(@_) }
+
+    package main;
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        sql_builder => 'My::SQLBuilder',    # a class name or an object
+    );
+
+    # runs: /* my-app */ SELECT ... FROM "users" WHERE ( "name" = ? )
+    my @bobs = $orm->handle('users')
+        ->where({name => 'Bob'})
+        ->all;
 
 =head1 REQUIRED METHODS
 
@@ -92,6 +115,30 @@ C<order_by>: may name output names.
 
 =back
 
+A handle sends what it has set. It adds C<where_builders> to every C<where>,
+and sends C<fields> unless its source is a query with none set. A grouped
+handle (C<group_by> or C<having>) sends computed C<fields>, by default its
+C<group_by> fields:
+
+    my $h = $orm->handle('users')
+        ->fields(['name'])
+        ->where({name => 'Bob'})
+        ->order_by('name')
+        ->limit(10);
+
+    my @bobs = $h->all;
+
+    # asks the SQL builder for
+    my ($sql, $binds) = $orm->sql_builder->select(
+        $h->source,
+        $orm->connection->dialect,
+        fields         => ['name', 'id'],    # the handle adds the primary key
+        where          => {name => 'Bob'},
+        where_builders => $orm->where_builders,
+        order_by       => 'name',
+        limit          => 10,
+    );
+
 =item ($sql, \@binds) = $builder->count($source, $dialect, where => $where, where_builders => \@builders)
 
 C<SELECT COUNT(*)>, its one column named C<count>.
@@ -101,6 +148,23 @@ C<SELECT COUNT(*)>, its one column named C<count>.
 An C<UPDATE> setting each field to its value. An C<sql> marker as a value is
 written into the SQL with its binds.
 
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $h = $orm->handle('posts')->where({id => 7});
+    $h->update({views => sql('views + ?', 1)});
+
+    # asks the SQL builder for
+    my ($sql, $binds) = $orm->sql_builder->update(
+        $h->source,
+        $orm->connection->dialect,
+        {views => sql('views + ?', 1)},    # sql and binary markers as given
+        where          => {id => 7},
+        where_builders => $orm->where_builders,
+    );
+
+Values arrive deflated: a C<raw> marker unwrapped as it is, an C<inflated>
+marker or an inflated value deflated by its field's type.
+
 =item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
 
 A C<DELETE> of the rows matching the C<where>.
@@ -109,6 +173,19 @@ A C<DELETE> of the rows matching the C<where>.
 
 One condition, in the builder's syntax, that holds when both sides hold
 (C<op> C<'and'>) or when either does (C<'or'>).
+
+    my $either = $orm->handle('users')
+        ->where({name => 'Bob'})
+        ->or({name => 'Ann'});
+
+    # asks the SQL builder for
+    my $where = $orm->sql_builder->combine_where(
+        op    => 'or',
+        left  => {name => 'Bob'},
+        right => {name => 'Ann'},
+    );
+    # the default builder: {-or => [{name => 'Bob'}, {name => 'Ann'}]}
+    # which becomes $either->where
 
 This serves a handle's C<and> and C<or>: C<$left> is the handle's C<where>,
 C<$right> the new condition. Value markers in either side must still work in

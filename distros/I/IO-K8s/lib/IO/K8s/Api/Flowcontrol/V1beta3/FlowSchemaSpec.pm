@@ -1,6 +1,6 @@
 package IO::K8s::Api::Flowcontrol::V1beta3::FlowSchemaSpec;
 # ABSTRACT: FlowSchemaSpec describes how the FlowSchema's specification looks like.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s distinguisherMethod => 'Flowcontrol::V1beta3::FlowDistinguisherMethod';
@@ -29,7 +29,7 @@ IO::K8s::Api::Flowcontrol::V1beta3::FlowSchemaSpec - FlowSchemaSpec describes ho
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 distinguisherMethod
 

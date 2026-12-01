@@ -1,6 +1,6 @@
 package IO::K8s::VolumeSnapshot;
 # ABSTRACT: VolumeSnapshot CRD resource map provider for IO::K8s
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use Moo;
 with 'IO::K8s::Role::ResourceMap';
 
@@ -68,7 +68,7 @@ IO::K8s::VolumeSnapshot - VolumeSnapshot CRD resource map provider for IO::K8s
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SYNOPSIS
 

@@ -1,5 +1,5 @@
 package Kubernetes::REST::V0Group;
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 # ABSTRACT: Base class for backwards-compatible v0 API group wrappers
 use Moo;
 use Carp qw(croak carp);
@@ -244,7 +244,7 @@ Kubernetes::REST::V0Group - Base class for backwards-compatible v0 API group wra
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -318,7 +318,7 @@ L<Kubernetes::REST>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -350,5 +350,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

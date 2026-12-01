@@ -31,6 +31,7 @@ run_tests(
     json  => 1,
     weird => [ "weird'field", 'a"b\\c', 'a?b', 'x\\' ],
     exact => 1,
+    deferredInsert => 1,
     utf8  => 1,
     explain => sub {
         my ( $class, $dbh ) = @_;

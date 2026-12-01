@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1beta1::AllCompositeDisruptionMode;
 # ABSTRACT: AllCompositeDisruptionMode means that children of a CompositePodGroup can only be disrupted or preempted together.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 1;
@@ -17,7 +17,7 @@ IO::K8s::Api::Scheduling::V1beta1::AllCompositeDisruptionMode - AllCompositeDisr
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SUPPORT
 

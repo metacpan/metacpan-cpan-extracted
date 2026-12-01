@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::CiliumBGPNodeStatus;
 # ABSTRACT: Status is the most recently observed status of the CiliumBGPNodeConfig.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s bgpInstances => ['+IO::K8s::Cilium::V2alpha1::CiliumBGPNodeInstanceStatus'];
@@ -22,7 +22,7 @@ IO::K8s::Cilium::V2alpha1::CiliumBGPNodeStatus - Status is the most recently obs
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 bgpInstances
 

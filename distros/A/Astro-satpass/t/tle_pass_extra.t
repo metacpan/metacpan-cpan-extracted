@@ -72,7 +72,7 @@ BEGIN {
 use Astro::Coord::ECI;
 use Astro::Coord::ECI::Moon;
 use Astro::Coord::ECI::Star;
-use Astro::Coord::ECI::TLE qw{ :constants };
+use Astro::Coord::ECI::TLE qw{ :constants :tle_oid };
 use Astro::Coord::ECI::TLE::Set;
 use Astro::Coord::ECI::Utils qw{ deg2rad PARSEC rad2deg SECSPERDAY };
 
@@ -109,7 +109,7 @@ my @all_tle;
     } Astro::Coord::ECI::TLE->parse( <$fh> );
 
     my $descr = join '', map {
-	sprintf "%5s %s %14.8f\n", $_->get( 'id'),
+	sprintf "%5s %s %14.8f\n", __encode_tle_oid( $_->get( 'id') ),
 	    format_time( $_->get( 'epoch' ) ),
 	    $_->__make_tle_epoch()
     } @all_tle;

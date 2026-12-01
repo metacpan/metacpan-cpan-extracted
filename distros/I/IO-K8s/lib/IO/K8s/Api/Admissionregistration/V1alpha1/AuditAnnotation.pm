@@ -1,6 +1,6 @@
 package IO::K8s::Api::Admissionregistration::V1alpha1::AuditAnnotation;
 # ABSTRACT: AuditAnnotation describes how to produce an audit annotation for an API request.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s key => Str, 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Admissionregistration::V1alpha1::AuditAnnotation - AuditAnnotation
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 key
 

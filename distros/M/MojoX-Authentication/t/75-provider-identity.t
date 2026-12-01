@@ -19,6 +19,10 @@ require TestSAML2;
 # provider must stay a user of *that* provider on the following requests,
 # whatever the order of the providers.
 
+# Argon2 at its minimum, slow testers time out otherwise: see t/36
+my %cheap_argon2 = (crypt_passphrase => { encoder => { module => q<Argon2>,
+   memory_cost => q<8k>, time_cost => 1 } });
+
 sub make_app (@order) {
    my $saml2 = TestSAML2->new;
    my %provider_for = (
@@ -28,6 +32,7 @@ sub make_app (@order) {
          args  => {
             db => { alice => { secret => 'pw', role => 'admin' } },
             secrets_are_cleartext => 1,
+            %cheap_argon2,
          },
       },
       other => {   # another local provider, a different "alice"
@@ -36,6 +41,7 @@ sub make_app (@order) {
             name => 'other',
             db => { alice => { secret => 'pw2' } },
             secrets_are_cleartext => 1,
+            %cheap_argon2,
          },
       },
    );

@@ -3,6 +3,12 @@
 use strict;
 use warnings;
 use Test::More;
+use Config;
+
+# creationTime is an int64 in nanoseconds. A perl with a 32-bit IV holds
+# 1735689600000000000 only as a float ("1.7356896e+18"), which no Int
+# takes; there the test uses a value its IV holds.
+my $CREATION_NS = $Config{ivsize} >= 8 ? 1735689600000000000 : 1735689600;
 use IO::K8s;
 use IO::K8s::VolumeSnapshot;
 
@@ -218,7 +224,7 @@ subtest 'full depth round-trip: VolumeSnapshotContent' => sub {
         },
         status => {
             readyToUse   => 1,
-            creationTime => 1735689600000000000,
+            creationTime => $CREATION_NS,
             restoreSize  => 5368709120,
             snapshotHandle => 'snap-handle-1',
             error        => { message => 'none' },

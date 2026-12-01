@@ -52,6 +52,7 @@ subtest 'Generated columns' => sub {
         null  => 1,
         utf8  => 1,
         exact => 1,
+        deferredInsert => 1,
         weird => [ "weird'field", 'a"b\\c', 'a?b', 'x\\', 'a.b', $accented ],
         explain_key  => 1,
         explain_fill => 100,
@@ -104,6 +105,7 @@ subtest 'JSON_VALUE only' => sub {
         null  => 1,
         utf8  => 1,
         exact => 1,
+        deferredInsert => 1,
         weird => [ "weird'field", 'a"b\\c', 'a?b', 'x\\', 'a.b' ],
     );
 };

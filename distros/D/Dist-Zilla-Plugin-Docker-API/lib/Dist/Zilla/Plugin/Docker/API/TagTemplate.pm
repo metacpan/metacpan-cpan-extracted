@@ -1,6 +1,6 @@
 package Dist::Zilla::Plugin::Docker::API::TagTemplate;
 # ABSTRACT: Template expansion for Docker image tags
-our $VERSION = '0.107';
+our $VERSION = '0.108';
 use Moo;
 
 has zilla => (
@@ -86,7 +86,7 @@ Dist::Zilla::Plugin::Docker::API::TagTemplate - Template expansion for Docker im
 
 =head1 VERSION
 
-version 0.107
+version 0.108
 
 =head1 SUPPORT
 

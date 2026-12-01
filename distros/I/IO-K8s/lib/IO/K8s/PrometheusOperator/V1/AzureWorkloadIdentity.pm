@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::AzureWorkloadIdentity;
 # ABSTRACT: workloadIdentity defines the Azure Workload Identity authentication.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s clientId => Str, { required => 'schema' };
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1::AzureWorkloadIdentity - workloadIdentity define
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 clientId
 

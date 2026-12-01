@@ -2,7 +2,7 @@ package DBIx::QuickORM::Handle;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Atomic::Pipe();
 use Carp qw/croak/;
@@ -32,6 +32,8 @@ use Object::HashBase qw{
     +columns
     +no_cache
     +where_builders
+    +temp_table
+    +temp_view
 };
 
 =pod
@@ -211,8 +213,18 @@ latest when the query runs.
 =item $h2 = $h->where($where)
 
 The condition: a hashref or arrayref in the builder's syntax, an C<sql()>
-marker, or a plain string of SQL. The where builders render it (see
-C<where_builders>).
+marker, or a plain string of SQL.
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $users  = $orm->handle('users');
+    my $alice  = $users->where({name => 'Alice'});
+    my $either = $users->where([{name => 'Alice'}, {name => 'Bob'}]);    # an arrayref is OR
+    my $lower  = $users->where(sql('lower(name) = ?', 'alice'));    # SQL with binds
+    my $silent = $users->where('email IS NULL');                     # SQL used as written
+    my $where  = $alice->where;                                      # {name => 'Alice'}
+
+The where builders render it (see C<where_builders>).
 
 A plain string is raw SQL, used as written. Never interpolate untrusted input
 into it. Pass values as binds with C<sql('... ?', $value)>.
@@ -225,7 +237,14 @@ Use C<and> to narrow a handle's condition instead.
 =item $h2 = $h->or($where)
 
 The handle with its C<where> combined with C<$where>: rows must meet both
-(C<and>) or either (C<or>).
+(C<and>) or either (C<or>). See L</Narrow or widen a condition> for the
+common use.
+
+    # the string goes in parentheses, so its OR stays grouped:
+    # (name = 'Amy' OR name = 'Bob') AND email IS NOT NULL
+    my $emailed = $orm->handle('users')
+        ->where(q{name = 'Amy' OR name = 'Bob'})
+        ->and({email => {'!=' => undef}});
 
 Both need a condition to add to: on a handle without a C<where>, or with an
 empty one (C<{}>, C<[]>, or C<''>), they croak. Use C<where> there. Value
@@ -263,6 +282,29 @@ rows are computed rows.
 Group the rows by these fields, and keep the groups matching the condition.
 The rows are computed rows.
 
+    use DBIx::QuickORM::Value qw/sql/;
+
+    # one row per user with more than two posts, holding user_id
+    my @busy = $orm->handle('posts')
+        ->group_by('user_id')
+        ->having(sql('COUNT(*) > ?', 2))
+        ->all;
+
+    # a computed field's name works in having
+    my @read = $orm->handle('posts')
+        ->group_by('user_id')
+        ->fields({
+            user_id     => 'user_id',
+            total_views => [sum => 'views'],
+        })
+        ->having({total_views => {'>' => 100}})
+        ->all;
+
+    # several fields are a list, not an arrayref
+    my @pairs = $orm->handle('posts')
+        ->group_by('user_id', 'views')
+        ->all;    # one row per user and view count
+
 C<having> is in the builder's syntax, as for C<where>. It can name grouped
 fields and computed fields, or take an C<sql()> marker such as
 C<< sql('COUNT(*) > ?', 2) >>. A computed field's name goes to MySQL and
@@ -280,6 +322,18 @@ C<< sql('COUNT(*) > CAST(? AS INTEGER)', $n) >>.
 =item $h2 = $h->row_class($class_or_undef)
 
 The class rows from this handle are built with. Undef means row data.
+
+    package My::User;
+    use parent 'DBIx::QuickORM::Row';
+
+    sub greeting { 'Hello, ' . $_[0]->field('name') }
+
+    package main;
+
+    my $user  = $orm->handle('users')->row_class('My::User')->find($id);
+    my $hello = $user->greeting;
+
+    my $data = $orm->handle('users')->row_class(undef)->find($id);    # a hashref
 
 A class without a C<new> is loaded now, as the ORM loads its row classes. One
 that cannot be loaded croaks.
@@ -299,9 +353,16 @@ It takes no argument. C<row_class($class)> undoes it.
 
 =item $h2 = $h->no_cache
 
-Its queries skip the lookup table: rows come back as fetched, and nothing the
-ORM holds changes. C<find> and C<refresh_row> use the cache as their own
-options say. It takes no argument. Undo it with C<cache>.
+Its reads skip the lookup table: rows come back as fetched, and nothing the
+ORM holds changes. C<find> and C<refresh_row> are not such reads. They use the
+cache as their own options say.
+
+    my $fresh = $orm->handle('users')->no_cache;
+    my @seen  = $fresh->all;            # as fetched, not canonical
+    my $user  = $fresh->find($id);      # find still gives the canonical row
+    my @canon = $fresh->cache->all;     # back through the lookup table
+
+It takes no argument. Undo it with C<cache>.
 
 The rows, row objects or hashrefs, are not canonical. Writing with them
 croaks under the default C<enforce_canon>. C<find> or C<refresh_row> gives a
@@ -326,9 +387,16 @@ objects, and C<cache> brings back the lookup table.
 =item $h2 = $h->where_builders(\@builders)
 
 The where builders this handle's C<where> is rendered through, replacing the
-ORM's C<where_builders> (see L<DBIx::QuickORM>). Each class is loaded as the
-ORM loads them. Without an argument it returns the handle's own setting,
-undef unless set.
+ORM's C<where_builders> (see L<DBIx::QuickORM>).
+
+    # this handle's where always goes to SQL::Abstract
+    my $h = $orm->handle('users')
+        ->where_builders(['DBIx::QuickORM::WhereBuilder::SQLAbstract'])
+        ->where({name => 'Bob'});
+    my $builders = $h->where_builders;    # the handle's own list
+
+Each class is loaded as the ORM loads them. Without an argument it returns
+the handle's own setting, undef unless set.
 
 =back
 
@@ -398,6 +466,40 @@ column has no type or foreign key. A function that does not take C<*> fails
 when the query runs, with the database's error.
 
 =item $name => {sql => sql(...) | agg => [$func, 'field'], type => $type, db_type => $db_type, fk => $fk, like => 'field'}
+
+A column with its facts adjusted.
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $stats = $orm->handle('users')
+        ->fields({
+            # \'SQL' is short for sql('SQL')
+            users    => \'COUNT(*)',
+            # the created field's type (a lazy DateTime), declared as a date
+            newest   => {
+                sql     => sql('CAST(MAX(created) AS date)'),
+                like    => 'created',
+                db_type => 'date',
+            },
+            # a foreign key to a field: [$table, $field] or {$table => $field}
+            referrer => {
+                sql => sql('MIN(referred_by)'),
+                fk  => ['users', 'id'],
+            },
+            # a type of your choosing: an arrayref from JSON
+            names    => {
+                sql  => sql('json_agg(name ORDER BY name)'),
+                type => 'JSON',
+            },
+        })
+        ->only;
+
+    my $newest = $stats->field('newest');
+    my $day    = $newest->datetime_ref->ymd;              # datetime_ref gives the DateTime
+    my $names  = $stats->field('names');                  # ['Alice', 'Amy', ...]
+    my $first  = $stats->follow_fk('users')->only;        # the referrer's row
+
+Over no rows the aggregates give NULL, so those columns are undef then.
 
 Exactly one of C<sql> or C<agg>, which work as above. The other keys adjust
 the column:
@@ -516,8 +618,27 @@ True when the mode can run here, false where it would croak.
 
 =item $h2 = $h->maybe_forked
 
-The mode when it can run, otherwise no mode change. Either way a new handle
-without cached rows, as for any modifier. Void context croaks.
+The mode when it can run, otherwise no mode change.
+
+    my $posts = $orm->handle('posts');
+
+    # in a child process where this database and ORM allow one
+    my $it  = $posts->maybe_forked->iter;
+    my @all = $it->all;
+
+    # the same choice by hand
+    my $h = $posts->can_forked ? $posts->forked : $posts->sync;
+
+    # an ORM given a dbh has no second connection
+    my $given = DBIx::QuickORM->new(dbh => $dbh);
+    my $async = $given->handle('posts')->can_async;    # true: its own connection
+    my $aside = $given->handle('posts')->can_aside;    # false
+
+The check covers the database, the ORM, and temporary tables, not
+transactions. Inside one, C<aside> and C<forked> still croak when read.
+
+Either way a new handle without cached rows, as for any modifier. Void
+context croaks.
 
 On an ordinary handle, falling back runs the query normally on the ORM's
 connection. A handle already in another mode keeps it. Inside a
@@ -526,6 +647,19 @@ C<aside> and C<forked> see committed data only.
 
 Everything else (C<iter>, C<ready>, C<all>, C<count>) works the same either
 way.
+
+=item $h2 = $h->sync
+
+A new handle with the same query and no background mode: its reads run on the
+ORM's connection when asked for.
+
+    my $aside = $orm->handle('posts')->aside;
+    my $now   = $aside->sync;    # $now->mode is undef
+
+    # a temporary table needs an ordinary handle
+    my $t = $orm->temp_table($aside->sync);
+
+Like any modifier, it keeps no cached rows, and void context croaks.
 
 =back
 
@@ -565,6 +699,30 @@ way.
 Join another table to a table handle, or to a join handle (see
 L<DBIx::QuickORM::Source::Join>). C<join> and C<inner_join> are inner joins,
 C<left_join> a left join.
+
+    # Posts, their author, and whoever referred the author.
+    my @rows = $orm->handle('posts')
+        ->join('users', as => 'author')
+        ->left_join(
+            'users',
+            as   => 'referrer',
+            from => 'author',
+            link => {referred_by => 'id'},
+        )
+        ->all;
+    my $referrer = $rows[0]->row('referrer');    # undef when nobody referred the author
+
+    # Different users sharing a name. No key links the names, so via names the fields.
+    my @same = $orm->handle('users')
+        ->inner_join(
+            'users',
+            as  => 'twin',
+            via => {name => 'name'},
+        )
+        ->where('users.id <> twin.id')
+        ->data_only
+        ->all;
+    my $twin = $same[0]->{'twin.name'};    # row data, keyed component.field
 
 Options (an unknown one croaks):
 
@@ -628,6 +786,12 @@ sub maybe_async  { $_[0]->_run_mode('async',  1) }
 sub maybe_aside  { $_[0]->_run_mode('aside',  1) }
 sub maybe_forked { $_[0]->_run_mode('forked', 1) }
 
+sub sync {
+    my $self = shift;
+    croak "sync() takes no arguments" if @_;
+    return $self->_modify(sync => MODE(), undef);
+}
+
 sub join       { shift->_join([caller], join       => @_) }
 sub inner_join { shift->_join([caller], inner_join => @_) }
 sub left_join  { shift->_join([caller], left_join  => @_) }
@@ -689,6 +853,8 @@ sub group_by {
     while (my $user = $h->next) {    # the handle's own position
         push @names => $user->field('name');
     }
+    $h->reset;
+    my $again = $h->next;    # the first row again
 
     my $it = $h->iter;    # a new position over the same rows
     $h->clear;            # forget the rows, so the next read runs the query again
@@ -766,6 +932,68 @@ table is untouched. C<clear_cache> on the ORM clears that.
 =cut
 
 sub clear { delete $_[0]->{+ITERATOR}; return }
+
+=pod
+
+=over 4
+
+=item $temp = $h->temp_table(name => $name, pk => \@fields)
+
+=item $temp = $h->temp_table
+
+=item $temp = $h->temp_table(rebuild => 1)
+
+=item $temp = $h->temp_view(...)
+
+A temporary table (or view) made from the handle's query, as
+C<< $orm->temp_table($h, ...) >> and C<< $orm->temp_view($h, ...) >> make one,
+kept on this handle. C<name> and C<pk> are optional.
+
+    my $h = $orm->handle('posts')->where({views => 0});
+
+    my $t = $h->temp_table(
+        name => 'unread',
+        pk   => ['id'],
+    );
+    my $kept = $h->temp_table;    # the same table, not a new one
+    my @rows = $t->handle->all;
+
+    $t->drop;
+    my $live = $h->temp_table->is_live ? $h->temp_table : $h->temp_table(rebuild => 1);
+
+    my $v = $h->temp_view;    # a view over the same query, kept beside the table
+
+=over 4
+
+=item *
+
+The first call creates it. A call without arguments returns the one kept,
+even once it no longer exists, so the caller always knows which table it
+holds.
+
+=item *
+
+A call with C<name> or C<pk> croaks while the kept one exists. Once it no
+longer does (dropped, rolled back, or its connection replaced), such a call
+creates and keeps a new one.
+
+=item *
+
+C<< rebuild => 1 >> creates the kept one again, with the options that created
+it. It croaks while the kept one still exists, on a handle that kept
+none, and with C<name> or C<pk>.
+
+=back
+
+A new handle from a modifier does not keep this handle's table or view.
+C<clear> leaves it kept.
+
+=back
+
+=cut
+
+sub temp_table { my $self = shift; $self->_temp(table => @_) }
+sub temp_view  { my $self = shift; $self->_temp(view  => @_) }
 
 =pod
 
@@ -861,8 +1089,8 @@ C<READ COMMITTED>, not MariaDB, which uses C<RETURNING>).
 sub update {
     my $self      = shift;
     my ($changes) = @_;
-    my $lookup    = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $debug     = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
 
     croak "update() takes one hashref of changes" unless @_ == 1 && ref($changes) eq 'HASH';
 
@@ -873,9 +1101,9 @@ sub update {
 }
 
 sub delete {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     croak "delete() takes only 'mark_deleted => \$bool'" unless !@_ || (@_ == 2 && $_[0] eq 'mark_deleted');
     my %params = @_;
 
@@ -911,7 +1139,15 @@ sub delete {
 =item $row = $h->refresh_row($row_or_data, %opts)
 
 The ORM's CRUD operations (see L<DBIx::QuickORM/"CRUD operations">) on the
-handle's table, with rows built as the handle builds them.
+handle's table, with rows built as the handle builds them. L</Writing> shows
+C<insert>, C<update_row>, and C<delete_row>.
+L</Insert many rows and get them back> shows C<insert_many>.
+
+    my $users = $orm->handle('users');
+    my $user  = $users->find($id);
+    $user = $users->refresh_row($user, cache => 0);    # read again from the database
+
+    my $data = $users->data_only->find($id);    # data_only makes rows plain hashrefs
 
 They follow the ORM's return rule, building rows with the handle's row class.
 
@@ -946,6 +1182,19 @@ or C<having>.
 The ORM's C<find_or_insert> (see L<DBIx::QuickORM/Finding or inserting>) on
 the handle's table, building the row with the handle's row class.
 
+    my $users = $orm->handle('users');
+    my $gil   = $users->find_or_insert(
+        {
+            name  => 'Gil',
+            email => 'gil@example.com',
+        },
+        by => ['email'],
+    );
+    my $same = $users->data_only->find_or_insert(
+        {email => 'gil@example.com'},
+        by => ['email'],
+    );    # finds Gil's row as row data: no insert, so no name needed
+
 It croaks as the CRUD operations above do, and on a join or query handle.
 
 =back
@@ -953,37 +1202,37 @@ It croaks as the CRUD operations above do, and on a join or query handle.
 =cut
 
 sub insert {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(insert => @_);
 }
 
 sub insert_many {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(insert_many => @_);
 }
 
 sub update_row {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(update_row => @_);
 }
 
 sub refresh_row {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(refresh_row => @_);
 }
 
 sub find {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     my ($pk, @args) = @_;
     return $self->{+ORM}->find($self->_row_table('find'), $pk, $self->_row_class_arg, @args);
 }
@@ -995,9 +1244,9 @@ sub find_or_insert {
 }
 
 sub delete_row {
-    my $self   = shift;
-    my $lookup = $self->{+ORM}->debug && $self->{+ORM}->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+ORM}->debug;
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     my $table = $self->_row_table('delete_row');
     return $self->{+ORM}->connection->delete_row($table, @_);
 }
@@ -1064,8 +1313,8 @@ sub _read {
 
 Sends the handle's query and returns the query hashref its iterators share
 (see L<DBIx::QuickORM::Iterator>): the rows, or the pending query in a
-background mode. Rows read at once arrive under C<@frame> in the lookup
-table's C<caller> slot, unless it is set. C<aside> and C<forked> croak while a transaction is open,
+background mode. Rows read at once arrive under C<@frame> in the Debug
+object's C<caller> slot, unless it is set. C<aside> and C<forked> croak while a transaction is open,
 and give the pending query a C<blocked> that refuses reads while one is.
 
 =back
@@ -1082,8 +1331,8 @@ sub _send {
     my $results = $self->_results;
 
     unless ($mode) {
-        my $lookup = $orm->debug && $conn->lookup;
-        local $lookup->{caller} = $frame if $lookup && !$lookup->{caller};
+        my $debug = $orm->debug;
+        local $debug->{caller} = $frame if $debug && !$debug->{caller};
         my ($rows, $build) = $results->($conn->select(@query));
         return {rows => $rows, build => $build};
     }
@@ -1099,8 +1348,8 @@ sub _send {
     my $blocked = $async ? undef : sub { @{$orm->connection->txns} ? "This $mode() query cannot be read while a transaction is open; read it after the transaction ends" : undef };
     # The iterator passes its reader's frame, so the rows the result brings are attributed to that call.
     my $take = sub {
-        my $lookup = $orm->debug && $orm->connection->lookup;    # $orm, not the handle, so the handle's pending query makes no cycle
-        local $lookup->{caller} = $_[0] if $lookup && !$lookup->{caller};
+        my $debug = $orm->debug;    # $orm, not the handle, so the handle's pending query makes no cycle
+        local $debug->{caller} = $_[0] if $debug && !$debug->{caller};
         return $results->($collect->());
     };
     return {pending => {%$pending, collect => $take, blocked => $blocked}, debug => $orm->debug};
@@ -1155,7 +1404,7 @@ sub _modify {
     croak "row_class() takes a class name or undef"                                    if $key eq ROW_CLASS() && ref($value);
 
     my %clone = (%$self, $key => $value);
-    delete $clone{+ITERATOR};
+    delete @clone{+ITERATOR, +TEMP_TABLE, +TEMP_VIEW};
     delete $clone{+STATE} if $key eq WHERE() || $key eq SOURCE();
     delete $clone{+COLUMNS} if $key eq FIELDS() || $key eq SOURCE() || $key eq GROUP_BY();
 
@@ -1268,6 +1517,87 @@ sub _cannot_run {
     return "The $name dialect has no async queries, so $mode() cannot run"                     if $mode ne 'forked' && !$dialect->supports_async;
     return "No second connection can reach this $name database, so $mode() cannot run"         if $mode ne 'async'  && !$dialect->supports_second_connection($conn->dbh);
     return "This ORM was given a 'dbh', so it cannot open the second connection $mode() needs" if $mode ne 'async'  && !$self->{+ORM}->_can_connect;
+    if ($mode ne 'async' && (my $temp = $self->_temp_source)) {
+        return "The temporary table or view '$temp' exists only on this connection, so the second connection $mode() needs cannot read it";
+    }
+    return undef;
+}
+
+=pod
+
+=over 4
+
+=item $temp = $h->_temp($kind, %opts)
+
+C<temp_table> and C<temp_view>, for C<$kind> C<table> or C<view>. The kept
+one and its first call's options sit in the handle's C<temp_table> or
+C<temp_view> slot as C<[$temp, \%opts]>.
+
+=item %row_class = $h->_temp_row_class
+
+C<< (row_class => $class_or_undef) >> when the handle set a row class itself
+(C<row_class>, C<data_only>, C<bare>), else an empty list.
+
+=back
+
+=cut
+
+my %TEMP_ARGS = map { $_ => 1 } qw/name pk rebuild/;
+
+sub _temp {
+    my $self = shift;
+    my ($kind, %opts) = @_;
+    my $method = "temp_$kind";
+    my @bad    = sort grep { !$TEMP_ARGS{$_} } keys %opts;
+    croak "$method() got unknown option(s): " . CORE::join(', ' => @bad) if @bad;
+
+    my $slot = $kind eq 'table' ? TEMP_TABLE() : TEMP_VIEW();
+    my $kept = $self->{$slot};
+    my $live = $kept && $kept->[0]->is_live;
+
+    if (delete $opts{rebuild}) {
+        croak "$method(rebuild => 1) takes no 'name' or 'pk': it builds the kept temporary $kind again as it was" if %opts;
+        croak "$method(rebuild => 1): this handle has no temporary $kind to rebuild" unless $kept;
+        croak "$method(rebuild => 1): the temporary $kind '" . $kept->[0]->name . "' still exists" if $live;
+        %opts = %{$kept->[1]};
+    }
+    elsif (!%opts) {
+        return $kept->[0] if $kept;
+    }
+    elsif ($live) {
+        croak "$method(): this handle already keeps the temporary $kind '" . $kept->[0]->name . "', which still exists";
+    }
+
+    my $internal = "_$method";
+    my $temp     = $self->{+ORM}->$internal(1, $self, %opts);
+    $self->{$slot} = [$temp, {%opts}];
+    return $temp;
+}
+
+sub _temp_row_class { exists($_[0]->{+ROW_CLASS}) ? (row_class => $_[0]->{+ROW_CLASS}) : () }
+
+=pod
+
+=over 4
+
+=item $name = $h->_temp_source
+
+The first temporary table or view the handle's source reads (its table, or a
+join's components), or undef. A query source's SQL is not looked into.
+
+=back
+
+=cut
+
+sub _temp_source {
+    my $self   = shift;
+    my $source = $self->{+SOURCE};
+    my $map    = $self->{+ORM}->db_map;
+    my @tables = $source->isa('DBIx::QuickORM::Source::Join') ? $source->tables : ($source->table);
+    for my $table (grep { defined } @tables) {
+        my $t = $map->table($table);
+        return $table if $t && $t->{temp};
+    }
     return undef;
 }
 

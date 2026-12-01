@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::GatewayInfrastructure;
 # ABSTRACT: Infrastructure defines infrastructure level attributes about this Gateway instance.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s annotations   => HashRef[Str];
@@ -24,7 +24,7 @@ IO::K8s::GatewayAPI::V1::GatewayInfrastructure - Infrastructure defines infrastr
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 annotations
 

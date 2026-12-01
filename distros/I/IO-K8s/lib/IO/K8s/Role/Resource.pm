@@ -1,6 +1,6 @@
 package IO::K8s::Role::Resource;
 # ABSTRACT: Role providing Kubernetes resource instance behavior
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use v5.10;
 use Moo ();
 use mro ();
@@ -662,7 +662,7 @@ IO::K8s::Role::Resource - Role providing Kubernetes resource instance behavior
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 UNKNOWN FIELDS
 

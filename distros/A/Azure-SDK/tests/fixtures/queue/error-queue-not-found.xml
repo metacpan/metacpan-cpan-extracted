@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Error>
+  <Code>QueueNotFound</Code>
+  <Message>The specified queue does not exist.
+RequestId:a8785091-ffda-4e02-91e3-478452ecfc51
+Time:2026-08-25T03:14:06.617Z</Message>
+</Error>

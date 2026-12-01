@@ -86,6 +86,35 @@ subtest 'formulas and buckets follow the zone' => sub {
 	set_tz(undef);
 };
 
+# A bucket shorter than a day used to be counted on the UTC clock, so it
+# started at half past the hour in India and at a quarter to in Nepal.
+subtest 'short buckets start on the local clock' => sub {
+	plan skip_all => 'no tzset on Windows' unless $CAN_SET_TZ;
+	local $Database::BI::Util::ZONE;
+	local $ENV{TZ} = $ENV{TZ};
+	my %want = (
+		'1h'  => '2026-10-27T14:00:00',
+		'15m' => '2026-10-27T14:00:00',
+		'6h'  => '2026-10-27T12:00:00',
+		'48h' => '2026-10-26T00:00:00',
+		'7h'  => '2026-10-27T13:00:00',
+	);
+	# POSIX forms, so no zone database is needed: UTC+5:30, +5:45, -3:30, -5.
+	for my $tz ('UTC0', 'IST-5:30', 'NPT-5:45', 'NST3:30', 'EST5') {
+		set_tz($tz);
+		for my $interval (sort keys %want) {
+			is(calc(qq{span(t, "$interval")}, { t => '2026-10-27T14:05:03' }),
+				$want{$interval}, "$tz: $interval");
+		}
+	}
+	set_tz(undef);
+};
+
+subtest 'short buckets in a half-hour time_zone' => sub {
+	local $Database::BI::Util::ZONE = parse_zone('+05:30');
+	is(calc('span(t, "1h")', { t => '2026-10-27T14:05:03Z' }), '2026-10-27T19:00:00', 'moved, then floored');
+};
+
 subtest 'time range today is the zone\'s' => sub {
 	plan skip_all => 'no tzset on Windows' unless $CAN_SET_TZ;
 	require Database::BI::Controller::Dashboard;

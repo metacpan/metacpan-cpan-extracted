@@ -2,7 +2,7 @@ package DBIx::QuickORM;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/carp croak/;
 use List::Util qw/first/;
@@ -11,8 +11,10 @@ use DBI();
 
 use DBIx::QuickORM::Connection();
 use DBIx::QuickORM::Handle();
-use DBIx::QuickORM::LookupTable();
+use DBIx::QuickORM::RowState();
 use DBIx::QuickORM::Map();
+use DBIx::QuickORM::SchemaBuilder::Table::Temp();
+use DBIx::QuickORM::Source::Table::Temp();
 use DBIx::QuickORM::Row();
 use DBIx::QuickORM::Source::Query();
 use DBIx::QuickORM::Source::Table();
@@ -48,6 +50,9 @@ use Object::HashBase qw{
     +table_fields
     <where_builders
     +fast_bless
+    +finished_map
+    <pks
+    <elective
 };
 
 =pod
@@ -155,6 +160,10 @@ Supported databases: PostgreSQL, MySQL, MariaDB, SQLite, and DuckDB.
 
 =head1 PUBLIC METHODS
 
+The examples use the C<users> and C<posts> tables shown in the DESCRIPTION
+of L<DBIx::QuickORM::Manual::Quickstart>, on PostgreSQL. C<$id> is a
+C<users> primary key, and C<%credentials> holds C<dsn>, C<user>, and C<pass>.
+
 =head2 Constructor
 
 =over 4
@@ -184,8 +193,18 @@ The connection argument, one of:
 
 =item dbh => $dbh
 
-A connected L<DBI> handle with C<RaiseError> and C<AutoCommit> on. The ORM
-takes it over and may change its attributes. Using it elsewhere is
+A connected L<DBI> handle with C<RaiseError> and C<AutoCommit> on.
+
+    my $dbh = DBI->connect(
+        $dsn, $user, $pass,
+        {
+            RaiseError => 1,
+            AutoCommit => 1,
+        },
+    );
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+The ORM takes it over and may change its attributes. Using it elsewhere is
 unsupported.
 
 With this form the ORM cannot open a second connection: using the ORM from a
@@ -197,11 +216,36 @@ L<DBIx::QuickORM::Handle/Running elsewhere>).
 A code reference that returns a new, uncached handle with C<RaiseError> and
 C<AutoCommit> on each time it is called.
 
+    my $orm = DBIx::QuickORM->new(
+        connect => sub {
+            DBI->connect(
+                $dsn, $user, $pass,
+                {
+                    RaiseError => 1,
+                    AutoCommit => 1,
+                },
+            );
+        },
+    );
+
+Unlike C<dbh>, the ORM can open another handle, as a forked child does.
+
 =item credentials => {dsn => $dsn, user => $user, pass => $pass, attrs => \%attrs}
 
 Arguments for C<< DBI->connect >>. C<dsn> is required. C<user>, C<pass>, and
-C<attrs> are optional. Other keys croak. C<RaiseError> and C<AutoCommit> are
-always turned on, and C<AutoCommit> given false in C<attrs> croaks.
+C<attrs> are optional.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials => {
+            dsn   => $dsn,
+            user  => $user,
+            pass  => $pass,
+            attrs => {pg_server_prepare => 0},    # more DBI attributes
+        },
+    );
+
+Other keys croak. C<RaiseError> and C<AutoCommit> are always turned on, and
+C<AutoCommit> given false in C<attrs> croaks.
 
 =back
 
@@ -212,6 +256,10 @@ The remaining arguments adjust the map. The database is scanned into a
 L<DBIx::QuickORM::Map> unless C<db_map> is given, once per process (see
 C<rescan>). These arguments then change it, in this order. Each type or row class they name is loaded during C<new>.
 
+Some examples below use a table or view of their own (C<audit>, C<user_names>,
+C<sessions>, C<files>), shown in a comment. Like any table, it must exist
+before this process first scans the database, or pass C<rescan>.
+
 Naming a table or field not in the map croaks, as does an argument of the
 wrong type.
 
@@ -220,12 +268,30 @@ wrong type.
 =item db_map => $map
 
 A L<DBIx::QuickORM::Map>, or a hashref of map data, used instead of a scan.
+
+    # no scan: start from another ORM's map. Take it while that ORM has no
+    # temporary tables or views, or the copy holds their records too.
+    my $copy = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        db_map      => $orm->db_map,
+    );
+
 It is deep-copied, so the original is never changed. The arguments below
 adjust the copy.
 
 =item rescan => 1
 
 Scans the database even when this process scanned it before.
+
+    # a migration, through its own database handle
+    $migration_dbh->do('CREATE TABLE tags (id SERIAL PRIMARY KEY, name TEXT NOT NULL)');
+
+    # without rescan, the map would come from this process's first scan: no tags
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        rescan      => 1,
+    );
+    my $tag = $orm->insert(tags => {name => 'perl'});
 
 The first scan of a database in a process is kept, and every later C<new>
 without a C<db_map> starts from a copy of it, so building an ORM again (after
@@ -250,6 +316,25 @@ that matches becomes the field's C<orm_type>. Default: C<UUID>, C<JSON>, then
 C<DateTime> (L<DBIx::QuickORM::Type::UUID>, L<DBIx::QuickORM::Type::JSON>,
 L<DBIx::QuickORM::Type::DateTime>).
 
+    # JSON only: created comes back as the database's text, not a DateTime
+    my $json_only = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        autotype    => ['JSON'],
+    );
+
+    # no types at all: the ORM inflates nothing, so a non-NULL prefs comes
+    # back as the JSON text the database gives, not a hashref
+    my $untyped = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        autotype    => undef,
+    );
+
+    # the default list, then a type of your own for the fields it claims
+    my $more = DBIx::QuickORM->new(
+        credentials     => \%credentials,
+        append_autotype => ['+My::Type::Trimmed'],
+    );
+
 C<< autotype => undef >> or C<[]> turns this off. C<append_autotype> adds to
 the C<autotype> list, or to the default. With a C<db_map>, the map keeps its
 types unless either is given. Then every field is typed again.
@@ -271,6 +356,39 @@ C<types> to give one a type.
 
 Sets a field's type. Undef removes it.
 
+    # CREATE TABLE sessions (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), note TEXT)
+    # -- gen_random_uuid() is built in from PostgreSQL 13, from pgcrypto before
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        types       => {
+            users => {
+                # no type: the database's JSON text in and out
+                prefs => undef,
+
+                # no class, so it stays DateTime. format gets the text the type
+                # deflated to, such as '2024-01-02 03:04:05.5', and returns the
+                # text to write: whole seconds
+                created => {
+                    format => sub {
+                        my ($text) = @_;
+                        return $text =~ s/\.\d+//r;
+                    },
+                },
+            },
+
+            # a type the scan would not choose
+            posts => {title => '+My::Type::Trimmed'},
+
+            # the ORM's version 7 UUIDs, not the database's default
+            sessions => {
+                id => {
+                    class    => 'UUID',
+                    generate => 'prefer_orm',
+                },
+            },
+        },
+    );
+
 The hashref form also sets field hints: C<format> and C<generate> (see
 L<DBIx::QuickORM::Role::Type/Field hints>). Without C<class> it keeps the
 field's type.
@@ -281,14 +399,92 @@ hint on a field left without a type.
 
 =item type_options => {$type => {format => \&code, generate => $mode}}
 
-Field hints for every field of a type, such as C<< {UUID => {format => sub { uc $_[0] }}} >>.
+Field hints for every field of a type.
+
+    # a DateTime the ORM deflates, on any field, is written without
+    # fractional seconds
+    my $orm = DBIx::QuickORM->new(
+        credentials  => \%credentials,
+        type_options => {
+            DateTime => {
+                format => sub {
+                    my ($text) = @_;
+                    return $text =~ s/\.\d+//r;
+                },
+            },
+        },
+    );
+
 A field's own hints in C<types> win, each hint separately.
 
 =item fks => {table => {other_table => [{field => other_field}, ...]}}
 
-Foreign keys to add to the scanned ones. A key identical to one the table
+Foreign keys to add to the scanned ones.
+
+    # CREATE TABLE audit (id SERIAL PRIMARY KEY, user_id INTEGER, action TEXT)
+    # -- audit.user_id holds a users.id, but declares no key
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        fks         => {audit => {users => [{user_id => 'id'}]}},
+    );
+
+    my $entry = $orm->insert(
+        audit => {
+            user_id => $id,
+            action  => 'login',
+        },
+    );
+    my $who = $orm->follow_fk(audit => $entry, 'users')->only;
+
+A key identical to one the table
 already has is ignored. A key over the same fields that maps them differently
 croaks.
+
+=item elective => \@tables
+
+Tables the database may lack.
+
+    # only some installs have legacy_log
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        elective    => ['legacy_log'],
+        omit        => {legacy_log => ['payload']},
+    );
+
+    my $has_log = $orm->db_map->table('legacy_log') ? 1 : 0;
+
+When one is absent, the per-table arguments
+naming it (C<types>, C<omit>, C<default_fields>, C<pks>, C<row_classes>, and
+C<fks>, as the table or as a target) are dropped instead of croaking, and a
+handle on it croaks, saying it is elective and absent. A table present
+behaves like any other.
+
+=item pks => {view => \@fields, table => \@fields}
+
+Declares the primary key of a view, which the database cannot report, or of a
+table the database reports none for (a legacy or staging table, or one keyed
+by a C<UNIQUE NOT NULL> column).
+
+    # CREATE VIEW user_names AS SELECT id, name FROM users
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        pks         => {user_names => ['id']},
+    );
+
+    my $named = $orm->find(user_names => $id);
+
+Its rows then go through the row cache, and
+C<find> and the row writes work on it (for a view, the database decides
+whether a write through it succeeds). Naming a table that has a primary key,
+or a field the table or view lacks, croaks.
+
+The database need not enforce the declared key: the ORM trusts it. If two
+rows share a key, C<update_row> and C<delete_row> change both, and the row
+cache takes them for one row.
+
+The row cache clears rows by table name, so a write to a view's base table
+does not clear rows read through the view. A view row can stay canonical
+after the database changed it, so refresh view rows that must be current.
 
 =item omit => {table => \@fields}
 
@@ -296,6 +492,12 @@ croaks.
 
 Set which fields a table's queries select by default (the table's
 C<default_fields>).
+
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        omit           => {users => ['prefs']},    # every users field but prefs
+        default_fields => {posts => ['title']},    # id and title
+    );
 
 C<omit> selects every field but the ones listed. C<default_fields> selects the
 ones listed plus the primary key. A table named in neither selects every
@@ -307,14 +509,31 @@ or when no field is left.
 =item auto_omit => {types => \@types, db_types => \@db_types}
 
 Leaves fields of these types out of default selects, on every table C<omit>
-and C<default_fields> do not name. Nothing is left out unless asked. For
-example, C<< auto_omit => {types => ['JSON'], db_types => ['bytea']} >>.
+and C<default_fields> do not name. Nothing is left out unless asked.
+
+    # CREATE TABLE files (id SERIAL PRIMARY KEY, name TEXT, payload BYTEA)
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        auto_omit   => {
+            types    => ['JSON'],     # users.prefs
+            db_types => ['bytea'],    # files.payload
+        },
+    );
+
+    my $user = $orm->find(users => $id);    # selects every field but prefs
+
+    # reading a field left out fetches it from the database
+    my $prefs = $user->field('prefs');
 
 C<types> names ORM types as C<types> does (C<JSON>, C<+My::Type>), matching a
 field whose C<orm_type> is that class or a subclass. Each is loaded, and one
 that cannot be croaks. C<db_types> names database types, matched against the
 field's base type (C<type> in L<DBIx::QuickORM::Map>): lowercased, without
 sizes or array markers, so C<bytea> also matches C<bytea[]>.
+
+Give each name as the map reports it, which is not always the short name.
+PostgreSQL reports C<timestamp without time zone>, C<character varying>, and
+C<double precision>, so C<timestamp> or C<varchar> matches nothing there.
 
 A field left out is fetched the first time a row reads it (see
 L<DBIx::QuickORM::Manual::Caching/"FIELDS LEFT OUT OF A SELECT">).
@@ -329,6 +548,14 @@ change it. In a table class, a bare C<omit;> selects every field again.
 
 The row class for one table's rows. Undef means hashrefs.
 
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        row_classes => {
+            users => 'My::App::User',    # loaded from My/App/User.pm
+            posts => undef,              # plain hashrefs
+        },
+    );
+
 Every row class named anywhere is loaded unless it already has a C<new>
 method. One that cannot be loaded croaks.
 
@@ -336,6 +563,12 @@ method. One that cannot be loaded croaks.
 
 Gives each table a row class under C<$namespace>, named from the table:
 C<user_posts> gets C<${namespace}::UserPosts>.
+
+    # users rows are My::App::Row::Users, where that module exists
+    my $orm = DBIx::QuickORM->new(
+        credentials   => \%credentials,
+        row_namespace => 'My::App::Row',
+    );
 
 A table with an entry in C<row_classes> (or in a given C<db_map>) keeps it.
 
@@ -354,6 +587,16 @@ C<_> and hold only word characters) warns and keeps the default row class.
 Replaces how C<row_namespace> names a table's class. It gets the table name
 and returns the part after the namespace, such as C<'Person'> for C<people>.
 
+    # users gets My::App::Row::User, posts My::App::Row::Post, where each exists
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        row_namespace  => 'My::App::Row',
+        row_class_name => sub {
+            my ($table) = @_;
+            return ucfirst($table =~ s/s\z//r);
+        },
+    );
+
 Returning undef keeps the default row class for that table, without a
 warning. Returning an invalid name (one holding C<::>, say) warns and keeps
 the default.
@@ -361,9 +604,9 @@ the default.
 =back
 
 C<row_class>, C<sql_builder>, C<where_builders>, and C<like_aggregates> are
-described under L</ATTRIBUTES>. C<retain_cache>, C<enforce_canon>, C<debug>,
-C<isolation>, C<time_zone> (or C<tz>), and C<datetime_parsers> are described
-under L</Settings>. A setting of the wrong type croaks.
+described under L</ATTRIBUTES>. C<lookup>, C<retain_cache>, C<enforce_canon>,
+C<debug>, C<isolation>, C<time_zone> (or C<tz>), and C<datetime_parsers> are
+described under L</Settings>. A setting of the wrong type croaks.
 
 A subclass constructor can pass C<< caller => [caller] >> so errors from
 C<new> name its own caller's line. It is not kept on the object.
@@ -393,7 +636,8 @@ sub init {
 
     $self->_check_args;
 
-    $self->{+CONNECTOR}   = $self->_build_connector;
+    my $offline = delete $self->{_offline};
+    $self->{+CONNECTOR}   = $offline ? sub { croak "An offline ORM cannot connect to a database" } : $self->_build_connector;
     $self->{+SQL_BUILDER} = $self->_build_sql_builder;
 
     $self->{+WHERE_BUILDERS} = $self->_where_builders("'where_builders'", $self->{+WHERE_BUILDERS} // [@DEFAULT_WHERE_BUILDERS]);
@@ -401,11 +645,29 @@ sub init {
     $self->{+ROW_CLASS} = 'DBIx::QuickORM::Row' unless exists $self->{+ROW_CLASS};
 
     my %settings = map { exists($self->{$_}) ? ($_ => delete $self->{$_}) : () } qw/retain_cache enforce_canon isolation time_zone datetime_parsers/;
-    my $given    = delete $self->{db_map};
-    $self->{+DEBUG} = $self->{+DEBUG} ? 1 : 0;    # kept here too, so a call checks it without reaching the Connection
+    $settings{lookup_class} = $self->_lookup_class(delete $self->{lookup}) if exists $self->{lookup};
+    my $given = delete $self->{db_map};
+    $self->{+DEBUG} = $self->{+DEBUG} ? $self->_build_debug : undef;    # kept here too, so a call checks it without reaching the Connection
     my $rescan = delete $self->{rescan};
-    my $conn   = $self->{+CONNECTION} = $self->_connect(%settings, debug => $self->{+DEBUG}, db_map => $self->_copy_map($given), rescan => $rescan);
+    my @dbh;
+    if ($offline) {
+        require DBIx::QuickORM::Connection::Offline;
+        my $conn = $self->{+CONNECTION} = DBIx::QuickORM::Connection::Offline->new(%settings, %$offline, debug => $self->{+DEBUG});
+        $self->_drop_absent_elective($conn->db_map);
+        $self->_setup_map($conn->db_map, 0);
+        $self->{+FINISHED_MAP} = $conn->db_map->shallow_copy;
+        return;
+    }
+    if (my $build = delete $self->{_build_schema}) {
+        my $dbh = $self->{+CONNECTOR}->();
+        $build->($dbh);
+        @dbh    = (dbh => $dbh);
+        $rescan = 1;               # a scan of the database before it was built may be cached
+    }
+    my $conn = $self->{+CONNECTION} = $self->_connect(%settings, debug => $self->{+DEBUG}, db_map => $self->_copy_map($given), rescan => $rescan, @dbh);
+    $self->_drop_absent_elective($conn->db_map);
     $self->_setup_map($conn->db_map, defined $given);
+    $self->{+FINISHED_MAP} = $conn->db_map->shallow_copy;
 }
 
 =pod
@@ -438,6 +700,7 @@ sub connection {
     my $shared = $conn->dialect->supports_second_connection($conn->dbh);
     $conn->release_inherited;
     croak "This ORM's database cannot be opened by a second connection (an in-memory SQLite database, or DuckDB), so a forked child cannot reconnect" unless $shared;
+    $self->{+DEBUG}->note_clear if $self->{+DEBUG};    # the new lookup table holds nothing
     return $self->{+CONNECTION} = $self->_connect_like($conn);
 }
 
@@ -447,7 +710,18 @@ sub connection {
 
 =item $map = $orm->db_map
 
-The L<DBIx::QuickORM::Map> built when the ORM was constructed.
+The current Connection's L<DBIx::QuickORM::Map>: the one built when the ORM
+was constructed, plus the Connection's temporary tables and views.
+
+=item $class = $orm->lookup_class
+
+The lookup table class, from the C<lookup> argument to C<new>:
+L<DBIx::QuickORM::LookupTable::Identity> unless given. A bare name gets the
+C<DBIx::QuickORM::LookupTable::> prefix, and a leading C<+> marks a fully
+qualified class. L<DBIx::QuickORM::LookupTable> lists the classes that ship
+and what each protects.
+
+    my $orm = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Identity');
 
 =item $bool = $orm->retain_cache
 
@@ -455,7 +729,8 @@ Whether canonical copies stay in the row cache outside a transaction.
 Default 0.
 
 With 0 they are held weakly and freed once nothing else uses them. With 1 they
-stay until C<clear_cache>.
+stay until C<clear_cache>. Croaks at construction when true and the lookup
+table does not cache.
 
 =item $bool = $orm->enforce_canon
 
@@ -471,11 +746,11 @@ call can override it.
 Change C<enforce_canon> on the current Connection, for every write after the
 call.
 
-=item $bool = $orm->debug
+=item $debug = $orm->debug
 
-Whether the ORM records which call made row data stop being canonical, for
-C<canon_status> and the non-canonical croak. Default 0. Pass
-C<< debug => 1 >> to C<new> to turn it on.
+The L<DBIx::QuickORM::Debug> that records which call made row data stop being
+canonical, for C<canon_status> and the non-canonical croak, or undef. Off by
+default. Pass C<< debug => 1 >> to C<new> to turn it on.
 
     my $orm = DBIx::QuickORM->new(credentials => \%credentials, debug => 1);
 
@@ -542,6 +817,7 @@ child's new Connection keeps the changed values.
 =cut
 
 sub db_map            { $_[0]->connection->db_map }
+sub lookup_class      { $_[0]->connection->lookup_class }
 sub retain_cache      { $_[0]->connection->retain_cache }
 sub enforce_canon     { $_[0]->connection->enforce_canon }
 sub set_enforce_canon { $_[0]->connection->set_enforce_canon($_[1]) }
@@ -559,28 +835,65 @@ sub set_datetime_parsers {
 
 =head2 The row cache
 
-The ORM caches one canonical copy of each row's data, by primary key. A row
-is canonical when its data is that copy. That does not mean it matches the
-database right now.
+With the default lookup table, the ORM caches one canonical copy of each
+row's data, by primary key. A row is canonical when its data is that copy.
+That does not mean it matches the database right now. Other lookup tables
+decide what is canonical differently (see
+L<< lookup_class|/"$class = $orm->lookup_class" >>).
 
 =over 4
 
 =item $bool = $orm->is_canon($table, $row_or_data)
 
-True when the row data (or a row object's C<row_data>) is the canonical copy
-for its primary key.
+True when the row data (or a row object's C<row_data>) is canonical: with
+the default lookup table, the copy the row cache holds for its primary key.
 
-False when it is not, or when the row cache has no copy for that key. Croaks
-when the primary key cannot be determined.
+    my $user = $orm->find(users => $id);
+    my $obj  = $orm->is_canon(users => $user);              # a row object: true
+    my $data = $orm->is_canon(users => $user->row_data);    # its row data: true
 
-So a row missing part of its key (a new row from C<vivify>, say) croaks here,
-while the row's own C<is_canon> answers false.
+    # a hashref the row cache never saw: false
+    my ($bare) = $orm->handle('users')
+        ->where({id => $id})
+        ->bare
+        ->all;
+    my $other = $orm->is_canon(users => $bare);
+
+With the default, false when it is not that copy, when the row cache has no
+copy for that key, and for row data that is deleted or not in the database (a
+new row from C<vivify>, say), key or no key. Otherwise croaks when the primary
+key cannot be determined.
+
+The lookup table decides, so the others behave differently:
+
+=over 4
+
+=item L<DBIx::QuickORM::LookupTable::Identity/is_canon>
+
+The default, described above.
+
+=item L<DBIx::QuickORM::LookupTable::Scoped/canon_status>
+
+No row cache: every copy is canonical, except across a transaction boundary,
+or once deleted or not in the database.
+
+=item L<DBIx::QuickORM::LookupTable::Unchecked/DESCRIPTION>
+
+All row data is canonical.
+
+=back
 
 =item $status = $orm->canon_status($table, $row_or_data)
 
-Why the row data (or a row object's C<row_data>) is not the canonical copy:
-undef while it is, otherwise a hashref with its C<cause>. A row's own
+Why the row data (or a row object's C<row_data>) is not canonical: undef
+while it is, otherwise a hashref with its C<cause>. A row's own
 C<canon_status> calls this.
+
+The lookup table gives the cause:
+L<DBIx::QuickORM::LookupTable::Identity/canon_status> (the default),
+L<DBIx::QuickORM::LookupTable::Scoped/canon_status>, or
+L<DBIx::QuickORM::LookupTable::Unchecked/DESCRIPTION> (always undef). The
+causes the shipped lookup tables give:
 
 =over 4
 
@@ -611,6 +924,11 @@ back.
 The row cache holds no copy of it: it was read around the cache (C<no_cache>,
 C<bare>), its transaction rolled back, or its table or the whole cache was
 cleared.
+
+=item C<rolled_back>
+
+With C<< lookup => 'Scoped' >>: it was read or written in a transaction that
+rolled back.
 
 =back
 
@@ -679,7 +997,8 @@ sub clear_cache {
     my ($table, @pk) = @_;
     my $conn   = $self->connection;
     my $lookup = $conn->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $self->{+DEBUG} && !$lookup->{caller};
+    my $debug  = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $lookup->forget(@_) unless @pk;
     return $lookup->forget($table, $conn->_plain($conn->_pk_values($table, $pk[0])));
 }
@@ -925,6 +1244,14 @@ C<< as_given => 1 >> returns a copy of the fields as sent, in database form,
 plus the new primary key, instead of reading the row back. Fields sent as
 C<sql()> are left out.
 
+    # the fields as sent, plus the new id: no read back
+    my $hal = $orm->insert(
+        users    => {name => 'Hal'},
+        as_given => 1,
+    );
+    # created was not sent, so reading it fetches it from the database
+    my $created = $hal->field('created');
+
 The copy is not canonical, so C<update> and C<delete> on it croak while
 C<enforce_canon> is on. Refresh it first. A row object fetches a field the
 copy lacks when it is read.
@@ -937,9 +1264,9 @@ C<RETURNING>, but nothing can be written or fetched through it.
 =cut
 
 sub insert {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};    # see LookupTable, "Who made a hash stop being canon"
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};    # see DBIx::QuickORM::Debug, "The caller slot"
     $self->_primitive(insert => @_);
 }
 
@@ -955,6 +1282,43 @@ sub insert {
 
 Inserts many rows and returns an arrayref of the new rows. Every row must
 have the same fields, at least one.
+
+    # an arrayref of row objects
+    my $rows = $orm->insert_many(
+        users => [
+            {name => 'Ola'},
+            {name => 'Pia'},
+        ],
+    );
+
+    # an arrayref of row data (hashrefs)
+    my $data = $orm->insert_many(
+        users => [{name => 'Quin'}],
+        data  => 1,
+    );
+
+    # how many went in: 2, nothing read back
+    my $count = $orm->insert_many(
+        users => [
+            {name => 'Rae'},
+            {name => 'Sol'},
+        ],
+        count => 1,
+    );
+
+    # raw => 1: every value is sent as given, so prefs must be JSON text
+    my $raw = $orm->insert_many(
+        users => [
+            {
+                name  => 'Tam',
+                prefs => '{"theme":"dark"}',
+            },
+        ],
+        raw => 1,
+    );
+
+    # void context: inserts, reads nothing back
+    $orm->insert_many(users => [{name => 'Uma'}]);
 
 On a table with a primary key, the new rows become canonical. Copies already
 in the row cache stay.
@@ -989,9 +1353,9 @@ primary key, croaks before anything is sent. Use C<count> or void context.
 =cut
 
 sub insert_many {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(insert_many => @_);
 }
 
@@ -1033,6 +1397,15 @@ MySQL C<JSON>.
 
 Compare-and-swap on every field present in both the row data and the changes.
 
+    my $user = $orm->find(users => $id);    # holds email, a default field
+
+    # writes only while email still holds what $user read, else undef
+    my $done = $orm->update_row(
+        users => $user,
+        {email => 'new@example.com'},
+        auto_cas => 1,
+    );
+
 =back
 
 =back
@@ -1040,9 +1413,9 @@ Compare-and-swap on every field present in both the row data and the changes.
 =cut
 
 sub update_row {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(update_row => @_);
 }
 
@@ -1057,6 +1430,14 @@ sub update_row {
 C<update_row> as a compare-and-swap: writes the changes only while the
 database still holds the row data's values for the changed fields (or the
 C<cas> fields), and returns undef otherwise, changing nothing.
+
+    # a row object: set the email only while the name is still what it read
+    my $user = $orm->find(users => $id);
+    my $same = $orm->cas_update(
+        users => $user,
+        {email => 'robert@example.com'},
+        cas => ['name'],
+    );
 
 The row data need not be canonical, so it takes any hashref holding the
 primary key and the compared fields, a C<bare> one included, and returns the
@@ -1096,11 +1477,11 @@ sub cas_update {
     croak "Unknown argument(s) to cas_update(): " . join(', ' => @unknown)                    if @unknown;
     croak "cas_update() needs a field to compare (an empty list would write unconditionally)" if ref($params{cas}) eq 'ARRAY' && !@{$params{cas}};
 
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
 
     my $data = blessed($row) && $row->can('row_data') ? $row->row_data : $row;
-    croak "Cannot cas_update a row that is not in the database; insert it first" if ref($data) eq 'HASH' && DBIx::QuickORM::LookupTable->row_state($data);
+    croak "Cannot cas_update a row that is not in the database; insert it first" if ref($data) eq 'HASH' && DBIx::QuickORM::RowState->state($data);
 
     # The row data is compared as fetched, so only the changes are deflated.
     $changes = $self->connection->deflate($table, $changes) unless delete $params{raw};
@@ -1130,9 +1511,9 @@ C<enforce_canon> is as for C<update_row>, including what 0 bypasses.
 =cut
 
 sub delete_row {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $self->connection->delete_row(@_);
 }
 
@@ -1147,6 +1528,32 @@ sub delete_row {
 The canonical row for a primary key, or undef when there is none. It takes row
 data, a row, or a primary key in any form (a value, an arrayref, or a
 hashref).
+
+    # always a query
+    my $fresh = $orm->refresh_row(
+        users => $id,
+        cache => 0,
+    );
+
+    # never a query: the canonical copy, or undef
+    my $cached = $orm->refresh_row(
+        users => $id,
+        db    => 0,
+    );
+
+    # a query for the key and name only
+    my $named = $orm->refresh_row(
+        users  => $id,
+        fields => ['name'],
+        cache  => 0,
+    );
+
+    # a row object takes the new data, and data => 1 returns it as a hashref
+    my $data = $orm->refresh_row(
+        users => $user,
+        data  => 1,
+        cache => 0,
+    );
 
 A row object given follows the rule in L</"CRUD operations">.
 
@@ -1163,9 +1570,9 @@ or undef. Both 0 croaks.
 =cut
 
 sub refresh_row {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     $self->_primitive(refresh_row => @_);
 }
 
@@ -1195,9 +1602,9 @@ found, such as new values or that the row is gone.
 =cut
 
 sub find {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     my ($table, $pk, @args) = @_;
     $pk = $pk->row_data if blessed($pk) && $pk->can('row_data');
     return $self->_primitive(refresh_row => $table, $pk, @args) if ref($pk) || (@args && !(@args == 2 && $args[0] eq 'row_class'));
@@ -1231,6 +1638,54 @@ sub find {
 
 Returns the row whose C<by> fields hold the given values, inserting it from
 C<\%fields> when there is none. It follows the CRUD operations' return rule.
+
+    # no by: matched by the primary key. The row exists, so it is returned
+    # as it is: name is neither compared nor written.
+    my $robert = $orm->find_or_insert(
+        users => {
+            id   => $id,
+            name => 'Someone',
+        },
+    );
+
+    # by email: only email is matched. The other fields are used only when
+    # inserting, so Gil keeps the name Gil.
+    my $gil = $orm->find_or_insert(
+        users => {
+            email => 'gil@example.com',
+            name  => 'Someone',
+        },
+        by => ['email'],
+    );
+
+    # without raw, values are deflated: prefs goes in as JSON text, and the
+    # DateTime is matched and inserted as the database's text
+    my $when = DateTime->new(
+        year  => 2025,
+        month => 3,
+        day   => 4,
+        hour  => 5,
+    );
+    my $kit = $orm->find_or_insert(
+        users => {
+            name    => 'Kit',
+            created => $when,
+            prefs   => {theme => 'dark'},
+        },
+        by => ['name', 'created'],
+    );
+
+    # raw => 1: every value, by values included, is sent as given, so each
+    # must already be database text. This finds Kit.
+    my $same = $orm->find_or_insert(
+        users => {
+            name    => 'Kit',
+            created => '2025-03-04 05:00:00',
+            prefs   => '{"theme":"dark"}',
+        },
+        by  => ['name', 'created'],
+        raw => 1,
+    );
 
 C<by> defaults to the primary key. A table without one needs C<by>. Every
 C<by> field must be in C<\%fields>. Croaks when more than one row matches, or
@@ -1284,6 +1739,16 @@ A new row that is not in the database yet. Nothing is written until you call
 its C<insert>. Until then, C<modify> changes it (see
 L<DBIx::QuickORM::Role::Row>).
 
+    my $ivy = $orm->vivify(users => {name => 'Ivy'});
+    $ivy->modify({email => 'ivy@example.com'});    # still nothing written
+    $ivy->insert;                                  # now in the database
+
+    # the row data, not a row object
+    my $data = $orm->vivify(
+        users     => {name => 'Jo'},
+        row_class => undef,
+    );
+
 The fields are checked and deflated as C<insert> does, into a new hashref. An
 empty hashref is fine. Fill it in with C<modify>. The row is built as the
 CRUD operations build rows, so with no row class it is the row data.
@@ -1303,7 +1768,7 @@ sub vivify {
     croak "Unknown argument(s) to vivify(): " . join(', ' => sort keys %opts) if %opts;
 
     my $data = $self->connection->deflate($table, $fields);
-    DBIx::QuickORM::LookupTable->mark_vivified($data);
+    DBIx::QuickORM::RowState->mark_vivified($data);
     return $self->_row($table, $data, @build);
 }
 
@@ -1331,6 +1796,29 @@ sub vivify {
 A table handle (L<DBIx::QuickORM::Handle>) on C<$other_table> for the rows
 linked to this row by a foreign key: the row it points to, or the rows that
 point to it.
+
+    # users.referred_by points at users.id: link gives the direction
+
+    # the user $ann points to: who referred her
+    my $referrer = $orm->follow_fk(
+        users => $ann,
+        'users',
+        link => {referred_by => 'id'},
+    )->only;
+
+    # the users pointing to $ann: whom she referred
+    my @referred = $orm->follow_fk(
+        users => $ann,
+        'users',
+        link => {id => 'referred_by'},
+    )->all;
+
+    # audit.user_id declares no key: via gives the mapping
+    my $who = $orm->follow_fk(
+        audit => $entry,
+        'users',
+        via => {user_id => 'id'},
+    )->only;
 
 The handle's C<where> holds the linked fields' values from the row, qualified
 as C<other_table.field>, so the handle can be joined to other tables. Narrow
@@ -1423,6 +1911,8 @@ sub insert_many_fk { my $self = shift; $self->_insert_fk($self->{+DEBUG} ? [(cal
         ->all;
     my @rows = $orm->handle(\['SELECT id, name FROM users WHERE id > ?', 10])->all;
 
+L<DBIx::QuickORM::Handle> covers everything a handle does.
+
 =over 4
 
 =item $h = $orm->handle($table)
@@ -1435,6 +1925,13 @@ sub insert_many_fk { my $self = shift; $self->_insert_fk($self->{+DEBUG} ? [(cal
 
 A L<DBIx::QuickORM::Handle> over a table, an SQL query, or a source object
 (L<DBIx::QuickORM::Role::Source>).
+
+    # SQL with no binds
+    my @all = $orm->handle(\'SELECT id, name FROM users')->all;
+
+    # a source object, such as a temporary table
+    my $temp = $orm->temp_table($orm->handle('posts'));
+    my @copy = $orm->handle($temp)->all;
 
 An SQL query runs as written, and its binds are not deflated. Its rows belong
 to no table: they are never canonical and cannot be written through the ORM.
@@ -1454,7 +1951,7 @@ sub handle {
         : $type eq 'REF' && ref($$what) eq 'ARRAY' ? DBIx::QuickORM::Source::Query->new(sql => $$what->[0], binds => [@{$$what}[1 .. $#$$what]])
         : $type || !defined($what)                 ? croak "handle() takes a table name, \\\$sql, \\[\$sql, \@binds], or a source"
         : $self->db_map->table($what)              ? $self->_table_source($what)
-        :                                            croak "The table '$what' is not in the database map";
+        :                                            croak "The table '$what' is not in the database map" . $self->_absent_note($what);
 
     return DBIx::QuickORM::Handle->new(orm => $self, source => $source);
 }
@@ -1493,6 +1990,16 @@ savepoints. C<isolation> sets the level and C<retry> replays a block:
 Opens a transaction, or a savepoint inside the open one, as a
 L<DBIx::QuickORM::Txn>. Given a block, runs it with the transaction and
 returns what the block returns.
+
+    # the object form: finish it yourself
+    my $txn = $orm->txn;
+    $orm->insert(users => {name => 'Kim'});
+    $txn->commit;    # or $txn->rollback
+
+    # an outermost transaction at another level
+    my $strict = $orm->txn(isolation => 'serializable');
+    my $count  = $orm->handle('users')->count;
+    $strict->commit;
 
 Without a block, commit or roll back through the returned object. Only the
 innermost open transaction can be committed or rolled back. One that goes out
@@ -1546,10 +2053,162 @@ hold. See L<DBIx::QuickORM::Manual::Transactions> for the details.
 =cut
 
 sub txn {
-    my $self   = shift;
-    my $lookup = $self->{+DEBUG} && $self->connection->lookup;
-    local $lookup->{caller} = [(caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = [(caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $self->connection->txn(@_, caller => [caller]);
+}
+
+=head2 Temporary tables and views
+
+    my $t = $orm->temp_table(sub {
+        my $t = shift;
+        $t->add_column(
+            id => {
+                db_type     => 'integer',
+                primary_key => 1,
+            },
+        );
+        $t->add_column(name => {db_type => 'varchar(50)'});
+    });
+    $t->handle->insert({
+        id   => 1,
+        name => 'Alice',
+    });
+
+    my $v = $orm->temp_view($orm->handle('posts')->where({views => 0}));
+    my @names = $orm->temp_tables;
+    $orm->temp($v->name)->drop;
+
+Temporary tables and views live in the current connection's map, beside the
+scanned tables, until dropped, until the transaction that created them rolls
+back, or until the connection ends. L<DBIx::QuickORM::Manual::TempTables> has
+the rules on every database.
+
+=over 4
+
+=item $temp = $orm->temp_table(sub { my $builder = shift; ... }, name => $name)
+
+=item $builder = $orm->temp_table(name => $name)
+
+=item $temp = $orm->temp_table($handle, name => $name, pk => \@fields)
+
+=item $temp = $orm->temp_table(\[$select_sql, @binds], name => $name, pk => \@fields)
+
+=item $temp = $orm->temp_table(\$create_sql, name => $name)
+
+Creates a temporary table and returns its L<DBIx::QuickORM::Source::Table::Temp>, or, with no
+block, handle, or SQL, returns a L<DBIx::QuickORM::SchemaBuilder::Table::Temp> builder whose
+C<build> creates it. Every option is optional except C<name> with
+C<\$create_sql>.
+
+    # no block: a builder, built when you say
+    my $builder = $orm->temp_table(name => 'staged');
+    $builder->add_column(
+        id => {
+            db_type     => 'integer',
+            primary_key => 1,
+        },
+    );
+    my $staged = $builder->build;
+
+    # from a query's rows
+    my $busy = $orm->temp_table(
+        $orm->handle('posts')->where({views => {'>' => 100}}),
+        pk => ['id'],
+    );
+    my $mine = $orm->temp_table(
+        \['SELECT id, title FROM posts WHERE user_id = ?', $id],
+        name => 'mine',
+        pk   => ['id'],
+    );
+
+    # a whole CREATE statement
+    my $scratch = $orm->temp_table(
+        \'CREATE TEMPORARY TABLE scratch (k TEXT PRIMARY KEY, v TEXT)',
+        name => 'scratch',
+    );
+
+=over 4
+
+=item *
+
+A block describes it through the builder, or the keywords of
+L<DBIx::QuickORM::DSL>'s C<:temp>, and the table is built when the block
+returns. A block that returns a handle or C<\[$select_sql, @binds]> fills
+the table from it, as the builder's C<fill> does (croaking when C<fill> got
+something else).
+
+=item *
+
+A handle, or a C<SELECT> as C<\[$select_sql, @binds]> (even with no binds),
+creates the table from the query's rows (C<CREATE TEMPORARY TABLE ... AS
+SELECT>). The database picks the column types and copies no key. C<pk> names
+the fields that identify a row, for the ORM only. From a handle, a row class
+it set (C<row_class>, C<data_only>, or C<bare>) becomes the table's, and a
+background mode croaks (see C<sync> in L<DBIx::QuickORM::Handle>).
+
+=item *
+
+C<\$create_sql> is a complete C<CREATE TEMPORARY TABLE> statement, and
+C<name> must be the name it creates.
+
+=back
+
+Without a C<name>, one is made up: C<qorm_tmp_> with a counter and random
+hex. A given name croaks when it is already in the map, or was dropped in a
+transaction still open.
+
+=item $temp = $orm->temp_view(\$select_sql, name => $name, pk => \@fields)
+
+=item $temp = $orm->temp_view(\[$select_sql, @binds], name => $name, pk => \@fields)
+
+=item $temp = $orm->temp_view($handle, name => $name, pk => \@fields)
+
+Creates a temporary view over the SQL or the handle's query and returns its
+L<DBIx::QuickORM::Source::Table::Temp>.
+
+    my $popular = $orm->temp_view(
+        \['SELECT id, title FROM posts WHERE views > ?', 100],
+        name => 'popular',
+        pk   => ['id'],
+    );
+
+    # no binds
+    my $untitled = $orm->temp_view(\"SELECT id FROM posts WHERE title = ''");
+
+C<name> is made up when not given, and a handle's row
+class and background mode are treated as by C<temp_table>. A view cannot hold
+placeholders, so every bind is written into the view as a literal: the view
+keeps the values it was created with. C<pk> is optional, as in C<pks>.
+
+Croaks on MySQL and MariaDB, which have no temporary views.
+
+=item @names = $orm->temp_tables
+
+The current connection's temporary tables and views, sorted.
+
+=item $temp = $orm->temp($name)
+
+A L<DBIx::QuickORM::Source::Table::Temp> for one of them. Croaks for any other name.
+
+=back
+
+=cut
+
+my $TEMP_COUNT = 0;
+
+sub temp_table { my $self = shift; $self->_temp_table(0, @_) }
+sub temp_view  { my $self = shift; $self->_temp_view(0, @_) }
+
+sub temp_tables { $_[0]->connection->temp_names }
+
+sub temp {
+    my $self   = shift;
+    my ($name) = @_;
+    my $conn   = $self->connection;
+    my $kind   = $conn->temp_kind($name) or croak "'$name' is not a temporary table or view of the current connection" . $conn->_gone_note($name);
+    return DBIx::QuickORM::Source::Table::Temp->new(orm => $self, table => $name, db_map => $conn->db_map, kind => $kind, connection => $conn);
 }
 
 =head2 Loading classes
@@ -1562,6 +2221,12 @@ sub txn {
 
 Loads a class from its module file and returns true. Croaks "$what could not
 be loaded" with the error when it cannot.
+
+    # 1, or croaks "The JSON type could not be loaded: ..."
+    my $ok = DBIx::QuickORM->load_class('The JSON type', 'DBIx::QuickORM::Type::JSON');
+
+    # 0 when the module is not installed
+    my $have = DBIx::QuickORM->load_class('My plugin', 'My::Optional::Plugin', 1);
 
 With C<$missing_ok>, a missing module file returns false instead. An error
 inside the file still croaks.
@@ -1591,6 +2256,11 @@ sub load_class {
 Returns the full class name for a type name (C<JSON>, or C<+My::Type> for a
 class outside C<DBIx::QuickORM::Type>), loading it unless it already has
 C<deflate>.
+
+    my $json  = $orm->require_type('JSON');    # 'DBIx::QuickORM::Type::JSON'
+
+    # 'My::Type::Trimmed', or croaks "'my config' names the type ..."
+    my $class = $orm->require_type('+My::Type::Trimmed', 'my config');
 
 Croaks when it cannot be loaded. C<$context>, when given, says in that error
 what asked for the type.
@@ -1679,6 +2349,11 @@ C<new> takes an object composing L<DBIx::QuickORM::Role::SQLBuilder>, or the
 name of a class that does. A class is loaded unless it has C<new>, then built
 with no arguments. Anything else croaks.
 
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        sql_builder => 'My::SQLBuilder',    # or My::SQLBuilder->new(...)
+    );
+
 =item \@builders = $orm->where_builders
 
 The where builders that render a handle's C<where>. The first that can build
@@ -1691,6 +2366,12 @@ L<DBIx::QuickORM::WhereBuilder::SQLAbstract>.
 C<new> takes a non-empty arrayref of classes or objects composing the role. A
 class is loaded unless it has C<build_where>. Anything else croaks. A handle
 can use its own list through its C<where_builders>.
+
+    # SQL::Abstract conditions only
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+    );
 
 =item $code = $orm->connector
 
@@ -1705,6 +2386,22 @@ keys, like the built-in C<min> and C<max>. Undef unless given.
 A computed column C<[$func, $field]> using one of them gets the field's type
 and foreign keys (see L<DBIx::QuickORM::Handle/Computed columns>). Names are
 matched case-insensitively.
+
+    my $orm = DBIx::QuickORM->new(
+        credentials     => \%credentials,
+        like_aggregates => ['any_value'],    # PostgreSQL 16 and later
+    );
+
+    my ($group) = $orm->handle('users')
+        ->group_by('name')
+        ->fields({
+            name   => 'name',
+            joined => [any_value => 'created'],
+        })
+        ->all;
+
+    # a lazy DateTime (DBIx::QuickORM::Type::DateTime::Lazy), as created gives
+    my $year = $group->field('joined')->datetime_ref->year;
 
 =back
 
@@ -1776,8 +2473,8 @@ sub _primitive {
 =item $out = $orm->_find_or_insert(\@frame, $table, \%fields, %opts)
 
 C<find_or_insert>, reporting its errors at C<@frame>, the public method's
-C<caller(0)> frame, which its reads and insert also run under in the lookup
-table's C<caller> slot. Handles pass their C<row_class> as the option of that
+C<caller(0)> frame, which its reads and insert also run under in the Debug
+object's C<caller> slot. Handles pass their C<row_class> as the option of that
 name, before the caller's options.
 
 =back
@@ -1803,9 +2500,9 @@ sub _find_or_insert {
     my @missing = grep { !exists $fields->{$_} } @$by;
     _croak_at($frame, "find_or_insert() finds by (" . join(', ' => @missing) . "), which the fields do not give") if @missing;
 
-    my $conn   = $self->connection;
-    my $lookup = $self->{+DEBUG} && $conn->lookup;
-    local $lookup->{caller} = $frame if $lookup && !$lookup->{caller};    # the reads and the insert below can replace row data
+    my $conn  = $self->connection;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = $frame if $debug && !$debug->{caller};    # the reads and the insert below can replace row data
     $conn->_check_fields($table, sort keys %$fields);
     my $where = $conn->deflate($table, {map { $_ => $fields->{$_} } @$by}, raw => $opts{raw});
     my @undef = grep { !defined $where->{$_} } @$by;
@@ -1952,13 +2649,14 @@ my $LINK = sub {
 };
 
 my %SHAPES = (
-    row_class      => ['a class name or undef', $OPT_STR],
-    row_namespace  => ['a package name',        sub { $STR->($_[0]) && $_[0] =~ m/^\w+(?:::\w+)*\z/ }],
-    row_class_name => ['a code reference',      sub { ref($_[0]) eq 'CODE' }],
-    retain_cache   => ['a boolean',             sub { !ref($_[0]) }],
-    enforce_canon  => ['a boolean',             sub { !ref($_[0]) }],
-    debug          => ['a boolean',             sub { !ref($_[0]) }],
-    time_zone      => ['a time zone name',      $STR],
+    row_class      => ['a class name or undef',     $OPT_STR],
+    row_namespace  => ['a package name',            sub { $STR->($_[0]) && $_[0] =~ m/^\w+(?:::\w+)*\z/ }],
+    row_class_name => ['a code reference',          sub { ref($_[0]) eq 'CODE' }],
+    retain_cache   => ['a boolean',                 sub { !ref($_[0]) }],
+    enforce_canon  => ['a boolean',                 sub { !ref($_[0]) }],
+    debug          => ['a boolean',                 sub { !ref($_[0]) }],
+    lookup         => ['a lookup table class name', sub { $STR->($_[0]) && $_[0] =~ m/^\+?\w+(?:::\w+)*\z/ }],
+    time_zone      => ['a time zone name',          $STR],
 
     auto_omit => [
         'undef, or a hashref of types => [type names] and db_types => [type names]',
@@ -1974,6 +2672,8 @@ my %SHAPES = (
         }
     ],
 
+    elective => ['an arrayref of table names', sub { $STR_LIST->($_[0]) }],
+
     where_builders => [
         'a non-empty arrayref of where builders: classes or objects',
         sub {
@@ -1982,7 +2682,7 @@ my %SHAPES = (
     ],
 );
 
-%ARGS = map { $_ => 1 } keys(%SHAPES), qw/datetime_parsers isolation tz dbh connect credentials db_map rescan row_classes omit default_fields types type_options autotype append_autotype fks sql_builder/;
+%ARGS = map { $_ => 1 } keys(%SHAPES), qw/datetime_parsers isolation tz dbh connect credentials db_map rescan row_classes omit default_fields types type_options autotype append_autotype fks pks sql_builder _build_schema _offline/;
 
 =pod
 
@@ -2061,7 +2761,7 @@ sub _rethrow_at {
 
 C<follow_fk>, reporting its errors at C<@frame>: the C<caller(0)> frame of the
 public C<follow_fk> (the ORM's or a row's). When the row lacks link fields,
-the read of them runs under C<@frame> in the lookup table's C<caller> slot.
+the read of them runs under C<@frame> in the Debug object's C<caller> slot.
 
 =back
 
@@ -2085,8 +2785,8 @@ sub _follow_fk {
     $data = $data->row_data if blessed($data) && $data->can('row_data');
     _croak_at($frame, "follow_fk() needs row data (a hashref) or a row object") unless ref($data) eq 'HASH';
     if (my @missing = grep { !exists $data->{$_} } sort keys %$link) {
-        my $lookup = $self->{+DEBUG} && $conn->lookup;
-        local $lookup->{caller} = $frame if $lookup && !$lookup->{caller};    # the read can replace the row's canonical copy
+        my $debug = $self->{+DEBUG};
+        local $debug->{caller} = $frame if $debug && !$debug->{caller};    # the read can replace the row's canonical copy
         $data = $conn->refresh_row($table, $data, fields => $self->_with_held($table, $data, @missing)) or _croak_at($frame, "Cannot follow the foreign key: the row is no longer in the table '$table'");
     }
 
@@ -2102,7 +2802,7 @@ sub _follow_fk {
 C<insert_fk> (C<$method> C<insert>) or C<insert_many_fk> (C<insert_many>),
 reporting its errors at C<@frame>: the C<caller(0)> frame of the public method
 (the ORM's or a row's), which its reads and inserts also run under in the
-lookup table's C<caller> slot.
+Debug object's C<caller> slot.
 
 =back
 
@@ -2129,17 +2829,17 @@ sub _insert_fk {
     }
     _croak_at($frame, "insert_fk() inserts one row; use insert_many_fk() for more") if $method eq 'insert' && @rows != 1;
 
-    my $conn   = $self->connection;
-    my $map    = $conn->db_map;
-    my $lookup = $self->{+DEBUG} && $conn->lookup;
-    local $lookup->{caller} = $frame if $lookup && !$lookup->{caller};    # the reads and the inserts below can replace row data
+    my $conn  = $self->connection;
+    my $map   = $conn->db_map;
+    my $debug = $self->{+DEBUG};
+    local $debug->{caller} = $frame if $debug && !$debug->{caller};    # the reads and the inserts below can replace row data
     _croak_at($frame, "The table '$table' is not in the database map") unless defined($table) && $map->table($table);
     _croak_at($frame, "$name() needs the table to insert into")        unless defined($other) && length($other);
     my $link = $self->_link_for($frame, $map, $table, $other, {map { ($_ => delete $opts{$_}) } grep { exists $opts{$_} } qw/link via/}, $name);
 
     $data = $data->row_data if blessed($data) && $data->can('row_data');
     _croak_at($frame, "$name() needs row data (a hashref) or a row object") unless ref($data) eq 'HASH';
-    _croak_at($frame, "Cannot insert rows linked to a '$table' row that is not in the database") if DBIx::QuickORM::LookupTable->row_state($data);
+    _croak_at($frame, "Cannot insert rows linked to a '$table' row that is not in the database") if DBIx::QuickORM::RowState->state($data);
     if (my @missing = grep { !exists $data->{$_} } sort keys %$link) {
         $data = $conn->refresh_row($table, $data, fields => $self->_with_held($table, $data, @missing)) or _croak_at($frame, "Cannot insert linked rows: the row is no longer in the table '$table'");
     }
@@ -2259,20 +2959,317 @@ sub _fk_link {
 
 =over 4
 
+=item $temp = $orm->_temp_table($from_handle, ...)
+
+=item $temp = $orm->_temp_view($from_handle, ...)
+
+C<temp_table> and C<temp_view>. A handle's own C<temp_table> and
+C<temp_view> call them with C<$from_handle> true, so the L<DBIx::QuickORM::Source::Table::Temp>
+says in its errors how to get a new one from that handle.
+
+=back
+
+=cut
+
+sub _temp_table {
+    my $self        = shift;
+    my $from_handle = shift;
+    my $what        = @_ % 2 ? shift : undef;
+    croak "temp_table() takes a name as name => \$name" if defined($what) && !ref($what);
+    my %opts = $self->_temp_opts(temp_table => @_);
+    my $name = $opts{name} // $self->_temp_name;
+
+    if (!defined($what) || ref($what) eq 'CODE') {
+        croak "temp_table() takes 'pk' only with a handle or a SELECT; a builder declares its own key" if exists $opts{pk};
+        my $builder = DBIx::QuickORM::SchemaBuilder::Table::Temp->new(orm => $self, name => $name);
+        return $builder unless $what;
+        require DBIx::QuickORM::DSL;
+        my $got = DBIx::QuickORM::DSL->_temp_building($builder, $what);
+        if ((blessed($got) && $got->isa('DBIx::QuickORM::Handle')) || (ref($got) eq 'REF' && ref($$got) eq 'ARRAY')) {
+            my $fill = $builder->_fill;
+            croak "The temp_table() callback called fill() and returned something else to fill from; give one" if $fill && $fill != $got;
+            $builder->fill($got) unless $fill;
+        }
+        return $builder->build;
+    }
+
+    my $dialect = $self->connection->dialect;
+    if (ref($what) eq 'SCALAR') {
+        croak "temp_table(\\\$create_sql) needs the 'name' the statement creates" unless exists $opts{name};
+        croak "temp_table(\\\$create_sql) takes no 'pk'; the database reports the table's key" if exists $opts{pk};
+        return $self->_create_temp($name, table => [$$what], [$dialect->drop_sql($name, 'table', undef, temp => 1)], {});
+    }
+
+    my ($source, $sql, $binds, %spec) = $self->_temp_select(temp_table => $what, 1);
+    my @create = ([$source, $dialect->create_table_as_sql($name, $sql, temp => 1), $binds]);
+    return $self->_create_temp($name, table => \@create, [$dialect->drop_sql($name, 'table', undef, temp => 1)], {%spec, declare_pk => $opts{pk}}, $from_handle);
+}
+
+sub _temp_view {
+    my $self        = shift;
+    my $from_handle = shift;
+    my $what        = shift;
+    croak "temp_view() takes a name as name => \$name, after the SQL or handle" unless ref($what);
+    my %opts = $self->_temp_opts(temp_view => @_);
+    my $name = $opts{name} // $self->_temp_name;
+
+    my $conn    = $self->connection;
+    my $dialect = $conn->dialect;
+    croak "The " . $dialect->name . " dialect has no temporary views" unless $dialect->supports_temp_views;
+
+    my ($source, $sql, $binds, %spec) = $self->_temp_select(temp_view => $what, 0);
+    my $select = $conn->inline_binds($source, $sql, $binds);
+    return $self->_create_temp($name, view => [$dialect->create_view_sql($name, $select, temp => 1)], [$dialect->drop_sql($name, 'view', undef, temp => 1)], {%spec, declare_pk => $opts{pk}}, $from_handle);
+}
+
+=pod
+
+=over 4
+
+=item %opts = $orm->_temp_opts($method, %opts)
+
+C<temp_table>'s and C<temp_view>'s options, checked: C<name> (a non-empty
+string when given) and C<pk>.
+
+=item ($source, $sql, \@binds, %spec) = $orm->_temp_select($method, $what, $binds_ok)
+
+The query a temporary table or view is made from: a handle's C<SELECT>, or
+C<\[$sql, @binds]> (or C<\$sql> when C<$binds_ok> is false, for a view). From
+a handle, C<%spec> holds the C<row_class> it set, if any, and a background
+mode croaks.
+
+=back
+
+=cut
+
+my %TEMP_OPTS = map { $_ => 1 } qw/name pk/;
+
+sub _temp_opts {
+    my $self = shift;
+    my ($method, %opts) = @_;
+    my @bad = sort grep { !$TEMP_OPTS{$_} } keys %opts;
+    croak "$method() got unknown option(s): " . join(', ' => @bad) if @bad;
+    croak "$method(): 'name' must be a non-empty string"           if exists($opts{name}) && !(defined($opts{name}) && !ref($opts{name}) && length($opts{name}));
+    croak "$method(): 'pk' must be an arrayref of field names"     if exists($opts{pk})   && !(ref($opts{pk}) eq 'ARRAY' && @{$opts{pk}});
+    return %opts;
+}
+
+sub _temp_select {
+    my $self = shift;
+    my ($method, $what, $create) = @_;
+    my $dialect = $self->connection->dialect;
+
+    if (blessed($what) && $what->isa('DBIx::QuickORM::Handle')) {
+        if (my $mode = $what->mode) {
+            croak "$method() cannot use a handle with the $mode mode; call ->sync on it for one without";
+        }
+        my $source = $what->source;
+        my ($sql, $binds) = $self->sql_builder->select($source, $dialect, $what->_select_request);
+        return ($source, $sql, $binds, $what->_temp_row_class);
+    }
+
+    my $type  = ref($what);
+    my $bound = $type eq 'REF' && ref($$what) eq 'ARRAY';
+    my $forms = $create ? "a handle or \\[\$select_sql, \@binds]" : "\\\$sql, \\[\$sql, \@binds], or a handle";
+    croak "$method() takes $forms" unless $bound || (!$create && $type eq 'SCALAR');
+    my $source = $bound ? DBIx::QuickORM::Source::Query->new(sql => $$what->[0], binds => [@{$$what}[1 .. $#$$what]]) : DBIx::QuickORM::Source::Query->new(sql => $$what);
+    return ($source, $source->query_sql);
+}
+
+=pod
+
+=over 4
+
+=item $temp = $orm->_build_temp_table($builder)
+
+Creates the table a L<DBIx::QuickORM::SchemaBuilder::Table::Temp> describes: resolves each
+column's C<db_type> and C<type> (an enum column is C<text> with a check where
+the database has enum types, which would outlive the table), has the dialect
+write the SQL (with the C<INSERT ... SELECT> of its C<fill>, if any), and
+creates it through C<_create_temp>.
+
+=back
+
+=cut
+
+sub _build_temp_table {
+    my $self      = shift;
+    my ($builder) = @_;
+    my $name      = $builder->name;
+    my $spec      = $builder->spec;
+    my $conn      = $self->connection;
+    my $dialect   = $conn->dialect;
+
+    for my $column (grep { !exists $_->{sql} } @{$spec->{columns}}) {
+        if (exists $column->{enum}) {
+            require DBIx::QuickORM::DSL;
+            my $what = "The column '$column->{name}' of the temporary table '$name'";
+            my ($enum, $values)   = DBIx::QuickORM::DSL->enum_values($self->isa('DBIx::QuickORM::ORM') ? ref($self) : undef, delete($column->{enum}), $what);
+            my ($db_type, $check) = $dialect->enum_column($column->{name}, $enum // "${name}_enum", $values, temp => 1);
+            $column->{db_type} = $db_type;
+            push @{$spec->{checks}} => {sql => \$check} if defined $check;
+        }
+        $column->{type}    = $self->require_type($column->{type}, "column '$column->{name}'") if defined $column->{type};
+        $column->{db_type} = $dialect->column_type($column);
+    }
+
+    my @create = $dialect->create_table_sql($name, $spec, temp => 1);
+    my @drop   = $dialect->drop_sql($name, 'table', $spec, temp => 1);
+    if (my $fill = $builder->_fill) {
+        my ($source, $sql, $binds) = $self->_temp_select(fill => $fill, 1);
+        my $columns = blessed($fill) && $fill->isa('DBIx::QuickORM::Handle') ? $self->_fill_columns($fill, $spec) : undef;
+        push @create => [$source, $dialect->insert_select_sql($name, $sql, $columns), $binds];
+    }
+    return $self->_create_temp($name, table => \@create, \@drop, $spec);
+}
+
+=pod
+
+=over 4
+
+=item \@names = $orm->_fill_columns($handle, \%spec)
+
+The columns a handle's C<fill> inserts into, by name, in the order its
+C<SELECT> lists them: its fields as the source selects them (a table adds its
+primary key), or its computed fields in sorted order. Croaks for a join, for
+a handle whose columns have no names, and for a name the table does not
+have.
+
+=back
+
+=cut
+
+sub _fill_columns {
+    my $self = shift;
+    my ($handle, $spec) = @_;
+    my $source = $handle->source;
+    croak "fill() cannot name a join's columns; give it \\[\$select_sql, \@binds] instead" if $source->isa('DBIx::QuickORM::Source::Join');
+    my $fields = $source->select_fields($handle->fields);
+    croak "fill() needs to know the handle's column names; give the handle fields(), or give fill() \\[\$select_sql, \@binds]" unless ref($fields);
+    my @names = ref($fields) eq 'HASH' ? sort keys %$fields : @$fields;
+    my %have  = map { ($_->{name} => 1) } @{$spec->{columns}};
+    $have{$_} or croak "fill(): the handle selects '$_', which the temporary table does not have" for @names;
+    return \@names;
+}
+
+=pod
+
+=over 4
+
+=item $temp = $orm->_create_temp($name, $kind, \@create, \@drop, \%spec, $from_handle)
+
+Creates a temporary table or view through the Connection's C<create_temp>,
+then adjusts the record the database reports, as C<new> would a scanned one,
+but with only what concerns this table: autotyping, then the spec's types,
+row class, map-only foreign keys (C<references> and C<foreign_keys>), and a declared primary key
+(C<declare_pk>, for a view or a table made from a query), then the key types
+and passthrough fields. Returns its L<DBIx::QuickORM::Source::Table::Temp>, marked as made
+by a handle when C<$from_handle> is true.
+
+=back
+
+=cut
+
+sub _create_temp {
+    my $self = shift;
+    my ($name, $kind, $create, $drop, $spec, $from_handle) = @_;
+    my $conn = $self->connection;
+    $conn->create_temp($name, $kind, $create, $drop, sub { $self->_setup_temp($name, $_[0], $spec) });
+    return DBIx::QuickORM::Source::Table::Temp->new(orm => $self, table => $name, db_map => $conn->db_map, kind => $kind, connection => $conn, from_handle => $from_handle ? 1 : 0);
+}
+
+=pod
+
+=over 4
+
+=item $orm->_setup_temp($name, \%record, \%spec)
+
+The adjustments C<_create_temp> describes, in place.
+
+=back
+
+=cut
+
+sub _setup_temp {
+    my $self = shift;
+    my ($name, $record, $spec) = @_;
+    my $one    = DBIx::QuickORM::Map->new(tables => {$name => $record});
+    my $fields = $record->{fields};
+    $self->_autotype($one, 0);
+
+    my @links;
+    for my $column (@{$spec->{columns} // []}) {
+        my $rec = $fields->{$column->{name}} or croak "The database reports no field '$column->{name}' in the temporary table '$name'";
+        $rec->{orm_type} = $column->{type} if $column->{type};
+        my $refs = $column->{references} or next;
+        push @links => ["The column '$column->{name}'", $refs->{table}, [$column->{name}], [$refs->{column}]];
+    }
+    push @links => map { ["The foreign key on (" . join(', ' => @{$_->{columns}}) . ")", $_->{table}, $_->{columns}, $_->{their_columns}] } @{$spec->{foreign_keys} // []};
+    for my $link (@links) {
+        my ($what, $other, $ours, $theirs) = @$link;
+        my $target = $other eq $name ? $record : $self->db_map->table($other);
+        croak "$what references the table '$other', which is not in the database map" unless $target;
+        $target->{fields}->{$_} or croak "$what references the column '$_' of '$other', which it does not have" for @$theirs;
+        my %link;
+        @link{@$ours} = @$theirs;
+        push @{$record->{fk}->{$other}} => \%link;
+    }
+
+    if (my $pk = $spec->{declare_pk}) {
+        my $what = $record->{view} ? 'view' : 'table';
+        $fields->{$_} or croak "'pk' names the field '$_', which the $what '$name' does not have" for @$pk;
+        $record->{pk} = [@$pk];
+    }
+
+    if (exists $spec->{row_class}) {
+        $record->{row_class} = $spec->{row_class};
+        $self->load_row_class($spec->{row_class}) if defined $spec->{row_class};
+    }
+
+    $self->_apply_key_types($one);
+    $self->_apply_passthrough($one);
+}
+
+=pod
+
+=over 4
+
+=item $name = $orm->_temp_name
+
+A new temporary table or view name: C<qorm_tmp_>, a counter that never
+repeats in the process, and random hex.
+
+=back
+
+=cut
+
+sub _temp_name { sprintf('qorm_tmp_%d_%08x', ++$TEMP_COUNT, int(rand(2**32))) }
+
+=pod
+
+=over 4
+
 =item $source = $orm->_table_source($table)
 
 The table's L<DBIx::QuickORM::Source::Table>, built on first use and then
 kept: sources are immutable, so every handle over the table shares it. Croaks
-as the source's C<new> does, keeping nothing.
+as the source's C<new> does, keeping nothing. A temporary table or view gets
+a new L<DBIx::QuickORM::Source::Table::Temp> each time, never kept, since its
+name can later belong to another one.
 
 =back
 
 =cut
 
 sub _table_source {
-    my $self = shift;
+    my $self    = shift;
     my ($table) = @_;
-    return $self->{+TABLE_SOURCES}->{$table // ''} //= DBIx::QuickORM::Source::Table->new(table => $table, db_map => $self->db_map);
+    my $sources = $self->{+TABLE_SOURCES} //= {};
+    return $sources->{$table // ''} if $sources->{$table // ''};
+    my $map = $self->db_map;
+    my $t   = defined($table) ? $map->table($table) : undef;
+    return DBIx::QuickORM::Source::Table::Temp->new(orm => $self, table => $table, db_map => $map, kind => $t->{view} ? 'view' : 'table') if $t && $t->{temp};
+    return $sources->{$table} = DBIx::QuickORM::Source::Table->new(table => $table, db_map => $map);
 }
 
 =pod
@@ -2297,7 +3294,11 @@ sub _table_fields {
     my ($table) = @_;
 
     $self->connection unless $self->{+CONNECTION}->pid == $$;
-    return $self->{+TABLE_FIELDS}->{$table} //= $self->db_map->table($table)->{fields};
+    my $cached = $self->{+TABLE_FIELDS}->{$table};
+    return $cached if $cached;
+    my $t = $self->db_map->table($table);
+    return $t->{fields} if $t->{temp};    # a temporary name can be reused for another table
+    return $self->{+TABLE_FIELDS}->{$table} = $t->{fields};
 }
 
 =pod
@@ -2365,10 +3366,29 @@ sub _fk_handle {
 True unless the ORM was given a C<dbh>: whether the connector can open another
 connection.
 
+=item _offline => {dialect => $dialect, db_map => $map, raw_tables => \%names}
+
+A private C<new> argument from L<DBIx::QuickORM::ORM>'s C<offline>: C<init>
+connects through a L<DBIx::QuickORM::Connection::Offline> with these instead
+of a database, and needs no connection argument.
+
+=item _build_schema => sub { my ($dbh) = @_; ... }
+
+A private C<new> argument from L<DBIx::QuickORM::ORM>'s C<deploy>: C<init>
+calls it with the first handle before connecting on that handle, and the
+connection rescans.
+
 =item $code = $orm->_build_connector
 
 Turns the one connection argument into the connector, removing it from the
 object, and sets C<_can_connect>.
+
+=item ($code, $can_connect) = $class->_connector_for(\%args)
+
+What C<_build_connector> builds, from the connection form in C<%args>,
+which it removes: the connector, and whether it can open more than one
+handle (not for a C<dbh>). Croaks as C<new> does for a missing, doubled, or
+malformed form.
 
 =back
 
@@ -2376,27 +3396,36 @@ object, and sets C<_can_connect>.
 
 sub _build_connector {
     my $self = shift;
+    my ($code, $can_connect) = $self->_connector_for($self);
+    $self->{+_CAN_CONNECT} = $can_connect;
+    return $code;
+}
 
-    my @forms = grep { exists $self->{$_} } qw/dbh connect credentials/;
+sub _connector_for {
+    my $class = shift;
+    my ($args) = @_;
+
+    my @forms = grep { exists $args->{$_} } qw/dbh connect credentials/;
     croak "new() needs exactly one of 'dbh', 'connect', or 'credentials'" . (@forms ? ", got: " . join(', ' => @forms) : '') unless @forms == 1;
 
     my ($form) = @forms;
-    my $arg = delete $self->{$form};
-    $self->{+_CAN_CONNECT} = $form ne 'dbh';
+    my $arg    = delete $args->{$form};
+    my $can    = $form ne 'dbh';
 
     if ($form eq 'connect') {
         croak "'connect' must be a code reference" unless ref($arg) eq 'CODE';
-        return $arg;
+        return ($arg, $can);
     }
 
     if ($form eq 'dbh') {
         croak "'dbh' must be a DBI database handle" unless blessed($arg) && $arg->isa('DBI::db');
-        return sub {
+        my $code = sub {
             croak "This ORM was given a 'dbh', so it cannot open another database connection" unless $arg;
             my $dbh = $arg;
             undef $arg;
             return $dbh;
         };
+        return ($code, $can);
     }
 
     croak "'credentials' must be a hashref with a 'dsn'" unless ref($arg) eq 'HASH' && $STR->($arg->{dsn});
@@ -2409,12 +3438,17 @@ sub _build_connector {
         if $arg->{attrs} && exists($arg->{attrs}->{AutoCommit}) && !$arg->{attrs}->{AutoCommit};
 
     my $attrs = {%{$arg->{attrs} // {}}, RaiseError => 1, AutoCommit => 1};
-    return sub { DBI->connect($dsn, $user, $pass, $attrs) };
+    return (sub { DBI->connect($dsn, $user, $pass, $attrs) }, $can);
 }
 
 =pod
 
 =over 4
+
+=item $debug = $orm->_build_debug
+
+A new L<DBIx::QuickORM::Debug>, loaded only here, so an ORM without
+C<debug> never loads it.
 
 =item $builder = $orm->_build_sql_builder
 
@@ -2423,6 +3457,11 @@ The C<sql_builder> argument as an object, the default when none was given.
 =back
 
 =cut
+
+sub _build_debug {
+    require DBIx::QuickORM::Debug;
+    return DBIx::QuickORM::Debug->new;
+}
 
 sub _build_sql_builder {
     my $self = shift;
@@ -2476,7 +3515,8 @@ sub _where_builders {
 
 =item $conn = $orm->_connect(%args)
 
-A new Connection with these arguments and a handle from the connector.
+A new Connection with these arguments, on a new handle from the connector
+unless they give a C<dbh>.
 
 =back
 
@@ -2484,7 +3524,9 @@ A new Connection with these arguments and a handle from the connector.
 
 sub _connect {
     my $self = shift;
-    return DBIx::QuickORM::Connection->new(@_, dbh => $self->{+CONNECTOR}->());
+    my %args = @_;
+    $args{dbh} //= $self->{+CONNECTOR}->();
+    return DBIx::QuickORM::Connection->new(%args);
 }
 
 =pod
@@ -2493,8 +3535,9 @@ sub _connect {
 
 =item $new = $orm->_connect_like($conn)
 
-A new Connection from the connector with the map and settings of the given
-one: for a forked child's reconnect, and for queries run on a second
+A new Connection from the connector with the settings of the given one and
+the map as the ORM finished building it, without any temporary tables or
+views: for a forked child's reconnect, and for queries run on a second
 connection.
 
 =back
@@ -2504,7 +3547,7 @@ connection.
 sub _connect_like {
     my $self = shift;
     my ($conn) = @_;
-    return $self->_connect(map { $_ => $conn->$_ } qw/db_map retain_cache enforce_canon debug isolation time_zone datetime_parsers/);
+    return $self->_connect(db_map => $self->{+FINISHED_MAP}, map { $_ => $conn->$_ } qw/retain_cache enforce_canon debug isolation time_zone datetime_parsers lookup_class/);
 }
 
 my @DEFAULT_AUTOTYPE = qw/UUID JSON DateTime/;
@@ -2535,6 +3578,16 @@ sub _copy_map {
 
 =over 4
 
+=item $orm->_drop_absent_elective($map)
+
+Drops the per-table arguments naming an C<elective> table the map lacks, as
+the table or as an C<fks> target, before C<_setup_map> checks them.
+
+=item $note = $orm->_absent_note($name)
+
+What a "not in the database map" error adds: the Connection's
+C<_gone_note>, or that the table is elective and absent.
+
 =item $orm->_setup_map($map, $given)
 
 Adjusts the Connection's map in place by the arguments, in the order C<new>
@@ -2545,6 +3598,37 @@ from C<db_map> rather than a scan.
 
 =cut
 
+sub _drop_absent_elective {
+    my $self   = shift;
+    my ($map)  = @_;
+    my @absent = grep { !$map->table($_) } @{$self->{+ELECTIVE} // []} or return;
+    my %absent = map  { $_ => 1 } @absent;
+
+    for my $arg (TYPES(), OMIT(), DEFAULT_FIELDS(), PKS(), ROW_CLASSES()) {
+        my $given = $self->{$arg};
+        next unless ref($given) eq 'HASH';
+        $self->{$arg} = {map { $absent{$_} ? () : ($_ => $given->{$_}) } keys %$given};
+    }
+    if (ref(my $fks = $self->{+FKS}) eq 'HASH') {
+        $self->{+FKS} = {
+            map {
+                my $t = $_;
+                $absent{$t} ? () : ($t => ref($fks->{$t}) eq 'HASH' ? {map { $absent{$_} ? () : ($_ => $fks->{$t}->{$_}) } keys %{$fks->{$t}}} : $fks->{$t})
+            } keys %$fks
+        };
+    }
+    return;
+}
+
+sub _absent_note {
+    my $self   = shift;
+    my ($name) = @_;
+    my $gone   = $self->connection->_gone_note($name);
+    return $gone                                                   if length $gone;
+    return " (it is elective, and this database does not have it)" if grep { $_ eq $name } @{$self->{+ELECTIVE} // []};
+    return '';
+}
+
 sub _setup_map {
     my $self = shift;
     my ($map, $given) = @_;
@@ -2552,6 +3636,7 @@ sub _setup_map {
     $self->_autotype($map, $given);
     $self->_apply_types($map);
     $self->_apply_fks($map);
+    $self->_apply_pks($map);
     $self->_apply_default_fields($map);
     $self->_apply_row_classes($map);
     $self->_apply_key_types($map);
@@ -2711,6 +3796,34 @@ sub _apply_fks {
                 $self->_add_fk($map, $table, $other, $link);
             }
         }
+    }
+}
+
+=pod
+
+=over 4
+
+=item $orm->_apply_pks($map)
+
+Applies C<pks>: sets the primary key of each named view, or of a table the
+database reports no primary key for. Croaks for a table that has one and for a
+field the table or view lacks.
+
+=back
+
+=cut
+
+sub _apply_pks {
+    my $self  = shift;
+    my ($map) = @_;
+    my $pks   = $self->_table_arg($map, PKS(), 'a hashref of table or view => [fields]', $STR_LIST);
+    for my $name (sort keys %$pks) {
+        my $record = $map->table($name);
+        croak "'pks' gives '$name' no fields" unless @{$pks->{$name}};
+        croak "'pks' names the table '$name', which has a primary key (" . join(', ' => @{$record->{pk}}) . "), so 'pk' cannot declare one"
+            if !$record->{view} && $record->{pk} && @{$record->{pk}};
+        $self->_check_fields($map, PKS(), $name, @{$pks->{$name}});
+        $map->table($name)->{pk} = [@{$pks->{$name}}];
     }
 }
 
@@ -2963,6 +4076,11 @@ sub _check_fields {
 
 =over 4
 
+=item $class = $orm->_lookup_class($name)
+
+The full class name for the C<lookup> argument. The Connection loads it and
+checks its role.
+
 =item $class = $orm->_type_class($type)
 
 The full class name for a type name.
@@ -2970,6 +4088,13 @@ The full class name for a type name.
 =back
 
 =cut
+
+sub _lookup_class {
+    my $self = shift;
+    my ($name) = @_;
+
+    return $name =~ m/^\+(.+)$/ ? $1 : "DBIx::QuickORM::LookupTable::$name";
+}
 
 sub _type_class {
     my $self = shift;

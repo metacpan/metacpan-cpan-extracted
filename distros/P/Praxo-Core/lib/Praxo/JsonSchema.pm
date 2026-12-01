@@ -87,11 +87,29 @@ sub _visit_string {
         push @$errors, { path => $path, message => "max length $max, got $length" };
     }
     if (defined $schema->{pattern}) {
-        my $regex = eval { qr/$schema->{pattern}/ };
-        if (!$regex) {
-            push @$errors, { path => $path, message => "invalid pattern '$schema->{pattern}'" };
-        } elsif ($data !~ $regex) {
-            push @$errors, { path => $path, message => "pattern '$schema->{pattern}' not matched" };
+        my $pattern = $schema->{pattern};
+        if (length($pattern) > 1024) {
+            push @$errors, { path => $path, message => 'pattern too long' };
+        } else {
+            my $regex = eval { qr/$pattern/ };
+            if (!$regex) {
+                push @$errors, { path => $path, message => "invalid pattern '$pattern'" };
+            } else {
+                my $matched = 0;
+                my $ok = eval {
+                    local $SIG{ALRM} = sub { die "regex timeout\n" };
+                    alarm 1;
+                    $matched = ($data =~ $regex) ? 1 : 0;
+                    alarm 0;
+                    1;
+                };
+                alarm 0;
+                if (!$ok) {
+                    push @$errors, { path => $path, message => 'pattern evaluation exceeded time limit' };
+                } elsif (!$matched) {
+                    push @$errors, { path => $path, message => "pattern '$pattern' not matched" };
+                }
+            }
         }
     }
     _check_enum($schema, $data, $path, $errors);

@@ -1,3 +1,46 @@
+0.000033  2026-11-30 22:04:16-08:00 America/Los_Angeles
+    - Schema building no longer prints a failed statement's database error before croaking with it.
+    - The Transactions manual says what a rolled-back update leaves in a row on databases without UPDATE RETURNING.
+    - On MySQL and MariaDB, values written into SQL are quoted through the connection, so NO_BACKSLASH_ESCAPES sessions work, and binary view binds become hex literals.
+    - Connecting to MariaDB before 10.5, or through an SQLite library before 3.35, croaks and names the version found.
+    - Connection's create_temp() croaks before creating anything when given no setup code.
+    - fill() and row_class() in a schema block croak: both are for temporary tables only.
+    - Document every non-trivial method and export with a tested code example, and list every database difference and what the ORM hides in the Dialects manual.
+    - New schema building: table classes describe their tables with the DSL's :schema tag (a schema block, run only when needed, or schema_sql), and ORM classes create them with new(deploy => 1) or build_schema, or give the SQL with no database through build_sql(dialect => $name, version => $v).
+    - Schema blocks describe columns with column 'name' => sub { db_type 'integer'; not_null; ... }, a hashref of the same keywords, or SQL for everything after the name, and the table's constraints with primary_key, unique, check, foreign_key, and add_index, each taking what it applies to, then an optional hashref of options. Column keywords: db_type (the SQL type), type (the ORM type), not_null, primary_key, identity, unique, indexed, default, check, collate, generated, references, and enum. Schema building says column where the ORM says field.
+    - Table builders take add_column($name, \%options) (add_field is the same method), add_index, add_unique, add_check, add_foreign_key, and primary_key in the same target-then-options form. On ordinary tables references are real foreign keys. Temporary tables keep map-only links, so on_delete and on_update croak there.
+    - New :temp DSL tag: the schema keywords, fill, and row_class inside temp_table callbacks, in a use of its own. A callback returning a handle or a bound SELECT fills the table.
+    - Any DSL keyword can be imported by name, not only whole tags.
+    - Raw SQL in schema building is given as dialect => $sql pairs (schema_sql, view_sql, and the orm block's schema_sql), keyed postgresql, mysql, mariadb, sqlite, duckdb, any_mysql (MySQL and MariaDB), or any (every database), the exact dialect first. A table or view with no entry for a dialect croaks there, and an undef entry builds without it.
+    - Per-database field options (db_type, collate) use the same keys: MariaDB no longer reads a field's mysql entry, so give any_mysql for both. This applies to temporary tables too.
+    - A schema block may give view_sql to make its table class's table a view, created after every table. Its query may be code returning a handle (joins and computed fields allowed, with columns => {name => $db_type} for columns no table field gives).
+    - The orm block may hold a schema block of its own, with setting, extension, and schema_sql (after => 1 to run after the tables).
+    - Enums: enum name => [...] outside any block defines one for an ORM class (the nearest package in the module's name that is one, or the namespace given first). A column uses one with enum 'name', or gives a one-off enum with enum [...]: a named type on PostgreSQL and DuckDB, ENUM on MySQL and MariaDB, text with a CHECK on SQLite and on temporary tables. New enum_sql gives the named enums' statements.
+    - New elective table keyword and new() argument: a table the database may lack. An absent elective table is left out with the arguments naming it, instead of croaking.
+    - New offline ORMs: My::ORM->offline(dialect => $name, version => $v) is an ORM over the map the schema definitions describe, with no database (handles build SQL, queries die with a stack trace), and db_map_from_schema gives that map.
+    - Literals written into SQL (DDL defaults, sql() binds, binds written into views) are quoted by the dialect's new quote_literal instead of the handle's quote. On MySQL and MariaDB it escapes as mysql_real_escape_string does, which is wrong under the NO_BACKSLASH_ESCAPES server mode.
+    - New Dialect->for_name($name, $version) for a dialect object with no database. Temporary table SQL no longer needs the handle.
+    - New qorm-generate-sql command: prints the SQL an ORM class's schema definitions create, for a dialect, with no database. --pretty (and build_sql's pretty => 1) lays it out to read: each column on a line of its own, lined up in columns per table, with blank lines setting off the key, the constraints, and each table.
+    - Indexes in schema building: indexed on a column (named <table>_<column>_idx), and per-dialect index entries on columns and add_index (options, undef to skip, or a whole statement as a reference to SQL). using also takes a reference to the SQL after USING, for operator classes, expressions, prefixes, and partial indexes. Temporary tables take all of it but whole statements.
+    - A failed schema build names the statement that failed.
+    - New :view DSL tag and view block, for view classes: a table block's keywords, and new() croaks when a view class names a table or a table class a view. view_sql needs a view class.
+    - pk (and pks in new) also declares a key for a table the database reports no primary key for.
+    - New DBIx::QuickORM::Manual::SchemaBuilding, ending with a complete example and the SQL it generates.
+    - New lookup => 'Unchecked' caches no rows and treats all row data as canonical, leaving rows to the caller.
+    - New lookup => 'Scoped' caches no rows and treats every copy of a row as canonical, except across a transaction boundary.
+    - New lookup argument picks the lookup table class, composing the new DBIx::QuickORM::Role::LookupTable. The default moved from DBIx::QuickORM::LookupTable, now a base class, to LookupTable::Identity.
+    - Row state (deleted, vivified) moves from DBIx::QuickORM::LookupTable to the new DBIx::QuickORM::RowState, and rows ask their lookup table's differ which inflated values to keep.
+    - debug => 1 builds a DBIx::QuickORM::Debug that $orm->debug returns (undef without debug), and canon_status names a forked child's reconnect as the last clear.
+    - New temp_table and temp_view create temporary tables and views on every database, from a builder, SQL, or a handle, and temp_tables and temp list and reach them.
+    - Temporary tables and views follow transactions the same way everywhere: a rollback removes what it created and restores what it dropped, emulated on MySQL and MariaDB.
+    - temp_table takes a handle or a SELECT with binds to create a table from the query's rows, and the builder's fill() inserts them, by name from a handle.
+    - Handles have temp_table and temp_view, which keep the table or view they made and give it back until rebuild => 1 makes it again.
+    - New handle modifier sync: a clone with no background mode.
+    - The scan now includes views and PostgreSQL materialized views. A view's fields carry no fill facts.
+    - New pks argument (and pk table keyword): declare a view's primary key so its rows are cached and support find and row writes.
+    - Types may provide db_type_for to name their column type per database. UUID, JSON, and DateTime do.
+    - The tests skip the MySQL, MariaDB, and Percona sets when DBD::MariaDB is not installed, instead of failing where only DBD::mysql is.
+
 0.000032  2026-11-29 15:32:58-08:00 America/Los_Angeles
     - The main documentation says up front that the distribution is experimental until 1.x, and states the project's AI/LLM policy, with the full policy in AI_AND_LLM_POLICY.md.
     - The ORM's CRUD operations that return rows, and vivify, take row_class => $class_or_undef to pick the row class for one call. data => 1 wins over it.

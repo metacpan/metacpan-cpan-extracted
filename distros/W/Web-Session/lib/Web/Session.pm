@@ -1,6 +1,6 @@
 package Web::Session;
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 print STDERR "Use a sub module of Web::Session such as Web::Session::File";
 
@@ -38,7 +38,13 @@ itself.
 This applies to all DBI backends (PgJSON, Patroni, MySQLJSON, MariaDBJSON,
 SQLite and Cassandra, and the Postgres, MySQL and MariaDB aliases). The
 handle is cached by DBI C<connect_cached()>, which checks it with C<ping()>
-and reconnects if the connection was lost. It is opened with the attributes
+and reconnects if the connection was lost. The C<ping()> round trip is saved
+when the handle was used less than 30 seconds ago and its socket has nothing
+to read: a connection closed by the server (restart, C<wait_timeout>,
+C<KILL>) has an end of file to read, so it is still detected, pinged and
+replaced. A connection lost without a word (NAT, firewall, frozen server)
+makes the next query fail; the handle is then pinged, and replaced, at the
+next tie. It is opened with the attributes
 that these backends always used (C<AutoCommit> in particular) and gets the
 same flags (C<pg_enable_utf8>, C<mysql_enable_utf8>, C<sqlite_unicode>).
 
@@ -125,6 +131,37 @@ attributes and share it; with the other backends, a process that also calls
 search methods keeps two connections.
 
 =back
+
+=head1 TIMEOUTS
+
+When a PostgreSQL server stops answering (network failure, frozen or
+isolated primary), a request would wait for the TCP timeout of the system,
+about 15 minutes, and so would every process using this server. So the
+PostgreSQL backends (PgJSON, Patroni and the Postgres alias) add these libpq
+options to the C<DataSource> of their connections, unless it sets them:
+
+=over
+
+=item * C<connect_timeout=5>: a connection fails after 5 seconds;
+
+=item * C<tcp_user_timeout=10000>: a connection whose data stay
+unacknowledged for 10 seconds fails. It doesn't limit a slow query: the
+server acknowledges the data it receives. It needs libpq 12 or later and is
+not added with an older libpq, which would refuse it.
+
+=back
+
+To use other values, set them in the C<DataSource>, for example
+C<dbi:Pg:dbname=sessions;host=db;connect_timeout=3;tcp_user_timeout=5000>.
+The C<DataSource> is only read as text: values set in a libpq service file
+(C<service=...>) are overridden by these options, and an option name
+appearing inside another value (a quoted C<dbname>, for example) prevents
+its addition.
+With L<Web::Session::Patroni>, the failed statement makes the store ask the
+Patroni API for the new primary and try again there.
+
+A server whose processes are frozen while its system still acknowledges
+the network traffic is not detected by these options.
 
 =head1 UNCHANGED SESSIONS ARE NOT REWRITTEN
 
@@ -427,7 +464,8 @@ database error prints the error on STDERR and returns a false first value
 (C<0> in scalar context); the second value is the number of sessions deleted
 before the failure: C<0>, unless a purge that deletes in several steps (LDAP,
 for example) failed midway. Lemonldap::NG then falls back to its slower purge,
-reading all sessions. Redis dies if the server fails.
+reading all sessions. Redis deletes by batches too: a failure of the server
+returns the sessions deleted before it.
 
 =item updateKeys()
 

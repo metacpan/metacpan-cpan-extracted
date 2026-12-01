@@ -8,7 +8,7 @@ package Ekorn::Pipeline::Workers::Wire;
 
 use Exporter qw(import);
 
-our $VERSION   = 'v0.1.0';
+our $VERSION   = 'v0.1.2';
 our @EXPORT_OK = qw(write_frame read_frame resolve unplaced token_variable);
 
 

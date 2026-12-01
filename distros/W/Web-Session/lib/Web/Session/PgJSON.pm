@@ -10,7 +10,7 @@ use Web::Session::Generate::SHA256;
 use Web::Session::Serialize::JSON;
 use JSON qw(to_json);
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 our @ISA     = qw(Apache::Session);
 
 sub populate {
@@ -430,13 +430,14 @@ sub _classDbh {
     my $datasource = $args->{DataSource} or die "No datasource given !";
     my $username   = $args->{UserName};
     my $password   = $args->{Password};
-    my $dbh =
-      DBI->connect_cached( $datasource, $username, $password,
+    my $dbh = DBI->connect_cached(
+        Web::Session::_common::_pgDataSource($datasource),
+        $username,
+        $password,
         Web::Session::_common->_forkSafeAttr(
             { RaiseError => 1, AutoCommit => 1 }
         )
-      )
-      || die $DBI::errstr;
+    ) || die $DBI::errstr;
     $dbh->{pg_enable_utf8} = 1;
     return $dbh;
 }
@@ -913,7 +914,8 @@ dies if one does, as the INSERT at tie does without the pool. If another
 process inserts this id between the tie and the untie, the INSERT fails: it is
 reported as a failed update (an explicit save() dies; at untie,
 L<Apache::Session> doesn't propagate the error, DBI warns and the INSERT is
-tried again when the store is freed, with a warning if it fails again), and
+tried again, with the data of that save, when the store is freed, with a
+warning if it fails again), and
 the other session is left untouched, also when the new one is deleted in its
 tie. Until its untie, a new session can't be read nor found by another
 process.

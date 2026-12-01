@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Caching;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 =pod
 
@@ -296,6 +296,41 @@ L<DBIx::QuickORM::Manual::Transactions/"THE ROWS YOU HOLD"> shows each case.
 
 A typed primary key finds the canonical copy in any form:
 L<DBIx::QuickORM::Manual::Keys/"TYPED KEYS">.
+
+=head1 PICKING A LOOKUP TABLE
+
+Everything above is the default lookup table, C<Identity>. You can use the
+C<lookup> argument on the ORM to pick another:
+
+    my $plain = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Scoped');
+    my $one   = $plain->find(users => $id);
+    my $two   = $plain->find(users => $id);    # new row data: nothing is cached
+    my $both  = $one->is_canon && $two->is_canon;    # true outside a transaction
+
+=over 4
+
+=item C<Identity>
+
+One canonical copy per row, cached, as this page describes.
+
+=item C<Scoped>
+
+No cache, and every copy of a row is canonical, as in L<DBIx::Class>. It keeps
+one protection: row data from outside a transaction cannot write in it, and
+row data from one that rolled back cannot write anywhere. Outside a
+transaction nothing is checked, so a stale copy writes freely
+(L<DBIx::QuickORM::LookupTable::Scoped/Risks>).
+
+=item C<Unchecked>
+
+No cache and no checks at all: keeping rows current is up to you. Whether a
+row is in the database still applies
+(L<DBIx::QuickORM::LookupTable::Unchecked>).
+
+=back
+
+Without a cache, C<cache> options always miss and C<retain_cache> croaks.
+L<DBIx::QuickORM::Role::LookupTable> says how to write your own.
 
 =head1 WHEN TO CARE
 

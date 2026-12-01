@@ -42,6 +42,7 @@ lib/MojoX/Authentication/Util.pod
 t/00-load.t
 t/10-model-load-user.t
 t/20-saml2-db-cache.t
+t/21-saml2-db-create-table.t
 t/22-saml2-cache-purge.t
 t/30-db-save-user.t
 t/32-empty-secret.t

@@ -44,6 +44,32 @@ assert.equal(cves.findAdvisories(feed(['<2']), row('1', '1', 'Different')).lengt
 assert.equal(cves.findAdvisories(feed(['<2']), row('1.01_01-TRIAL', '1', 'Example', 'zip')).length, 1);
 const prefixed = cves.parseFeed('Warning: example\n' + JSON.stringify({Example: [{version_range: ['<2'], cve_id: 'CVE-2026-0002'}]}));
 assert.equal(cves.findAdvisories(prefixed, row('1')).length, 1, 'reads warning prefixes and alternate range fields');
+
+// The CPANSA::DB format, which says when it was generated
+const day = 86400000, now = Date.UTC(2026, 10, 30);
+const db = epoch => cves.parseFeed(JSON.stringify({meta: {epoch}, module2dist: {Example: 'Example'}, dists: {
+  Example: {main_module: 'Example', advisories: [{id: 'CPANSA-Example-2025-01', cves: ['CVE-2025-0001'],
+    reported: '2025-01-02', affected_versions: ['<1.02'], fixed_versions: ['>=1.02']}]},
+  Clean: {main_module: 'Clean'}}}));
+const fresh = db((now - day) / 1000);
+assert.equal(cves.findAdvisories(fresh, row('1.00')).map(advisory => advisory.ids.join(' ')).join(', '),
+  'CVE-2025-0001 CPANSA-Example-2025-01', 'reads the CPANSA::DB format');
+assert.equal(cves.findAdvisories(fresh, row('1.02')).length, 0);
+assert.equal(cves.findAdvisories(fresh, row('1', '1', 'Clean')).length, 0, 'distribution without advisories');
+assert.equal(fresh.dataDate, now - day, 'date is the generation time, not the newest report');
+assert.equal(cves.staleWarning(fresh, now), null, 'a recent database is not out of date');
+assert.equal(cves.staleWarning(db((now - 45 * day) / 1000), now),
+  'The CVE list may be out of date: its newest update is from 2026-10-16 (45 days ago).');
+assert.throws(() => cves.parseFeed('{"dists":{"Example":[]}}'));
+// The older feed doesn't say, so the newest report stands in for that
+const dated = reported => cves.parseFeed(JSON.stringify({Example: [{reported}, {reported: 'soon'}, {reported: '2019-01-01'}]}));
+assert.equal(cves.staleWarning(dated('2026-11-20'), now), null);
+assert.equal(cves.staleWarning(dated('2026-07-16'), now),
+  'The CVE list may be out of date: its newest advisory is from 2026-07-16 (137 days ago).');
+assert.match(cves.staleWarning(feed(['<2']), now), /no dates/);
 assert.throws(() => cves.parseFeed('Not JSON'));
 assert.throws(() => cves.parseFeed('{"error":"Not a feed"}'));
-assert.throws(() => feed(['<2; process.exit(0)']), 'range syntax is parsed without eval');
+assert.equal(cves.findAdvisories(feed(['<2; process.exit(0)', '<1']), row('5')).length, 1,
+  'range syntax is parsed without eval, and an unreadable range is reported rather than hidden');
+assert.equal(cves.findAdvisories(feed(['1.0.0', '1.0.2']), row('1.0.2')).length, 1, 'a bare version is that version');
+assert.equal(cves.findAdvisories(feed(['1.0.0', '1.0.2']), row('1.0.3')).length, 0);

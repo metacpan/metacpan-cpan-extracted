@@ -16,4 +16,14 @@ class UV::Handle::Async extends UV::Handle {
   
   # Instance Methods
   native method send : void ();
+  
+  method close : void ($close_cb : UV::Callback::Close = undef) {
+    
+    if ($self->{loop}) {
+      $self->{async_cb} = undef;
+      
+      $self->SUPER::close($close_cb);
+    }
+  }
+  
 }

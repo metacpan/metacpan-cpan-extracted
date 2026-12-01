@@ -23,6 +23,10 @@ is(\@sql,                                ['PRAGMA foreign_keys = ON'],          
 is($dbh->{sqlite_string_mode},           DBD_SQLITE_STRING_MODE_UNICODE_STRICT, "Strict Unicode string mode, and no session time zone set");
 is($dbh->{sqlite_extended_result_codes}, 1,                                     "Extended result codes");
 
+my $id = {name => 'id', db_type => 'integer', identity => 1};
+is($D->identity_sql('t', $id, 1), undef, "An identity that is the inline integer primary key needs no clause");
+like(dies { $D->identity_sql('t', $id, 0) }, qr/^An identity column in a SQLite table must be its only primary key column, declared 'integer' at /, "any other identity croaks");
+
 my %kinds = (5 => 'lock_timeout', 517 => 'lock_timeout', 6 => 'lock_timeout', 2067 => 'unique_violation', 1555 => 'unique_violation', 787 => 'foreign_key_violation', 1299 => 'not_null_violation', 275 => 'check_violation');
 is($D->error_kind($_, 'S1000', 'text'), $kinds{$_}, "native $_ is $kinds{$_}") for sort keys %kinds;
 is($D->error_kind(19, 'S1000', 'text'), undef,      "A plain SQLITE_CONSTRAINT has no kind");

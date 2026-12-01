@@ -1,0 +1,37 @@
+{
+   "request" : {
+      "body" : {
+         "content_type" : "text/plain",
+         "tags" : {
+            "purpose" : "protocol-fixture"
+         },
+         "value" : "captured alpha"
+      },
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kv+json",
+         "content-type" : "application/vnd.microsoft.appconfig.kv+json"
+      },
+      "method" : "PUT",
+      "path_and_query" : "/kv/phase5-fixture-alpha?api-version=1.0"
+   },
+   "response" : {
+      "body" : {
+         "content_type" : "text/plain",
+         "etag" : "fixture-etag",
+         "key" : "phase5-fixture-alpha",
+         "label" : null,
+         "last_modified" : "2024-01-01T00:00:00+00:00",
+         "locked" : false,
+         "tags" : {
+            "purpose" : "protocol-fixture"
+         },
+         "value" : "captured alpha"
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.kv+json; charset=utf-8",
+         "etag" : "\"fixture-etag\"",
+         "last-modified" : "Mon, 01 Jan 2024 00:00:00 GMT"
+      },
+      "status" : 200
+   }
+}

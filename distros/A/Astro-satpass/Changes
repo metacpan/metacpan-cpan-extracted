@@ -1,3 +1,22 @@
+0.136		2026-11-30	T. R. Wyant
+    Handle Space Track Alpha 5 TLE format. The TLE format only allows
+    5-digit TLEs, and this limit was exceeded July 11 2026. The Alpha 5
+    format allows upper-case letters in the most-significant position,
+    with the OID after 99999 being A0000. They do not use "I" or "O",
+    but this still takes them through 339999.
+
+    Update canned magnitude table.
+
+    Add all AST SpaceMobile  BlueBird satellites to canned magnitude
+    table.
+
+    Correct Makefile.PL EUMM version accommodations.
+
+    Fix perl version check in eg/xml (#4). `$]` is a number and must be
+    compared as a number. A test like `$] ge '5.008'` will start failing
+    once `$]` reaches (or exceeds) 10.0. Thanks to Lukas Mai for finding
+    this.
+
 0.135		2026-06-18	T. R. Wyant
     Remove references to the RT bug tracking system.
 

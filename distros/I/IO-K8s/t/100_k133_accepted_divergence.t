@@ -103,18 +103,21 @@ PM
 
 # Write a { rel => lib_source } tree under a fresh temp lib and run check_for
 # against a { rel => render_source } map with the given exceptions. Returns
-# the check result.
+# the check result. The files hold exactly the given source: :raw, so
+# Windows writes no CRLF that the byte comparison in check_for would see.
+# $spell, if given, turns the temp lib path into the spelling check_for gets.
 sub run_check {
-    my ($lib_files, $rendered, $exceptions) = @_;
+    my ($lib_files, $rendered, $exceptions, $spell) = @_;
     my $lib = tempdir(CLEANUP => 1);
     for my $rel (keys %$lib_files) {
         my $path = "$lib/$rel";
         make_path(dirname($path));
-        open my $fh, '>:encoding(UTF-8)', $path or die "cannot write $path: $!";
+        open my $fh, '>:raw:encoding(UTF-8)', $path or die "cannot write $path: $!";
         print $fh $lib_files->{$rel};
         close $fh;
     }
-    return T100::check_for({ lib => $lib }, 'T100Prov', $rendered, $exceptions);
+    my $as = $spell ? $spell->($lib) : $lib;
+    return T100::check_for({ lib => $as }, 'T100Prov', $rendered, $exceptions);
 }
 
 my %exceptions = (
@@ -213,6 +216,21 @@ subtest 'accept_divergence_excepted matches provider + path, honours narrowing' 
     ok(!(T100::accept_divergence_excepted(
             'ExternalSecrets', 'IO/K8s/ExternalSecrets/V1alpha1/NotListed.pm', \@entries))[0],
         'an unlisted path is not accepted -- nothing broad is masked');
+};
+
+# check_for names each shipped file relative to the lib directory, however
+# that path is spelled. File::Find joins what it finds onto the provider
+# directory with '/', and File::Spec builds that directory with backslashes
+# on Windows; a lib path ending in a slash differs from it the same way on
+# every platform. Either way, the shipped file must still meet its render.
+subtest 'GUARD: shipped files meet their render however the lib path is spelled' => sub {
+    my %lib      = ( $same_rel => render_opaque('Same', 'sames') );
+    my %rendered = ( $same_rel => render_opaque('Same', 'sames') );
+    my $c = run_check(\%lib, \%rendered, \%exceptions, sub { "$_[0]/" });
+    is_deeply([ map { "$_->{status} $_->{path}" } @{ $c->{rows} } ],
+        [ "MATCH $same_rel" ],
+        'the shipped file matches its render, none is left NOT RENDERED');
+    ok(!$c->{bad}, 'the check passes');
 };
 
 done_testing;

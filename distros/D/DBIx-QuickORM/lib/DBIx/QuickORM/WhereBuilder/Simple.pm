@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::Simple;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -28,12 +28,21 @@ markers and operator hashes), and a key that is not a word or C<table.word>
 
 =head1 SYNOPSIS
 
+It is in the ORM's default chain, so a handle's C<where> reaches it:
+
+    # SELECT ... FROM "users" WHERE ( ( "email" IS NULL AND "name" = ? ) )
     my @rows = $orm->handle('users')
         ->where({
             name  => 'Bob',
             email => undef,
         })
         ->all;
+
+    # declined, left to the next builder: a value is a reference
+    my $like = $orm->handle('users')->where({name => {-like => 'B%'}});
+
+The doubled parentheses are L<SQL::Abstract>'s, kept so both builders write
+the same statement.
 
 =head1 PUBLIC METHODS
 
@@ -45,6 +54,24 @@ markers and operator hashes), and a key that is not a word or C<table.word>
 
 As L<DBIx::QuickORM::Role::WhereBuilder> describes. Fields are sorted and
 quoted through the dialect.
+
+    my $simple = 'DBIx::QuickORM::WhereBuilder::Simple';
+
+    my $yes = $simple->can_build_where({'users.name' => 'Bob'});       # 1: table.field keys too
+    my $no  = $simple->can_build_where({-or => [{name => 'Bob'}]});    # 0
+
+    my ($sql, $binds) = $simple->build_where(
+        {
+            name  => 'Bob',
+            email => undef,
+        },
+        $orm->handle('users')->source,
+        $orm->connection->dialect,
+    );
+    # $sql:   ( ( "email" IS NULL AND "name" = ? ) )
+    # $binds: [['name', 'Bob']]    # IS NULL takes no bind
+
+An empty hashref is accepted and is no condition: C<('', [])>.
 
 =back
 

@@ -28,7 +28,7 @@ Readonly::Scalar our $FAILURE => 1;
 
 Readonly::Scalar our $MIN_PERL_VERSION => $PERL_VERSION;
 
-our $VERSION = '1.9.5';
+our $VERSION = '1.9.6';
 
 use parent qw(CLI::Simple);
 

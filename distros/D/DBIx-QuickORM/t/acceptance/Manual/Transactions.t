@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Transactions.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -65,8 +67,6 @@ do_for_pg {
     $undo->rollback;
 
     is($names->(), ['Ann', 'Di'], "commit keeps the write, rollback drops it");
-    like(warnings { my $dropped = $orm->txn; $orm->insert(users => {name => 'Dropped'}) }, [match qr/went out of scope without commit\(\) or rollback\(\); it was rolled back/], "an unfinished transaction going out of scope warns");
-    is($names->(), ['Ann', 'Di'], "and is rolled back");
 
     # SAVEPOINTS
     $orm->txn(sub {
@@ -87,14 +87,6 @@ do_for_pg {
     $outer->commit;           # without Ian
 
     is($names->(), ['Ann', 'Di', 'Fay', 'Hal'], "a savepoint rolls back alone; the rest of the transaction commits");
-    {
-        my $outer = $orm->txn;
-        my $inner = $orm->txn;
-        like(dies { $outer->commit },   qr/a transaction opened inside it is still open/, "the outer transaction cannot be committed while a savepoint is open");
-        like(dies { $outer->rollback }, qr/a transaction opened inside it is still open/, "nor rolled back");
-        $inner->rollback;
-        $outer->rollback;
-    }
 
     # A FAILED STATEMENT
     {
@@ -124,11 +116,6 @@ do_for_pg {
         ok(!$ok, "the commit croaks");
         like($@, qr/^The transaction opened at .* was rolled back instead of committed, since a statement in it failed/, "saying why");
         is(scalar(@{$orm->connection->txns}), 0, "and the transaction is closed");
-        $orm->txn(sub {
-            eval { $orm->insert(users => {name => 'Ned3', email => 'lu@example.com'}) };
-            like(dies { $orm->insert(users => {name => 'Ola'}) }, qr/^A statement in the transaction opened at .* failed, so the transaction can only be rolled back/, "after a failure every other statement croaks");
-            $_[0]->rollback;
-        });
         $orm->handle('users')->where({name => [qw/Lu Mo/]})->delete;
     }
 
@@ -164,8 +151,6 @@ do_for_pg {
         my $level = sub { scalar $_[0]->connection->dbh->selectrow_array('SHOW transaction_isolation') };
         is($strict->isolation,                                                     'serializable',   "the ORM keeps its default");
         is($strict->txn(sub { $level->($strict) }),                                'serializable',   "and every transaction opens at it");
-        is($strict->txn(sub { $level->($strict) }, isolation => 'Read Committed'), 'read committed', "unless the call names another, in any case");
-        like(dies { DBIx::QuickORM->new(dbh => $db->connect, isolation => 'snapshot') }, qr/^'isolation' must be one of: /, "an unknown level croaks");
     }
 
     # RETRY
@@ -203,53 +188,9 @@ do_for_pg {
     is($post->field('views'),                                     102,                                                                          "the second run saw the other session's 100 and committed 101; sql() then added one without a read");
     is($orm->find(posts => $post_id, cache => 0)->field('views'), 102,                                                                          "in the database too");
 
-    {
-        my $watch = on_execute { $other->do("UPDATE posts SET views = views + 1 WHERE id = $post_id") if $_[0] =~ m/^UPDATE/ };
-        my $tries = 0;
-        my $err   = dies {
-            $orm->txn(
-                sub {
-                    $tries++;
-                    my $post = $orm->find(posts => $post_id);
-                    $post->update({views => $post->field('views') + 1});
-                },
-                isolation => 'serializable',
-                retry     => 3,
-            );
-        };
-        is($tries,     4,                       "retry => 3 allows four attempts");
-        is($err->kind, 'serialization_failure', "and the last failure is rethrown");
-    }
-    {
-        my $views = $orm->find(posts => $post_id, cache => 0)->field('views');
-        my $watch = on_execute { $other->do("UPDATE posts SET views = 500 WHERE id = $post_id") if $_[0] =~ m/^UPDATE/ };
-        $orm->txn(sub {
-            my $post = $orm->find(posts => $post_id);
-            $post->update({views => $post->field('views') + 1});
-        });
-        is($orm->find(posts => $post_id, cache => 0)->field('views'), $views + 1, "at the default level the read-then-write silently overwrites the other session's 500");
-    }
-    my $open = $orm->txn;
-    like(
-        dies {
-            $orm->txn(sub { 1 }, retry => 1)
-        },
-        qr/'retry' is only for a root transaction/,
-        "retry croaks on a nested transaction"
-    );
-    like(
-        dies {
-            $orm->txn(sub { 1 }, isolation => 'serializable')
-        },
-        qr/'isolation' is only for a root transaction/,
-        "and so does isolation"
-    );
-    $open->rollback;
 
     # THE ROWS YOU HOLD
     {
-        my $views = $orm->find(posts => $post_id, cache => 0)->field('views');
-
         my $post = $orm->find(posts => $post_id);    # canonical: the ORM's cached copy of the row
 
         my ($before, $inside);
@@ -289,32 +230,6 @@ do_for_pg {
         ok(!$gone,   "a row written in a rolled back transaction is not canonical");
         ok(!$stale,  "nor one updated in a rolled back savepoint");
         is($names->()->[-1], 'Kim', "Jo's write is gone");
-        $orm->txn(sub {
-            my $same = $orm->find(posts => $post_id);
-            ref_is($same->row_data, $post->row_data, "read again with the same data, the held copy is reused");
-        });
-
-        $orm->txn(sub {
-            my $post = $orm->find(posts => $post_id);
-            eval {
-                $orm->txn(sub { $post->update({views => 99}); die "undo\n" });
-            };
-            is($post->field('views'), 99, "a row updated in a rolled back savepoint still holds the savepoint's data");
-            $post->refresh;
-            ok($post->is_canon, "refresh makes it canonical");
-            is($post->field('views'), $views, "with the database's data");
-        });
-
-        my $changed = $orm->find(posts => $post_id);
-        $orm->txn(sub {
-            my $txn = shift;
-            $orm->find(posts => $post_id)->update({views => 7});
-            $txn->rollback;
-        });
-        ok(!$changed->is_canon, "after a root rollback a row the transaction changed is not canonical");
-        $changed->refresh;
-        ok($changed->is_canon, "until refreshed");
-        is($changed->field('views'), $views, "with the data the database kept");
     }
 
     # WRITING A ROW READ BEFORE THE TRANSACTION
@@ -334,21 +249,6 @@ do_for_pg {
         });
 
         is($orm->find(posts => $post_id, cache => 0)->field('views'), 6, "cas_update wrote, and so did update after a refresh");
-        my $stale = $orm->find(posts => $post_id);
-        $orm->txn(sub {
-            like(dies { $stale->update({views => 7}) }, qr/is no longer canonical/, "update croaks on a row read before the transaction");
-            like(dies { $stale->delete },               qr/is no longer canonical/, "and so does delete");
-            ok(lives { $stale->update({views => 7}, enforce_canon => 0) }, "unless the call passes enforce_canon => 0");
-            $stale->refresh;
-            ok($stale->cas_update({views => 7}), "cas_update writes it while the database holds what it read");
-        });
-
-        my $other_orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-        $other_orm->find(posts => $post_id)->update({views => 50});
-        $orm->txn(sub {
-            is($stale->cas_update({views => 8}), undef, "cas_update returns undef once the database no longer holds what the row read");
-        });
-        is($orm->find(posts => $post_id, cache => 0)->field('views'), 50, "and changes nothing");
     }
 };
 

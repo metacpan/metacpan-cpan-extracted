@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::TLSClientCertificateIssuerDNInfo;
 # ABSTRACT: Issuer defines the client certificate issuer details to add to the X-Forwarded-Tls-Client-Cert-Info header.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s commonName      => Bool;
@@ -32,7 +32,7 @@ IO::K8s::Traefik::V1alpha1::TLSClientCertificateIssuerDNInfo - Issuer defines th
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 commonName
 

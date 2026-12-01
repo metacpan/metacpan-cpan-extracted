@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::CiliumBGPNodeSpec;
 # ABSTRACT: Spec is the specification of the desired behavior of the CiliumBGPNodeConfig.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s bgpInstances => ['+IO::K8s::Cilium::V2alpha1::CiliumBGPNodeInstance'], { required => 'schema' };
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2alpha1::CiliumBGPNodeSpec - Spec is the specification of the 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 bgpInstances
 

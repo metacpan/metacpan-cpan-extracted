@@ -92,8 +92,9 @@ alone. C<--to -> writes bytes to standard output and nothing else there.
 
     piclock unlock accounts.plock --to - --image harbour.jpg | psql accounts
 
-A time in the file that this system's clock cannot hold is set to the nearest
-it can. The command says so on standard error, and still ends with 0.
+A time in the file that this system's clock cannot hold, or that the system
+will not set, is set to the nearest it can. The command says so on standard
+error, and still ends with 0.
 
 =item verify FILE
 

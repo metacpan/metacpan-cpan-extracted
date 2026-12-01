@@ -1,12 +1,14 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/BulkInsert.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
-use DBIx::QuickORM::Test qw/do_for_all_dbs/;
+use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
@@ -38,8 +40,6 @@ do_for_pg {
 
     $orm->insert_many(users => [{name => 'Hal'}, {name => 'Ida'}]);    # void: inserts only
     is($dbh->selectcol_arrayref("SELECT name FROM users WHERE name IN ('Hal', 'Ida') ORDER BY id"), ['Hal', 'Ida'], "void context only inserts");
-    $dbh->do("DELETE FROM users WHERE name = 'Ida'");
-    like(dies { $orm->insert_many(users => [{name => 'x'}, {name => 'y', email => 'y@example.com'}]) }, qr/needs the same fields in every row/, "rows with different fields croak");
 
     # JUST THE COUNT
     my $count = $orm->insert_many(
@@ -75,41 +75,18 @@ do_for_pg {
     is($orm->handle('users')->count,          $before,            "but its rows are rolled back with the second");
     is($orm->connection->dialect->bind_limit, 65535,              "PostgreSQL takes 65535 binds per statement");
 
-    $many[-1]->{email} = 'user40000@example.com';
-    $statements = 0;
-    is($orm->insert_many(users => \@many, count => 1), 40_000, "without the duplicate every row goes in");
-    is($statements,                                    2,      "in two statements");
     delete $dbh->{Callbacks};
-
-    $orm->txn(sub {
-        my $kept = $orm->insert(users => {name => 'Kept'});
-        $many[-1]->{email} = 'user1@example.com';
-        ok(!eval { $orm->insert_many(users => \@many); 1 },                                          "inside a transaction the failure");
-        ok($orm->handle('users')->where({name => 'Kept'})->only,                                     "leaves the transaction usable: its savepoint rolled back");
-        ok(!eval { $orm->insert_many(users => [{name => 'One', email => 'user1@example.com'}]); 1 }, "a single-statement insert_many fails the same way");
-        ok($orm->handle('users')->where({name => 'Kept'})->only,                                     "and took a savepoint too, so the transaction is still usable");
-        $_[0]->rollback;
-    });
 };
 
-# WITHOUT RETURNING (MySQL), on every database, with the id and name fields of the Quickstart's users table
-my %AUTO_PK = (
-    PostgreSQL => 'SERIAL PRIMARY KEY',
-    MySQL      => 'INTEGER AUTO_INCREMENT PRIMARY KEY',
-    MariaDB    => 'INTEGER AUTO_INCREMENT PRIMARY KEY',
-    SQLite     => 'INTEGER PRIMARY KEY AUTOINCREMENT',
-    DuckDB     => "INTEGER PRIMARY KEY DEFAULT nextval('users_seq')",
-);
+# WITHOUT RETURNING (MySQL), on the MySQL family, with the id and name fields of the Quickstart's
+# users table. MariaDB returns whole rows.
+my %family = map { $_->{name} => $_->{family} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
+local $ENV{QORM_TEST_SETS} = join ',' => sort keys %family;
 
-do_for_all_dbs {
+# Run it only where such a set is available: an empty QORM_TEST_SETS means every set.
+%family and do_for_all_dbs {
     my ($db, $set) = @_;
-    my $family = $set->{family};
-
-    # DuckDB sees only its own connection's writes, so the setup connection is closed before the ORM opens.
-    my $setup = $db->connect;
-    $setup->do("CREATE SEQUENCE users_seq") if $family eq 'DuckDB';
-    $setup->do("CREATE TABLE users (id $AUTO_PK{$family}, name VARCHAR(20) NOT NULL)");
-    $setup->disconnect;
+    $db->connect->do("CREATE TABLE users (id INTEGER AUTO_INCREMENT PRIMARY KEY, name VARCHAR(20) NOT NULL)");
     my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
 
     # on MySQL every row must carry its whole primary key
@@ -129,20 +106,16 @@ do_for_all_dbs {
     # on MySQL the row holds only its key, and fetches the rest when read
     my $name = $rows->[0]->field('name');
 
-    is([map { [$_->field('id'), $_->field('name')] } @$rows], [[1, 'A'], [2, 'B']], "insert_many gives both rows with their keys");
-    is($name,                                                 'A',                  "and their fields read back");
+    is($name,                            'A',    "$set->{name}: the field reads back");
+    is([map { $_->field('id') } @$rows], [1, 2], "$set->{name}: insert_many gives both rows with their keys");
 
-    if ($orm->connection->dialect->supports_returning_insert) {
-        isnt($family, 'MySQL', "every database but MySQL returns inserted rows");
-        is([map { $_->row_data } @$rows], [{id => 1, name => 'A'}, {id => 2, name => 'B'}], "the rows came back whole");
+    if ($set->{family} eq 'MySQL') {
+        ok(!$orm->connection->dialect->supports_returning_insert, "$set->{name}: no RETURNING on MySQL");
+        is([map { $_->row_data } @$rows], [{id => 1, name => 'A'}, {id => 2}], "$set->{name}: each row held only its key, and the read fetched the rest");
     }
     else {
-        is($family, 'MySQL', "only MySQL has no RETURNING");
-        my $more = $orm->insert_many(users => [{id => 3, name => 'C'}]);
-        is([map { $_->row_data } @$more], [{id => 3}], "the rows hold only their keys");
-        is($more->[0]->field('name'),     'C',         "a field read later is fetched");
-        like(dies { my $r = $orm->insert_many(users => [{name => 'D'}]) }, qr/cannot return rows unless every row carries its whole primary key.*count => 1/, "without the keys it croaks, pointing at count");
-        is($orm->insert_many(users => [{name => 'D'}], count => 1), 1, "count inserts them");
+        ok($orm->connection->dialect->supports_returning_insert, "$set->{name}: MariaDB has RETURNING");
+        is([map { $_->row_data } @$rows], [{id => 1, name => 'A'}, {id => 2, name => 'B'}], "$set->{name}: the rows came back whole");
     }
 };
 

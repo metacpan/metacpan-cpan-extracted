@@ -1,6 +1,6 @@
 package IO::K8s::Api::Networking::V1::IngressPortStatus;
 # ABSTRACT: IngressPortStatus represents the error condition of a service port
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s error => Str;
@@ -26,7 +26,7 @@ IO::K8s::Api::Networking::V1::IngressPortStatus - IngressPortStatus represents t
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 error
 

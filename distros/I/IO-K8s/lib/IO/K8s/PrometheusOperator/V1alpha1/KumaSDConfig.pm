@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::KumaSDConfig;
 # ABSTRACT: KumaSDConfig allow retrieving scrape targets from Kuma's control plane.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization';
@@ -46,7 +46,7 @@ IO::K8s::PrometheusOperator::V1alpha1::KumaSDConfig - KumaSDConfig allow retriev
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 authorization
 

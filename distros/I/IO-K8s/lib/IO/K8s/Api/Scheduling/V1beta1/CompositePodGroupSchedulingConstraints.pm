@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1beta1::CompositePodGroupSchedulingConstraints;
 # ABSTRACT: CompositePodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a CompositePodGroup.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s topology => ['Scheduling::V1beta1::TopologyConstraint'];
@@ -20,7 +20,7 @@ IO::K8s::Api::Scheduling::V1beta1::CompositePodGroupSchedulingConstraints - Comp
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 topology
 

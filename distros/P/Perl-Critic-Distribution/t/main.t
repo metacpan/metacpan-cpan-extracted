@@ -95,11 +95,13 @@ subtest 'root_of and for_file' => sub {
     write_file( "$root/t/lib/Helper.pm", "package Helper;\n1;\n" );
     is_deeply( [ $D->root_of("$root/t/lib/Helper.pm") ], [ $root, 't' ], 'a module under t/lib is in t, because the nearest root decides' );
 
-    make_path( "$root/blib/lib/Some", "$root/blib/script" );
+    make_path( "$root/blib/lib/Some", "$root/blib/script", "$root/blib/arch/auto" );
     write_file( "$root/blib/lib/Some/Thing.pm", "package Some::Thing;\nsub it { 1 }\n1;\n" );
     write_file( "$root/blib/script/run",        "#!/usr/bin/perl\nSome::go();\n" );
+    write_file( "$root/blib/arch/auto/x.pl",    "1;\n" );
     is_deeply( [ $D->root_of("$root/blib/lib/Some/Thing.pm") ], [ $root, 'lib' ], 'a module that the build copied to blib/lib is in lib' );
-    is_deeply( [ $D->root_of("$root/blib/script/run") ],        [],               'but blib is not lib for anything else in it' );
+    is_deeply( [ $D->root_of("$root/blib/script/run") ],        [ $root, 'bin' ], 'a program that the build copied to blib/script is in bin' );
+    is_deeply( [ $D->root_of("$root/blib/arch/auto/x.pl") ],    [],               'and nothing else in blib is in a part' );
 
     my $loose = Cwd::abs_path( tempdir( CLEANUP => 1 ) );
     make_path("$loose/lib");

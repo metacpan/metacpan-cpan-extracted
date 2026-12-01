@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::JSON;
@@ -35,10 +38,10 @@ subtest convert => sub {
 
     ok(!$T->inflated_is_immutable_for_cache, "Inflated data can change, so rows hand out copies");
     ok($T->inflate_on_each_read,             "made by decoding the JSON again, which is faster than copying");
-    my $text = qq/{"k":"caf\x{e9} \x{263a}"}/;
-    ok(utf8::is_utf8($text), "(wide text carries the UTF-8 flag)");
-    is($T->inflate($text, \%STRING), {k => "caf\x{e9} \x{263a}"}, "Text with the UTF-8 flag decodes as characters");
-    my $encoded = $text;
+    my $wide = qq/{"k":"caf\x{e9} \x{263a}"}/;
+    ok(utf8::is_utf8($wide), "(wide text carries the UTF-8 flag)");
+    is($T->inflate($wide, \%STRING), {k => "caf\x{e9} \x{263a}"}, "Text with the UTF-8 flag decodes as characters");
+    my $encoded = $wide;
     utf8::encode($encoded);
     is($T->inflate($encoded, \%STRING), {k => "caf\x{e9} \x{263a}"}, "and the same text as UTF-8 bytes decodes the same");
     my $copy = $T->clone_inflated($data);
@@ -58,6 +61,14 @@ subtest through_the_orm => sub {
 
     $orm->insert(docs => {id => 1, data => {k => [1, 2]}, extra_json => '[3]'});
     is([$dbh->selectrow_array('SELECT data, extra_json FROM docs')], ['{"k":[1,2]}', '[3]'], "The ORM deflates references and sends plain values as given");
+};
+
+subtest db_type_for => sub {
+    my %d = map {
+        $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
+    } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
+    is({map { $_ => $T->db_type_for($d{$_}) } keys %d},                                    {PostgreSQL => 'jsonb', MySQL => 'json', MariaDB => 'json', SQLite => 'json', DuckDB => 'json'}, "The column type for each backend");
+    is($T->db_type_for(DBIx::QuickORM::Dialect::PostgreSQL->new(server_version => 90300)), 'json',                                                                                          "PostgreSQL before 9.4 has no jsonb");
 };
 
 done_testing;

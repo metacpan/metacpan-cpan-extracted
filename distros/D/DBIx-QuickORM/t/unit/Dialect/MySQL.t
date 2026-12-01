@@ -78,6 +78,7 @@ subtest error_kind => sub {
     is($D->error_kind($_,   'HY000', 'text'), $kinds{$_}, "native $_ is $kinds{$_}") for sort keys %kinds;
     is($D->error_kind(1213, '40001', 'text'), 'deadlock', "The native code beats the SQLSTATE");
     is($D->error_kind(1146, '42S02', 'text'), undef,      "An unknown code has no kind");
+    is($D->error_kind(1146, '40001', 'text'), 'serialization_failure', "An unknown native code falls back to the SQLSTATE");
 };
 
 subtest release_inherited => sub {
@@ -90,6 +91,25 @@ subtest release_inherited => sub {
     $D->release_inherited($dbh);
     is($disconnects, 1, "An active handle is disconnected");
     is($dbh->{Warn}, 0, "without warnings about the parent's statements");
+};
+
+subtest index_using_sql => sub {
+    is($D->index_using_sql('btree'),  'USING BTREE',      "A named index type in upper case");
+    is($D->index_using_sql(\'BTREE (n(10))'), 'USING BTREE (n(10))', "a reference's SQL as is");
+};
+
+subtest quote_literal => sub {
+    my $handle = sub {
+        my ($active) = @_;
+        return mock {Active => $active} => (add => [quote => sub { "<$_[1]>" }]);
+    };
+
+    my $live = $handle->(1);
+    is($D->new(dbh => $live)->quote_literal("it's"), "<it's>", "A dialect with a live handle quotes through it, so the session's SQL mode applies");
+    is($D->new(dbh => $live)->quote_literal(undef),  'NULL',   "undef is NULL without asking the handle");
+    is($D->new(dbh => $handle->(0))->quote_literal("it's"), q{'it\'s'}, "An inactive handle is not used");
+    is($D->new->quote_literal("it's C:\\temp"),             q{'it\'s C:\\\\temp'}, "Without a handle it escapes as the default SQL mode does");
+    is($D->quote_literal("it's"),                          q{'it\'s'}, "and so does the class");
 };
 
 subtest field_facts => sub {

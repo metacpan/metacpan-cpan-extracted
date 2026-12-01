@@ -16,7 +16,7 @@ plan skip_all => "Redis error : $@"
     $r->flushdb();
   };
 
-plan tests => 71;
+plan tests => 87;
 
 $package = 'Web::Session::Redis';
 
@@ -356,6 +356,99 @@ foreach my $m (qw(searchOn searchOnExpr)) {
 $hash = eval { $package->searchOn( $args, 'uid', 'notaset' ) };
 is( $@, '', "searchOn doesn't die on an index that isn't a set" );
 is_deeply( $hash, {}, 'searchOn: index that isn\'t a set ignored' );
+
+# A new session is written at untie: not readable while tied, written even
+# unmodified, never written if deleted in its tie
+{
+    my %s;
+    tie %s, $package, undef, $args;
+    my $nid = $s{_session_id};
+    $s{uid} = 'newone';
+    ok( !$r->exists($nid), 'new session: not stored while tied' );
+    untie %s;
+    is( from_json( $r->get($nid) )->{uid}, 'newone',
+        'new session: stored at untie' );
+    ok( $r->sismember( 'uid_newone', $nid ), 'new session: indexed' );
+
+    tie %s, $package, undef, $args;
+    $nid = $s{_session_id};
+    untie %s;
+    ok( $r->exists($nid), 'new session untied unmodified: stored' );
+
+    tie %s, $package, undef, $args;
+    $nid = $s{_session_id};
+    $s{uid} = 'gone';
+    tied(%s)->delete;
+    untie %s;
+    ok( !$r->exists($nid), 'new session deleted in its tie: not stored' );
+    ok( !$r->exists('uid_gone'), 'new session deleted in its tie: not indexed' );
+}
+
+# Index entries replaced by the Lua script of the update: an error of SADD
+# (key of another type) is raised, the session and the other entries are
+# written
+{
+    my $sid = do {
+        my %s;
+        tie %s, $package, undef, $args;
+        @s{qw(uid sn)} = ( 'lua1', 'old' );
+        my $i = $s{_session_id};
+        untie %s;
+        $i;
+    };
+    $r->set( 'uid_luabad', 'not a set' );
+    my %s;
+    tie %s, $package, $sid, $args;
+    @s{qw(uid sn)} = ( 'luabad', 'new' );
+    ok( !eval { tied(%s)->save; 1 }, 'Lua index: error of SADD raised' );
+    like( $@, qr/^\[sadd\] WRONGTYPE/, 'Lua index: error of SADD' );
+    tied(%s)->{status} = 0;
+    untie %s;
+    is( from_json( $r->get($sid) )->{uid}, 'luabad', 'Lua index: written' );
+    ok( $r->sismember( 'sn_new', $sid ) && !$r->sismember( 'sn_old', $sid ),
+        'Lua index: other index entries replaced' );
+    $r->del('uid_luabad');
+}
+
+# A reused connection closed by the server (restart, failover): the next tie
+# opens a new one
+{
+    my $rargs = { %$args, reuse => 'killed' };
+    my %s;
+    tie %s, $package, undef, $rargs;
+    $s{uid} = 'reused';
+    my $rid = $s{_session_id};
+    untie %s;
+    my $cid = $Web::Session::Store::Redis::reused_connections{killed}->client_id;
+    ok( $r->client_kill( 'ID', $cid ), 'reused connection closed' );
+    ok( eval { tie %s, $package, $rid, $rargs; 1 },
+        'reused connection closed: session read again' )
+      or diag $@;
+    is( $s{uid}, 'reused', 'reused connection closed: data' );
+    untie %s;
+}
+
+# A new session written at untie on a reused connection closed by the
+# server: written again at once on a new connection
+{
+    my $rargs = { %$args, reuse => 'broken-new' };
+    my $c = Web::Session::Store::Redis->_getRedis($rargs);
+    $r->client_kill( 'ID', $c->client_id );
+    my @warnings;
+    my $nid;
+    my $tied = eval {
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        my %s;
+        tie %s, $package, undef, $rargs;
+        $nid = $s{_session_id};
+        $s{uid} = 'brokennew';
+        untie %s;
+        1;
+    };
+    ok( $tied, 'new session on a broken connection: tied' ) or diag $@;
+    ok( $r->exists($nid), 'new session on a broken connection: stored' );
+    is_deeply( \@warnings, [], 'new session on a broken connection: no warning' );
+}
 
 # Index members that may belong to another application are kept, real
 # orphans are removed

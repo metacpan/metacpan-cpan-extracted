@@ -47,4 +47,28 @@ like(
     "inflate and deflate are required",
 );
 
+is(My::Type->db_type_for('dialect'), undef, "db_type_for is undef by default");
+
+subtest db_type_for => sub {
+    package My::Type::Short {
+        use Role::Tiny::With qw/with/;
+        sub inflate { $_[1] }
+        sub deflate { $_[1] }
+        sub db_type_for { $_[1]->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text' }
+        with 'DBIx::QuickORM::Role::Type';
+    }
+
+    require DBIx::QuickORM::Dialect;
+    my %D = map { ($_ => DBIx::QuickORM::Dialect->for_name($_)) } qw/postgresql mariadb/;
+
+    is($D{postgresql}->column_type({name => 'code', type => 'My::Type::Short'}), 'text',         "A column with only a type gets the type's db_type_for for the dialect");
+    is($D{mariadb}->column_type({name => 'code', type => 'My::Type::Short'}),    'varchar(255)', "which may differ per dialect");
+    is($D{mariadb}->column_type({name => 'code', type => 'My::Type::Short', db_type => 'char(8)'}), 'char(8)', "A db_type of the column's own wins");
+    like(
+        dies { $D{postgresql}->column_type({name => 'code', type => 'My::Type'}) },
+        qr/^The column 'code' has no type for PostgreSQL: give it a 'db_type' \(My::Type names none\)/,
+        "A type whose db_type_for gives none croaks, naming the type",
+    );
+};
+
 done_testing;

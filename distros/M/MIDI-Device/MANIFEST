@@ -14,9 +14,11 @@ share/kaoss-pad-v.yml
 share/microkorg.yml
 share/midi-rock-stone.yml
 share/se-02.yml
+share/sh-4d.yml
 share/volca-drum.yml
 t/00-compile.t
 t/01-methods.t
+t/02-share.t
 t/author-eol.t
 t/author-no-tabs.t
 t/author-pod-coverage.t

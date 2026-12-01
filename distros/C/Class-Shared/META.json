@@ -92,19 +92,19 @@
    "provides" : {
       "Class::Shared" : {
          "file" : "lib/Class/Shared.pm",
-         "version" : "0.001.0"
+         "version" : "0.001.1"
       },
       "Class::Shared::Backend" : {
          "file" : "lib/Class/Shared/Backend.pm",
-         "version" : "0.001.0"
+         "version" : "0.001.1"
       },
       "Class::Shared::Frontend" : {
          "file" : "lib/Class/Shared/Frontend.pm",
-         "version" : "0.001.0"
+         "version" : "0.001.1"
       },
       "Class::Shared::Protocol" : {
          "file" : "lib/Class/Shared/Protocol.pm",
-         "version" : "0.001.0"
+         "version" : "0.001.1"
       }
    },
    "release_status" : "stable",
@@ -121,6 +121,6 @@
          "web" : "https://github.com/nigelhorne/Class-Shared"
       }
    },
-   "version" : "0.001.0",
+   "version" : "0.001.1",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

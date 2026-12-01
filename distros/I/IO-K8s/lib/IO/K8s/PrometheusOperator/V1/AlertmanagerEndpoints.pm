@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::AlertmanagerEndpoints;
 # ABSTRACT: AlertmanagerEndpoints defines a selection of a single Endpoints object containing Alertmanager IPs to fire alerts against.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s alertRelabelings     => ['+IO::K8s::PrometheusOperator::V1::RelabelConfig'];
@@ -56,7 +56,7 @@ IO::K8s::PrometheusOperator::V1::AlertmanagerEndpoints - AlertmanagerEndpoints d
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 alertRelabelings
 

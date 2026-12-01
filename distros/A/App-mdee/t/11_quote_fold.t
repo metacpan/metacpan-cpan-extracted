@@ -51,4 +51,17 @@ close $cfh;
 $out = run("'-Mmd::config(colorize=0,fold=1,fold_width=40)' $cmd")->stdout;
 like($out, qr/^\e\[4:3m>\e\[m quote.*\n\e\[4:3m>\e\[m \S/m, "a marker with a colon in its color is repeated");
 
+# A full-width space (U+3000) at the start is a character of the text,
+# not an indent (as in CommonMark and pandoc): the continuation lines
+# are not indented by it (refill=1, so that the paragraph is folded)
+my $ja = 'あいうえおかきくけこ' x 6;
+my($jfh, $jmd) = tempfile(SUFFIX => ".md", UNLINK => 1);
+binmode $jfh, ":encoding(utf-8)";
+print $jfh "\x{3000}$ja\n\n> \x{3000}$ja\n\n- \x{3000}$ja\n";
+close $jfh;
+$out = plain(run("'-Mmd::config(colorize=0,refill=1,fold=1,fold_width=40)' $jmd")->stdout);
+like($out, qr/^\x{3000}あ.*\n[^\s\x{3000}]/m, 'a paragraph starting with a full-width space is not indented after the first line');
+like($out, qr/^> \x{3000}あ.*\n> [^\s\x{3000}]/m, 'nor in a quote');
+like($out, qr/^- \x{3000}あ.*\n  [^\s\x{3000}]/m, 'a list item is indented by its marker only');
+
 done_testing;

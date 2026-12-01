@@ -10,6 +10,7 @@ README.md
 t/bundle.t
 t/cli.t
 t/deps.t
+t/lib/ShellQuote.pm
 t/minify-cli.t
 t/minify-module.t
 t/minify.t

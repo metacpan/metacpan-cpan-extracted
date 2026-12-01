@@ -3,13 +3,14 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: MIDI device metadata
 
-our $VERSION = '0.0300';
+our $VERSION = '0.0304';
 
 use Moo;
 use strictures 2;
 use Carp qw(croak);
 # use Data::Dumper::Compact qw(ddc);
 use File::ShareDir qw(dist_dir);
+use File::Spec ();
 use YAML::XS qw(LoadFile);
 use namespace::clean;
 
@@ -45,7 +46,7 @@ has _device => (
 
 sub cc {
     my ($self) = @_;
-    my $cc = $self->_device->{control_change} || {};
+    my $cc = $self->_device->{control_change} || [];
     return $cc;
 }
 
@@ -60,7 +61,7 @@ sub BUILD {
     my ($self) = @_;
     return unless $self->name;
 
-    my $file = $self->shared . $self->name . '.yml';
+    my $file = File::Spec->catfile($self->shared, $self->name . '.yml');
     croak "File $file doesn't exist: $!" unless -e $file;
 
     $self->_device(LoadFile($file));
@@ -96,7 +97,7 @@ sub find {
     return unless exists $self->_device->{$key};
     my @found;
     for my $i (@{ $self->_device->{$key} }) {
-        push @found, $i if $i->{note} =~ /$value/i;
+        push @found, $i if $i->{note} =~ /\Q$value\E/i;
     }
     return \@found;
 }
@@ -116,7 +117,7 @@ MIDI::Device - MIDI device metadata
 
 =head1 VERSION
 
-version 0.0300
+version 0.0304
 
 =head1 SYNOPSIS
 
@@ -230,12 +231,14 @@ Name of the device
 
 Known device names:
 
-  ez-ag       # Yamaha
-  hpd-15      # Roland
-  kaoss-pad-v # Korg
-  microkorg   # Korg
-  se-02       # Roland
-  volca-drum  # Korg
+  ez-ag           # Yamaha
+  hpd-15          # Roland
+  kaoss-pad-v     # Korg
+  microkorg       # Korg
+  midi-rock-stone # MIDI Rock
+  se-02           # Roland
+  sh-4d           # Roland
+  volca-drum      # Korg
 
 =head2 module
 
@@ -315,7 +318,13 @@ Search the device for an item.
 
 =head1 SEE ALSO
 
-L<MIDI::Device::DX7>
+L<MIDI::Device::DX7> :)
+
+L<File::ShareDir>
+
+L<File::Spec>
+
+L<YAML::XS>
 
 =head1 AUTHOR
 

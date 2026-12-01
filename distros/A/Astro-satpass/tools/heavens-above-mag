@@ -7,6 +7,9 @@ use 5.010;
 use strict;
 use warnings;
 
+use Cache::FileCache;
+use File::Basename qw{ dirname };
+use File::Temp 0.15;
 use Getopt::Long 2.33 qw{ :config auto_version };
 use HTML::TreeBuilder;
 use HTTP::Date qw{ time2str };
@@ -15,40 +18,61 @@ use LWP::UserAgent;
 use Pod::Usage;
 use YAML 1.25 qw{ Dump Load };
 
-our $VERSION = '0.135';
+our $VERSION = '0.136';
 
-use constant CACHE_DIR	=> 'cache';
+use constant CACHE_DIR	=> 'meta/cache';
 
 use constant MARK	=> '# $$';
 use constant MARK_BEGIN	=> join ' ', MARK, 'BEGIN';
 use constant MARK_BEGIN_MAG	=> join ' ', MARK_BEGIN, 'magnitude_table';
 use constant MARK_END	=> join ' ', MARK, 'END';
+
 use constant MODIFY_FILE	=> 'lib/Astro/Coord/ECI/TLE.pm';
+use constant MODIFY_DIR		=> dirname( MODIFY_FILE );
 
-use constant REF_CODE	=> sub {};
+use constant REF_HASH	=> ref {};
 
+use constant AST_URL	=> 'https://celestrak.org/NORAD/elements/gp.php?GROUP=ast&FORMAT=JSON';
 use constant VISUAL_URL	=> 'https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=JSON';
-use constant VISUAL_YML	=> 'visual.yml';
 
 my %opt = (
-    age	=> 86400,	# One day, in seconds
+    age	=> 86_400,	# One day, in seconds
+    delay	=> 5,	# Seconds
 );
+{
+    my $config = get_config();
+    foreach ( qw{ age delay user_agent } ) {
+	defined $config->{$_}
+	    and $opt{$_} = $config->{$_};
+    }
+}
 
 unless ( caller ) {	# We're a modulino.
     GetOptions( \%opt,
-	qw{ age=i celestrak! open! purge! update! verbose! },
+	qw{ age=i celestrak! config=s delay=i open!
+	update! user_agent|user-agent=s verbose! },
+	clear	=> sub { $opt{_cache_action} = sub {
+		get_cache_object()->clear();
+	    } },
+	purge	=> sub { $opt{_cache_action} = sub {
+		get_cache_object()->purge();
+	    } },
+	touch	=> sub { $opt{_cache_action} = sub {
+		my $cache = get_cache_object();
+		foreach my $key ( $cache->get_keys() ) {
+		    my $obj = $cache->get_object( $key )
+			or next;
+		    $cache->set( $key, $obj->get_data() );
+		}
+		return;
+	    } },
 	help	=> sub { pod2usage( { -verbose => 2 } ) },
     ) or pod2usage( { -verbose => 0 } );
 
     $opt{celestrak} //= $opt{update};
 
-    if ( $opt{purge} ) {
-	require File::Glob;
-	my $glob = join '/', CACHE_DIR, '*';
-	foreach ( File::Glob::bsd_glob( $glob ) ) {
-	    unlink
-		or warn "Failed to remove $_: $!\n";
-	}
+    if ( my $code = $opt{_cache_action} ) {
+	$code->();
 	@ARGV
 	    or $opt{celestrak}
 	    or exit;
@@ -62,7 +86,7 @@ unless ( caller ) {	# We're a modulino.
 	process_celestrak();
     } else {
 	@ARGV or pod2usage( {
-		-message	=> 'Arguments required unless --celestrak or --purge specified',
+		-message	=> 'Arguments required unless --celestrak, --clear, or --purge specified',
 		-verbose	=> 0,
 	    } );
 
@@ -97,6 +121,15 @@ sub find_td_by_content {
     return $val;
 }
 
+sub delay {
+    state $next_time = 0;
+    my $time = time;
+    $time < $next_time
+	and sleep( $next_time - $time );
+    $next_time = time() + $opt{delay};
+    return;
+}
+
 sub find_span {
     my ( $tree, $id ) = @_;
     my $ele = $tree->look_down( _tag => 'span', id => $id )
@@ -107,43 +140,81 @@ sub find_span {
     return $val;
 }
 
-sub get_cached {
-    my ( $file, $uri ) = @_;
+sub get_cache_object {
+    state $cache = Cache::FileCache->new( {
+	    auto_purge_interval	=> $opt{age},
+	    cache_root		=> CACHE_DIR,
+	    default_expires_in	=> $opt{age},
+	} );
+    return $cache;
+}
 
-    my $path = join '/', CACHE_DIR, $file;
-    -d CACHE_DIR
-	or mkdir CACHE_DIR
-	or die "Failed to create directory @{[ CACHE_DIR ]}/: $!\n";
+sub get_config {
+    state $config;
+    $config
+	and return $config;
 
-    {
-	my @stat;
-	@stat = stat $path
-	    and $stat[9] + $opt{age} > time
-	    and do {
-	    open my $fh, '<:encoding(utf-8)', $path
-		or die "Failed to open $path for input: $!\n";
-	    local $/ = undef;
-	    local $YAML::LoadBlessed = 1;
-	    return Load( <$fh> );
+    my $path = $opt{config} // 'meta/magnituderc';
+    if ( open my $fh, '<:encoding(utf-8)', $path ) {
+	$config = {
+	    source	=> $path,
 	};
+	local $_ = undef;	# while(<>) does not localize
+	while ( <$fh> ) {
+	    s/ \s+ \z //smx;
+	    s/ \# .* //smx;
+	    s/ \A \s+ //smx;
+	    length $_
+		or next;
+	    state $valid_name = { map { $_ => 1 } qw{
+		age delay source user_agent
+	    } };
+	    my ( $name, $value ) = split /\s*=\s*/, $_, 2;
+	    if ( $valid_name->{$name} ) {
+		$config->{$name} = $value;
+	    } elsif ( $name =~ m/ \A [0-9]+ \z /smx ) {
+		$config->{$name} = {
+		    mag		=> $value,
+		    source	=> $config->{source},
+		};
+	    } else {
+		warn "Ignoring '$_'\n";
+	    }
+	}
+	close $fh;
+	delete $config->{source};
+	return $config;
+    } elsif ( defined $opt{config} ) {
+	die "Failed to open $path: $!\n";
     }
+}
 
-    state $ua = LWP::UserAgent->new();
-    my $resp = $ua->get( $uri );
-    $resp->is_success()
-	or die "Failed to fetch $uri: ", $resp->status_line();
-    my ( $last_modified ) = $resp->header( 'Last-Modified' );
-    unless ( defined $last_modified ) {
-	# The Celestrak API does not provide this, so we do the best we
-	# can.
-	$last_modified = time2str( time );
-	$resp->header( 'Last-Modified' => $last_modified );
+sub get_cached {
+    my ( $url ) = @_;
+
+    state $cache = get_cache_object();
+
+    my $resp;
+    unless ( $resp = $cache->get( $url ) ) {
+	delay();
+	state $ua = do {
+	    my @arg;
+	    defined $opt{user_agent}
+		and push @arg, agent => $opt{user_agent};
+	    LWP::UserAgent->new( @arg );
+	};
+	$resp = $ua->get( $url );
+	$resp->is_success()
+	    or die "Failed to fetch $url: ", $resp->status_line();
+	my ( $last_modified ) = $resp->header( 'Last-Modified' );
+	unless ( defined $last_modified ) {
+	    # The Celestrak API does not provide this, so we do the best
+	    # we can.
+	    $last_modified = time2str( time );
+	    $resp->header( 'Last-Modified' => $last_modified );
+	}
+	$cache->set( $url, $resp );
     }
-    my $content = $resp->decoded_content();
-    $content =~ s/ \r (?= \n ) //smxg;
-    open my $fh, '>:encoding(utf-8)', $path
-	or die "Failed to open $path for output: $!\n";
-    print { $fh } Dump( $resp );
     return $resp;
 }
 
@@ -160,7 +231,7 @@ sub get_file {
 sub get_html {
     my ( $oid ) = @_;
     my $url = heavens_above_url( $oid );
-    my $resp = get_cached( "oid-$oid", $url );
+    my $resp = get_cached( $url );
     return $resp->decoded_content();
 }
 
@@ -179,18 +250,21 @@ sub open_file_for_output {
 }
 
 sub print_perl {
-    my ( $oid, $name, $mag ) = @_;
-    if ( defined $mag ) {
-	# die "Debug - $oid ($name) '$mag'";
-	printf "  '%d' => %5.1f, # %s\n", $oid, $mag, $name;
+    # my ( $oid, $name, $mag ) = @_;
+    my ( $sat ) = @_;
+    if ( defined $sat->{mag} ) {
+	printf "  '%d' => %5.1f, # %s\n", $sat->{id}, $sat->{mag},
+	    "$sat->{name}, from $sat->{source}";
     } else {
-	printf "  '%d' => undef, # %s has no recorded magnitude\n", $oid, $name;
+	printf "  '%d' => undef, # %s has no recorded magnitude\n",
+	    $sat->{id}, $sat->{name};
     }
     return;
 }
 
 sub process_celestrak {
-    my $visual = get_cached( VISUAL_YML, VISUAL_URL );
+    my $visual = get_cached( VISUAL_URL );
+    my $ast = get_cached( AST_URL );
     my ( $last_modified ) = $visual->header( 'Last-Modified' );
     my ( @preamble, @postamble );
     my @options = qw{ --celestrak };
@@ -220,12 +294,18 @@ sub process_celestrak {
 	close $fh;
 	push @options, qw{ --update };
     }
-    $opt{update}
-	and local *STDOUT = open_file_for_output( MODIFY_FILE );
-    print @preamble;
-    print <<"EOD";
-# The following is all the Celestrak visual list that have magnitudes in
-# Heavens Above. These data are generated by the following:
+
+    my $fh;
+    {
+	$opt{update}
+	    # and local *STDOUT = open_file_for_output( MODIFY_FILE );
+	    and local *STDOUT = $fh = File::Temp->new( DIR => MODIFY_DIR );
+	binmode STDOUT, ':encoding(utf-8)';
+	print @preamble;
+	print <<"EOD";
+# The following is all the Celestrak visual list plus all the Celestrak
+# ast satellites that have magnitudes in Heavens Above. These data are
+# generated by the following:
 #
 #   \$ tools/heavens-above-mag @options
 #
@@ -234,45 +314,47 @@ sub process_celestrak {
 %magnitude_table = (
 EOD
 
-    my %oid = parse_visual( $visual );
-    process_perl( sort { $a <=> $b } keys %oid );
-    say ');';
-    print @postamble;
+	my %oid;
+	parse_visual( $visual, \%oid );
+	parse_visual( $ast, \%oid );
+	process_perl( \%oid, sort { $a <=> $b } keys %oid );
+	say ');';
+	print @postamble;
+    }
+    if ( $fh ) {
+	close $fh;
+	$fh->unlink_on_destroy( 0 );
+	unless ( rename "$fh", MODIFY_FILE ) {
+	    my $err = $!;
+	    unlink "$fh";
+	    die "Unable to rename '$fh' to @{[ MODIFY_FILE ]}: $err\n";
+	}
+    }
     return;
 }
 
 sub parse_visual {
-    my ( $resp ) = @_;
+    my ( $resp, $oid ) = @_;
+    $oid ||= {};
 
     my $data = decode_json( $resp->decoded_content() );
-    my %oid;
     foreach my $obj ( @$data ) {
 	local $_ = $obj->{OBJECT_NAME};
 	s/ \A \s+ //smx;	# Paranoia
 	s/ \s+ \z //smx;	# Ditto
-	$oid{$obj->{NORAD_CAT_ID}} = $_;
+	$oid->{$obj->{NORAD_CAT_ID}} = $_;
     }
 
-    foreach (
-	[ '53807', 'Bluewalker 3' ],
-    ) {
-	my ( $extra, $name ) = @{ $_ };
-	if ( defined $oid{$extra} ) {
-	    warn "OID $extra is already in visual.txt\n";
-	} else {
-	    $opt{verbose} and warn "Adding OID $extra\n";
-	    $oid{$extra} = $name;
-	}
-    }
-    return %oid;
+    return $oid;
 }
 
+# Used by xt/author/magnitude_status
 sub process_get {
     my ( $spec ) = @_;
     my @rslt;
     process_parse(
 	sub {
-	    push @rslt, [ @_ ];
+	    push @rslt, @_;
 	    return;
 	},
 	$spec,
@@ -293,6 +375,7 @@ sub process_open {
 
 sub process_parse {
     my ( $handler, @arg ) = @_;
+    my $name_table = ref( $arg[0] ) eq REF_HASH ? shift @arg : {};
     foreach my $spec ( @arg ) {
 	my $get = $spec =~ m/ \A [0-9]+ \z /smx ? \&get_html : \&get_file;
 	my $tree = HTML::TreeBuilder->new_from_content( $get->( $spec ) );
@@ -300,7 +383,8 @@ sub process_parse {
 	# Should return a <span>..</span> containing the OID
 	my $oid = find_span( $tree, 'ctl00_cph1_lblSatID' );
 	# Should return a <span>..</span> containing the name
-	my $name = find_span( $tree, 'ctl00_cph1_lblOIGName' );
+	my $name = $name_table->{$oid} //
+	    find_span( $tree, 'ctl00_cph1_lblOIGName' );
 	# We would like to look for id ctl00_cph1_lblBrightness here, but it
 	# contains table rows (which it should not), so HTML::TreeBuilder
 	# spits it out any old where. Sometimes before the table, sometimes
@@ -308,7 +392,23 @@ sub process_parse {
 	# default display is English.
 	my $mag = find_td_by_content(
 	    $tree, qr< \b at \s+ 1000 \s* km \s+ distance \b >smxi );
-	$handler->( $oid, $name, $mag );
+
+	my $source;
+	state $config = get_config();
+
+	if ( defined $mag ) {
+	    $source = 'Heavens Above';
+	} elsif ( $mag = $config->{$oid} ) {
+	    $source = $mag->{source};
+	    $mag = $mag->{mag};
+	}
+	$handler->( {
+		id	=> $oid,
+		name	=> $name,
+		mag	=> $mag,
+		source	=> $source,
+	    }
+	);
     }
     return;
 }
@@ -354,6 +454,30 @@ L<--open|/--open> is ignored.
 
 The default is the value of L<--update|/--update>.
 
+=head2 --clear
+
+This option causes the cache to be cleared before any magnitudes are
+retrieved. The script will exit afterwards unless either arguments or
+L<--celestrak|/--celestrak> were specified.
+
+If more than one of C<--clear>, L<--purge|/--purge>, or
+L<--touch|/--touch> is specified, the last-specified wins.
+
+=head2 --config
+
+This option specifies the location of a magnitude configuration file.
+The default is F<mets/magnituderc>. See L<CONFIGURATION|/CONFIGURATION>
+below for more.
+
+The default configuration file need not exist, but an
+explicitly-specified configuration file must exist.
+
+=head2 --delay
+
+This option specifies the number of seconds between web fetches.
+
+The default is C<--delay 5>.
+
 =head2 --help
 
 This option displays the documentation for this script. The script then
@@ -371,6 +495,19 @@ This option causes the cache to be purged before any magnitudes are
 retrieved. The script will exit afterwards unless either arguments or
 L<--celestrak|/--celestrak> were specified.
 
+If more than one of L<--clear|/--clear>, C<--purge>, or
+L<--touch|/--touch> is specified, the last-specified wins.
+
+=head2 --touch
+
+This option causes the creation time of all objects in the cache to be
+reset to the current time before any magnitudes are retrieved. The
+script will exit afterwards unless either arguments or
+L<--celestrak|/--celestrak> were specified.
+
+If more than one of L<--clear|/--clear>, L<--purge|/--purge>, or
+C<--touch> is specified, the last-specified wins.
+
 =head2 --update
 
 This option causes everything between the lines
@@ -386,6 +523,13 @@ of the L<--celestrak|/--celestrak> option. An error is reported if the
 file can not be opened, or if the markers are not found.
 
 The default is C<--no-update>.
+
+=head2 --user-agent
+
+ --user-agent Wget/1.25.0
+
+This option specifies the user agent string for web queries. The default
+is the default L<LWP::UserAgent|LWP::UserAgent> string.
 
 =head2 --verbose
 
@@ -411,6 +555,49 @@ All web I/O goes through a cache in top-level project directory
 F<cache/>. Data will come from the cache rather than the web if the file
 in the cache is newer than the value of the L<--age|/--age> option. The
 cache directory will be created if necessary.
+
+=head1 CONFIGURATION
+
+Besides scraping Heavens Above, magnitudes can come from a configuration
+file. By default this is L<meta/magnituderc>, but a different one can be
+specified using the L<--config|/--config> option.
+
+The configuration file allows comments beginning with C<#>, either
+full-line or end-of-line. These are stripped. Any line containing no
+non-white-space characters after this operation is ignored.
+
+Configuration lines are of the form C<name = value>. The following names
+are allowed:
+
+=over
+
+=item * An unsigned integer
+
+This is interpreted as an OID. The value is the default magnitude for
+that object, assuming one can not be obtained from Heavens Above.
+
+=item * C<age>
+
+This specifies a value for the L<--age|/--age> option. The value must be
+an unsigned integer number of seconds.
+
+=item * C<delay>
+
+This specifies a value for the L<--delay|/--delay> option. The value
+must be an unsigned integer number of seconds.
+
+=item * C<source>
+
+This specifies the name of the source for all subsequent magnitudes
+until the next C<source> specification. The default is the name of the
+configuration file.
+
+=item * C<user_agent>
+
+This specifies the user agent string for all web requests. The default
+is the default L<LWP::UserAgent|LWP::UserAgent> string.
+
+=back
 
 =head1 AUTHOR
 

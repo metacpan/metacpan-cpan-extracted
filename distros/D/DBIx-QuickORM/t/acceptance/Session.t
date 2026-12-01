@@ -70,8 +70,19 @@ do_for_all_dbs {
 
         is($offset->() + 0, 0, "The session time zone is UTC by default");
 
-        return if $family =~ m/^(?:MySQL|MariaDB)$/;    # zone names need time zone tables loaded on the server
+        if ($family =~ m/^(?:MySQL|MariaDB)$/) {
+            is($offset->(time_zone => '+05:30') + 0, 19800, "$family: an offset sets it");
+            return;    # zone names need time zone tables loaded on the server
+        }
         is($offset->(time_zone => 'Asia/Tokyo') + 0, 32400, "A zone name sets it");
+
+        if ($family eq 'DuckDB') {
+            my $err = dies { $offset->(time_zone => '+05:30') };
+            ok($err, "DuckDB: an offset instead of a zone name fails");
+            note($err) if $err;
+            my $ny = $offset->(time_zone => 'America/New_York');
+            ok($ny == -18000 || $ny == -14400, "DuckDB: a zone name works");
+        }
     };
 };
 

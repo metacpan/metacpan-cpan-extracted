@@ -2,6 +2,12 @@ use strict;
 use warnings;
 no warnings 'once';
 use Test::More;
+
+# DSNs are compared as given: no default timeout added (tested apart)
+BEGIN {
+    require Web::Session::_common;
+    %Web::Session::_common::PG_TIMEOUTS = ();
+}
 use Scalar::Util qw(refaddr);
 use File::Spec;
 

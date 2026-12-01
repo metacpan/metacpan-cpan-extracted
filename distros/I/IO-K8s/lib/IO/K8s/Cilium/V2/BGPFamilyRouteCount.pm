@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::BGPFamilyRouteCount;
 # ABSTRACT: BGPFamilyRouteCount
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s advertised => Int;
@@ -26,7 +26,7 @@ IO::K8s::Cilium::V2::BGPFamilyRouteCount - BGPFamilyRouteCount
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 advertised
 

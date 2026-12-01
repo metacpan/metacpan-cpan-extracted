@@ -62,7 +62,9 @@ subtest 'YAML 1.1 false spellings on Bool fields serialize as JSON false' => sub
     like $txt, qr/"privileged":false\b/,   "privileged: $v -> false";
     unlike $txt, qr/"(?:hostNetwork|privileged)":(?:true|"[^"]*")/, "$v: no true/string leaked";
 
-    my $re = YAML::PP->new(schema => ['JSON'])->load_string($pod->to_yaml);
+    # Reload the booleans as JSON::PP::Boolean: JSON::PP below 4.11, and any
+    # perl before 5.36, encodes a plain perl false as "".
+    my $re = YAML::PP->new(schema => ['JSON'], boolean => 'JSON::PP')->load_string($pod->to_yaml);
     my $retxt = $json->encode($re);
     like $retxt, qr/"privileged":false\b/, "$v: to_yaml reloads privileged as false";
   }

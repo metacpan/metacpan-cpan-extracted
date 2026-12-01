@@ -1,0 +1,15 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kv+json"
+      },
+      "method" : "GET",
+      "path_and_query" : "/kv/phase5-fixture-missing?api-version=1.0"
+   },
+   "response" : {
+      "body" : null,
+      "headers" : {},
+      "status" : 404
+   }
+}

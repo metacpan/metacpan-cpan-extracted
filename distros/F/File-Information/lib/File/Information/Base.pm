@@ -53,7 +53,7 @@ use constant { # Taken from Data::Identifier
     WK_TAGPOOL_POOL                 => '1f30649d-eb55-48cb-93d7-6d6fcba23909',
 };
 
-our $VERSION = v0.17;
+our $VERSION = v0.18;
 
 our %_digest_name_converter = ( # stolen from Data::URIID::Result
     fc('md5')   => 'md-5-128',
@@ -72,11 +72,13 @@ our %_digest_info_extra = (
     'ripemd-1-160'  => {                        openpgp =>  3},
     'sha-1-160'     => {rfc9530 => 'sha',       openpgp =>  2, sni => 185},
     'sha-2-224'     => {                        openpgp => 11},
-    'sha-2-256'     => {rfc9530 => 'sha-256',   openpgp =>  8},
-    'sha-2-384'     => {                        openpgp =>  9},
-    'sha-2-512'     => {rfc9530 => 'sha-512',   openpgp => 10},
-    'sha-3-256'     => {                        openpgp => 12},
-    'sha-3-512'     => {                        openpgp => 14, sni => 186},
+    'sha-2-256'     => {rfc9530 => 'sha-256',   openpgp =>  8,              rfc6920 => 'sha-256'},
+    'sha-2-384'     => {                        openpgp =>  9,              rfc6920 => 'sha-384'},
+    'sha-2-512'     => {rfc9530 => 'sha-512',   openpgp => 10,              rfc6920 => 'sha-512'},
+    'sha-3-224'     => {                                                    rfc6920 => 'sha3-224'},
+    'sha-3-256'     => {                        openpgp => 12,              rfc6920 => 'sha3-256'},
+    'sha-3-384'     => {                                                    rfc6920 => 'sha3-384'},
+    'sha-3-512'     => {                        openpgp => 14, sni => 186,  rfc6920 => 'sha3-512'},
 );
 
 my %_important_digests = map {$_ => 1} qw(sha-1-160 sha-3-512);
@@ -1052,7 +1054,7 @@ File::Information::Base - generic module for extracting information from filesys
 
 =head1 VERSION
 
-version v0.17
+version v0.18
 
 =head1 SYNOPSIS
 

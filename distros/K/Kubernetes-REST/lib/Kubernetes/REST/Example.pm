@@ -1,6 +1,6 @@
 package Kubernetes::REST::Example;
 # ABSTRACT: Working examples for Kubernetes::REST with Minikube, K3s, and other clusters
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 1;
 
 __END__
@@ -15,7 +15,7 @@ Kubernetes::REST::Example - Working examples for Kubernetes::REST with Minikube,
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 DESCRIPTION
 
@@ -915,10 +915,15 @@ Key points:
 
 =head2 Registering the CRD class
 
-Register your class with the C<+> prefix in the resource map:
+Register your class with the C<+> prefix:
 
     my $api = Kubernetes::REST::Kubeconfig->new->api;
-    $api->resource_map->{StaticWebSite} = '+My::StaticWebSite';
+    $api->add_provider({ StaticWebSite => '+My::StaticWebSite' });
+
+This client built its resource map itself, from the cluster's discovery, and
+rebuilds it whenever discovery is refreshed (C<ensure_crd> does that).
+C<add_provider> keeps the registration in C<with>, which every rebuild merges
+again; an entry written straight into C<< $api->resource_map >> would be lost.
 
 Or pass it at construction time:
 
@@ -1046,7 +1051,9 @@ dynamically using L<IO::K8s::AutoGen>:
         is_namespaced   => 1,
     );
 
-    $api->resource_map->{StaticWebSite} = "+$class";
+    # add_provider, not a write into $api->resource_map: it survives a
+    # refresh of the client's discovery
+    $api->add_provider({ StaticWebSite => "+$class" });
 
     # Now use it like any other resource
     my $site = $api->k8s->struct_to_object($class, {
@@ -1157,7 +1164,7 @@ L<https://kind.sigs.k8s.io/>, L<https://kubernetes.io/docs/>
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -1189,5 +1196,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

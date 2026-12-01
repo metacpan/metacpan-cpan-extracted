@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::AzureSDConfig;
 # ABSTRACT: AzureSDConfig allow retrieving scrape targets from Azure VMs.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s authenticationMethod => Str, { enum => [qw(OAuth ManagedIdentity SDK WorkloadIdentity)] };
@@ -56,7 +56,7 @@ IO::K8s::PrometheusOperator::V1alpha1::AzureSDConfig - AzureSDConfig allow retri
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 authenticationMethod
 

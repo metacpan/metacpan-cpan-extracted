@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::SelfSignedIssuer;
 # ABSTRACT: SelfSigned configures this issuer to 'self sign' certificates using the private key used to create the CertificateRequest object.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s crlDistributionPoints => [Str];
@@ -20,7 +20,7 @@ IO::K8s::CertManager::V1::SelfSignedIssuer - SelfSigned configures this issuer t
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 crlDistributionPoints
 

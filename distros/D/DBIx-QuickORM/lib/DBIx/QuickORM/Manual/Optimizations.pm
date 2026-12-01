@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Optimizations;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 =pod
 
@@ -464,7 +464,7 @@ DBIx::Class's first inflated read took 54 to 58 ms.
 
 A scan builds faster than table classes, which are compiled and merged onto
 the scan. With C<autotype> off, and no C<types> given, nothing is inflated, so
-nothing loads DateTime. That is most of the gap above, since the measurement
+nothing loads DateTime. That is most of the difference above, since the measurement
 reads a date. It also saved 2.3 to 4.3 ms of build at 10 tables, and 8.8 to
 14 ms at 1000. The cost is that fields
 come back as stored (L<DBIx::QuickORM::Manual::Types>).

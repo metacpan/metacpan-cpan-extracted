@@ -262,6 +262,43 @@ do_for_all_dbs {
         ok(!$canon->($kept), "nor after a rolled back one");
     };
 
+    subtest root_rollback_of_an_update => sub {
+        # Row objects, so the held row itself is refreshed and read.
+        my $rows = DBIx::QuickORM->new(dbh => $dbh);
+        my $held = $rows->insert(t => {id => 300, name => 'kept'});
+        $held->refresh;
+        $rows->txn(sub {
+            my $txn = shift;
+            $rows->find(t => 300)->update({name => 'dropped'});
+            $txn->rollback;
+        });
+        ok(!$held->is_canon, "$set->{family}: after a root rollback the row held from before a row update is not canonical");
+        $held->refresh;
+        ok($held->is_canon, "until refreshed");
+        is($held->field('name'), 'kept', "and then it holds the data the database kept");
+
+        # Without RETURNING on UPDATE an updated row holds only its key, and reading a field fetches it.
+        if ($savepoints && $conn->dialect->supports_returning_update) {
+            $rows->txn(sub {
+                my $row = $rows->find(t => 300);
+                is(
+                    dies {
+                        $rows->txn(sub { $row->update({name => 'savepoint'}); die "undo\n" })
+                    },
+                    "undo\n",
+                    "A savepoint updating the row rolls back"
+                );
+                ok(!$row->is_canon, "$set->{family}: a row updated in a rolled back savepoint is not canonical");
+                is($row->field('name'), 'savepoint', "and still holds the savepoint's value");
+                $row->refresh;
+                ok($row->is_canon, "until refreshed");
+                is($row->field('name'), 'kept', "which reads the value the database kept");
+            });
+        }
+
+        $dbh->do("DELETE FROM t WHERE id = 300");
+    };
+
     subtest enforce_canon => sub {
         my $lax = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, enforce_canon => 0);
         $lax->insert(t => {id => 70, name => 'a'});
@@ -271,6 +308,19 @@ do_for_all_dbs {
         like(dies { $lax->update_row('t', {id => 70}, {name => 'c'}) }, qr/is no longer canonical/, "Inside one canon is enforced by default");
         ok(lives { $lax->update_row('t', {id => 70}, {name => 'c'}, enforce_canon => 0) }, "unless the call turns it off");
         $txn->rollback;
+    };
+
+    subtest enforce_canon_delete => sub {
+        skip_all "PostgreSQL only" unless $set->{family} eq 'PostgreSQL';
+
+        my $lax = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, enforce_canon => 0);
+        my $row = $lax->insert(t => {id => 301, name => 'a'});
+
+        my $txn = $lax->txn;
+        like(dies { $lax->delete_row('t', $row) }, qr/is no longer canonical/, "Inside a transaction delete checks canon, though the ORM turned it off");
+        is($lax->delete_row('t', $row, enforce_canon => 0), 1, "unless the call turns it off");
+        $txn->rollback;
+        $dbh->do("DELETE FROM t WHERE id = 301");
     };
 
     subtest weak_and_retained => sub {
@@ -477,6 +527,52 @@ do_for_all_dbs {
         );
         is($depth->(), 1, "leaving the outer one open");
         $outer->rollback;
+    };
+
+    subtest retry_isolation => sub {
+        skip_all "PostgreSQL only" unless $set->{family} eq 'PostgreSQL';
+
+        my (@begins, $tries);
+        my $watch = on_execute { push @begins => $_[0] if $_[0] =~ m/^BEGIN/ };
+        my @out   = $orm->txn(
+            sub {
+                die DBIx::QuickORM::Exception::DB->new(kind => 'serialization_failure', message => "injected\n") if ++$tries < 3;
+                return 'done';
+            },
+            retry     => 2,
+            isolation => 'serializable',
+        );
+        undef $watch;
+
+        is(\@out,      ['done'],                                     "The block succeeded on its third run");
+        is(\@begins,   [('BEGIN ISOLATION LEVEL SERIALIZABLE') x 3], "and each run began at the level given");
+        is($depth->(), 0,                                            "leaving no transaction open");
+    };
+
+    subtest read_then_write_overwrites => sub {
+        # SQLite locks the file against the other writer while the transaction reads, and DuckDB has no second connection.
+        skip_all "PostgreSQL, MySQL, and MariaDB only" unless $set->{family} =~ m/^(?:PostgreSQL|MySQL|MariaDB)$/;
+
+        my $rows  = DBIx::QuickORM->new(dbh => $dbh);
+        my $other = $db->connect;
+        $rows->insert(t => {id => 310, name => '1'});
+
+        # Another session commits '500' just as the transaction's UPDATE runs, after its read.
+        my $updates = 0;
+        my $watch   = on_execute { $other->do("UPDATE t SET name = '500' WHERE id = 310") if $_[0] =~ m/^\s*UPDATE/i && !$updates++ };
+        ok(
+            lives {
+                $rows->txn(sub {
+                    my $row = $rows->find(t => 310);
+                    $row->update({name => $row->field('name') + 1});
+                });
+            },
+            "The transaction commits"
+        );
+        undef $watch;
+
+        is($other->selectrow_array("SELECT name FROM t WHERE id = 310"), '2', "$set->{family}: at the default isolation level the read-then-write overwrites the other session's value without an error");
+        $dbh->do("DELETE FROM t WHERE id = 310");
     };
 
     subtest failed_statement => sub {

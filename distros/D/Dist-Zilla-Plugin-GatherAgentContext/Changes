@@ -1,5 +1,10 @@
 Release history for Dist-Zilla-Plugin-GatherAgentContext
 
+0.003     2026-11-30 23:32:37Z
+    - Declares perl 5.022 as the minimum, like Dist::Zilla itself
+      (Dist::Zilla::Pragmas needs it), so smokers on older perls report NA
+      instead of a dependency failure.
+
 0.002     2026-10-25 18:38:49Z
     - Local state and secrets below a harness directory can no longer end up
       in the tarball. Below .claude/ and .codex/ only agent content is

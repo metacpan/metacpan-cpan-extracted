@@ -20,7 +20,7 @@ use Time::HiRes qw(time);
 
 use Role::Tiny;
 
-our $VERSION = '2.5.0';
+our $VERSION = '2.6.2';
 
 ########################################################################
 sub cmd_install {
@@ -117,7 +117,7 @@ sub _import_project {
 ########################################################################
   my ( $self, %args ) = @_;
 
-  my ( $module_name, $stub, $import_paths ) = @args{qw(module stub import_paths)};
+  my ( $module_name, $stub, $import_paths, $post_build ) = @args{qw(module stub import_paths post_build)};
 
   if ( @{$import_paths} && !$self->get_project_tarball ) {
     my $resolved_installdir = $self->_resolve_install_dir($module_name);
@@ -266,6 +266,15 @@ sub _import_project {
     };
 
     return $FAILURE;
+  }
+
+  if ($post_build) {
+    eval {
+      $post_build->($tmpdir);
+      1;
+    } or do {
+      $self->get_logger->warn( sprintf 'Post-build inspection failed: %s', $EVAL_ERROR );
+    };
   }
 
   $self->get_logger->info('cleaning up...');

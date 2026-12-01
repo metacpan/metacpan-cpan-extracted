@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::DateTime::Lazy;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Scalar::Util qw/blessed/;
 
@@ -65,7 +65,44 @@ it is fetched.
 =item $lazy = DBIx::QuickORM::Type::DateTime::Lazy->new(\&build, $kind)
 
 A lazy value. C<build> returns the DateTime, and is called once, on first
-need. L<DateTime> is loaded just before it runs, so C<build> may call
+need.
+
+    package My::Type::Compact;    # dates stored as 20240203
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+    use DBIx::QuickORM::Type::DateTime::Lazy;
+
+    sub inflate {
+        my ($class, $raw, $field, $conn) = @_;
+        return DBIx::QuickORM::Type::DateTime::Lazy->new(
+            sub {
+                my ($y, $m, $d) = unpack('A4 A2 A2', $raw);
+                return DateTime->new(
+                    year  => $y,
+                    month => $m,
+                    day   => $d,
+                );
+            },
+            'date',
+        );
+    }
+
+    sub deflate {
+        my ($class, $value, $field, $conn) = @_;
+        $value = $value->datetime_ref if $value->isa('DBIx::QuickORM::Type::DateTime::Lazy');
+        return $value->ymd('');
+    }
+
+    # share one lazy value: dclone cannot copy it
+    sub inflated_is_immutable_for_cache { 1 }
+
+The default C<clone_inflated> croaks on a lazy value, so a type that inflates
+to them needs another path (see
+L<DBIx::QuickORM::Role::Type/Cached inflated values>). This one declares
+C<inflated_is_immutable_for_cache> true, so every reader shares one lazy value
+and the text is parsed once.
+
+L<DateTime> is loaded just before C<build> runs, so C<build> may call
 C<< DateTime->new >> without loading it. C<$kind> is the field's: C<date>,
 C<timestamp>, or C<timestamptz>. It picks the C<string> form.
 
@@ -114,6 +151,26 @@ sub datetime_ref { $_[0]->() }
 =item $text = $lazy->string
 
 The value in ISO 8601, for display. It is never sent to the database.
+
+    use DateTime;
+
+    my $dt = DateTime->new(
+        year       => 2024,
+        month      => 2,
+        day        => 3,
+        hour       => 4,
+        minute     => 5,
+        second     => 6,
+        nanosecond => 500_000_000,
+        time_zone  => '-07:00',
+    );
+
+    # a lazy value of the given kind over $dt
+    my $lazy = sub { DBIx::QuickORM::Type::DateTime::Lazy->new(sub { $dt }, $_[0]) };
+
+    my $instant = $lazy->('timestamptz')->string;    # 2024-02-03T04:05:06.5-07:00
+    my $stamp   = $lazy->('timestamp')->string;      # 2024-02-03T04:05:06.5
+    my $day     = $lazy->('date')->string;           # 2024-02-03
 
 =over 4
 

@@ -1,0 +1,31 @@
+--batchresponse_fixture
+Content-Type: multipart/mixed; boundary=changesetresponse_fixture
+
+--changesetresponse_fixture
+Content-Type: application/http
+Content-Transfer-Encoding: binary
+
+HTTP/1.1 204 No Content
+X-Content-Type-Options: nosniff
+Cache-Control: no-cache
+DataServiceVersion: 3.0;
+Location: https://fixture.table.core.windows.net/Phase4FixtureBatch(PartitionKey='fixture-partition',RowKey='001')
+DataServiceId: https://fixture.table.core.windows.net/Phase4FixtureBatch(PartitionKey='fixture-partition',RowKey='001')
+ETag: W/"fixture-etag"
+
+
+--changesetresponse_fixture
+Content-Type: application/http
+Content-Transfer-Encoding: binary
+
+HTTP/1.1 204 No Content
+X-Content-Type-Options: nosniff
+Cache-Control: no-cache
+DataServiceVersion: 3.0;
+Location: https://fixture.table.core.windows.net/Phase4FixtureBatch(PartitionKey='fixture-partition',RowKey='002')
+DataServiceId: https://fixture.table.core.windows.net/Phase4FixtureBatch(PartitionKey='fixture-partition',RowKey='002')
+ETag: W/"fixture-etag"
+
+
+--changesetresponse_fixture--
+--batchresponse_fixture--

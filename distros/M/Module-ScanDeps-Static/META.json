@@ -4,7 +4,7 @@
       "Rob Lauer <rclauer@gmail.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -52,11 +52,11 @@
    "provides" : {
       "Module::ScanDeps::FindRequires" : {
          "file" : "lib/Module/ScanDeps/FindRequires.pm",
-         "version" : "v1.9.5"
+         "version" : "1.9.6"
       },
       "Module::ScanDeps::Static" : {
          "file" : "lib/Module/ScanDeps/Static.pm",
-         "version" : "v1.9.5"
+         "version" : "1.9.6"
       }
    },
    "release_status" : "stable",
@@ -71,6 +71,6 @@
          "web" : "https://github.com/rlauer6/Module-ScanDeps-Static"
       }
    },
-   "version" : "v1.9.5",
+   "version" : "v1.9.6",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

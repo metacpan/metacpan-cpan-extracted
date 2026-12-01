@@ -1,5 +1,5 @@
 package MojoX::Authentication::Model::Role::MojoDbWrap;
-{ our $VERSION = '0.100' }
+{ our $VERSION = '0.102' }
 
 use v5.24;
 use Moo::Role;

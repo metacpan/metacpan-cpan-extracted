@@ -1,5 +1,5 @@
 package Kubernetes::REST::Batch;
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 # ABSTRACT: Compatibility helper for deprecated v0 Batch calls
 use Moo;
 extends 'Kubernetes::REST::V0Group';
@@ -20,7 +20,7 @@ Kubernetes::REST::Batch - Compatibility helper for deprecated v0 Batch calls
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -56,7 +56,7 @@ See L<Kubernetes::REST/"UPGRADING FROM 0.02"> for migration guide.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -88,5 +88,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

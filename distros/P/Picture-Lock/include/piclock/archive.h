@@ -150,8 +150,8 @@ enum {
     PICLOCK_NOTE_CHANGED,
     PICLOCK_NOTE_MANY_NAMES = 32,
     PICLOCK_NOTE_LEFT_OUT,
-    PICLOCK_NOTE_TIME           /* filling a directory: a time this system's clock cannot hold
-                                   was set to the nearest it can */
+    PICLOCK_NOTE_TIME           /* filling a directory: a time this system's clock cannot hold,
+                                   or that the system will not set, was set to the nearest */
 };
 
 typedef void (*piclock_tree_note)(void *ctx, int kind, const uint8_t *path, size_t path_len, int why);
@@ -187,6 +187,19 @@ int64_t piclock_clock_nearest(int64_t seconds);
 /* FOR TESTS. 32 has every system answer as one whose clock is 32 bits, and 0
  * as itself. What comes back is how many bits its own clock has. */
 int piclock_clock_bits(int pretended);
+
+/* The time of last change for what is open: the one asked for, or, where
+ * that is before 1970 and the system sets no such time, the first second of
+ * 1970. Some systems set none, and say the time is not one they take. 0 when
+ * it has the time asked for. 1 when it has the other, which seconds and
+ * nanoseconds then hold, and whoever set it says so, as for a time past the
+ * end of a clock. -1 when the system set neither, with errno as the first
+ * refusal left it. When the thing was last read is left as it is. */
+int piclock_time_give(int fd, int64_t *seconds, uint32_t *nanoseconds);
+
+/* FOR TESTS. 1970 has every system answer as one that sets no time before
+ * 1970, and 0 as itself. */
+void piclock_clock_begins(int year);
 
 /* Pass one alone: walks the directory, writes nothing, and tells the caller
  * of everything that cannot be kept. PICLOCK_E_TREE when there was any, with
@@ -245,8 +258,9 @@ typedef struct {
 int  piclock_tree_extract_begin(piclock_tree_extractor *x, const char *target);
 
 /* After begin: note is told, as PICLOCK_NOTE_TIME with its path, of every
- * entry whose time this system's clock cannot hold and which was given the
- * nearest it can. times counts them whether or not anyone is told. */
+ * entry whose time this system's clock cannot hold, or that the system
+ * would not set, and which was given the nearest. times counts them whether
+ * or not anyone is told. */
 void piclock_tree_extract_tell(piclock_tree_extractor *x, piclock_tree_note note, void *ctx);
 int  piclock_tree_extract_feed(piclock_tree_extractor *x, const uint8_t *bytes, size_t len);
 int  piclock_tree_extract_end(piclock_tree_extractor *x, uint64_t *records, uint64_t *bytes);

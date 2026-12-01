@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1beta1::SandboxWarmPoolStatus;
 # ABSTRACT: SandboxWarmPoolStatus
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s observedGeneration => Int, { minimum => 0 };
@@ -26,7 +26,7 @@ IO::K8s::AgentSandbox::V1beta1::SandboxWarmPoolStatus - SandboxWarmPoolStatus
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 observedGeneration
 

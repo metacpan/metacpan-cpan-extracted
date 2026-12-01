@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::STSSessionTokenRequestParameters;
 # ABSTRACT: RequestParameters contains parameters that can be passed to the STS service.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s serialNumber    => Str;
@@ -24,7 +24,7 @@ IO::K8s::ExternalSecrets::V1alpha1::STSSessionTokenRequestParameters - RequestPa
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 serialNumber
 

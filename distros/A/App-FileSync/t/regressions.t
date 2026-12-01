@@ -1775,6 +1775,38 @@ subtest 'Server: the first message must be a hello' => sub {
 	$transport->close();
 };
 
+subtest 'Client: an ssh that exits before the hello is reported, not fatal' => sub {
+	# Old: when ssh failed at once (here, before the client wrote its hello),
+	# the write raised SIGPIPE and the client died silently with exit 141,
+	# never showing ssh's own diagnostic.
+	plan skip_all => 'Windows has no SIGPIPE and cannot run a #! script' if $^O eq 'MSWin32';
+	my $env = TestSync->new_env();
+	my $ssh = File::Spec->catfile($env->{base}, 'failing-ssh');
+	open my $stub, '>', $ssh;
+	print {$stub} "#!$^X\nprint STDERR qq{Permission denied (publickey).\\n};\nexit 255;\n";
+	close $stub;
+	chmod oct('755'), $ssh;
+
+	my $config = App::FileSync::Config::load_client($env->{config_path});
+	$config->{ssh}{command} = $ssh;
+	$config->{repos}{docs} = { %{ $config->{repos}{docs} }, transport => 'ssh', server => 'filesync@example.test', remote_repo => 'docs' };
+	delete $config->{repos}{docs}{server_root};
+	App::FileSync::Config::save_client($config, $env->{config_path});
+
+	# Make the race certain: the client writes only once ssh has gone.
+	my $original = \&App::FileSync::Client::_transport;
+	no warnings 'redefine';
+	local *App::FileSync::Client::_transport = sub {
+		my $transport = $original->(@_);
+		waitpid($transport->{pid}, 0);
+		return $transport;
+	};
+	local $SIG{PIPE} = 'DEFAULT';
+	my $error = '';
+	eval { $env->sync(); 1 } or $error = $@;
+	like($error, qr/Permission denied \(publickey\)/, "ssh's diagnostic is raised");
+};
+
 subtest 'Delta: the weak sums stay exact integers on a 32-bit Perl' => sub {
 	# Old: the sums were masked every 64 KiB, by when b had passed 2**32.  A
 	# 32-bit Perl then held it as a floating-point number, and & on that gave

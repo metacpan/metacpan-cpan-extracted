@@ -9,7 +9,7 @@ use Web::Session::Generate::SHA256;
 use Web::Session::Serialize::JSON;
 use Web::Session::DBI;
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 our @ISA     = qw(Web::Session::DBI Apache::Session);
 
 sub populate {
@@ -56,16 +56,16 @@ sessions in a Cassadra database.
 =head1 SYNOPSIS
 
   use Web::Session::Cassandra;
-  
+
   my $args = {
        DataSource => 'dbi:Cassandra:host=localhost;keyspace=llng',
        UserName   => $db_user,
        Password   => $db_pass,
-  
+
        # Choose your browseable fileds
        Index      => '_whatToTrace _session_kind _utime iAddr',
   };
-  
+
   # Use it like Apache::Session
   my %session;
   tie %session, 'Web::Session::Cassandra', $id, $args;

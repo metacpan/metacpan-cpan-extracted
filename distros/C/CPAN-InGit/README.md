@@ -9,6 +9,12 @@ and serving the trees as if they were a CPAN mirror.  It operates directly
 on Git object storage (using Git::Raw) and can also optionally make its
 changes to a Git working directory for manual commits.
 
+The included web server also gives each branch an index page, where you can
+search its modules, compare their versions with the branch's import source,
+and check them for known CVEs:
+
+![Module index of a branch, with a release highlighted as affected by a CVE](screenshot.png)
+
 ```
 mkdir localpan && cd localpan && git init
 

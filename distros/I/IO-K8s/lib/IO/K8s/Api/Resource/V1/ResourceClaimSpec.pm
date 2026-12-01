@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::ResourceClaimSpec;
 # ABSTRACT: ResourceClaimSpec defines what is being requested in a ResourceClaim and how to configure it.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s devices => 'Resource::V1::DeviceClaim';
@@ -20,7 +20,7 @@ IO::K8s::Api::Resource::V1::ResourceClaimSpec - ResourceClaimSpec defines what i
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 devices
 

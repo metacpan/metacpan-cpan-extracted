@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::TCPIPWhiteList;
 # ABSTRACT: IPWhiteList defines the IPWhiteList middleware configuration.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s sourceRange => [Str];
@@ -20,7 +20,7 @@ IO::K8s::Traefik::V1alpha1::TCPIPWhiteList - IPWhiteList defines the IPWhiteList
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 sourceRange
 

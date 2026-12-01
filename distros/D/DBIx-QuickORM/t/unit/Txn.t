@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBI;
 use File::Spec;
 use File::Temp qw/tempdir/;
@@ -79,7 +82,7 @@ subtest commit_and_rollback_fail => sub {
         like(dies { $txn->commit }, qr/^The outcome of the transaction opened at \Q$FILE\E line \d+ is unknown: committing it failed, and so did rolling it back\.\nCommit error: COMMIT refused\nRollback error: ROLLBACK refused/, "A refused commit and rollback report the outcome as unknown");
     }
     is($conn->txns, [], "The transaction is dropped");
-    ok(!$conn->lookup->in_txn && !$orm->is_canon(t => $row), "and the transaction's lookup levels are emptied");
+    ok(!$conn->lookup->_in_txn && !$orm->is_canon(t => $row), "and the transaction's lookup levels are emptied");
     ok($orm->is_canon(t => $pre), "but a row held from before the transaction is canon again");
     $conn->dbh->do('ROLLBACK');
 };

@@ -25,6 +25,14 @@ NO_COLOR ?=
 
 BOOTSTRAP_BUILD := $(if $(wildcard build-config.mk),,1)
 
+BOOTSTRAPPER_DIST_DIR = $(shell perl -MFile::ShareDir=dist_dir -e 'print dist_dir("CPAN-Maker-Bootstrapper");')
+
+MANAGED_MK_FILES := $(notdir $(wildcard $(BOOTSTRAPPER_DIST_DIR)/*.mk))
+
+INCLUDES_DIR = .includes/
+INCLUDES_FILES = $(addprefix $(INCLUDES_DIR),$(MANAGED_MK_FILES))
+
+
 config.mk:
 	$(NO_ECHO)touch $@
 
@@ -43,6 +51,8 @@ DARKPAN_URL      ?=
 export DARKPAN_URL
 
 LOG_LEVEL ?= info
+
+MODULINO_ENABLED ?= 1
 
 TARBALL_ORDER_ONLY_PREREQS ?=
 
@@ -111,33 +121,15 @@ ifeq ($(POD),extract)
 DEPS += $(POD_MODULES)
 endif
 
-MANAGED_MK_FILES = \
-    build-init.mk \
-    bash-completion.mk \
-    bootstrap.mk \
-    builder.mk \
-    change-log.mk \
-    git.mk \
-    help.mk \
-    local.mk \
-    modulino.mk \
-    perl.mk \
-    publish.mk \
-    release-notes.mk \
-    test.mk \
-    update.mk \
-    upgrade.mk \
-    version.mk
-
-INCLUDES_DIR = .includes/
-
-INCLUDES_FILES = $(addprefix $(INCLUDES_DIR),$(MANAGED_MK_FILES))
 ifeq ($(BOOTSTRAP_BUILD),)
 # config.mk should remain first
 -include \
     config.mk \
     $(INCLUDES_FILES)
 endif
+
+# Project-registered command role extensions
+-include $(wildcard .roles/*/role.mk)
 
 .DEFAULT_GOAL := $(TARBALL)
 
@@ -176,10 +168,14 @@ quick: ## turns off scanning, perltidy, perlcritic, pod checking
 real-quick: ## turns off scanning, perltidy, perlcritic, pod checking, syntax checking
 	$(NO_ECHO)$(MAKE) SCAN=off LINT=off PODCHECKER= SYNTAX_CHECKING=off
 
-
 cpanfile.runtime: requires
-	$(NO_ECHO)$(CPAN_MAKER) create-cpanfile \
-	  --dependency-type requires $< -o $@
+	$(NO_ECHO)tmp="$$(mktemp)"; \
+	trap 'rm -f "$$tmp"' EXIT; \
+	$(CPAN_MAKER) create-cpanfile \
+	  --dependency-type requires $< -o "$$tmp"; \
+	if [[ ! -e "$@" ]] || ! cmp -s "$$tmp" "$@"; then \
+	  mv "$$tmp" "$@"; \
+	fi
 
 cpanfile.requires: requires test-requires
 	$(NO_ECHO)$(CPAN_MAKER) create-cpanfile --dependency-type requires $+ -o $@;
@@ -290,7 +286,7 @@ requires.raw recommends.raw suggests.raw &: $(SOURCE_FILES_IN) ## single scan pr
 	  fi; \
 	done
 
-provides: $(addsuffix .in,$(PERL_MODULES))
+provides: buildspec.yml $(addsuffix .in,$(PERL_MODULES))
 	$(NO_ECHO)tmp="$$(mktemp)"; \
 	trap 'rm -f "$$tmp"' EXIT; \
 	$(BOOTSTRAPPER) provides > "$$tmp"; \

@@ -1,3 +1,11 @@
+0.108     2026-11-30 23:26:17Z
+  - The build-context test passes on Windows: it writes its fixture files
+    without line-ending translation and compares the bytes the tar keeps.
+  - Requires perl 5.22: Dist::Zilla 6.040 loads Dist::Zilla::Pragmas, which
+    needs 5.22, so the prerequisites could not be installed on older perls
+    (smoke on perl 5.14 failed with "Configure failed for Dist-Zilla-6.040").
+    API::Docker stays at perl 5.14.
+
 0.107     2026-11-18 02:25:08Z
   - Requires API::Docker 0.006, which installs with cpanm and on CPAN
     smokers.

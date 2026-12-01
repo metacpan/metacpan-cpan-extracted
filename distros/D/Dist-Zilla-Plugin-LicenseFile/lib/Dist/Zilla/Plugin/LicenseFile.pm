@@ -7,7 +7,7 @@ with 'Dist::Zilla::Role::FileMunger';
 use Path::Tiny;
 use namespace::autoclean;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 
 has required => (
@@ -123,7 +123,7 @@ Dist::Zilla::Plugin::LicenseFile - Ship the repository's committed LICENSE, and 
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

@@ -8,7 +8,7 @@ use Web::Session::Store::DBI;
 use Web::Session::Store::Postgres;
 
 our @ISA     = qw(Apache::Session::Store::Postgres);
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 # Cache structure per DataSource:
 # {
@@ -28,8 +28,9 @@ sub connection {
       $session->{args}->{TableName} || $Apache::Session::Store::DBI::TableName;
 
     if ( exists $session->{args}->{Handle} ) {
-        $self->{dbh}    = $session->{args}->{Handle};
-        $self->{commit} = $session->{args}->{Commit};
+        $self->{dbh}          = $session->{args}->{Handle};
+        $self->{commit}       = $session->{args}->{Commit};
+        $self->{handle_given} = 1;
         return;
     }
 
@@ -50,6 +51,15 @@ sub connection {
     {
         $session->{args}->{DataSource} =
           _buildDataSource( $originalDataSource, $cache->{leader} );
+    }
+
+    # No leader known, or known for too long: asked to the API before
+    # connecting. The DataSource given may point to a replica (the former
+    # primary after a failover): connecting there would make the first
+    # statement of the tie fail, then the API be asked anyway. If the API
+    # can't answer, the DataSource given is used (see checkMaster())
+    elsif ( $session->{args}->{PatroniUrl} || $session->{args}->{patroniUrl} ) {
+        $self->checkMaster( $session->{args} );
     }
 
     #the programmer has to tell us what commit policy to use
@@ -75,7 +85,9 @@ sub connection {
                 { RaiseError => 1, AutoCommit => 0 }
             );
             $self->{dbh} = $reused || DBI->connect(
-                $session->{args}->{DataSource},
+                Web::Session::_common::_pgDataSource(
+                    $session->{args}->{DataSource}
+                ),
                 $session->{args}->{UserName},
                 $session->{args}->{Password},
                 { RaiseError => 1, AutoCommit => 0 }
@@ -162,13 +174,16 @@ sub _endTransaction {
     if ( ${^GLOBAL_PHASE} eq 'DESTRUCT' ) {
         eval {
             $dbh->commit
-              if ( $self->{commit} and $dbh->{Active} and !$dbh->{AutoCommit} );
+              if ( $self->{commit}
+                and $self->{written}
+                and $dbh->{Active}
+                and !$dbh->{AutoCommit} );
         };
         return;
     }
     return if ( $dbh->{AutoCommit} );
     my $ok = eval {
-        ( $self->{commit} and !$dbh->{private_ws_error} )
+        ( $self->{commit} and $self->{written} and !$dbh->{private_ws_error} )
           ? $dbh->commit
           : $dbh->rollback;
         1;
@@ -181,13 +196,32 @@ sub _endTransaction {
 
 # Apache::Session::Store::Postgres::DESTROY() commits: not in a child
 # created by fork() on the parent's handle (see _forgetInheritedHandle() in
-# Store/DBI.pm). A pooled connection ends its transaction and is given back
+# Store/DBI.pm). A pooled connection ends its transaction and is given back.
+#
+# A tie that wrote nothing (a session read, saved back unchanged or not at
+# all) still holds the row lock of SELECT ... FOR UPDATE, which gives its
+# transaction an id: its COMMIT would wait for the WAL to be flushed to disk
+# (and, with synchronous replication, for a standby), about a millisecond.
+# A ROLLBACK releases the lock the same way, without waiting. Not on a Handle
+# given by the caller: the transaction is the caller's
 sub DESTROY {
     my $self = shift;
     return if ( Web::Session::Store::DBI::_forgetInheritedHandle($self) );
     if ( defined $self->{pool_key} ) {
         $self->_endTransaction;
         return $self->Web::Session::Store::Postgres::_giveBack;
+    }
+    my $dbh = $self->{dbh};
+    if (    $self->{commit}
+        and !$self->{written}
+        and !$self->{handle_given}
+        and $dbh
+        and !$dbh->{AutoCommit} )
+    {
+        local $@;
+        eval { $dbh->rollback };
+        local $self->{commit} = 0;
+        return $self->SUPER::DESTROY(@_);
     }
     $self->SUPER::DESTROY(@_);
 }
@@ -214,9 +248,15 @@ sub _try {
     return $res;
 }
 
+# Writes are recorded in $self->{written} (unset until the first one): a tie
+# that wrote nothing ends with a ROLLBACK (see DESTROY). It is kept when
+# _try() reconnects: the statement that failed is run again on the new
+# connection, the write still has to be committed
 sub insert {
     my $self = shift;
-    return $self->_try( 'insert', @_ );
+    my $res  = $self->_try( 'insert', @_ );
+    $self->{written} = 1;
+    return $res;
 }
 
 # update() and materialize() keep the serialized data that the database
@@ -227,6 +267,7 @@ sub update {
     my $self = shift;
     return 1 if ( Web::Session::Store::DBI::_unchanged( $self, $_[0] ) );
     $self->_try( 'update', @_ );
+    $self->{written} = 1;
     Web::Session::Store::DBI::_checkStored( $self, $_[0] );
     Web::Session::Store::DBI::_remember( $self, $_[0] );
     return 1;
@@ -241,7 +282,9 @@ sub materialize {
 
 sub remove {
     my $self = shift;
-    return $self->_try( 'remove', @_ );
+    my $res  = $self->_try( 'remove', @_ );
+    $self->{written} = 1;
+    return $res;
 }
 
 sub checkMaster {

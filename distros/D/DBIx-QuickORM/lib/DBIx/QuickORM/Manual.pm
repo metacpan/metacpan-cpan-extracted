@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 =pod
 
@@ -42,7 +42,8 @@ to the ORM, with each task side by side.
 =head1 DATABASE FUNCTIONALITY
 
 Database capabilities the ORM exposes: joins, aggregates, background queries,
-transactions, foreign keys, and what differs between databases.
+transactions, foreign keys, temporary tables and views, and what differs
+between databases.
 
 =head2 AGGREGATES
 
@@ -70,6 +71,19 @@ rows. Also C<insert_fk> and C<insert_many_fk> for inserting linked rows.
 
 L<DBIx::QuickORM::Manual::Joins> - Inner and left joins, aliases, self
 joins, joining from a joined table, and the flat join rows.
+
+=head2 SCHEMABUILDING
+
+L<DBIx::QuickORM::Manual::SchemaBuilding> - Writing the database's tables in
+code: constraints, foreign keys, column types and collations per database,
+tables as SQL, views, settings, extensions, enum types, creating the
+schema, and getting its SQL.
+
+=head2 TEMPTABLES
+
+L<DBIx::QuickORM::Manual::TempTables> - Temporary tables and views: building
+them, column types, their lifetime and transactions on every database, and
+the views the scan finds.
 
 =head2 TRANSACTIONS
 

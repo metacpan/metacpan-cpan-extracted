@@ -60,10 +60,17 @@ This module supports verifying HTTP Message Signatures (RFC 9421), notably those
 
 # RECENT CHANGES
 
-Changes for version v0.1.2 (2026-11-28)
+Changes for version v0.2.0 (2026-11-30)
 
+- Enhancements
+    - Added has\_signature method.
+    - Added method check\_signature that returns the reason for failure, or undef on success. The verify method is now a wrapper around check\_signature.
+    - The verify and check\_signature methods do not die unless there is a fatal error. The verify method will show errors as warnings instead.
+    - Added option to check content-digests of responses.
 - Bug Fixes
-    - Fixed checks of created and expires paramaters, GH#2.
+    - Changed key verification code so that it applies the max\_public\_keys\_json\_size setting before verifying public keys.
+- Documentation
+    - Added IANA page to the SEE ALSO section.
 
 See the `Changes` file for more details.
 
@@ -72,6 +79,7 @@ See the `Changes` file for more details.
 This module lists the following modules as runtime dependencies:
 
 - [Carp](https://metacpan.org/pod/Carp)
+- [Crypt::Digest](https://metacpan.org/pod/Crypt%3A%3ADigest)
 - [Crypt::PK::Ed25519](https://metacpan.org/pod/Crypt%3A%3APK%3A%3AEd25519)
 - [Crypt::PK::RSA](https://metacpan.org/pod/Crypt%3A%3APK%3A%3ARSA)
 - [HTTP::Message](https://metacpan.org/pod/HTTP%3A%3AMessage) version 6.41 or later
@@ -192,4 +200,8 @@ The Apache License, Version 2.0, January 2004
 
 [RFC 9421: HTTP Message Signatures](https://www.rfc-editor.org/info/rfc9421)
 
+[RFC 9530: Digest Fields](https://www.rfc-editor.org/info/rfc9530/)
+
 [RFC 9651: Structured Field Values for HTTP](https://www.rfc-editor.org/info/rfc9651)
+
+[https://www.iana.org/assignments/http-message-signature](https://www.iana.org/assignments/http-message-signature)

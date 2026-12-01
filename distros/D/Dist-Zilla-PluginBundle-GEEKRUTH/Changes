@@ -1,11 +1,22 @@
 Revision history for Dist-Zilla-PluginBundle-GEEKRUTH
 
-4.0004 2026-09-24T16:45:07-04:00 America/New_York
- [MAJOR]
- [API CHANGE]
+4.0101    2026-11-30 12:31:31-05:00 America/New_York
+ [BUG FIXES]
+ - "releases", not "release"!
+
+ [STATISTICS]
+ - code churn: 5 files changed, 445 insertions(+), 237 deletions(-)
+
+4.0100 2026-11-30T12:29:28-05:00 America/New_York
  [MINOR]
- [ENHANCEMENTS]
- [REVISION]
+ - Updated SecurityPolicy and SBOM inclusion
+ - Tidied up entire huge bundle
+ - Refreshed templates, updated minimum version to 5.28
+
+ [STATISTICS]
+ - code churn: 5 files changed, 439 insertions(+), 238 deletions(-)
+
+4.0004 2026-09-24T16:45:07-04:00 America/New_York
  [BUG FIXES]
  - Fixed the Security policy includer
 

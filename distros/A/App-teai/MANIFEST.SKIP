@@ -1,0 +1,17 @@
+^docs/
+^research_notes/
+^reports/
+^\.pcg/
+^\.claude/
+^\.superpowers/
+^\.git(/|$)
+^\.github/
+^\.gitignore$
+^Makefile$
+^Makefile\.old$
+^MYMETA\.
+^blib/
+^pm_to_blib$
+^App-teai-
+\.tar\.gz$
+^MANIFEST\.bak$

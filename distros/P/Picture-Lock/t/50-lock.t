@@ -296,7 +296,7 @@ SKIP: {
 SKIP: {
     my $twice = tree();
     my $dir   = fresh();
-    skip 'no second name for a file on this disk', 2 unless link "$twice/sub/text", "$twice/sub/twin";
+    skip 'no second name for a file on this disk', 2 unless eval { link "$twice/sub/text", "$twice/sub/twin" };
     my $done = Picture::Lock->lock(directory => $twice, to => "$dir/out", @secret);
     is_deeply($done->{told}, [ [ 'many names', 'sub/text' ], [ 'many names', 'sub/twin' ] ],
         'a file with two names is locked as two files, and each name is told of, once');

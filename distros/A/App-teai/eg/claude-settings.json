@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "teai hook reset", "timeout": 10}]},
+      {"hooks": [{"type": "command", "command": "teai hook", "asyncRewake": true, "timeout": 86400}]}
+    ],
+    "Stop": [{"hooks": [{"type": "command", "command": "teai hook", "asyncRewake": true, "timeout": 86400}]}],
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "teai hook", "timeout": 30}]}]
+  }
+}

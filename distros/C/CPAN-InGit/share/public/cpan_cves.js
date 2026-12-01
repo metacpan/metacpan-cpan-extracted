@@ -1,9 +1,12 @@
 'use strict';
-// CPANSA source and range semantics follow Test::CVE:
+// The CVE list is the database of CPANSA::DB (https://github.com/briandfoy/cpan-security-advisory),
+// and the older format of https://github.com/CPAN-Security/cpansa-feed is also understood.
+// Range semantics follow Test::CVE:
 // https://github.com/CPAN-Security/Test-CVE/blob/main/lib/Test/CVE.pm
 // Range alternatives are ORed; comma-separated comparisons are ANDed.
 globalThis.CPANInGitCves = (() => {
-  const feedUrl = 'https://cpan-security.github.io/cpansa-feed/cpansa.json';
+  const feedUrl = 'https://raw.githubusercontent.com/briandfoy/cpan-security-advisory/master/cpan-security-advisory.json';
+  const staleAfterDays = 30;
 
   function parseVersion(value) {
     const original = String(value).trim();
@@ -37,7 +40,8 @@ globalThis.CPANInGitCves = (() => {
     if (range === '*') return () => true;
     if (typeof range !== 'string' || !range.trim()) throw new Error('Invalid affected-version range');
     const conditions = range.split(',').map(condition => {
-      const match = condition.trim().match(/^(<=|>=|==|!=|=|<|>)\s*(\S+)$/);
+      // The database lists some affected versions one by one, without an operator
+      const match = condition.trim().match(/^(<=|>=|==|!=|=|<|>|)\s*(\S+)$/);
       if (!match) throw new Error(`Unsupported affected-version range: ${range}`);
       return {operator: match[1], version: parseVersion(match[2])};
     });
@@ -58,25 +62,65 @@ globalThis.CPANInGitCves = (() => {
     // Some feed revisions prefix their JSON with a plaintext warning.
     const start = text.indexOf('{');
     if (start < 0) throw new Error('Missing CPANSA JSON');
-    const data = JSON.parse(text.slice(start));
-    if (!data || Array.isArray(data) || typeof data !== 'object') throw new Error('Invalid CPANSA database');
+    const isObject = value => !!value && !Array.isArray(value) && typeof value === 'object';
+    let data = JSON.parse(text.slice(start));
+    if (!isObject(data)) throw new Error('Invalid CPANSA database');
     const index = new Map();
+    // Date of the newest information: when the database was generated if it says so,
+    // and otherwise the latest date on which any advisory was reported.
+    index.dataDate = null;
+    index.generated = false;
+    let newestReport = '';
+    // The feed maps every name to an array, so an object named 'dists' is the CPANSA::DB format
+    if (isObject(data.dists)) {
+      if (isObject(data.meta) && Number.isSafeInteger(data.meta.epoch) && data.meta.epoch > 0) {
+        index.dataDate = data.meta.epoch * 1000;
+        index.generated = true;
+      }
+      data = Object.fromEntries(Object.entries(data.dists).map(([distribution, dist]) => {
+        if (!isObject(dist)) throw new Error('Invalid CPANSA distribution');
+        return [distribution, dist.advisories ?? []];
+      }));
+    }
     for (const [distribution, entries] of Object.entries(data)) {
       if (!Array.isArray(entries)) throw new Error('Invalid CPANSA advisory list');
       const advisories = entries.map(entry => {
         if (!entry || typeof entry !== 'object') throw new Error('Invalid CPANSA advisory');
         const ranges = entry.affected_versions ?? entry.version_range ?? [];
         if (!Array.isArray(ranges)) throw new Error('Invalid affected-version list');
-        const alternatives = ranges.map(compileRange);
+        // A range that can't be understood is treated as matching.  It is better to have a
+        // person look at an advisory than to silently report a release as unaffected.
+        let unreadable = false;
+        const alternatives = [];
+        for (const range of ranges) {
+          try { alternatives.push(compileRange(range)); } catch { unreadable = true; }
+        }
         const ids = Array.isArray(entry.cves) ? entry.cves.filter(id => typeof id === 'string') : [];
         if (typeof entry.cve_id === 'string') ids.push(entry.cve_id);
         if (typeof entry.cpansa_id === 'string') ids.push(entry.cpansa_id);
+        if (typeof entry.id === 'string') ids.push(entry.id);
+        if (typeof entry.reported === 'string' && /^\d{4}-\d\d-\d\d$/.test(entry.reported)
+          && entry.reported > newestReport) newestReport = entry.reported;
         return {ids: [...new Set(ids)], affects: version =>
-          alternatives.length === 0 || alternatives.some(matches => matches(version))};
+          unreadable || alternatives.length === 0 || alternatives.some(matches => matches(version))};
       });
       index.set(distribution, advisories);
     }
+    if (index.dataDate === null && newestReport) {
+      const date = Date.parse(newestReport + 'T00:00:00Z');
+      if (!Number.isNaN(date)) index.dataDate = date;
+    }
     return index;
+  }
+
+  // A message if the list looks like it is no longer being updated, else null.  Advisories are
+  // published every few days, so a list with nothing recent would silently miss new ones.
+  function staleWarning(index, now = Date.now()) {
+    if (index.dataDate === null) return "The CVE list has no dates, so it can't be checked for being out of date.";
+    const days = Math.floor((now - index.dataDate) / 86400000);
+    if (days <= staleAfterDays) return null;
+    return `The CVE list may be out of date: its newest ${index.generated ? 'update' : 'advisory'} is from ${
+      new Date(index.dataDate).toISOString().slice(0, 10)} (${days} days ago).`;
   }
 
   function findAdvisories(index, row) {
@@ -100,5 +144,5 @@ globalThis.CPANInGitCves = (() => {
     return parseFeed(text);
   }
 
-  return Object.freeze({feedUrl, parseVersion, compareVersions, parseFeed, findAdvisories, download});
+  return Object.freeze({feedUrl, parseVersion, compareVersions, parseFeed, findAdvisories, staleWarning, download});
 })();

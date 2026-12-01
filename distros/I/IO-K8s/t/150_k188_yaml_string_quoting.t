@@ -16,6 +16,7 @@
 use strict;
 use warnings;
 use Test::More;
+use File::Spec;
 use File::Temp qw( tempdir );
 use JSON::PP;
 use YAML::PP;
@@ -205,7 +206,8 @@ subtest 'save writes the same quoted YAML' => sub {
 
 # --------------------------------------------------------------------
 subtest 'optional: PyYAML safe_load sees strings' => sub {
-    my $probe = system( 'python3 -c "import yaml" >/dev/null 2>&1' );
+    my $null  = File::Spec->devnull;
+    my $probe = system( qq{python3 -c "import yaml" >$null 2>&1} );
     plan skip_all => 'python3 with PyYAML not available' if $probe != 0;
 
     my $cm = $k8s->new_object( 'ConfigMap',

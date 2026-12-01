@@ -22,11 +22,17 @@ void piclock_tree_set_hook(void (*hook)(const uint8_t *path, size_t path_len, in
 /* ---- the clock ------------------------------------------------------------ */
 
 static int clock_pretended = 0;
+static int clock_begins_pretended = 0;
 
 int piclock_clock_bits(int pretended)
 {
     clock_pretended = pretended == 32 ? 32 : 0;
     return (int)(sizeof(time_t) * 8);
+}
+
+void piclock_clock_begins(int year)
+{
+    clock_begins_pretended = year == 1970 ? 1970 : 0;
 }
 
 int64_t piclock_clock_nearest(int64_t seconds)
@@ -527,11 +533,17 @@ int piclock_tree_write(const char *root, const piclock_tree_options *options,
 
 /* A time for a handle or for a name. Only the modification time is set: the
  * time of last reading is left as the system has it. The seconds are ones
- * this system's clock holds: time_kept saw to that. */
+ * this system's clock holds: time_kept saw to that. A system may still set
+ * no time before 1970 and say the time is not one it takes, and one that is
+ * taken to be such a system says the same. */
 static int time_set(int fd, int parent, const char *name, int64_t seconds, uint32_t nanoseconds)
 {
     struct timespec times[2];
 
+    if (clock_begins_pretended && seconds < 0) {
+        errno = EINVAL;
+        return -1;
+    }
     times[0].tv_sec  = 0;
     times[0].tv_nsec = UTIME_OMIT;
     times[1].tv_sec  = (time_t)seconds;
@@ -539,6 +551,24 @@ static int time_set(int fd, int parent, const char *name, int64_t seconds, uint3
     if (name)
         return utimensat(parent, name, times, AT_SYMLINK_NOFOLLOW);
     return futimens(fd, times);
+}
+
+int piclock_time_give(int fd, int64_t *seconds, uint32_t *nanoseconds)
+{
+    int why;
+
+    if (time_set(fd, -1, NULL, *seconds, *nanoseconds) == 0)
+        return 0;
+    if (*seconds >= 0)
+        return -1;
+    why = errno;
+    if (time_set(fd, -1, NULL, 0, 0) != 0) {
+        errno = why;
+        return -1;
+    }
+    *seconds     = 0;
+    *nanoseconds = 0;
+    return 1;
 }
 
 /* The time an entry is given: its own, or the nearest this system's clock
@@ -555,6 +585,30 @@ static int64_t time_kept(piclock_tree_extractor *x, const piclock_tree_entry *e,
             x->note(x->note_ctx, PICLOCK_NOTE_TIME, e->path, e->path_len, 0);
     }
     return nearest;
+}
+
+/* A thing gets its time last: a directory when the last thing in it has
+ * been made, a file when its last byte has. Its path is at hand only when
+ * it is first made, so a time before 1970 is asked of the system then. One
+ * the system will not set becomes the first second of 1970, which is the
+ * time the thing gets at the last, and is counted and told as time_kept
+ * does: once for a thing, whichever of the two found it. */
+static int time_asked(piclock_tree_extractor *x, const piclock_tree_entry *e, int fd,
+                      int64_t *seconds, uint32_t *nanoseconds)
+{
+    int told = *seconds != e->seconds, given;
+
+    if (*seconds >= 0)
+        return PICLOCK_OK;
+    given = piclock_time_give(fd, seconds, nanoseconds);
+    if (given < 0)
+        return PICLOCK_E_FILE;
+    if (given > 0 && !told) {
+        x->times++;
+        if (x->note)
+            x->note(x->note_ctx, PICLOCK_NOTE_TIME, e->path, e->path_len, 0);
+    }
+    return PICLOCK_OK;
 }
 
 /* The system refused. A name that is already there is two names of the
@@ -622,7 +676,7 @@ static int on_entry(void *ctx, const piclock_tree_entry *e)
     if (!e->path_len) {
         x->modes[0]   = e->mode;
         x->seconds[0] = time_kept(x, e, &x->nanoseconds[0]);
-        return PICLOCK_OK;
+        return time_asked(x, e, x->fds[0], &x->seconds[0], &x->nanoseconds[0]);
     }
     for (i = 0; i < e->path_len; i++)
         if (e->path[i] == '/') {
@@ -657,7 +711,7 @@ static int on_entry(void *ctx, const piclock_tree_entry *e)
         x->fds[x->depth]     = fd;
         x->modes[x->depth]   = e->mode;
         x->seconds[x->depth] = time_kept(x, e, &x->nanoseconds[x->depth]);
-        return PICLOCK_OK;
+        return time_asked(x, e, fd, &x->seconds[x->depth], &x->nanoseconds[x->depth]);
 
     case PICLOCK_TREE_FILE:
         fd = openat(parent, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
@@ -666,7 +720,7 @@ static int on_entry(void *ctx, const piclock_tree_entry *e)
         x->file         = fd;
         x->file_mode    = e->mode;
         x->file_seconds = time_kept(x, e, &x->file_nanoseconds);
-        return PICLOCK_OK;
+        return time_asked(x, e, fd, &x->file_seconds, &x->file_nanoseconds);
 
     default:
         /* Where a link may not be made the system says it is not permitted:
@@ -848,6 +902,15 @@ void piclock_tree_extract_tell(piclock_tree_extractor *x, piclock_tree_note note
     (void)x;
     (void)note;
     (void)ctx;
+}
+
+int piclock_time_give(int fd, int64_t *seconds, uint32_t *nanoseconds)
+{
+    (void)fd;
+    (void)seconds;
+    (void)nanoseconds;
+    errno = ENOSYS;
+    return -1;
 }
 
 int piclock_tree_extract_feed(piclock_tree_extractor *x, const uint8_t *bytes, size_t len)

@@ -96,6 +96,18 @@ subtest 'inline' => sub {
     is body("Use `\$x->y` or `<\$fh>`.\n"),
         "Use C<< \$x->y >> or C<< <\$fh> >>.\n\n",
         'code with a < or >, with more brackets';
+    is body("**`a` became `b`.** Then `c`.\n"),
+        "B<C<a> became C<b>.> Then C<c>.\n\n",
+        'bold that starts with code, and ends with it but for a stop';
+    is body("**`a`** is one,\n**`b`** another, **`c`,\n`d`:** two.\n"),
+        "B<C<a>> is one,\nB<C<b>> another, B<C<c>,\nC<d>:> two.\n\n",
+        'bold code, and what is between two left plain';
+    is body("**`a => 1`** and *`\$x`, too*.\n"),
+        "B<C<< a => 1 >>> and I<C<\$x>, too>.\n\n",
+        'bold code with a >, and italics with code';
+    is body("**`a ** b`** or `**`, and `*c`, `d*`.\n"),
+        "B<C<a ** b>> or C<**>, and C<*c>, C<d*>.\n\n",
+        'a * in code, not bold or italics';
     is body("If a < b > c.\n"), "If a E<lt> b E<gt> c.\n\n",
         'a < or > in text, escaped';
     is body("=cut, as a word\n"), "Z<>=cut, as a word\n\n",
@@ -195,6 +207,10 @@ subtest 'the manuals are current, and sound' => sub {
         my @warnings = grep { !m( multiple\ occurrences )x }
             grep { m( WARNING )x } split m( \n )x, $report // '';
         is \@warnings, [], "nor warnings, but for a repeated link target";
+        my @paragraphs = grep { !m( \A \s )x }
+            split m( \n{2,} )x, Manuals::slurp($file);
+        s( C<< \s .*? \s >> | C< [^<>]* > )()xgs for @paragraphs;
+        is [grep { m( \*\* )x } @paragraphs], [], "nor bold left as Markdown";
     }
 };
 

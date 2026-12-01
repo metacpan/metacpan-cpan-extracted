@@ -5,7 +5,6 @@ use warnings;
 
 use open ':std', ':encoding(UTF-8)';
 
-# use Test::DescribeMe qw(extended);	# These can fail at the moment.  Disable while debugging
 use Test::Most;
 
 use_ok('Data::Random::String::Matches');

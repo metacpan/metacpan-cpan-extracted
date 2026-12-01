@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><EnumerationResults ServiceEndpoint="http://127.0.0.1:56554/devstoreaccount1"><Prefix>phase4-fixture-</Prefix><MaxResults>1</MaxResults><Queues><Queue><Name>phase4-fixture-beta</Name><Metadata><sequence>2</sequence><purpose>protocol-fixture</purpose></Metadata></Queue></Queues><NextMarker/></EnumerationResults>

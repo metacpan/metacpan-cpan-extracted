@@ -7,7 +7,7 @@ use Web::Session::Store::DBI;
 use Web::Session::Store::Cassandra;
 
 our @ISA     = qw(Web::Session::Store::DBI);
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 our $DataSource = undef;
 our $UserName   = undef;
@@ -110,9 +110,9 @@ Web::Session::Store::Cassandra - Store persistent data in a Cassandra database
 =head1 SYNOPSIS
 
   use Web::Session::Store::Cassandra;
-  
+
   my $store = new Web::Session::Store::Cassandra;
-  
+
   $store->insert($ref);
   $store->update($ref);
   $store->materialize($ref);

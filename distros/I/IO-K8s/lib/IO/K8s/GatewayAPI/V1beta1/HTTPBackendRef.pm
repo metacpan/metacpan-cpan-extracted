@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1beta1::HTTPBackendRef;
 # ABSTRACT: HTTPBackendRef defines how a HTTPRoute forwards a HTTP request.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s filters   => ['+IO::K8s::GatewayAPI::V1beta1::HTTPRouteFilter'];
@@ -32,7 +32,7 @@ IO::K8s::GatewayAPI::V1beta1::HTTPBackendRef - HTTPBackendRef defines how a HTTP
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 filters
 

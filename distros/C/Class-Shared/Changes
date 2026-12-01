@@ -1,5 +1,20 @@
 Revision history for Class-Shared
 
+0.001.1	Mon Nov 30 12:51:53 PM EST 2026
+	- Tests: t/04-tcp.t gives each backend up to 60 seconds to start, not
+	  about 5, and a longer handshake deadline, so that it passes on slow
+	  machines.  A queue backend that does not start now fails the file
+	  without stopping the whole test run.
+	- A client of a full backend on a unix socket is always told that it is
+	  "serving too many clients".  If the backend closed before the client
+	  had sent its first message, the frontend and the class-shared command
+	  reported a broken pipe, and suggested that a token was needed.
+	- Tests: t/transition.t no longer fails when that happens.
+	  Fixes https://matrix.perl-magpie.org/results/0de71d80-ea3f-11f1-8897-9fe2dce04585
+	- Tests: t/function.t no longer hangs where pipes are two-way, as on
+	  FreeBSD.
+	  Fixes https://github.com/nigelhorne/Class-Shared/issues/1
+
 0.001.0	Thu Nov 26 09:16:20 PM EST 2026
 	First release.
 

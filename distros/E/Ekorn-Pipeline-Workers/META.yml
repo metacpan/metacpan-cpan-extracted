@@ -29,17 +29,18 @@ no_index:
 provides:
   Ekorn::Pipeline::Workers:
     file: lib/Ekorn/Pipeline/Workers.pm
-    version: v0.1.0
+    version: v0.1.2
   Ekorn::Pipeline::Workers::Pool:
     file: lib/Ekorn/Pipeline/Workers/Pool.pm
-    version: v0.1.0
+    version: v0.1.2
   Ekorn::Pipeline::Workers::Wire:
     file: lib/Ekorn/Pipeline/Workers/Wire.pm
-    version: v0.1.0
+    version: v0.1.2
   Ekorn::Pipeline::Workers::Worker:
     file: lib/Ekorn/Pipeline/Workers/Worker.pm
-    version: v0.1.0
+    version: v0.1.2
 requires:
+  B: '0'
   Carp: '0'
   Ekorn::Pipeline: '>= v0.5.0, < v0.6.0'
   Exporter: '0'
@@ -54,6 +55,6 @@ resources:
   bugtracker: https://github.com/nukopian/Ekorn-Pipeline-Workers/issues
   homepage: https://github.com/nukopian/Ekorn-Pipeline-Workers
   repository: https://github.com/nukopian/Ekorn-Pipeline-Workers.git
-version: v0.1.0
+version: v0.1.2
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
 x_static_install: 1

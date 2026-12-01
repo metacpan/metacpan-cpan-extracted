@@ -1985,11 +1985,11 @@ misc/agent-context/.claude/agents/io-k8s-doc-writer.md
 misc/agent-context/.claude/agents/io-k8s-release-manager.md
 misc/agent-context/.claude/agents/io-k8s-test-writer.md
 misc/agent-context/.claude/agents/io-k8s-worker.md
+misc/agent-context/.claude/rules/.local.agent-delegation.md
+misc/agent-context/.claude/rules/.local.board-karr.md
 misc/agent-context/.claude/rules/.local.engineering-discipline.md
-misc/agent-context/.claude/rules/.local.getty-agent-delegation.md
 misc/agent-context/.claude/rules/.local.getty-cpan-release.md
-misc/agent-context/.claude/rules/.local.getty-publish-gate.md
-misc/agent-context/.claude/rules/.local.karr-coordination.md
+misc/agent-context/.claude/rules/.local.publish-gate.md
 misc/agent-context/.claude/rules/io-k8s-rules.md
 misc/agent-context/.claude/skilletor.json
 misc/agent-context/.claude/skilletor.lock.json
@@ -2000,6 +2000,8 @@ misc/agent-context/.claude/skills/getty-perl-core/references/dbic.md
 misc/agent-context/.claude/skills/getty-perl-moo/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-pod/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-release-author-getty/SKILL.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/bundle-options.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/license.md
 misc/agent-context/.claude/skills/io-k8s-core/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/cards.md
@@ -2011,6 +2013,7 @@ misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/set
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/storage.md
 misc/agent-context/.claude/skills/kanban-issues-karr-ticket/SKILL.md
 misc/agent-context/.claude/skills/kubernetes-concepts/SKILL.md
+misc/agent-context/.claude/skills/kubernetes-concepts/references/patterns.md
 misc/agent-context/.claude/skills/perl-io-k8s-kubernetes-classes/SKILL.md
 misc/agent-context/.claude/skills/perl-release-dist-ini/SKILL.md
 misc/agent-context/CLAUDE.md

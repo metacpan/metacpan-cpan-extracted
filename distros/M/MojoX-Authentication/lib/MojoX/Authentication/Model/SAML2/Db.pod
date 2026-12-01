@@ -30,7 +30,58 @@ MojoX::Authentication::Model::SAML2::Db
 
 Cache for data, based on a database wrapped by a L<MojoX::MojoDbWrap>.
 
+The table holding the cache needs a unique key on column C<k>, because
+L</set> relies on an upsert; L</create_table_query> shows the expected
+schema and, by default, the constructor creates the table if it does not
+exist yet (see C<auto> in L</new>).
+
 =head1 INTERFACE
+
+=begin hidden
+
+=head2 BUILD
+
+Used to create the table at construction, see C<auto> in L</new>.
+
+=end hidden
+
+=head2 B<< create_table_if_not_exists >>
+
+   $cache->create_table_if_not_exists;
+   $cache->create_table_if_not_exists($create_query);
+
+Create the table holding the cache, unless it already exists. Without
+arguments, the query comes from L</create_table_query>; an exception is
+thrown if the engine is not supported.
+
+Optional parameter C<$create_query> is a C<CREATE TABLE> query, with or
+without C<IF NOT EXISTS> (added if missing). Any other query is refused
+with an exception.
+
+An existing table is left untouched, even if it lacks the unique key on
+column C<k>, in which case L</set> will fail.
+
+Processes running this method at the same time are fine: with
+PostgreSQL concurrent creations can collide, so a failed creation is
+retried once. For the same reason, don't call it inside a transaction
+of your own with PostgreSQL: a failed first attempt aborts the
+transaction and the retry fails too.
+
+Returns the object itself.
+
+=head2 B<< create_table_query >>
+
+   my $sql = $cache->create_table_query;
+   my $sql = $cache->create_table_query($engine);
+
+Return the C<CREATE TABLE> query for the cache table, with the name
+from L</table> quoted (a dotted name like C<schema.table> is quoted part
+by part).
+
+C<$engine> defaults to the class of the object wrapped by L</wmdb>.
+Supported values (case-insensitive) are C<Mojo::Pg>, C<Pg>, C<postgres>,
+C<postgresql>, C<Mojo::SQLite> and C<SQLite>; any other returns
+C<undef>.
 
 =head2 B<< get >>
 
@@ -41,7 +92,7 @@ Retrieve an object from the cache, by key.
 =head2 B<< new >>
 
    my $cache = MojoX::Authentication::Model::SAML2::Db->new(
-      wmdb => $wrap, table => $table_name);
+      wmdb => $wrap, table => $table_name, auto => $auto);
 
 Constructor for an object.
 
@@ -49,6 +100,29 @@ L</wmdb> is an instance of L<MojoX::MojoDbWrap> object, or compatible.
 
 L</table> is the name of the table holding the cache items, defaulting
 to C<logged_in>.
+
+C<auto> sets whether the table is created by the constructor, through
+L</create_table_if_not_exists>, if it does not exist yet. It can be:
+
+=over
+
+=item *
+
+C<1> (the default): create it with the query from
+L</create_table_query>. With an engine other than PostgreSQL and SQLite
+an exception is thrown: pass a query (see below) or C<0>.
+
+=item *
+
+a C<CREATE TABLE> query: create it with that query (C<IF NOT EXISTS> is
+added if missing), e.g. for an engine not supported by
+L</create_table_query>.
+
+=item *
+
+C<0>: do not create the table, it's up to you.
+
+=back
 
 =head2 B<< set >>
 

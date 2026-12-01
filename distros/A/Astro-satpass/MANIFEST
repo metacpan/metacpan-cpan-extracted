@@ -48,6 +48,7 @@ SECURITY
 t/basic.t
 t/eci.t
 t/eci_maidenhead.t
+t/handle_tle_oid.t
 t/mcnames.mag
 t/moon.t
 t/parse_time.t

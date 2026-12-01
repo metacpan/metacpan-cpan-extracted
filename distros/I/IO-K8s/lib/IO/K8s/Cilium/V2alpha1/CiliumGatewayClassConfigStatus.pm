@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::CiliumGatewayClassConfigStatus;
 # ABSTRACT: Status is the status of the policy.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s conditions => ['Meta::V1::Condition'];
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2alpha1::CiliumGatewayClassConfigStatus - Status is the status
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 conditions
 

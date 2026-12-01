@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Role::Tiny::With qw/with/;
 with 'DBIx::QuickORM::Role::WhereBuilder';
@@ -24,7 +24,40 @@ default chain.
 
 =head1 SYNOPSIS
 
-    my $orm = DBIx::QuickORM->new(..., where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract']);
+It is last in the ORM's default chain, so a handle's C<where> reaches it when
+nothing before it takes the C<where>. Each of these reaches it:
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $users = $orm->handle('users');
+
+    my $like  = $users->where({name => {-like => 'B%'}});
+    my $range = $users->where({
+        id => {
+            '>' => 10,
+            '<' => 20,
+        },
+    });
+    my $in    = $users->where({id => {-in => [1, 2, 3]}});
+    my $any   = $users->where([{name => 'Bob'}, {email => undef}]);    # an arrayref is OR
+    my $mixed = $users->where({
+        name => 'Bob',
+        -or  => [
+            {id => 2},
+            {id => {'>' => 10}},
+        ],
+    });
+
+    # value markers anywhere, and SQL::Abstract's literal SQL
+    my $marker  = $users->where({id => {'>' => sql('? * 2', 5)}});
+    my $literal = $users->where({id => \['> ?', [id => 10]]});    # binds as [$field, $value]
+
+To render every C<where> through it, make it the whole chain:
+
+    my $orm = DBIx::QuickORM->new(
+        credentials    => \%credentials,
+        where_builders => ['DBIx::QuickORM::WhereBuilder::SQLAbstract'],
+    );
 
 =head1 PUBLIC METHODS
 
@@ -37,6 +70,14 @@ Always true.
 =item ($sql, \@binds) = DBIx::QuickORM::WhereBuilder::SQLAbstract->build_where($where, $source, $dialect)
 
 As L<DBIx::QuickORM::Role::WhereBuilder> describes.
+
+    my ($sql, $binds) = DBIx::QuickORM::WhereBuilder::SQLAbstract->build_where(
+        {name => {-like => 'B%'}},
+        $orm->handle('users')->source,
+        $orm->connection->dialect,
+    );
+    # $sql:   ( "name" LIKE ? )
+    # $binds: [['name', 'B%']]
 
 =back
 

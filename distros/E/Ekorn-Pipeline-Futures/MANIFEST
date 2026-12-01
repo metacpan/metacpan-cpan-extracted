@@ -20,6 +20,7 @@ xt/examples.t
 xt/howto.t
 xt/lib/Examples.pm
 xt/lib/Programs.pm
+xt/local.t
 xt/manuals.t
 xt/spelling.t
 META.yml

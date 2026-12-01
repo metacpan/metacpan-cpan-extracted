@@ -1,6 +1,8 @@
 # Test origin: AI
 use Test2::V0;
+
 use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
 
 use Config qw/%Config/;
 use DBI;
@@ -53,7 +55,7 @@ subtest forms_and_defaults => sub {
 
     like(dies { DBIx::QuickORM->new(dbh => dbh(AutoCommit => 0)) }, qr/^The database handle must have AutoCommit on and no transaction open; the ORM manages transactions/, "A dbh with AutoCommit off croaks");
 
-    my $file = __FILE__;
+    my $file     = __FILE__;
     my $new_line = __LINE__ + 1;
     like(dies { DBIx::QuickORM->new(dbh => dbh(RaiseError => 0)) }, qr/^The database handle must have RaiseError on at \S*DBIx\/QuickORM\.pm line \d+\.\n    \(from DBIx::QuickORM->new\(\) at \Q$file\E line $new_line\)\n\z/, "An error inside new() keeps its location and adds the caller's line");
     $new_line = __LINE__ + 1;
@@ -63,7 +65,13 @@ subtest forms_and_defaults => sub {
     ok(!exists DBIx::QuickORM->new(dbh => dbh(), caller => [caller])->{caller}, "caller is not kept on the object");
 
     my $obj = bless {}, 'My::Error';
-    is(dies { DBIx::QuickORM->new(connect => sub { die $obj }) }, exact_ref($obj), "An exception object from new() is rethrown unchanged");
+    is(
+        dies {
+            DBIx::QuickORM->new(connect => sub { die $obj })
+        },
+        exact_ref($obj),
+        "An exception object from new() is rethrown unchanged"
+    );
     my $line = __LINE__ + 1;
     like(dies { $orm->handle('nope') }, qr/^The table 'nope' is not in the database map at \Q$file\E line $line\./, "An unknown table croaks at the caller's line");
 
@@ -87,6 +95,8 @@ subtest lookup_table => sub {
     ok($orm->is_canon(users  => $bob),    "is_canon is true for the held hash");
     ok(!$orm->is_canon(users => {%$bob}), "and false for a copy");
     like(dies { $orm->is_canon(users => {name => 'x'}) }, qr/^The primary key field 'id' of the table 'users' is missing or undefined/, "and croaks without a primary key");
+    my $new = $orm->vivify(users => {name => 'x'}, row_class => undef);
+    ok(!$orm->is_canon(users => $new), "but answers false for vivified row data without one, as canon_status does");
 
     $orm->clear_cache(users => 1);
     ok(!$orm->is_canon(users => $bob), "clear_cache(\$table => \$pk) clears one row");
@@ -170,7 +180,7 @@ subtest settable_settings => sub {
     my $line = __LINE__ + 1;
     like(dies { $orm->set_datetime_parsers(['No::Such::Parser']) },    qr/^'datetime_parsers' names the class 'No::Such::Parser', which could not be loaded.*\(from set_datetime_parsers\(\) at \Q$file\E line $line\)/s, "A class that cannot be loaded croaks, naming the caller's line");
     like(dies { $orm->set_datetime_parsers(['DBIx::QuickORM::Row']) }, qr/^'datetime_parsers' names the class 'DBIx::QuickORM::Row', which has no parse_datetime/,                                                        "A class without parse_datetime croaks");
-    like(dies { $orm->set_datetime_parsers({}) }, qr/^'datetime_parsers' must be an arrayref of parsers/, "A non-arrayref croaks");
+    like(dies { $orm->set_datetime_parsers({}) },                      qr/^'datetime_parsers' must be an arrayref of parsers/,                                                                                            "A non-arrayref croaks");
     is(@{$orm->datetime_parsers}, 2, "and a rejected list leaves the parsers as they were");
 
     ok(!My::Settable::Parser->can('parse_datetime'), "The parser class is not loaded yet");
@@ -219,22 +229,133 @@ subtest find => sub {
     is($orm->refresh_row(users => 1, data => 1), {id => 1, name => 'bob'}, "refresh_row takes a key in any form too");
 };
 
+{
+
+    package My::Test::RCUser;
+    use parent 'DBIx::QuickORM::Row';
+
+    package My::Test::RCBare;
+    use Object::HashBase qw{<orm <table row_data};
+}
+
+subtest table_row_class_everywhere => sub {
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
+    $dbh->do("CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users (id), title TEXT)");
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_classes => {users => 'My::Test::RCUser'});
+
+    my $ann  = $orm->insert(users => {id => 1, name    => 'ann'});
+    my $post = $orm->insert(posts => {id => 1, user_id => 1, title => 'hi'});
+
+    isa_ok($ann, ['My::Test::RCUser'], "insert builds the table's row class");
+    is(ref($post), 'DBIx::QuickORM::Row', "a table without one gets the default");
+    isa_ok($orm->find(users => 1, cache => 0),                       ['My::Test::RCUser'], "find");
+    isa_ok($orm->handle('users')->where({name => 'ann'})->only,      ['My::Test::RCUser'], "a handle");
+    isa_ok($post->follow_fk('users')->only,                          ['My::Test::RCUser'], "follow_fk");
+    isa_ok($orm->handle('posts')->join('users')->only->row('users'), ['My::Test::RCUser'], "a join's component row");
+};
+
+subtest bare_row_class => sub {
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)");
+    $dbh->do("INSERT INTO users (id, name) VALUES (1, 'ann')");
+    my $orm = DBIx::QuickORM->new(dbh => $dbh);
+
+    my $bare = $orm->handle('users')->row_class('My::Test::RCBare')->first;
+    isa_ok($bare, ['My::Test::RCBare'], "A class with only orm, table, row_data, and set_row_data builds rows");
+    ref_is($bare->orm, $orm, "given the ORM");
+    is($bare->table,    'users',                  "the table");
+    is($bare->row_data, {id => 1, name => 'ann'}, "and the row data");
+
+    ref_is($orm->update_row(users => $bare, {name => 'annie'}), $bare, "update_row returns the given row");
+    is($bare->row_data->{name}, 'annie', "after handing it the new data through set_row_data");
+};
+
 subtest fresh_lookup_after_fork => sub {
     skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
-    my $file   = tempdir(CLEANUP => 1) . '/db.sqlite';
+    my $file = tempdir(CLEANUP => 1) . '/db.sqlite';
+    DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1})->do("CREATE TABLE users (id INTEGER PRIMARY KEY)");
     my $orm    = DBIx::QuickORM->new(connect => sub { DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1}) }, time_zone => 'Europe/Paris', retain_cache => 1, enforce_canon => 0, isolation => 'server', datetime_parsers => [sub { undef }]);
     my $conn   = $orm->connection;
     my $lookup = $conn->lookup;
     my $map    = $orm->db_map;
     my $pid    = fork // die "Could not fork: $!";
+
     unless ($pid) {
         my $new = $orm->connection;
-        my $ok  = $new != $conn && $new->lookup != $lookup && $new->db_map == $map;
+        my $ok  = $new != $conn && $new->lookup != $lookup && $new->db_map != $map && $map->table('users') && $new->db_map->table('users') == $map->table('users');
         $ok &&= $new->time_zone eq 'Europe/Paris' && $new->retain_cache && !$new->enforce_canon && $new->isolation eq 'server' && @{$new->datetime_parsers} == 1;
         POSIX::_exit($ok ? 0 : 1);
     }
     waitpid($pid, 0);
-    is($?, 0, "A forked child's new Connection has a fresh lookup table, the same map, and the old settings");
+    is($?, 0, "A forked child's new Connection has a fresh lookup table, its own copy of the map, and the old settings");
+};
+
+subtest lookup => sub {
+    {
+
+        package My::Uncached::Lookup;
+        our @ISA = ('DBIx::QuickORM::LookupTable::Identity');
+        sub caches { 0 }
+
+        package My::Not::Lookup;
+        sub new { bless {}, shift }
+    }
+
+    my $orm = DBIx::QuickORM->new(dbh => dbh());
+    is($orm->lookup_class, 'DBIx::QuickORM::LookupTable::Identity', "Identity by default");
+    isa_ok($orm->connection->lookup, ['DBIx::QuickORM::LookupTable::Identity'], "and the Connection builds one");
+
+    is(DBIx::QuickORM->new(dbh => dbh(), lookup => 'Identity')->lookup_class,              'DBIx::QuickORM::LookupTable::Identity', "A bare name gets the prefix");
+    is(DBIx::QuickORM->new(dbh => dbh(), lookup => '+My::Uncached::Lookup')->lookup_class, 'My::Uncached::Lookup',                  "A leading + marks a full class name");
+
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), lookup => 'No Such') },          qr/'lookup' must be a lookup table class name/,                                                  "A malformed name croaks");
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), lookup => 'NoSuchKind') },       qr/The lookup table class 'DBIx::QuickORM::LookupTable::NoSuchKind' could not be loaded/,        "A class that cannot be loaded croaks");
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), lookup => '+My::Not::Lookup') }, qr/The lookup table class 'My::Not::Lookup' does not compose DBIx::QuickORM::Role::LookupTable/, "A class without the role croaks");
+    like(dies { DBIx::QuickORM->new(dbh => dbh(), lookup => '+My::Uncached::Lookup', retain_cache => 1) }, qr/'retain_cache' needs a lookup table that caches, and My::Uncached::Lookup does not/, "retain_cache croaks with a lookup table that does not cache");
+
+    skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
+    my $file = tempdir(CLEANUP => 1) . '/db.sqlite';
+    DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1})->do("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+    my $forked = DBIx::QuickORM->new(connect => sub { DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1}) }, lookup => '+My::Uncached::Lookup');
+    my $conn   = $forked->connection;
+    my $pid    = fork // die "Could not fork: $!";
+    unless ($pid) {
+        my $ok = $forked->connection != $conn && $forked->connection->lookup->isa('My::Uncached::Lookup');
+        POSIX::_exit($ok ? 0 : 1);
+    }
+    waitpid($pid, 0);
+    is($?, 0, "A forked child's new Connection builds the same lookup table class");
+};
+
+subtest debug => sub {
+    is(DBIx::QuickORM->new(dbh => dbh())->debug, undef, "No Debug object without debug");
+    ok(!$INC{'DBIx/QuickORM/Debug.pm'}, "and none is loaded");
+
+    my $orm   = DBIx::QuickORM->new(dbh => dbh(), debug => 1);
+    my $debug = $orm->debug;
+    isa_ok($debug, ['DBIx::QuickORM::Debug'], "debug => 1 builds one");
+    ref_is($orm->connection->debug,         $debug, "passed to the Connection");
+    ref_is($orm->connection->lookup->debug, $debug, "and its lookup table");
+
+    skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
+    my $file = tempdir(CLEANUP => 1) . '/db.sqlite';
+    DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1})->do("CREATE TABLE users (id INTEGER PRIMARY KEY)");
+    $orm = DBIx::QuickORM->new(connect => sub { DBI->connect("dbi:SQLite:dbname=$file", '', '', {RaiseError => 1}) }, debug => 1);
+    my $row = $orm->insert(users => {id => 1});
+    my $pid = fork // die "Could not fork: $!";
+    unless ($pid) {
+        my $frame;
+        {
+            local $orm->debug->{caller} = $frame = ['main', __FILE__, __LINE__, 'test'];
+            $orm->connection;
+        }
+        my $ok = $orm->connection->debug == $orm->debug;
+        $ok &&= ($row->canon_status->{last_clear} // 0) == $frame;
+        POSIX::_exit($ok ? 0 : 1);
+    }
+    waitpid($pid, 0);
+    is($?, 0, "A forked child's new Connection keeps the Debug object, which records the reconnect as clearing everything");
 };
 
 subtest in_memory_fork => sub {
@@ -391,6 +512,15 @@ subtest loading => sub {
     ok(DBIx::QuickORM::Test::RowNS::Users->can('new'),                       "loaded");
     like(dies { $orm->load_row_class('Not a class') },                              qr/^The row class 'Not a class' is not a valid package name/,                      "A bad name croaks");
     like(dies { $orm->load_row_class('DBIx::QuickORM::Test::RowNSBroken::Users') }, qr/^The row class 'DBIx::QuickORM::Test::RowNSBroken::Users' could not be loaded/, "A class that fails to load croaks");
+
+    is(DBIx::QuickORM->load_class('The JSON type', 'DBIx::QuickORM::Type::JSON'), 1, "load_class returns true for a class it loads");
+    like(dies { DBIx::QuickORM->load_class('My plugin', 'No::Such::Plugin') },    qr/^My plugin could not be loaded: /, "and croaks for a missing module, naming what it loads");
+    is(DBIx::QuickORM->load_class('My plugin', 'No::Such::Plugin', 1),             0,                                    "unless missing_ok, which returns false");
+    like(
+        dies { DBIx::QuickORM->load_class('A row class', 'DBIx::QuickORM::Test::RowNSNested::Users', 1) },
+        qr{^A row class could not be loaded: Can't locate DBIx/QuickORM/Test/NoSuchDependency\.pm},
+        "An error inside the module, here a module it uses that is missing, croaks even with missing_ok",
+    );
 };
 
 done_testing;

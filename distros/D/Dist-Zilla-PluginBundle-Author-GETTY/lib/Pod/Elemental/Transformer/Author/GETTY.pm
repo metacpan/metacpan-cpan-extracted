@@ -1,6 +1,6 @@
 package Pod::Elemental::Transformer::Author::GETTY;
 # ABSTRACT: Transform custom POD commands to =head1 and =head2
-our $VERSION = '0.329';
+our $VERSION = '0.330';
 use Moose;
 with 'Pod::Elemental::Transformer';
 
@@ -72,7 +72,7 @@ Pod::Elemental::Transformer::Author::GETTY - Transform custom POD commands to =h
 
 =head1 VERSION
 
-version 0.329
+version 0.330
 
 =head1 SYNOPSIS
 

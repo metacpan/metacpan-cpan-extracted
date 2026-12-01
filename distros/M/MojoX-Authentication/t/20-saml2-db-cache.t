@@ -7,12 +7,14 @@ for my $module (qw< MojoX::MojoDbWrap Mojo::SQLite >) {
    eval "require $module; 1" or plan skip_all => "$module not available";
 }
 
+# SAML2::Db::set relies on upsert with "conflicting", available since 0.100
+plan skip_all => 'MojoX::MojoDbWrap 0.100 or later needed'
+   unless eval { MojoX::MojoDbWrap->VERSION('0.100'); 1 };
+
 use MojoX::Authentication::Model::SAML2::Db;
 
 my $path = tempdir(CLEANUP => 1) . '/cache.sqlite';
 my $wmdb = MojoX::MojoDbWrap->new(db_url => "sqlite:$path");
-$wmdb->db->query('CREATE TABLE logged_in (k TEXT, expire INTEGER, data TEXT)');
-
 my $cache = MojoX::Authentication::Model::SAML2::Db->new(wmdb => $wmdb);
 
 my $got = eval { $cache->get('missing') };

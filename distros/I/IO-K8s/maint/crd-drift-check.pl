@@ -1183,7 +1183,10 @@ sub check_for {
         require File::Find;
         File::Find::find({ no_chdir => 1, wanted => sub {
             return unless -f $File::Find::name && /\.pm\z/;
-            (my $rel = $File::Find::name) =~ s{^\Q$opt->{lib}\E/}{};
+            # File::Find joins onto $provider_dir with '/', which File::Spec
+            # built with backslashes on Windows: relative to lib, as rendered.
+            my $rel = File::Spec->abs2rel($File::Find::name, $opt->{lib});
+            $rel =~ s{\\}{/}g;
             $shipped{$rel} = 1;
         } }, $provider_dir);
     }

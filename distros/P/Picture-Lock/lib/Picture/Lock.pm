@@ -6,7 +6,7 @@ use warnings;
 
 use Ex::Op;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 our (@EXPORT_OK, %EXPORT_TAGS);
 our ($MEMORY, $PASSES, $LANES, $MEMORY_INSIDE);
@@ -44,7 +44,7 @@ Picture::Lock - lock a directory, a file or bytes with pictures and a handful of
 
 =head1 VERSION
 
-Version 0.01
+Version 0.02
 
 =head1 SYNOPSIS
 
@@ -404,9 +404,10 @@ the unlock and are named.
 
 It returns a hash of C<records>, C<bytes> and C<holds>, which is C<directory>,
 C<file> or C<bytes>, and of C<times> and C<told>. C<times> is how many things
-had a time that this system's clock cannot hold and were given the nearest it
-can. C<told> is a list of C<['time', $path]> for them, with the empty path
-for the directory itself and for one file.
+had a time that this system's clock cannot hold, or that the system would not
+set, and were given the nearest it can. C<told> is a list of
+C<['time', $path]> for them, with the empty path for the directory itself and
+for one file.
 
 Before anything is tried against a file it is asked, in this order, whether
 it holds what was asked for, whether it takes as many pictures as were given

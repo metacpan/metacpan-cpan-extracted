@@ -330,6 +330,34 @@ do_for_all_dbs {
             is($orm->handle($table)->find($floating)->field('name'), $kind, "$kind: find deflates a floating DateTime for it");
         }
     };
+
+    subtest mysql_family_json_scan => sub {
+        skip_all "MySQL and MariaDB only" unless $family =~ m/^(?:MySQL|MariaDB)$/;
+        $dbh->do("CREATE TABLE json_scan (id INTEGER NOT NULL PRIMARY KEY, prefs JSON, prefs_json JSON)");
+        my $scan = DBIx::QuickORM->new(dbh => $dbh, rescan => 1, row_class => undef)->db_map;
+
+        my $db_type = $family eq 'MariaDB' ? 'longtext' : 'json';
+        is(lc $scan->field(json_scan => $_)->{db_type}, $db_type, "$family: the scan reports a JSON column '$_' as $db_type") for qw/prefs prefs_json/;
+        is($scan->field(json_scan => 'prefs_json')->{orm_type}, $JSON,                                "$family: autotype types a JSON column named for JSON as JSON");
+        is($scan->field(json_scan => 'prefs')->{orm_type},      $family eq 'MariaDB' ? undef : $JSON, "$family: " . ($family eq 'MariaDB' ? "by its name alone: longtext is not claimed by type" : "and by its type alone"));
+    };
+
+    subtest booleans => sub {
+        # Booleans are not converted: each driver's value comes through as it is.
+        $dbh->do("CREATE TABLE flags (id INTEGER NOT NULL PRIMARY KEY, v BOOLEAN)");
+        $dbh->do("INSERT INTO flags (id, v) VALUES (1, TRUE), (2, FALSE)");
+        my $orm = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+
+        is(
+            [map { $_->field('v') } $orm->handle('flags')->order_by('id')->all],
+            [1, $family eq 'DuckDB' ? '' : 0],
+            "$family: a BOOLEAN reads back as 1 when true, and " . ($family eq 'DuckDB' ? 'an empty string' : '0') . " when false"
+        );
+        my $false = $family eq 'DuckDB' ? '' : 0;
+        $orm->handle('flags')->insert({id => 3, v => 0});
+        is($orm->handle('flags')->find(3, cache => 0)->field('v'), $false, "$family: a Perl false value written reads back as the database's false");
+        is($orm->handle('flags')->where({v => 1})->count,          1,      "$family: a Perl true or false value is written and matched as given");
+    };
 };
 
 done_testing;

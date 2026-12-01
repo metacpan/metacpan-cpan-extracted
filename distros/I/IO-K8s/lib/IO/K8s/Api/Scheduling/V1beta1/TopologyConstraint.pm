@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1beta1::TopologyConstraint;
 # ABSTRACT: TopologyConstraint defines a topology constraint for a PodGroup.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s key => Str, 'required';
@@ -20,7 +20,7 @@ IO::K8s::Api::Scheduling::V1beta1::TopologyConstraint - TopologyConstraint defin
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 key
 

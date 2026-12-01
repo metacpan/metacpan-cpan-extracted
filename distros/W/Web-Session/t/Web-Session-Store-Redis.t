@@ -15,13 +15,37 @@ sub AUTOLOAD {
     our $AUTOLOAD;
     ( my $m = $AUTOLOAD ) =~ s/.*:://;
     return if $m eq 'DESTROY';
+
+    # Pipelined command: the reply goes to the callback, called by
+    # wait_all_responses()
+    my $cb = ref( $_[-1] ) eq 'CODE' ? pop : undef;
     push @{ $self->{calls} }, [ $m, @_ ];
+    $self->{trips}++ unless ($cb);
     my $res = $self->{res}->{$m};
 
-    # A list of replies is consumed one by one, a code ref is called
+    # A list of replies is consumed one by one, a code ref is called. A
+    # reply MockRedis::Error->new($msg) is an error reply
     $res = shift @$res if ( ref($res) eq 'ARRAY' );
-    return ref($res) eq 'CODE' ? $res->(@_) : $res;
+    $res = $res->(@_) if ( ref($res) eq 'CODE' );
+    if ($cb) {
+        push @{ $self->{cbs} },
+          ref($res) eq 'MockRedis::Error'
+          ? sub { $cb->( undef, $$res ) }
+          : sub { $cb->($res) };
+        return;
+    }
+    die "[$m] $$res\n" if ( ref($res) eq 'MockRedis::Error' );
+    return $res;
 }
+
+sub wait_all_responses {
+    my $cbs = delete $_[0]->{cbs} || [];
+    $_[0]->{trips}++ if (@$cbs);
+    $_->() foreach @$cbs;
+}
+
+package MockRedis::Error;
+sub new { my ( $class, $msg ) = @_; bless \$msg, $class }
 
 package main;
 
@@ -53,6 +77,14 @@ sub run {
 }
 
 my $STATUS = Web::Session::Store::Redis::STATUS();
+my $READ   = Web::Session::Store::Redis::READ();
+
+# A new session: insert() at tie, written by update() at untie
+sub created {
+    my ( $store, $session ) = @_;
+    $store->insert($session);
+    return $store->update($session);
+}
 
 my ( $calls, $unser, $warn, $stored, $ret ) = run('');
 is_deeply( $calls, [ [ 'set', 'id1', '{}', 'XX' ] ],
@@ -180,13 +212,17 @@ is( ttl( { _utime => $now }, utimeOffset => '00' ),
         return if $m eq 'DESTROY';
         my $cb = ref( $_[-1] ) eq 'CODE' ? pop : undef;
         push @{ $self->{calls} }, [ $m, @_ ];
+        $self->{trips}++ unless ($cb);
         die "[$m] Not connected\n" if ( $croak{$m} );
         return unless ($cb);
         # Commands of the transaction
         my ($multi) =
           grep { $self->{calls}->[$_]->[0] eq 'multi' }
           reverse 0 .. $#{ $self->{calls} };
-        my @tx = @{ $self->{calls} }[ $multi + 1 .. $#{ $self->{calls} } - 1 ];
+        my @tx =
+          $m eq 'exec'
+          ? @{ $self->{calls} }[ $multi + 1 .. $#{ $self->{calls} } - 1 ]
+          : ();
         push @{ $self->{cbs} }, sub {
             if ( $m eq 'exec' ) {
 
@@ -201,13 +237,29 @@ is( ttl( { _utime => $now }, utimeOffset => '00' ),
                 $cb->( [ map { [ 1, $execErr{ $_->[0] } ] } @tx ] );
             }
             elsif ( $queueErr{$m} ) { $cb->( undef, $queueErr{$m} ) }
-            else                     { $cb->( $m eq 'multi' ? 'OK' : 'QUEUED' ) }
+            else {
+                $cb->( $m =~ /^(?:multi|watch|unwatch)\z/ ? 'OK' : 'QUEUED' );
+            }
         };
     }
 
     sub wait_all_responses {
+        $_[0]->{trips}++ if ( @{ $_[0]->{cbs} } );
         $_->() foreach @{ $_[0]->{cbs} };
         $_[0]->{cbs} = [];
+    }
+
+    # GET of the session, outside the transaction: $reply is computed when
+    # the command is sent (it may die, as a client error)
+    sub mockGet {
+        my ( $self, $reply, @args ) = @_;
+        my $cb = ref( $args[-1] ) eq 'CODE' ? pop @args : undef;
+        push @{ $self->{calls} }, ['get'];
+        $self->{trips}++ unless ($cb);
+        my $res = ref($reply) eq 'CODE' ? $reply->() : $reply;
+        return $res unless ($cb);
+        push @{ $self->{cbs} }, sub { $cb->($res) };
+        return;
     }
 }
 
@@ -216,14 +268,18 @@ sub tx {
     my $store = bless { cache => MockTx->new }, 'Web::Session::Store::Redis';
     my $old_raw = $old ? 'old' : undef;
     no warnings qw(redefine once);
-    local *MockTx::get = sub { push @{ $_[0]->{calls} }, ['get']; $old_raw };
+    local *MockTx::get = sub { shift->mockGet( $old_raw, @_ ) };
     my $session = {
         data        => { _session_id => 'id1', %$data },
         serialized  => '{}',
         args        => { Index => 'uid', utimeOffset => 60, %args },
         unserialize => sub { $_[0]->{data} = $old },
     };
-    my $ret = eval { $store->$method($session) };
+    my $ret = eval {
+        $method eq 'insert'
+          ? created( $store, $session )
+          : $store->$method($session);
+    };
     my $err = $@;
     die $err if ( $err and !$MockTx::catch );
     my @calls =
@@ -344,7 +400,7 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
 {
     my $store = bless { cache => MockRedis->new },
       'Web::Session::Store::Redis';
-    $store->insert(
+    created( $store,
         {
             data       => { _session_id => 'id1', _utime => $now },
             serialized => '{}',
@@ -371,7 +427,7 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
     my $store = bless { cache => MockTx->new }, 'Web::Session::Store::Redis';
     ok(
         !eval {
-            $store->insert(
+            created( $store,
                 {
                     data => { _session_id => 'id1', uid => 'a', _utime => $now },
                     serialized => '{}',
@@ -404,6 +460,471 @@ foreach my $bad ( [], ['OK'], [ ( [ 1, undef ] ) x 3, 'QUEUED' ], 'OK' ) {
         ],
         'remove: session removed from both indexes'
     );
+}
+
+# Index entries are written in the same round trip as the session (insert)
+# or in one round trip after it (update); remove() needs one round trip
+{
+    my $pipe = sub {
+        my ( $method, $session, %res ) = @_;
+        my $store = bless { cache => MockRedis->new( set => 'OK', %res ) },
+          'Web::Session::Store::Redis';
+        my $ret = eval {
+        $method eq 'insert'
+          ? created( $store, $session )
+          : $store->$method($session);
+    };
+        return ( $store->{cache}, $ret, $@ );
+    };
+    my $session = sub {
+        return {
+            data => { _session_id => 'id1', uid => 'dwho', mail => 'd@w' },
+            serialized => '{}',
+            args       => { Index => 'uid mail', @_ },
+        };
+    };
+
+    my ($r) = $pipe->( 'insert', $session->() );
+    is_deeply(
+        $r->{calls},
+        [
+            [ 'set',  'id1',      '{}' ],
+            [ 'sadd', 'uid_dwho', 'id1' ],
+            [ 'sadd', 'mail_d@w', 'id1' ],
+        ],
+        'insert: session and index entries'
+    );
+    is( $r->{trips}, 1, 'insert: one round trip' );
+
+    my $s = $session->();
+    $s->{unserialize} =
+      sub { $_[0]->{data} = { _session_id => 'id1', uid => 'old' } };
+    ($r) = $pipe->( 'update', $s, get => '{}' );
+    is_deeply(
+        [ map { "$_->[0] $_->[1]" } @{ $r->{calls} } ],
+        [ 'get id1', 'set id1', 'srem uid_old', 'sadd uid_dwho',
+            'sadd mail_d@w' ],
+        'update, version unknown: index entries replaced'
+    );
+    is( $r->{trips}, 3, 'update: index entries in one round trip' );
+
+    ($r) = $pipe->( 'remove', $session->( utimeOffset => 60 ) );
+    is_deeply(
+        [ map { "$_->[0] $_->[1]" } @{ $r->{calls} } ],
+        [
+            'srem uid_dwho', 'hdel hidx:uid_dwho',
+            'srem mail_d@w', 'hdel hidx:mail_d@w',
+            'del id1'
+        ],
+        'remove: index entries and session'
+    );
+    is( $r->{trips}, 1, 'remove: one round trip' );
+
+    my ( $ret, $err );
+    ( $r, $ret, $err ) = $pipe->(
+        'insert', $session->(),
+        sadd => MockRedis::Error->new('OOM command not allowed')
+    );
+    is( $err, "[sadd] OOM command not allowed\n", 'insert: SADD error raised' );
+    ( $r, $ret, $err ) = $pipe->(
+        'remove', $session->(),
+        srem => MockRedis::Error->new('WRONGTYPE Operation')
+    );
+    is( $err, '', 'remove: SREM error ignored' );
+    is( $r->{calls}->[-1]->[0], 'del', 'remove: session deleted anyway' );
+    ( $r, $ret, $err ) = $pipe->(
+        'remove', $session->(),
+        del => MockRedis::Error->new('READONLY replica')
+    );
+    is( $err, "[del] READONLY replica\n", 'remove: DEL error raised' );
+
+    # A client error while sending: the replies already due are read, so
+    # that they are not taken for those of the next commands
+    {
+        my @warnings;
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        my $store = bless {
+            cache => MockRedis->new(
+                set  => 'OK',
+                sadd => sub { die "Not connected\n" }
+            )
+          },
+          'Web::Session::Store::Redis';
+        $r = $store->{cache};
+        my $s = $session->();
+        $store->insert($s);
+        ok( !eval { $store->update($s) }, 'new session, client error: dies' );
+        is( $@, "Not connected\n", 'new session, client error: raised' );
+        is( $r->{trips}, 1,
+            'new session, client error: pending replies read' );
+        is( $r->{cbs}, undef, 'new session, client error: no reply left' );
+        $r->{res}->{sadd} = 1;
+        is( $store->update($s), 1, 'new session, saved again: stored' );
+        is_deeply(
+            [ map { $_->[0] } @{ $r->{calls} }[ 2 .. 4 ] ],
+            [qw(set sadd sadd)],
+            'new session, saved again: written again, no version check'
+        );
+        undef $store;
+        is( scalar( @{ $r->{calls} } ), 5, 'new session written: nothing left' );
+
+        # Tried again when the store is freed, with the data of the failed
+        # save: the tie's (an empty session) would replace what the failed
+        # write may have stored
+        ( $store, $s ) =
+          ( bless( { cache => $r }, 'Web::Session::Store::Redis' ), $session->() );
+        $r->{res}->{sadd} = sub { die "Not connected\n" };
+        $store->insert($s);
+        $s->{serialized} = '{"uid":"dwho"}';
+        ok( !eval { $store->update($s) }, 'new session not written: dies' );
+        is_deeply( \@warnings, [], 'new session not written: no warning yet' );
+        undef $store;
+        is( scalar( @{ $r->{calls} } ), 9,
+            'new session not written: tried again when freed' );
+        is_deeply(
+            $r->{calls}->[7],
+            [ 'set', 'id1', '{"uid":"dwho"}' ],
+            'new session not written: with the data of the failed save'
+        );
+        is( scalar(@warnings), 1, 'new session not written again: warning' );
+        like( $warnings[0] // '',
+            qr/unable to store new session id1: Not connected/,
+            'new session not written again: message' );
+
+        # The failed write may have stored the session: remove() deletes it
+        $store = bless( { cache => $r }, 'Web::Session::Store::Redis' );
+        $store->insert($s);
+        eval { $store->update($s) };
+        $store->remove($s);
+        is( $r->{calls}->[-1]->[0], 'del', 'tried, then removed: deleted' );
+        undef $store;
+        is( $r->{calls}->[-1]->[0], 'del', 'tried, then removed: not written' );
+    }
+}
+
+# A new session is written once, at untie
+{
+    my $new = sub {
+        my $store = bless {
+            cache => MockRedis->new(
+                set  => 'OK',
+                eval => sub { ['written'] },
+                @_
+            )
+          },
+          'Web::Session::Store::Redis';
+        my $s = {
+            data       => { _session_id => 'id1' },
+            serialized  => '{"_session_id":"id1"}',
+            args        => { Index => 'uid' },
+            unserialize => \&Web::Session::Serialize::JSON::unserializeLatin1,
+        };
+        $store->insert($s);
+        return ( $store, $store->{cache}, $s );
+    };
+
+    my ( $store, $r, $s ) = $new->();
+    is_deeply( $r->{calls} // [], [], 'insert: nothing written at tie' );
+    $s->{data}->{uid} = 'dwho';
+    $s->{serialized} = '{"_session_id":"id1","uid":"dwho"}';
+    is( $store->update($s), 1, 'new session: update() returns true' );
+    is_deeply(
+        $r->{calls},
+        [
+            [ 'set',  'id1',      $s->{serialized} ],
+            [ 'sadd', 'uid_dwho', 'id1' ]
+        ],
+        'new session: written with its index entries, no version check'
+    );
+    is( $r->{trips}, 1, 'new session: one round trip' );
+    is( $s->{$STATUS}, 'written', 'new session: status' );
+    is( $s->{$READ}, $s->{serialized}, 'new session: version written kept' );
+    $s->{data}->{uid} = 'rtyler';
+    $s->{serialized} = '{"_session_id":"id1","uid":"rtyler"}';
+    $store->update($s);
+    is( $r->{calls}->[2]->[0], 'eval',
+        'saved again in the same tie: version checked' );
+    is_deeply(
+        [ map { "$_->[0] $_->[1]" } @{ $r->{calls} }[ 3, 4 ] ],
+        [ 'srem uid_dwho', 'sadd uid_rtyler' ],
+        'saved again in the same tie: index entry replaced'
+    );
+    undef $store;
+    is( scalar( @{ $r->{calls} } ), 5, 'written: nothing left when freed' );
+
+    ( $store, $r, $s ) = $new->();
+    undef $store;
+    is_deeply(
+        $r->{calls},
+        [ [ 'set', 'id1', '{"_session_id":"id1"}' ] ],
+        'new session untied unmodified: written when the store is freed'
+    );
+
+    ( $store, $r, $s ) = $new->();
+    is( $store->remove($s), 1, 'new session removed in its tie: true' );
+    undef $store;
+    is_deeply( $r->{calls} // [], [],
+        'new session removed in its tie: nothing written nor deleted' );
+
+    ( $store, $r, $s ) = $new->();
+    $s->{data}->{_session_id} = 'other';
+    $store->update($s);
+    is( $r->{calls}->[0]->[1], 'id1',
+        'new session: written under the id it had at tie' );
+    is( $s->{data}->{_session_id}, 'other', 'new session: data unchanged' );
+
+    ( $store, $r, $s ) = $new->();
+    $store->{pending}->{pid} = $$ + 1;
+    undef $store;
+    is_deeply( $r->{calls} // [], [],
+        "new session of the parent process: left to it" );
+
+    ( $store, $r, $s ) = $new->();
+    Web::Session::Store::Redis::_flushPending();
+    is_deeply(
+        $r->{calls},
+        [ [ 'set', 'id1', '{"_session_id":"id1"}' ] ],
+        'end of program: new session still tied written'
+    );
+    undef $store;
+    is( scalar( @{ $r->{calls} } ), 1, 'end of program: written once' );
+}
+
+# A reused connection broken (Redis restarted, failover) is forgotten; a
+# read is tried again at once on a new connection
+{
+    no warnings qw(redefine once);
+    my @new;
+    local *Web::Session::Store::Redis::_getRedis = sub {
+        my $r = MockRedis->new( get => '{}' );
+        push @new, $r;
+        $Web::Session::Store::Redis::reused_connections{ $_[1]->{reuse} } = $r
+          if ( $_[1]->{reuse} );
+        return $r;
+    };
+    my $broken = sub {
+        my ( $msg, %args ) = @_;
+        my $r = MockRedis->new(
+            map { ( $_ => sub { die "$msg\n" } ) } qw(get set eval sadd del)
+        );
+        $Web::Session::Store::Redis::reused_connections{ $args{reuse} } = $r
+          if ( $args{reuse} );
+        my $store = bless { cache => $r }, 'Web::Session::Store::Redis';
+        my $s     = {
+            data       => { _session_id => 'id1' },
+            serialized => '{}',
+            args       => { %args },
+        };
+        return ( $store, $s, $r );
+    };
+    local %Web::Session::Store::Redis::reused_connections;
+
+    my ( $store, $s, $r ) =
+      $broken->( 'Not connected to any server', reuse => 'k' );
+    is( $store->materialize($s), '{}', 'Broken connection: read again' );
+    is( scalar(@new), 1, 'Broken connection: one new connection' );
+    is( $store->{cache}, $new[0], 'Broken connection: store uses it' );
+    is( $Web::Session::Store::Redis::reused_connections{k},
+        $new[0], 'Broken connection: reused next time' );
+
+    @new = ();
+    ( $store, $s, $r ) = $broken->(
+        '[get] Error while reading from Redis server: Resource temporarily '
+          . 'unavailable',
+        reuse => 'k'
+    );
+    ok( eval { $store->materialize($s); 1 }, 'Read timeout: read again' );
+
+    ( $store, $s, $r ) = $broken->(
+        "[eval] READONLY You can't write against a read only replica.",
+        reuse => 'k'
+    );
+    $s->{ Web::Session::Store::Redis::READ() } = '{}';
+    ok( !eval { $store->update($s); 1 }, 'Failover: write not retried' );
+    like( $@, qr/READONLY/, 'Failover: error raised' );
+    is_deeply( [ map { $_->[0] } @{ $r->{calls} } ],
+        ['eval'], 'Failover: no fallback without Lua' );
+    ok( !exists $Web::Session::Store::Redis::reused_connections{k},
+        'Failover: connection forgotten' );
+
+    ( $store, $s, $r ) = $broken->( 'Not connected to any server', reuse => 'k' );
+    ok( !eval { $store->remove($s); 1 }, 'Broken connection: remove dies' );
+    ok( !exists $Web::Session::Store::Redis::reused_connections{k},
+        'Broken connection, remove: connection forgotten' );
+
+    ( $store, $s, $r ) =
+      $broken->( 'WRONGTYPE Operation against a key', reuse => 'k' );
+    ok( !eval { $store->materialize($s); 1 }, 'Other error: raised' );
+    is( $Web::Session::Store::Redis::reused_connections{k},
+        $r, 'Other error: connection kept' );
+
+    @new = ();
+    ( $store, $s, $r ) = $broken->('Not connected to any server');
+    ok( !eval { $store->materialize($s); 1 },
+        'Not reused: error raised, no new connection' );
+    is( scalar(@new), 0, 'Not reused: not read again' );
+
+    # The connection of another store is not forgotten
+    ( $store, $s, $r ) = $broken->( 'Not connected to any server', reuse => 'k' );
+    my $other = MockRedis->new;
+    $Web::Session::Store::Redis::reused_connections{k} = $other;
+    ok( !eval { $store->update($s); 1 }, 'Another connection reused: dies' );
+    is( $Web::Session::Store::Redis::reused_connections{k},
+        $other, 'Another connection reused: kept' );
+
+    # A new session is written again at once on a new connection: same data,
+    # same id. At untie and when the store is freed
+    {
+        my @warnings;
+        local $SIG{__WARN__} = sub { push @warnings, @_ };
+        foreach my $when ( 'untie', 'store freed' ) {
+            @new = ();
+            ( $store, $s, $r ) = $broken->(
+                'Not connected to any server',
+                reuse  => 'k',
+                server => 'redis:6379'
+            );
+            $store->insert($s);
+            $s->{serialized} = '{"uid":"dwho"}';
+            if ( $when eq 'untie' ) {
+                is( $store->update($s), 1, "New session, $when: stored" );
+            }
+            undef $store;
+            is( scalar(@new), 1, "New session, $when: one new connection" );
+            is_deeply(
+                $new[0]->{calls}->[0],
+                [
+                    'set', 'id1',
+                    $when eq 'untie' ? '{"uid":"dwho"}' : '{}'
+                ],
+                "New session, $when: written on it"
+            );
+            is( $Web::Session::Store::Redis::reused_connections{k},
+                $new[0], "New session, $when: new connection reused" );
+        }
+        is_deeply( \@warnings, [], 'New session written again: no warning' );
+    }
+
+    # The pending write keeps the connection arguments, not objects (such as
+    # the object_store of Lemonldap::NG's wrapper, a cycle)
+    {
+        my $store = bless { cache => MockRedis->new },
+          'Web::Session::Store::Redis';
+        my $s = {
+            data       => { _session_id => 'id1' },
+            serialized => '{}',
+            args       => {
+                server       => 'redis:6379',
+                sentinels    => [ 's1:26379', 's2:26379' ],
+                database     => 1,
+                Index        => 'uid',
+                object_store => $store,
+            },
+        };
+        $store->insert($s);
+        my $args = $store->{pending}->{args};
+        is_deeply(
+            [ @$args{qw(server sentinels database Index)} ],
+            [ 'redis:6379', [ 's1:26379', 's2:26379' ], 1, ['uid'] ],
+            'Pending write: connection arguments kept'
+        );
+        ok( !exists $args->{object_store}, 'Pending write: objects left out' );
+        $store->_forgetPending;
+    }
+
+    # The database selected is forgotten with the connection
+    {
+        local %Web::Session::Store::Redis::selected =
+          ( k => [ 1, 2 ] );
+        ( $store, $s, $r ) =
+          $broken->( 'Not connected to any server', reuse => 'k' );
+        eval { $store->remove($s) };
+        ok( !exists $Web::Session::Store::Redis::selected{k},
+            'Broken connection: database selected forgotten' );
+    }
+}
+
+# Connection errors of Redis.pm and Redis::Fast: English messages whatever
+# the locale, followed by a system error that may be translated
+{
+    no warnings 'once';
+    my $re = $Web::Session::Store::Redis::CONNECTION_ERROR;
+    foreach (
+        '[get] Not connected to any server, ',
+        'Not connected to any server at Redis.pm line 993.',
+        'Could not connect to Redis server at 10.0.0.1:6379: Connexion refusée',
+        'Could not write to Redis server: Relais brisé (pipe)',
+        '[get] Error while reading from Redis server: Ressource temporairement '
+          . 'non disponible, ',
+        'Error while reading from Redis server: Connection reset by peer',
+        'EOF from server',
+        'Redis server closed connection',
+        "[eval] READONLY You can't write against a read only replica., ",
+      )
+    {
+        like( $_, $re, "Connection error: $_" );
+    }
+    foreach (
+        '[sadd] WRONGTYPE Operation against a key holding the wrong kind',
+        "[eval] NOPERM this user has no permissions to run the 'eval' command",
+        "[hexpire] ERR unknown command 'hexpire'",
+        '[set] OOM command not allowed when used memory > maxmemory',
+        'Object does not exist in data store.',
+      )
+    {
+        unlike( $_, $re, "Not a connection error: $_" );
+    }
+}
+
+# A reused connection keeps the database it selected
+{
+    package FakeClient;
+    our ( @selects, $new, $broken );
+    sub new { $new++; bless {}, shift }
+    sub select {
+        push @selects, $_[1];
+        die "[SELECT] Not connected to any server, \n" if ( $broken );
+        1;
+    }
+}
+{
+    no warnings 'once';
+    local $Web::Session::Store::Redis::redis = 'FakeClient';
+    local %Web::Session::Store::Redis::reused_connections;
+    my $get = sub { Web::Session::Store::Redis->_getRedis( {@_} ) };
+    local ( @FakeClient::selects, $FakeClient::new );
+    my $c = $get->( reuse => 'db', database => 2 );
+    $get->( reuse => 'db', database => 2 ) for 1 .. 3;
+    is_deeply( \@FakeClient::selects, [2], 'Reused: one SELECT' );
+    is( $get->( reuse => 'db', database => 3 ), $c, 'Other database: same' );
+    is_deeply( \@FakeClient::selects, [ 2, 3 ], 'Other database: SELECT' );
+    $get->( reuse => 'db' );
+    is( scalar(@FakeClient::selects), 2, 'No database: no SELECT' );
+    $get->( database => 2 ) for 1 .. 2;
+    is( scalar(@FakeClient::selects), 4, 'Not reused: SELECT each time' );
+
+    {
+        local $FakeClient::broken = 1;
+        ok( !eval { $get->( reuse => 'db', database => 2 ); 1 },
+            'Broken and new connection fails: error raised' );
+    }
+    @FakeClient::selects = ();
+    $FakeClient::new     = 0;
+    {
+        my $n = 0;
+        no warnings 'redefine';
+        local *FakeClient::select = sub {
+            push @FakeClient::selects, $_[1];
+            die "[SELECT] Not connected to any server, \n" unless ( $n++ );
+            1;
+        };
+        $Web::Session::Store::Redis::reused_connections{db} = $c;
+        my $d = $get->( reuse => 'db', database => 4 );
+        isnt( $d, $c, 'Broken at SELECT: replaced' );
+        is( $FakeClient::new, 1, 'Broken at SELECT: one new connection' );
+        is( $Web::Session::Store::Redis::reused_connections{db},
+            $d, 'Broken at SELECT: new one reused' );
+    }
 }
 
 # HEXPIRE support is checked once per server
@@ -486,7 +1007,6 @@ foreach my $bad ( 'abc', '-1', '1.5', '1' x 11, "\x{663}" ) {
 
 # Version check and merge: the session was read by Web::Session::Redis
 use Web::Session::Serialize::JSON;
-my $READ = Web::Session::Store::Redis::READ();
 no warnings 'once';
 
 sub ser {
@@ -598,27 +1118,55 @@ sub runCas {
 my $noLua = sub { die "NOPERM this user has no permissions\n" };
 my ( $session, $stderr, $err );
 
+# Arguments of an EVAL of the CAS script
+sub evalArgs {
+    my ( undef, undef, $n, @rest ) = @{ $_[0] };
+    my @keys = splice( @rest, 0, $n );
+    my %a;
+    @a{qw(expected new ttl nrem)} = @rest;
+    return { keys => \@keys, %a };
+}
+
 ( $calls, $session, $warn ) =
-  runCas( 'uid', undef, { uid => 'dwho' }, eval => sub { ['written'] } );
+  runCas( 'uid', undef, { uid => 'dwho' }, eval => sub { [ 'written', 1 ] } );
 is_deeply( [ map { $_->[0] } @$calls ],
-    [qw(eval srem sadd)], 'CAS: one EVAL, no GET, index updated' );
+    ['eval'], 'CAS: one EVAL, index replaced by the script' );
 is_deeply(
-    [ @{ $calls->[0] }[ 2 .. 6 ] ],
-    [ 1, 'id1', $read, $session->{serialized}, '' ],
-    'CAS: version read and new version sent'
-);
-is_deeply(
-    [ @$calls[ 1, 2 ] ],
-    [ [ 'srem', 'uid_rtyler', 'id1' ], [ 'sadd', 'uid_dwho', 'id1' ] ],
-    'CAS: index of the version read replaced'
+    evalArgs( $calls->[0] ),
+    {
+        keys     => [ 'id1', 'uid_rtyler', 'uid_dwho' ],
+        expected => $read,
+        new      => $session->{serialized},
+        ttl      => '',
+        nrem     => 1,
+    },
+    'CAS: version read, new version, index of the version read replaced'
 );
 is( $session->{$READ}, $session->{serialized}, 'CAS: version written kept' );
 is_deeply( $warn, [], 'CAS: no warning' );
 
+( $calls, $session, $warn, $stderr, $err ) = runCas(
+    'uid', undef,
+    { uid => 'dwho' },
+    eval => sub { [ 'written', 1, 'WRONGTYPE Operation against a key' ] }
+);
+is( $err, "[sadd] WRONGTYPE Operation against a key\n",
+    'CAS: error of SADD in the script raised' );
+is( $session->{$READ}, $session->{serialized},
+    'CAS: error of SADD, session written' );
+
+( $calls, $session ) =
+  runCas( 'uid', undef, { uid => 'dwho' }, eval => sub { ['written'] } );
+is_deeply(
+    [ map { $_->[0] } @$calls ],
+    [qw(eval srem sadd)],
+    'CAS: index not replaced by the script, replaced after'
+);
+
 ( $calls, $session ) =
   runCas( '', { TTL => 10 }, { a => 2 }, eval => sub { ['written'] } );
 is_deeply( [ map { $_->[0] } @$calls ], ['eval'], 'CAS without index' );
-is( $calls->[0]->[-1], 10, 'CAS: TTL sent' );
+is( evalArgs( $calls->[0] )->{ttl}, 10, 'CAS: TTL sent' );
 
 my $cur = ser( { _session_id => 'id1', uid => 'rtyler', a => 1, x => 'y' } );
 ( $calls, $session, $warn ) = runCas(
@@ -633,8 +1181,38 @@ is_deeply(
     { _session_id => 'id1', uid => 'rtyler', a => 2, x => 'y' },
     'Conflict: merged'
 );
-is( $calls->[1]->[4], $cur, 'Conflict: current version expected' );
-is( $calls->[1]->[5], ser( $session->{data} ), 'Conflict: merge sent' );
+is( evalArgs( $calls->[1] )->{expected}, $cur,
+    'Conflict: current version expected' );
+is( evalArgs( $calls->[1] )->{new}, ser( $session->{data} ),
+    'Conflict: merge sent' );
+is_deeply(
+    [ evalArgs( $calls->[0] )->{keys}, evalArgs( $calls->[1] )->{keys} ],
+    [ [ 'id1', 'uid_rtyler' ], [ 'id1', 'uid_rtyler' ] ],
+    'Conflict: index entries of the version replaced each time'
+);
+
+# The same with the script replacing the index entries: nothing else is
+# sent. Each try replaces the entries of the version it would replace (both
+# have uid rtyler here) by those of the merge (uid dwho)
+{
+    ( $calls, $session, $warn ) = runCas(
+        'uid', undef,
+        { uid => 'dwho', a => 2 },
+        eval => [ sub { [ 'conflict', $cur ] }, sub { [ 'written', 1 ] } ]
+    );
+    is_deeply( [ map { $_->[0] } @$calls ],
+        [qw(eval eval)], 'Conflict, Lua index: no other command' );
+    is( $session->{data}->{uid}, 'dwho', 'Conflict, Lua index: merged' );
+    is_deeply(
+        [ map { [ @{ evalArgs($_) }{qw(keys nrem)} ] } @$calls ],
+        [
+            [ [ 'id1', 'uid_rtyler', 'uid_dwho' ], 1 ],
+            [ [ 'id1', 'uid_rtyler', 'uid_dwho' ], 1 ],
+        ],
+        'Conflict, Lua index: entries of the version replaced each time'
+    );
+    is( $session->{$STATUS}, 'merged', 'Conflict, Lua index: status' );
+}
 is_deeply( $warn, [], 'Conflict: no warning' );
 
 my $derr;
@@ -764,7 +1342,7 @@ foreach my $case (
     }
     next if ( $status eq 'deleted' );
     my ($write) = grep { $_->[0] =~ /^(?:eval|set)\z/ } reverse @$c;
-    is( ( $write->[0] eq 'eval' ? $write->[5] : $write->[2] ),
+    is( ( $write->[0] eq 'eval' ? evalArgs($write)->{new} : $write->[2] ),
         $s->{serialized}, "Status $status: version stored in serialized" );
 }
 
@@ -899,7 +1477,7 @@ is( scalar( grep { $_->[0] eq 'set' } @$calls ),
     my $store = bless { cache => MockRedis->new( set => 'OK' ) },
       'Web::Session::Store::Redis';
     my $s = { data => { _session_id => 'id1' }, serialized => '{}', args => {} };
-    $store->insert($s);
+    created( $store, $s);
     is( $s->{$READ}, '{}', 'insert: version written kept' );
 }
 
@@ -907,6 +1485,8 @@ is( scalar( grep { $_->[0] eq 'set' } @$calls ),
 # $gets: replies of GET (list or code ref), @exec: replies of EXEC ('nil':
 # aborted by WATCH, undef: default)
 my $readU = ser( { %{ unser($read) }, _utime => $now } );
+
+my $trips;    # round trips of the last runHash()
 
 sub runHash {
     my ( $data, $gets, @exec ) = @_;
@@ -923,14 +1503,15 @@ sub runHash {
     {
         no warnings 'redefine';
         local *MockTx::get = sub {
-            push @{ $_[0]->{calls} }, ['get'];
-            return ref($gets) eq 'CODE' ? $gets->() : shift @$gets;
+            shift->mockGet( sub { ref($gets) eq 'CODE' ? $gets->() : shift @$gets },
+                @_ );
         };
         local @MockTx::execReplies = grep { defined } @exec;
         local $SIG{__WARN__} = sub { push @warnings, @_ };
         eval { $ret = $store->update($session) };
         $err = $@;
     }
+    $trips = $store->{cache}->{trips};
     return ( $store->{cache}->{calls}, $session, \@warnings, $err, $ret );
 }
 
@@ -954,6 +1535,7 @@ is( $session->{$READ}, $session->{serialized},
     'Index hashes: version written kept' );
 is_deeply( $warn, [], 'Index hashes: no warning' );
 is( $session->{$STATUS}, 'written', 'Index hashes: status' );
+is( $trips, 2, 'Index hashes: WATCH and GET, then the transaction' );
 
 my $curU =
   ser( { %{ unser($readU) }, uid => 'other', x => 'y', _utime => $now + 100 } );
@@ -1062,16 +1644,14 @@ is_deeply( [ map { $_->[0] } @$calls ], [qw(watch get unwatch)],
 {
     no warnings 'redefine';
     local $Web::Session::Store::Redis::unchecked_warned;
-    local *MockTx::watch = sub {
-        push @{ $_[0]->{calls} }, ['watch'];
-        die "[watch] NOPERM User app has no permissions to run 'watch'\n";
-    };
+    local $MockTx::queueErr{watch} =
+      "NOPERM User app has no permissions to run 'watch'";
     ( $calls, $session, $warn, $err, $ret ) =
       runHash( { uid => 'dwho' }, [$curU] );
     is_deeply(
         names($calls),
         [
-            'watch',                 'get',
+            'watch id1',             'get',
             'multi',                 'set id1',
             'srem uid_other',        'hdel hidx:uid_other',
             'srem uid_dwho',         'hset hidx:uid_dwho',
@@ -1097,7 +1677,7 @@ is_deeply( [ map { $_->[0] } @$calls ], [qw(watch get unwatch)],
 {
     my $store = bless { cache => MockTx->new }, 'Web::Session::Store::Redis';
     no warnings 'redefine';
-    local *MockTx::get = sub { push @{ $_[0]->{calls} }, ['get']; $curU };
+    local *MockTx::get = sub { shift->mockGet( $curU, @_ ) };
     my $s = {
         data        => { %{ unser($readU) }, uid => 'dwho' },
         serialized  => '{}',
@@ -1118,7 +1698,7 @@ is_deeply( [ map { $_->[0] } @$calls ], [qw(watch get unwatch)],
         serialized => '{}',
         args       => { Index => 'uid', utimeOffset => 60 },
     };
-    $store->insert($s);
+    created( $store, $s);
     is( $s->{$READ}, '{}', 'Index hashes, insert: version written kept' );
     is( scalar( grep { $_ eq 'XX' } @{ $store->{cache}->{calls}->[1] } ),
         0, 'Index hashes, insert: not SET XX' );

@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::GRPCRouteFilter;
 # ABSTRACT: GRPCRouteFilter defines processing steps that must be completed during the request or response lifecycle.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s extensionRef           => '+IO::K8s::GatewayAPI::V1::LocalObjectReference';
@@ -28,7 +28,7 @@ IO::K8s::GatewayAPI::V1::GRPCRouteFilter - GRPCRouteFilter defines processing st
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 extensionRef
 

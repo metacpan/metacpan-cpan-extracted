@@ -16,7 +16,7 @@ use parent 'File::Information::Base';
 use Carp;
 use Fcntl qw(SEEK_SET);
 
-our $VERSION = v0.17;
+our $VERSION = v0.18;
 
 my %_properties = (
     chunk_cachehash     => {},
@@ -117,7 +117,7 @@ File::Information::Chunk - generic module for extracting information from filesy
 
 =head1 VERSION
 
-version v0.17
+version v0.18
 
 =head1 SYNOPSIS
 

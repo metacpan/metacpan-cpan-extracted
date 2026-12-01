@@ -45,6 +45,7 @@
     @media (prefers-reduced-motion: reduce) { .cve-spinner { animation: none; } }
     tr.cve-affected { background: #ffe8e8; }
     tr.cve-affected td:nth-child(2) { color: #d00000; font-weight: 700; }
+    .cve-state.cve-warning { color: #8a4b00; font-weight: 700; }
     .cve-report { display: block; white-space: nowrap; }
     td:first-child > span.submodule { font-size: .85em; padding-left: 1.5rem; color: #44505c; }
     .submodule-version { color: #74808c; }

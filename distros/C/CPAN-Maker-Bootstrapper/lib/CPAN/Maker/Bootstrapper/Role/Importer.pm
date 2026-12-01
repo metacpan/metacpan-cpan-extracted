@@ -22,7 +22,7 @@ use File::Temp;
 
 use Role::Tiny;
 
-our $VERSION = '2.5.0';
+our $VERSION = '2.6.2';
 
 ########################################################################
 sub cmd_import {
@@ -80,6 +80,8 @@ sub cmd_import {
 sub _manifest_file_listing {
 ########################################################################
   my ( $self, $manifest ) = @_;
+
+  warn sprintf "IMPORTER: %s\n", $INC{'CPAN/Maker/Bootstrapper/Role/Importer.pm'};
 
   my $base_dir = $manifest->{'base-dir'};
   my @files;

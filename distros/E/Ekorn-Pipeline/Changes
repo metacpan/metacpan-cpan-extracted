@@ -2,6 +2,18 @@ Revision history for Ekorn-Pipeline
 
 Unreleased
 
+v0.5.3 2026-11-30
+
+    Bold around code reads as bold in the manuals.
+
+    Only the manuals change, and the script that makes them, so that
+    MetaCPAN shows their bold as it was written (roadmap 2026-0069).
+
+    - In the manuals' POD, and so on MetaCPAN, bold that starts or ends
+      with code, or has it within, is bold, rather than left with its
+      asterisks, or the text between two such bolds made bold instead
+      (roadmap 2026-0069).
+
 v0.5.2 2026-11-29
 
     The docs point to Futures and Workers, and the how-to's version

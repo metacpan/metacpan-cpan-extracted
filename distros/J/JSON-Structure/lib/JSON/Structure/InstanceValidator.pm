@@ -4,7 +4,7 @@ use strict;
 use warnings;
 use v5.20;
 
-our $VERSION = '0.8.2';
+our $VERSION = '0.8.3';
 
 use JSON::MaybeXS;
 use B;

@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1beta1::SandboxSpec;
 # ABSTRACT: SandboxSpec
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s operatingMode        => Str, { enum => [qw(Running Suspended)], default => 'Running' };
@@ -30,7 +30,7 @@ IO::K8s::AgentSandbox::V1beta1::SandboxSpec - SandboxSpec
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 operatingMode
 

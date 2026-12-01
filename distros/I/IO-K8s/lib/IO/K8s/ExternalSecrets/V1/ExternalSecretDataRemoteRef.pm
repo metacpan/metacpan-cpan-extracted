@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::ExternalSecretDataRemoteRef;
 # ABSTRACT: Used to extract multiple key/value pairs from one secret Note: Extract does not support sourceRef.Generator or sourceRef.GeneratorRef.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s conversionStrategy => Str, { enum => [qw(Default Unicode)] };
@@ -32,7 +32,7 @@ IO::K8s::ExternalSecrets::V1::ExternalSecretDataRemoteRef - Used to extract mult
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 conversionStrategy
 

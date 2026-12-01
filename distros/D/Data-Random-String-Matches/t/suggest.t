@@ -89,7 +89,7 @@ subtest 'suggest_simpler_pattern - lookaheads' => sub {
 	my $suggestion = $gen->suggest_simpler_pattern();
 
 	ok(defined $suggestion, 'Suggests removing lookahead');
-	is($suggestion->{pattern}, '(?^:\d{3})', 'Removes lookahead from pattern');
+	is($suggestion->{pattern}, '(?^:\d{3}(?:[A-Z]))', 'Replaces lookahead with a group');
 	like($suggestion->{reason}, qr/lookahead/i, 'Explains lookahead issue');
 };
 
@@ -98,7 +98,7 @@ subtest 'suggest_simpler_pattern - lookbehinds' => sub {
 	my $suggestion = $gen->suggest_simpler_pattern();
 
 	ok(defined $suggestion, 'Suggests removing lookbehind');
-	is($suggestion->{pattern}, '(?^:\d{3})', 'Removes lookbehind from pattern');
+	is($suggestion->{pattern}, '(?^:(?:PRE)\d{3})', 'Replaces lookbehind with a group');
 	like($suggestion->{reason}, qr/lookbehind/i, 'Explains lookbehind issue');
 };
 

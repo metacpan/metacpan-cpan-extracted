@@ -156,6 +156,14 @@ do_for_all_dbs {
         like(dies { $row->set_row_data({}) }, qr/^An aggregate row's data cannot be replaced/, "and so does replacing its data");
         is($orm->connection->lookup->lookup(orders => {id => 1}), undef, "Nothing enters the lookup table");
     };
+
+    subtest sqlite_having_binds => sub {
+        skip_all "SQLite only" unless $set->{family} eq 'SQLite';
+
+        my $per = $raw->handle('orders')->group_by('customer_id')->fields({customer_id => 'customer_id', n => [count => '*']})->order_by('customer_id');
+        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > ?',                  2))->all], [],     "SQLite sends a bind as text, which never compares with a count");
+        is([map { $_->{customer_id} } $per->having(sql('COUNT(*) > CAST(? AS INTEGER)', 2))->all], [1, 2], "casting the bind compares it as a number");
+    };
 };
 
 done_testing;

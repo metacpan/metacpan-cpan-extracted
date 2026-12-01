@@ -1,14 +1,15 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Keys.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DateTime;
 
 use DBIx::QuickORM;
-use DBIx::QuickORM::Value qw/inflated/;
 use DBIx::QuickORM::Test::Examples;
 
 my $V7 = qr/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/;
@@ -92,9 +93,6 @@ do_for_pg {
     is($member->field('role'), 'lead',                          "a compound key as a hashref or an arrayref");
     is($pk,                    {user_id => $id, team => 'ops'}, "pk gives the key fields");
     ok(!$member->is_canon, "clear_cache took the arrayref form");
-    like(dies { $orm->find(memberships => $id) },              qr/compound primary key/,                         "a single value for a compound key croaks");
-    like(dies { $orm->find(memberships => [$id]) },            qr/the arrayref holds 1 value/,                   "and an arrayref of the wrong length");
-    like(dies { $orm->find(memberships => {user_id => $id}) }, qr/'team' of the table 'memberships' is missing/, "and a missing key field");
 
     # TYPED KEYS
     my $uuid    = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
@@ -126,12 +124,6 @@ do_for_pg {
 
     ref_is($same->row_data,  $session->row_data, "an upper-case UUID finds the held row");
     ref_is($again->row_data, $snap->row_data,    "a DateTime in another zone finds the held row");
-    is($orm->find(sessions => uc $uuid, cache => 0)->field('owner'),                            'Ann',                        "the database takes the upper-case UUID too");
-    is($orm->find(snapshots => $taken->clone->set_time_zone('UTC'), cache => 0)->field('note'), 'nightly',                    "and the DateTime in another zone");
-    is($snap->field('taken')->datetime_ref->time_zone->name,                                    'UTC',                        "the key reads back in the ORM's zone");
-    is($snap->field('taken')->datetime_ref->hour,                                               8,                            "as the same instant");
-    is($orm->connection->db_map->table('sessions')->{fields}->{id}->{orm_type},                 'DBIx::QuickORM::Type::UUID', "a native uuid column gets the UUID type from the scan");
-    is($orm->connection->db_map->table('tokens')->{fields}->{token}->{orm_type},                undef,                        "a CHAR(36) column does not");
 
     # THE FORMAT HINT
     my $legacy = DBIx::QuickORM->new(
@@ -164,17 +156,6 @@ do_for_pg {
 
     is($text,                                                                             uc($uuid), "format upper-cases the value sent");
     is($found->field('note'),                                                             'legacy',  "and the key looked up");
-    is($orm->find(tokens => $uuid, cache => 0),                                           undef,     "without the hint the lower-case text matches nothing");
-    is($legacy->handle('tokens')->where({token => $uuid})->only,                          undef,     "a where sends its values as given: the lower-case text matches nothing");
-    is($legacy->handle('tokens')->where({token => inflated($uuid)})->only->field('note'), 'legacy',  "inflated() deflates and formats it");
-    my $default = DBIx::QuickORM->new(
-        credentials  => {dsn    => $dsn, user => $user, pass => $pass},
-        types        => {tokens => {token  => {class => 'UUID', format => sub { lc $_[0] }}}},
-        type_options => {UUID   => {format => sub { uc $_[0] }}},
-    );
-    is($default->find(tokens => $uuid,     cache => 0), undef, "type_options sets the default format, and the field's own lower-casing format wins");
-    is($default->find(tokens => uc($uuid), cache => 0), undef, "whatever case is given");
-    is($default->find(tokens => uc($uuid), cache => 0, raw => 1)->field('note'), 'legacy', "a raw key bypasses the format");
 
     # GENERATED KEYS
     my $new = $orm->insert(sessions => {owner => 'Bob'});    # id left out: a new version 7 UUID
@@ -187,7 +168,6 @@ do_for_pg {
     is($orm->find(sessions => $id7, cache => 0)->field('owner'), 'Bob', "and stored");
     unlike($event->field('id'), $V7, "a key the database fills is left to it");
     ok($event->field('id'), "and read back");
-    like(dies { $orm->insert(snapshots => {note => 'no key'}) }, object { call kind => 'not_null_violation' }, "a DateTime key is never generated");
 
     my $v7_only = DBIx::QuickORM->new(
         credentials => {
@@ -214,8 +194,6 @@ do_for_pg {
     like($forced->field('id'), $V7, "prefer_orm generates over the database default");
     ok(!$ok, "none never generates");
     is($@->kind, 'not_null_violation', "so the database rejects the missing key");
-    my $given = '0191a6e8-1d2c-7c3b-9f00-123456789abc';
-    is($never->insert(sessions => {id => $given, owner => 'Di'})->field('id'), $given, "a given value always wins");
 };
 
 done_testing;

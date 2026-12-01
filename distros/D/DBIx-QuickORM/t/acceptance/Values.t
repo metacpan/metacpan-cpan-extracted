@@ -83,6 +83,18 @@ do_for_all_dbs {
         like(dies { $h->update_row({id => 1, n => sql('14')}, {n => 1}, cas => ['n'], enforce_canon => 0) }, qr/^sql\(\) cannot be used in a primary key or compare-and-swap value/, "sql() in a cas value croaks");
     };
 
+    subtest sql_new_key => sub {
+        skip_all "Covered on PostgreSQL" unless $set->{family} eq 'PostgreSQL';
+
+        my $rows = DBIx::QuickORM->new(dbh => $dbh);
+        my $row  = $rows->insert(nums => {id => 40, name => 'moving', n => 1});
+        ref_is($row->update({id => sql('id + 100')}), $row, "sql() may set a new primary key");
+        is($row->field('id'),                                             140,      "the row holds the key the database computed, read back through RETURNING");
+        is($dbh->selectrow_array('SELECT name FROM nums WHERE id = 140'), 'moving', "which is the key the database holds");
+        is($rows->find(nums => 140, cache => 0)->field('name'),           'moving', "and finds the row");
+        ok(!$dbh->selectrow_array('SELECT 1 FROM nums WHERE id = 40'), "the old key is gone");
+    };
+
     # A binary() bind on a text field must not leave its bind type on a reused prepared statement.
     subtest binary_on_text_not_reused => sub {
         my $h       = $orm->handle('texts');

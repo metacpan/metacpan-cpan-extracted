@@ -1,0 +1,76 @@
+name: "SH-4d"
+manufacturer: "Roland"
+port:
+    in: "SH-4d"
+    out: "SH-4d"
+note_on:
+    min: 0
+    max: 127
+pitch_wheel_change:
+  min: -8192
+  max: 8192
+control_change:
+  - number: 21
+    note: "Pitch"
+  - number: 77
+    note: "Timbre"
+  - number: 85
+    note: "Slider 1"
+  - number: 86
+    note: "Slider 2"
+  - number: 87
+    note: "Slider 3"
+  - number: 88
+    note: "Slider 4"
+  - number: 74
+    note: "Filter Cutoff"
+  - number: 71
+    note: "Filter Resonance"
+  - number: 79
+    note: "Filter HPF"
+  - number: 78
+    note: "Filter KBD (Keyfollow)"
+  - number: 81
+    note: "Filter Env (Envelope Depth)"
+  - number: 90
+    note: "Filter Drive"
+  - number: 82
+    note: "Filter Attack"
+  - number: 83
+    note: "Filter Decay"
+  - number: 28
+    note: "Filter Sustain"
+  - number: 29
+    note: "Filter Release"
+  - number: 7
+    note: "Amp Level / Pattern Part Level"
+  - number: 10
+    note: "Amp Pan / Pattern Part Pan"
+  - number: 73
+    note: "Amp Attack"
+  - number: 75
+    note: "Amp Decay"
+  - number: 31
+    note: "Amp Sustain"
+  - number: 72
+    note: "Amp Release"
+  - number: 16
+    note: "LFO Rate"
+  - number: 18
+    note: "LFO Pitch"
+  - number: 19
+    note: "LFO Filter"
+  - number: 20
+    note: "LFO Fade"
+  - number: 80
+    note: "LFO Amp"
+  - number: 1
+    note: "Modulation Wheel"
+  - number: 64
+    note: "Hold Pedal"
+  - number: 65
+    note: "Portamento Switch"
+  - number: 66
+    note: "Sostenuto"
+  - number: 84
+    note: "Portamento Control"

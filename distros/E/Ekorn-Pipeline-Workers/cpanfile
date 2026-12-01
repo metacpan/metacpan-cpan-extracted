@@ -1,4 +1,5 @@
 requires 'perl', '5.036';
+requires 'B';
 requires 'Carp';
 requires 'Exporter';
 requires 'IO::Select';
@@ -21,9 +22,8 @@ on test => sub {
 
 on develop => sub {
     # What the how-to's recipes use, so that xt/howto.t fails without
-    # it, rather than skipping (Ekorn-Pipeline's 2026-0064, D7). They
-    # use Ekorn::Pipeline::Futures too, which CI installs from git until
-    # it's on CPAN (its 2026-0065, D11).
+    # it, rather than skipping (Ekorn-Pipeline's 2026-0064, D7).
+    requires 'Ekorn::Pipeline::Futures';
     requires 'DBIx::Squirrel';
     requires 'DBD::SQLite';
     requires 'Future::AsyncAwait';

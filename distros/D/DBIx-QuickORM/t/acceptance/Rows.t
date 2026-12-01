@@ -182,6 +182,77 @@ do_for_all_dbs {
         $stale->delete(enforce_canon => 0);
     };
 
+    subtest mysql_family_json_cas => sub {
+        skip_all "MySQL and MariaDB only" unless $family =~ m/^(?:MySQL|MariaDB)$/;
+
+        # MySQL compares a JSON column with a text bind as a JSON string, so the bind never equals the stored object.
+        # MariaDB's JSON is longtext, compared as text.
+        my $row = $orm->insert(people => {id => 41, name => 'cy', prefs => {theme => 'dark'}});
+        $row->refresh;    # the insert returned only the key
+        my $cas = $row->update({name => 'cy2'}, cas => ['prefs']);
+        if ($family eq 'MySQL') {
+            is($cas,                 undef, "MySQL: a JSON value never equals the text bind, so cas misses");
+            is($stored->('name', 41), 'cy', "and nothing changed");
+        }
+        else {
+            ok($cas, "MariaDB: longtext compares as text, so cas works");
+            is($stored->('name', 41), 'cy2', "and the change is written");
+        }
+        $row->delete(enforce_canon => 0);
+    };
+
+    subtest update_auto_cas => sub {
+        skip_all "PostgreSQL only" unless $set->{family} eq 'PostgreSQL';
+
+        my $row = $orm->insert(people => {id => 40, name => 'auto'});
+        ref_is($row->update({name => 'auto2'}, auto_cas => 1), $row, "auto_cas updates while the changed fields hold what the row read");
+        is($stored->('name', 40), 'auto2', "and writes the change");
+
+        $dbh->do("UPDATE people SET name = 'elsewhere' WHERE id = 40");
+        is($row->update({name => 'auto3'}, auto_cas => 1), undef,       "it returns undef once a changed field changed elsewhere");
+        is($stored->('name', 40),                          'elsewhere', "leaving the database alone");
+        is($row->refresh->field('name'),                   'elsewhere', "a refresh reads the other write");
+
+        $row->delete;
+    };
+
+    subtest cas_retry_under_a_competing_write => sub {
+        # Another writer changes the row just as the first write runs: that write misses, the refresh reads the
+        # other value, and the retry writes the value recomputed from it.
+        my $other = $orm->connection->dialect->supports_second_connection($dbh) ? $db->connect : $dbh;
+        $dbh->do("CREATE TABLE counters (id INTEGER NOT NULL PRIMARY KEY, n INTEGER NOT NULL)");
+        my $n_of = sub { scalar $dbh->selectrow_array("SELECT n FROM counters WHERE id = ?", undef, $_[0]) };
+        # A new ORM, to scan the new table.
+        my $orm2 = DBIx::QuickORM->new(dbh => $dbh, rescan => 1);
+
+        my %write = (
+            cas_update => sub { $_[0]->cas_update({n => $_[0]->field('n') + 1}) },
+            auto_cas   => sub { $_[0]->update({n => $_[0]->field('n') + 1}, auto_cas => 1) },
+        );
+
+        my $id = 0;
+        for my $how (sort keys %write) {
+            $id++;
+            my $row = $orm2->insert(counters => {id => $id, n => 1});
+            $row->refresh;
+
+            my ($updates, $tries) = (0, 0);
+            my $watch = DBIx::QuickORM::Test::on_execute(sub { $other->do("UPDATE counters SET n = 7 WHERE id = $id") if $_[0] =~ m/^\s*UPDATE/i && !$updates++ });
+            while (1) {
+                last if ++$tries > 3;
+                last if $write{$how}->($row);
+                $row->refresh;
+            }
+            undef $watch;
+
+            is($tries,           2, "$how: the first write missed the competing write, the second landed");
+            is($row->field('n'), 8, "$how: the retry wrote the value recomputed from the other writer's 7");
+            is($n_of->($id),     8, "$how: and the database holds it");
+        }
+
+        $dbh->do("DROP TABLE counters");
+    };
+
     subtest refresh => sub {
         my $row = $orm->refresh_row('people', {id => 1});
         $dbh->do("UPDATE people SET name = 'fresh' WHERE id = 1");
@@ -237,8 +308,8 @@ do_for_all_dbs {
         ok($behind->was_deleted, "and marks it deleted");
 
         my $data = $orm->insert(people => {id => 4, name => 'data'}, data => 1);
-        is($orm->delete_row(people => $data),             1,         "delete_row on row data");
-        is(DBIx::QuickORM::LookupTable->row_state($data), 'deleted', "marks the row data deleted");
+        is($orm->delete_row(people => $data),      1,         "delete_row on row data");
+        is(DBIx::QuickORM::RowState->state($data), 'deleted', "marks the row data deleted");
     };
 
     subtest no_primary_key => sub {

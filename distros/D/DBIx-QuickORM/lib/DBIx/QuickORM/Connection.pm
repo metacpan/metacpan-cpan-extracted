@@ -2,7 +2,7 @@ package DBIx::QuickORM::Connection;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed refaddr weaken/;
@@ -10,7 +10,8 @@ use List::Util qw/first/;
 
 use DBIx::QuickORM::Dialect();
 use DBIx::QuickORM::Exception::DB();
-use DBIx::QuickORM::LookupTable();
+use DBIx::QuickORM::LookupTable::Identity();
+use DBIx::QuickORM::RowState();
 use DBIx::QuickORM::Map();
 use DBIx::QuickORM::Txn();
 
@@ -34,6 +35,10 @@ use Object::HashBase qw{
     +find_keys
     +defaults
     +rescan
+    +temps
+    +gone_temps
+    +row_states
+    <lookup_class
 };
 
 # Scans by scan_cache_key, as maps that are only ever cloned (see "The scan cache").
@@ -137,6 +142,34 @@ tables in a running process, or restart it.
     my $schema  = $conn->namespace;
     my $lookup  = $conn->lookup;
 
+    # CRUD on plain row data: hashrefs in, hashrefs out
+    my $ann   = $conn->insert(users => {name => 'Ann'});
+    my $new   = $conn->update_row(users => $ann, {email => 'ann@example.com'});
+    my $found = $conn->refresh_row(users => $new->{id});    # the canon entry update_row stored: $new
+    my $count = $conn->delete_row(users => $found);         # 1
+
+A Connection also works without an ORM. Given only a handle, as here, it
+scans the database for its map (or copies this process's cached scan), and no
+field gets a type. So C<prefs> takes JSON text, not a Perl structure.
+
+    use DBI;
+    use DBIx::QuickORM::Connection;
+
+    my $dbh = DBI->connect(
+        $dsn, $user, $pass,
+        {
+            RaiseError => 1,
+            AutoCommit => 1,
+        },
+    );
+    my $solo = DBIx::QuickORM::Connection->new(dbh => $dbh);
+    my $row  = $solo->insert(
+        users => {
+            name  => 'Solo',
+            prefs => '{"theme":"dark"}',
+        },
+    );
+
 =head1 ATTRIBUTES
 
 =over 4
@@ -147,9 +180,12 @@ The database handle. Required.
 
 =item $map = $conn->db_map
 
-The L<DBIx::QuickORM::Map>. When none is given, a copy of the cached scan of
-the database is used, or the database is scanned (see L</"The scan cache">).
-The ORM then adjusts it in place.
+The Connection's own L<DBIx::QuickORM::Map>. A given map is held as its
+C<shallow_copy>: the table records stay shared, but the table hash is this
+Connection's, so its temporary tables and views never reach another
+Connection. When none is given, a copy of the cached scan of the database is
+used, or the database is scanned (see L</"The scan cache">). The ORM then
+adjusts it in place.
 
 =item rescan => $bool
 
@@ -167,17 +203,25 @@ Checked as the ORM's C<new> describes. C<set_datetime_parsers> changes it.
 
 =item $bool = $conn->retain_cache
 
-Passed to the lookup table as C<retain>. 0 unless given.
+Passed to the lookup table as C<retain>. 0 unless given. Croaks when true and
+the lookup table does not cache.
+
+=item $class = $conn->lookup_class
+
+The class of the lookup table, which is built on first use. The ORM resolves its
+C<lookup> argument to it. L<DBIx::QuickORM::LookupTable::Identity> unless
+given. It is loaded when needed, and construction croaks unless it composes
+L<DBIx::QuickORM::Role::LookupTable>.
 
 =item $bool = $conn->enforce_canon
 
 The default C<enforce_canon> for C<update_row> and C<delete_row> outside a
 transaction. 1 unless given. C<set_enforce_canon> changes it.
 
-=item $bool = $conn->debug
+=item $debug = $conn->debug
 
-Passed to the lookup table: whether it records which call made a hash stop
-being canon. 0 unless given.
+The ORM's L<DBIx::QuickORM::Debug>, passed to the lookup table, or undef
+(the default) when nothing is recorded.
 
 =item $level = $conn->isolation
 
@@ -217,17 +261,13 @@ sub init {
     croak "The database handle must have AutoCommit on and no transaction open; the ORM manages transactions"
         unless $dbh->{AutoCommit};
 
-    $self->{+TIME_ZONE} //= 'UTC';
-    $self->{+DATETIME_PARSERS} = exists($self->{+DATETIME_PARSERS}) ? $self->_check_datetime_parsers($self->{+DATETIME_PARSERS}) : [];
-    $self->{+RETAIN_CACHE}  //= 0;
-    $self->{+DEBUG}         //= 0;
-    $self->{+ENFORCE_CANON} //= 1;
-    $self->{+ISOLATION} = $self->_isolation($self->{+ISOLATION}) if defined $self->{+ISOLATION};
+    $self->_init_settings;
 
     $dbh->{PrintError}          = 0;
     $dbh->{AutoInactiveDestroy} = 1;
 
     my $dialect = $self->{+DIALECT} = DBIx::QuickORM::Dialect->for_dbh($dbh);
+    if (my $why = $dialect->unsupported) { croak $why }
     $dbh->{HandleError} = $self->_error_handler($dialect, $self->{+TXNS} = []);
     $dialect->init_session($dbh, $self->{+TIME_ZONE});
 
@@ -235,11 +275,16 @@ sub init {
     croak "The connection has no current schema or database; select one in the DSN" unless defined $ns;
 
     my $rescan = delete $self->{+RESCAN};
-    $self->{+DB_MAP} //= $self->_scanned_map($dialect, $dbh, $ns, $rescan);
-    $self->{+PID} = $$;
+    $self->{+DB_MAP} = $self->{+DB_MAP} ? $self->{+DB_MAP}->shallow_copy : $self->_scanned_map($dialect, $dbh, $ns, $rescan);
+    $self->{+PID}    = $$;
 }
 
 =head1 PUBLIC METHODS
+
+The examples use the ORM's Connection, on PostgreSQL with the C<users> and
+C<posts> tables of L<DBIx::QuickORM::Manual::Quickstart>:
+
+    my $conn = $orm->connection;
 
 =over 4
 
@@ -272,7 +317,8 @@ sub set_datetime_parsers {
 
 =item $lookup = $conn->lookup
 
-The Connection's L<DBIx::QuickORM::LookupTable>, built on first use.
+The Connection's lookup table, an instance of C<lookup_class> (see
+L<DBIx::QuickORM::LookupTable>), built on first use.
 
 =back
 
@@ -280,15 +326,37 @@ The Connection's L<DBIx::QuickORM::LookupTable>, built on first use.
 
 sub lookup {
     my $self = shift;
-    return $self->{+LOOKUP} //= DBIx::QuickORM::LookupTable->new(db_map => $self->{+DB_MAP}, connection => $self, retain => $self->{+RETAIN_CACHE}, debug => $self->{+DEBUG});
+    return $self->{+LOOKUP} //= $self->{+LOOKUP_CLASS}->new(connection => $self);
 }
+
+=over 4
+
+=item $rs = $conn->row_states
+
+The Connection's L<DBIx::QuickORM::RowState>, built on first use. Its
+transaction code drives it, so marks follow transactions whatever the lookup
+table.
+
+=back
+
+=cut
+
+sub row_states { $_[0]->{+ROW_STATES} //= DBIx::QuickORM::RowState->new(debug => $_[0]->{+DEBUG}) }
 
 =over 4
 
 =item $bool = $conn->is_canon($table, $row_or_data)
 
-True when the row data (or a row object's C<row_data>) is the lookup table's
-entry for its primary key. Croaks when the primary key cannot be determined.
+The lookup table's C<is_canon> for the row data (or a row object's
+C<row_data>): for the default, whether it is the entry for its primary key.
+Croaks when the primary key cannot be determined, unless the row data is
+deleted or not in the database.
+
+    my $ann  = $conn->insert(users => {name => 'Ann'});
+    my $copy = {%$ann};
+
+    $conn->is_canon(users => $ann);     # 1: the lookup table's entry
+    $conn->is_canon(users => $copy);    # 0: the same row, but another hash
 
 =back
 
@@ -307,6 +375,12 @@ sub is_canon {
 The lookup table's C<canon_status> for the row data (or a row object's
 C<row_data>): undef while canonical, otherwise why not.
 
+    my $ann = $conn->insert(users => {name => 'Ann'});
+    $conn->canon_status(users => $ann);    # undef: canonical
+
+    my $anne = $conn->update_row(users => $ann, {name => 'Anne'});
+    $conn->canon_status(users => $ann);    # {cause => 'replaced'}
+
 =back
 
 =cut
@@ -324,6 +398,30 @@ sub canon_status {
 Inserts one row and returns its new row data, now the lookup table's entry.
 Where the primary key comes from, C<as_given>, and the croaks, are as
 L<DBIx::QuickORM/"CRUD operations"> describes for C<insert>.
+
+    # the row as the database holds it, its generated id included
+    my $ann = $conn->insert(users => {name => 'Ann'});
+
+    # values already in database form
+    my $bo = $conn->insert(
+        users => {
+            name  => 'Bo',
+            prefs => '{"theme":"dark"}',
+        },
+        raw => 1,
+    );
+
+    # the values given plus the key the database generated: {id => $new_id, name => 'Cy'}
+    my $cy = $conn->insert(
+        users    => {name => 'Cy'},
+        as_given => 1,
+    );
+
+    # nothing read back or returned
+    $conn->insert(
+        users => {name => 'Di'},
+        void  => 1,
+    );
 
 Primary key fields left out may get generated values first (see
 C<_generate_keys>). C<as_given> includes them.
@@ -400,7 +498,7 @@ sub insert {
         $out = $pk ? $lookup->store($table, $data) : $data;
     }
 
-    $lookup->mark_inserted($out);
+    $self->row_states->mark_inserted($out);
     return $out;
 }
 
@@ -417,6 +515,20 @@ inserts the rows in multi-row C<INSERT> statements, each holding as many rows
 as the dialect's C<bind_limit> allows. The batching, the transaction around
 it, and the croaks are as L<DBIx::QuickORM/"CRUD operations"> describes for
 C<insert_many>.
+
+    # an arrayref of the new rows' row data
+    my $rows = $conn->insert_many(users => [{name => 'Ed'}, {name => 'Flo'}]);
+
+    # how many went in: 2
+    my $count = $conn->insert_many(
+        users => [{name => 'Gus'}, {name => 'Hal'}],
+        count => 1,
+    );
+
+    $conn->insert_many(
+        users => [{name => 'Ida'}],
+        void  => 1,
+    );
 
 It returns an arrayref of the new rows' row data, now the lookup table's
 entries (a table without a primary key bypasses it). Without C<RETURNING> each
@@ -532,7 +644,7 @@ sub insert_many {
 
     my $lookup = $self->lookup;
     @got = map { $lookup->store($table, $_) } @got if $pk;
-    $lookup->mark_inserted(@got);
+    $self->row_states->mark_inserted(@got);
     return \@got;
 }
 
@@ -656,6 +768,36 @@ sub _insert_many_rows {
 Updates one row, found by the primary key in the row data, and returns its new
 row data, or undef when no row matched.
 
+    my $ann = $conn->insert(users => {name => 'Ann'});
+
+    # the new row data, now the lookup table's entry: $ann is stale
+    my $new = $conn->update_row(users => $ann, {email => 'ann@example.com'});
+
+    # compare-and-swap: writes only while the database still holds the name
+    # $new read, else returns undef
+    my $renamed = $conn->update_row(
+        users => $new,
+        {name => 'Anne'},
+        cas => ['name'],
+    );
+    die "Ann was renamed elsewhere" unless $renamed;
+
+    # auto_cas: compare every changed field the row data holds
+    my $again = $conn->update_row(
+        users => $renamed,
+        {name => 'Annie'},
+        auto_cas => 1,
+    );
+
+    # stale row data croaks unless the check is off. Its name is not the
+    # database's any more, so this compare-and-swap misses: undef
+    my $missed = $conn->update_row(
+        users => $ann,
+        {name => 'Bob'},
+        cas           => ['name'],
+        enforce_canon => 0,
+    );
+
 The new row data replaces the old in the lookup table, re-keyed when the
 primary key changed. Undef leaves the lookup table alone. At least one change
 is required. Setting a primary key field with C<sql()> croaks on a database
@@ -723,7 +865,9 @@ sub update_row {
         $new = $self->_plain({map { $_ => exists($changes->{$_}) ? $changes->{$_} : $pk->{$_} } keys %$pk});
     }
 
-    return $self->lookup->_update_entry($table, $self->_plain($pk), $data, $new);
+    my $out = $self->lookup->update_entry($table, $self->_plain($pk), $data, $new);
+    $self->row_states->carry_inserted($data, $out);
+    return $out;
 }
 
 =over 4
@@ -732,8 +876,18 @@ sub update_row {
 
 Deletes one row, found by the primary key in the row data, and returns how
 many rows were deleted (0 or 1). Its lookup table entry is removed, and the
-row data and that entry are marked deleted (see L<DBIx::QuickORM::LookupTable/Row state>).
+row data and that entry are marked deleted (see L<DBIx::QuickORM::RowState>).
 C<enforce_canon> is as for C<update_row>.
+
+    my $ann   = $conn->insert(users => {name => 'Ann'});
+    my $count = $conn->delete_row(users => $ann);    # 1
+
+    # by the key alone: a hashref that is not the canon row data
+    my $bo   = $conn->insert(users => {name => 'Bo'});
+    my $gone = $conn->delete_row(
+        users         => {id => $bo->{id}},
+        enforce_canon => 0,
+    );
 
 =back
 
@@ -755,7 +909,8 @@ sub delete_row {
     my $sql = $self->_statement($marked ? undef : join("\0" => 'delete', $table, $where_sql), sub { 'DELETE FROM ' . $self->{+DIALECT}->quote_identifier($table) . " WHERE $where_sql" });
     my $sth = $self->_run($t->{fields}, $sql, $where_binds, undef, !$marked);
 
-    $self->lookup->gone($table, $self->_plain($pk), $data);
+    $self->row_states->mark_deleted($data);
+    $self->lookup->gone($table, $self->_plain($pk));
     return $sth->rows;
 }
 
@@ -766,6 +921,41 @@ sub delete_row {
 The canon row data for the primary key, or undef when there is no such row.
 C<$pk> is the key in any form C<_pk_values> takes, so row data works and its
 other fields are ignored. This is also C<find>.
+
+    my $ann = $conn->insert(users => {name => 'Ann'});
+    my $id  = $ann->{id};
+
+    # by key: the canon hashref the lookup table holds, $ann itself
+    my $found = $conn->refresh_row(users => $id);
+
+    # the key as a hashref, or row data: only id finds the row. Other values
+    # are ignored, but their field names join the fields read from the database
+    my $same = $conn->refresh_row(
+        users => {
+            id   => $id,
+            name => 'whatever',
+        },
+    );
+
+    # read from the database even when the lookup table holds the row
+    my $fresh = $conn->refresh_row(
+        users => $id,
+        cache => 0,
+    );
+
+    # the lookup table only: undef when it holds no such row
+    my $cached = $conn->refresh_row(
+        users => 9999,
+        db    => 0,
+    );
+
+    # only these fields and the primary key: {id => $id, name => 'Ann'}. Read
+    # from the database, it is now the canon entry, and $ann is replaced
+    my $named = $conn->refresh_row(
+        users  => $id,
+        cache  => 0,
+        fields => ['name'],
+    );
 
 Without C<fields> it reads the default fields and the fields the given row
 data holds, so a refreshed row keeps what it read.
@@ -818,8 +1008,8 @@ sub refresh_row {
         @select = $fields ? grep { !$seen{$_}++ } sort(@$fields, @{$t->{pk}}) : @{$self->_read_back_fields($table, sort grep { $t->{fields}->{$_} } keys %{$given // {}})};
     }
 
-    if ($cache) {
-        my $canon = $fast ? $lookup->_find($table, "$data") : $lookup->lookup($table, $self->_plain($pk));
+    if ($cache) {    # a lookup table that does not cache finds nothing
+        my $canon = $fast ? $lookup->lookup_value($table, $fast->{field}, $data) : $lookup->lookup($table, $self->_plain($pk));
         return $canon if $canon && (!$db || !grep { !exists $canon->{$_} } @select);
     }
     return undef unless $db;
@@ -837,11 +1027,12 @@ sub refresh_row {
     my $row = $self->_fetch($t->{fields}, $self->_run($t->{fields}, $sql, $binds, undef, !$marked))->[0];
     if ($row) {
         my $canon = $lookup->ingest($table, $row);
-        $lookup->carry_inserted($given, $canon) if $given;
+        $self->row_states->carry_inserted($given, $canon) if $given;
         return $canon;
     }
 
-    $lookup->gone($table, $self->_plain($pk), $given);
+    $self->row_states->mark_deleted($given) if $given;
+    $lookup->gone($table, $self->_plain($pk));
     return undef;
 }
 
@@ -874,7 +1065,7 @@ sub _find_key {
     my $keys = $self->{+FIND_KEYS} //= {};
     return $keys->{$table} if exists $keys->{$table};
 
-    my $t = $self->_map->table($table) or return undef;    # so does an unknown table
+    my $t = $self->_map->table($table) or return undef;       # so does an unknown table
 
     my $pk     = $t->{pk} // [];
     my $fields = $t->{fields};
@@ -906,6 +1097,34 @@ sub _select_sql {
 
 Runs SQL built elsewhere for a source (a L<DBIx::QuickORM::Role::Source>) and
 returns every row as fetched.
+
+    my $ann    = $conn->insert(users => {name => 'Ann'});
+    my $source = $orm->handle('users')->source;
+
+    # binds are [field, value] pairs. The rows come back as fetched, and are
+    # not added to the lookup table: [{id => $ann->{id}, name => 'Ann'}]
+    my $rows = $conn->select(
+        $source,
+        'SELECT id, name FROM users WHERE id = ?',
+        [[id => $ann->{id}]],
+    );
+
+    my $pending = $conn->select(
+        $source,
+        'SELECT 1 AS one',
+        [],
+        async => 1,
+    );
+    my $later = $pending->{collect}->();    # waits, then [{one => 1}]
+
+    my $slow = $conn->select(
+        $source,
+        'SELECT 1 FROM pg_sleep(30)',
+        [],
+        async => 1,
+    );
+    my $ready = $slow->{ready}->();    # false while the query runs
+    $slow->{cancel}->();
 
 Binds are C<[$name, $value]> pairs. The name (undef for none) is one of the
 source's C<field_records>, which also decide how fetched columns are read.
@@ -982,6 +1201,36 @@ sub select {
 
 Runs an C<UPDATE> or C<DELETE> built elsewhere for a table source and returns
 the number of rows the database reports. Binds are as for C<select>.
+
+    my $ann  = $conn->insert(users => {name => 'Ann'});
+    my $post = $conn->insert(
+        posts => {
+            user_id => $ann->{id},
+            title   => 'Hello',
+        },
+    );
+
+    my $source = $orm->handle('posts')->source;
+    my $binds  = [[user_id => $ann->{id}]];
+
+    my $bumped = $conn->bulk_write(
+        $source,
+        'UPDATE posts SET views = views + 1 WHERE user_id = ?',
+        $binds,
+    );
+
+    # the update cleared posts from the lookup table: hold the row again
+    $post = $conn->refresh_row(posts => $post->{id});
+
+    # a row held for a deleted key is marked deleted
+    my $deleted = $conn->bulk_write(
+        $source,
+        'DELETE FROM posts WHERE user_id = ?',
+        $binds,
+        mark_deleted => 1,
+        keys         => ['SELECT id FROM posts WHERE user_id = ?', $binds],    # needed on MySQL only
+    );
+    my $status = $conn->canon_status(posts => $post);    # {cause => 'deleted'}
 
 It cannot tell which rows changed, so it clears the table from the lookup
 table's top level and, inside a transaction, from its outside level. A source
@@ -1074,12 +1323,46 @@ Opens a transaction, or a savepoint when one is already open, and returns its
 L<DBIx::QuickORM::Txn>. Given a block, runs it in the transaction and returns
 what the block returns.
 
+    # object form: commit or roll back yourself
+    # sends BEGIN ISOLATION LEVEL REPEATABLE READ
+    my $txn = $conn->txn(isolation => 'repeatable read');
+    $conn->insert(users => {name => 'Jo'});
+    $txn->commit;
+
+    # block form: commits when the block returns, rolls back on an exception
+    my $kim = $conn->txn(sub {
+        my $txn = shift;
+        return $conn->insert(users => {name => 'Kim'});
+    });
+
+    # runs the block again, up to 3 more times, on a retriable error
+    my $id = $conn->txn(
+        sub { $conn->insert(users => {name => 'Lu'})->{id} },
+        retry     => 3,
+        isolation => 'serializable',
+    );
+
+    # inside another transaction: a savepoint
+    $conn->txn(sub {
+        $conn->insert(users => {name => 'Max'});
+        my $inner = $conn->txn;
+        $conn->insert(users => {name => 'Ned'});
+        $inner->rollback;    # undoes Ned only
+    });
+
+    # a wrapper names its own caller, for warnings and errors
+    sub in_txn {
+        my ($conn, $code) = @_;
+        return $conn->txn($code, caller => [caller]);
+    }
+
 The transaction statements are sent as SQL, never through DBI's
 C<begin_work>. Nesting croaks on a dialect without savepoints (DuckDB).
 C<caller> is where it was opened, for warnings and errors. It is the caller of
 this method unless given.
 
-Opening one begins a lookup table level (see L<DBIx::QuickORM::LookupTable>).
+Opening one begins a lookup table level (see
+L<DBIx::QuickORM::Role::LookupTable>).
 
 The block is called in list context when C<txn> is, otherwise in scalar
 context. A normal return commits,
@@ -1151,8 +1434,8 @@ process that opened it, and no async query is pending.
 Committing a transaction marked failed rolls it back instead, then croaks
 (see C<_run>).
 
-Ending a transaction ends its lookup table level, as
-L<DBIx::QuickORM::LookupTable> describes. A failed commit or rollback is
+Ending a transaction ends its lookup table level (see
+L<DBIx::QuickORM::Role::LookupTable>). A failed commit or rollback is
 handled as L<DBIx::QuickORM::Txn> describes.
 
 =back
@@ -1181,6 +1464,8 @@ sub commit_txn {
 
     pop @{$self->{+TXNS}};
     $self->lookup->commit_level;
+    $self->row_states->commit_level;
+    $self->_temps_committed($txn->depth) if $self->{+TEMPS};
     return 1;
 }
 
@@ -1193,6 +1478,243 @@ sub rollback_txn {
     return 1;
 }
 
+# {{{ Temporary tables and views
+
+=pod
+
+=head2 Temporary tables and views
+
+The Connection tracks the temporary tables and views it created, by name, in
+its own map. Each remembers the transaction level that created it, and the
+level that dropped it while that level is still open. Their life follows the
+transactions:
+
+=over 4
+
+=item *
+
+Created in a transaction or savepoint that rolls back: gone. Where the
+dialect's C<temp_ddl_transactional> is false (the MySQL family) the
+Connection drops it after the rollback.
+
+=item *
+
+Dropped in a transaction: hidden from the map at once. A rollback of that
+level shows it again. The outermost commit makes the drop final. Where the
+dialect's C<temp_ddl_transactional> is false the C<DROP> is held back until
+then, so a rollback has nothing to undo.
+
+=item *
+
+A savepoint that commits hands both levels to the enclosing one.
+
+=item *
+
+A transaction whose outcome is unknown (see L<DBIx::QuickORM::Txn>) ends
+every temporary table or view it created or dropped, with a best-effort
+C<DROP>.
+
+=back
+
+When one ends, it leaves the map, its rows leave the lookup table, and the
+statements cached for it are forgotten. Its name is remembered with the
+reason (C<temp_gone>), for errors that name it.
+
+=over 4
+
+=item \%table = $conn->create_temp($name, $kind, \@create_sql, \@drop_sql, \&setup)
+
+Runs C<@create_sql>, where each item is a statement, or
+C<[$source, $sql, \@binds]> for one holding binds (bound for the source's
+fields as a query's are), reads the new table or view back (the dialect's
+C<scan_temp>), passes its map record to C<setup> to adjust in place, and adds
+it to the map. C<$kind> is C<table> or C<view>. C<@drop_sql> is what drops it
+later. Returns the record. C<setup> is required, even one that changes
+nothing: without it C<create_temp> croaks before creating anything.
+
+    my $record = $conn->create_temp(
+        'popular',
+        'view',
+        ['CREATE TEMPORARY VIEW popular AS SELECT id, title FROM posts WHERE views > 100'],
+        ['DROP VIEW popular'],
+        sub {
+            my ($record) = @_;
+            $record->{pk} = ['id'];    # a view has no primary key of its own
+        },
+    );
+
+    # a statement with binds, as [$source, $sql, \@binds]. Values are sent as
+    # given, in database form: wrap one in inflated() to deflate it by its field
+    my $source = $orm->handle('users')->source;
+    $conn->create_temp(
+        'recent',
+        'table',
+        [[$source, 'CREATE TEMPORARY TABLE recent AS SELECT * FROM users WHERE id > ?', [[id => 100]]]],
+        ['DROP TABLE recent'],
+        sub { },
+    );
+
+    my @names = $conn->temp_names;           # ('popular', 'recent')
+    my $kind  = $conn->temp_kind('recent');  # 'table'
+
+Croaks when C<$name> is in the map already, or names one dropped in a
+transaction still open. When reading it back or C<setup> fails, it is dropped
+again and the error rethrown.
+
+=item $conn->drop_temp($name)
+
+Drops a temporary table or view this Connection created, as described above.
+Croaks for any other name.
+
+    $conn->drop_temp('popular');
+    my $why = $conn->temp_gone('popular');    # 'dropped'
+
+    # in a transaction the drop is pending: a rollback brings it back
+    my $txn = $conn->txn;
+    $conn->drop_temp('recent');
+    my $hidden = $conn->temp_kind('recent');    # undef
+    $txn->rollback;
+    my $back = $conn->temp_kind('recent');      # 'table'
+
+=item @names = $conn->temp_names
+
+The temporary tables and views in the map, sorted.
+
+=item $kind = $conn->temp_kind($name)
+
+C<table> or C<view> for one in the map, else undef.
+
+=item $reason = $conn->temp_gone($name)
+
+Why a temporary table or view of that name ended (C<dropped>,
+C<rolled back>, or C<outcome unknown>), or undef when none did, or one of that
+name exists again.
+
+=back
+
+=cut
+
+sub temp_names {
+    sort grep { !defined $_[0]->{+TEMPS}->{$_}->{dropped} } keys %{$_[0]->{+TEMPS} // {}};
+}
+sub temp_gone { $_[0]->{+GONE_TEMPS}->{$_[1]} }
+
+sub temp_kind {
+    my $self   = shift;
+    my ($name) = @_;
+    my $entry  = $self->{+TEMPS}->{$name} or return undef;
+    return defined($entry->{dropped}) ? undef : $entry->{kind};
+}
+
+sub create_temp {
+    my $self = shift;
+    my ($name, $kind, $create, $drop, $setup) = @_;
+    croak "create_temp() needs a setup code reference, even one that changes nothing" unless ref($setup) eq 'CODE';
+
+    my $map = $self->{+DB_MAP};
+    croak "'$name' is already a table or view in the database map"                                                                                         if $map->table($name);
+    croak "The temporary $self->{+TEMPS}->{$name}->{kind} '$name' was dropped in a transaction still open, so the name cannot be used again until it ends" if $self->{+TEMPS}->{$name};
+
+    $self->_create_statement($_) for @$create;
+
+    my $record;
+    my $ok = eval {
+        $record = $self->{+DIALECT}->scan_temp($self->{+DBH}, $name) or die "The temporary $kind '$name' was created but cannot be found\n";
+        $setup->($record);
+        1;
+    };
+    unless ($ok) {
+        my $err = $@;
+        eval { $self->_do($_) for @$drop; 1 } or warn "Dropping the temporary $kind '$name' after its setup failed also failed: $@";
+        die $err;
+    }
+
+    $map->add_table($name, $record);
+    $self->{+TEMPS}->{$name} = {kind => $kind, created => scalar(@{$self->{+TXNS}}), dropped => undef, drop => [@$drop]};
+    delete $self->{+GONE_TEMPS}->{$name};
+    return $record;
+}
+
+sub drop_temp {
+    my $self = shift;
+    my ($name) = @_;
+
+    my $entry = $self->{+TEMPS}->{$name};
+    croak "'$name' is not a temporary table or view of this connection" unless $entry && !defined $entry->{dropped};
+
+    my $depth = @{$self->{+TXNS}};
+    $self->_do($_) for $depth && !$self->{+DIALECT}->temp_ddl_transactional ? () : @{$entry->{drop}};
+    return $self->_end_temp($name, 'dropped') unless $depth;
+
+    # Hidden, not ended: a rollback of this level brings it back.
+    $entry->{dropped} = $depth;
+    $entry->{record}  = $self->{+DB_MAP}->table($name);
+    $self->{+DB_MAP}->remove_table($name);
+    return;
+}
+
+=pod
+
+=over 4
+
+=item $sql = $conn->inline_binds($source, $sql, \@binds)
+
+C<$sql> with each C<?> replaced by its bind as a literal, for a view, which
+cannot hold placeholders. The binds are C<[$name, $value]> pairs, as a SQL
+builder gives them, deflated for the source's fields as a query's would be. A
+binary value (a C<binary()> marker or a field of C<binary> affinity) goes
+through the dialect's C<quote_binary>, others through its C<quote_literal>.
+
+    my $source = $orm->handle('users')->source;
+
+    # SELECT id, name FROM users WHERE name = 'O''Neil' AND id > '10'
+    my $sql = $conn->inline_binds(
+        $source,
+        'SELECT id, name FROM users WHERE name = ? AND id > ?',
+        [[name => "O'Neil"], [id => 10]],
+    );
+
+    # [undef, $value] names no field, undef is written as NULL, and binary()
+    # bytes as a bytea literal: SELECT 'x', NULL, '\x00ff'::bytea
+    use DBIx::QuickORM::Value qw/binary/;
+    my $more = $conn->inline_binds(
+        $source,
+        'SELECT ?, ?, ?',
+        [[undef, 'x'], [email => undef], [undef, binary("\x00\xff")]],
+    );
+
+Each C<?> in the SQL is taken for a placeholder, so literal SQL holding a
+question mark in a string cannot be inlined. Croaks when the counts differ.
+
+=back
+
+=cut
+
+sub inline_binds {
+    my $self = shift;
+    my ($source, $sql, $binds) = @_;
+    my ($dbh, $dialect) = @{$self}{+DBH, +DIALECT};
+    my $fields = $source->field_records;
+
+    my @literals;
+    for my $bind (@{$self->_resolve_binds($source, $binds)}) {
+        my ($name, $value) = @$bind;
+        my $binary = defined($name) && $fields->{$name} && ($fields->{$name}->{affinity} // '') eq 'binary';
+        if (ref($value) && $self->_is_marker($value)) {
+            confess "A " . $value->kind . "() marker cannot be written into a view" unless $value->kind eq 'binary';
+            ($binary, $value) = (1, $value->value);
+        }
+        push @literals => !defined($value) ? 'NULL' : $binary ? $dialect->quote_binary($dbh, $value) : $dialect->quote_literal($value);
+    }
+
+    my $count = () = $sql =~ m/\?/g;
+    croak "The query has $count placeholder(s) but " . @literals . " bind(s), so its binds cannot be written in" unless $count == @literals;
+    $sql =~ s/\?/shift @literals/ge;
+    return $sql;
+}
+
+# }}} Temporary tables and views
+
 =pod
 
 =over 4
@@ -1204,6 +1726,28 @@ deflated as L<DBIx::QuickORM/"CRUD operations"> describes. The CRUD operations
 use it on every value they send, except the plain key of a C<refresh_row> with
 no options on a single untyped key field, which deflating would not change. Row objects use it for the changes they send
 raw.
+
+    use DBIx::QuickORM::Value qw/inflated/;
+
+    # {prefs => '{"theme":"dark"}'}: through the JSON type
+    my $db_form = $conn->deflate(users => {prefs => {theme => 'dark'}});
+
+    # raw: not deflated, the same hashref back
+    my $values = {prefs => '{"theme":"dark"}'};
+    my $as_is  = $conn->deflate(
+        users => $values,
+        raw   => 1,
+    );
+
+    # raw, but inflated() still deflates its value through the type:
+    # {name => 'Ann', prefs => '{"theme":"dark"}'}
+    my $mixed = $conn->deflate(
+        users => {
+            name  => 'Ann',
+            prefs => inflated({theme => 'dark'}),
+        },
+        raw => 1,
+    );
 
 Value markers (L<DBIx::QuickORM::Value>) are handled even under C<raw>: a
 C<raw> marker is unwrapped, an C<inflated> one is deflated through the type
@@ -1235,7 +1779,15 @@ sub deflate {
 =item $conn->release_inherited
 
 In a forked child, lets go of the handle inherited from the parent without
-touching the parent's session.
+touching the parent's session. A Connection freed, or still held at exit, does
+this by itself, and so does C<< $orm->connection >>. Call it to let go sooner.
+
+    my $pid = fork // die "Could not fork: $!";
+    unless ($pid) {
+        $conn->release_inherited;    # the parent's session stays open
+        exit 0;
+    }
+    waitpid($pid, 0);
 
 An async query the parent left pending is cleared too, so nothing the child
 does later, or at exit, waits on it. It does nothing in the process that
@@ -1265,6 +1817,17 @@ sub release_inherited {
 
 =over 4
 
+=item $conn->_init_settings
+
+Checks the settings and fills in their defaults (C<time_zone>,
+C<datetime_parsers>, C<retain_cache>, C<lookup_class>, C<enforce_canon>,
+C<isolation>), for C<init>.
+
+=item DBIx::QuickORM::Connection->_forget_scans
+
+Empties the scan cache, for every database. Schema building calls it, so
+no later connection reuses a scan from before the build.
+
 =item $map = $conn->_scanned_map($dialect, $dbh, $namespace, $rescan)
 
 A new map of the database, from the scan cache (see L</"The scan cache">), or
@@ -1274,6 +1837,21 @@ this database, or it cannot be shared (C<scan_cache_key> is undef).
 =back
 
 =cut
+
+sub _init_settings {
+    my $self = shift;
+    $self->{+TIME_ZONE} //= 'UTC';
+    $self->{+DATETIME_PARSERS} = exists($self->{+DATETIME_PARSERS}) ? $self->_check_datetime_parsers($self->{+DATETIME_PARSERS}) : [];
+    $self->{+RETAIN_CACHE} //= 0;
+    $self->{+LOOKUP_CLASS} //= 'DBIx::QuickORM::LookupTable::Identity';
+    $self->_check_lookup_class($self->{+LOOKUP_CLASS});
+    croak "'retain_cache' needs a lookup table that caches, and $self->{+LOOKUP_CLASS} does not" if $self->{+RETAIN_CACHE} && !$self->{+LOOKUP_CLASS}->caches;
+    $self->{+ENFORCE_CANON} //= 1;
+    $self->{+ISOLATION} = $self->_isolation($self->{+ISOLATION}) if defined $self->{+ISOLATION};
+    return;
+}
+
+sub _forget_scans { %SCAN_CACHE = (); return }
 
 sub _scanned_map {
     my $self = shift;
@@ -1602,7 +2180,7 @@ sub _table {
     my $self = shift;
     my ($table) = @_;
     confess "A table name is required" unless defined($table) && length($table);
-    return $self->_map->table($table) // confess "The table '$table' is not in the database map";
+    return $self->_map->table($table) // confess "The table '$table' is not in the database map" . $self->_gone_note($table);
 }
 
 =pod
@@ -1693,6 +2271,32 @@ sub _check_datetime_parsers {
 
 =over 4
 
+=item $conn->_check_lookup_class($class)
+
+Loads the lookup table class unless it has a C<new>, and croaks when it cannot
+be loaded or does not compose L<DBIx::QuickORM::Role::LookupTable>.
+
+=back
+
+=cut
+
+sub _check_lookup_class {
+    my $self = shift;
+    my ($class) = @_;
+
+    my $role = 'DBIx::QuickORM::Role::LookupTable';
+    unless ($class->can('new')) {
+        require DBIx::QuickORM;
+        DBIx::QuickORM->load_class("The lookup table class '$class'", $class);
+    }
+    croak "The lookup table class '$class' does not compose $role" unless $class->DOES($role);
+    return;
+}
+
+=pod
+
+=over 4
+
 =item $conn->_enforce_canon($table, \%data, $flag)
 
 Croaks unless the data is canon, when C<$flag> (or its default) says to check.
@@ -1708,43 +2312,10 @@ sub _enforce_canon {
     my ($table, $data, $flag) = @_;
 
     my $lookup = $self->lookup;
-    $flag //= $lookup->in_txn ? 1 : $self->{+ENFORCE_CANON};
+    $flag //= @{$self->{+TXNS}} ? 1 : $self->{+ENFORCE_CANON};
     return unless $flag;
     my $status = $lookup->canon_status($table, $data) or return;
-    confess "The row data for '$table' is no longer canonical: " . $self->_canon_reason($status) . " Refresh the row (\$row->refresh), update it with cas_update(), which writes only while the database still holds what the row read, or pass enforce_canon => 0";
-}
-
-=pod
-
-=over 4
-
-=item $text = $conn->_canon_reason(\%status)
-
-The cause in a C<canon_status> result as sentences for an error message, with
-the call behind it when known. Without C<debug>, no call is recorded, so it
-says how to record one instead.
-
-=back
-
-=cut
-
-my %CANON_REASON = (
-    replaced      => ['the row was fetched or written again elsewhere in the code, leaving this copy stale.', 'Last replaced by'],
-    cache_cleared => ['its cached copy was cleared.',                                                         'Last cleared by'],
-    deleted       => ['the row was deleted.',                                                                 'Deleted by'],
-    not_in_db     => ['the row is not in the database.'],
-    txn           => ['it was read before the open transaction began, and rows from before a transaction are not canonical in it.'],
-    not_cached    => ['the row cache holds no copy of it (it was read around the cache, its transaction rolled back, or the cache was cleared).', 'Last cache clear:'],
-);
-
-sub _canon_reason {
-    my $self = shift;
-    my ($status) = @_;
-    my ($text, $lead) = @{$CANON_REASON{$status->{cause}} // ["the cause is '$status->{cause}'."]};
-    my $frame = $status->{by} // $status->{last_clear};
-    return "$text $lead $frame->[3] call in $frame->[1] at line $frame->[2]."     if $lead && $frame;
-    return "$text Construct the ORM with debug => 1 to record which call did it." if $lead && !$self->{+DEBUG};
-    return $text;
+    confess "The row data for '$table' is no longer canonical: " . $lookup->canon_reason($status) . " Refresh the row (\$row->refresh), update it with cas_update(), which writes only while the database still holds what the row read, or pass enforce_canon => 0";
 }
 
 =pod
@@ -2152,11 +2723,13 @@ sub _begin {
         confess "The " . $dialect->name . " dialect has no savepoints, so transactions cannot be nested" unless $dialect->supports_savepoints;
         $self->_do("SAVEPOINT $name");
         $self->lookup->push_level;
+        $self->row_states->push_level;
     }
     else {
         $level //= $self->{+ISOLATION} // ($dialect->supports_isolation ? 'read committed' : 'server');
         $self->_do($_) for $dialect->begin_sql($level eq 'server' ? undef : uc $level);
         $self->lookup->begin_root;
+        $self->row_states->push_level;
     }
 
     my $txn = DBIx::QuickORM::Txn->new(connection => $self, name => $name, depth => @$txns + 1, caller => $caller);
@@ -2304,8 +2877,12 @@ sub _unwind {
 
 =item $conn->_drop_levels($txn)
 
+=item $conn->_drop_levels($txn, $unknown)
+
 Drops the transaction, and every transaction open inside it, from the stack
-and the lookup table, without SQL.
+and the lookup table, and ends or restores their temporary tables and views
+(C<_temps_rolled_back>). Sends no SQL but that of the MySQL family's
+temporary table drops.
 
 =back
 
@@ -2313,13 +2890,16 @@ and the lookup table, without SQL.
 
 sub _drop_levels {
     my $self = shift;
-    my ($txn) = @_;
+    my ($txn, $unknown) = @_;
 
     my $txns   = $self->{+TXNS};
     my $lookup = $self->lookup;
     while (@$txns >= $txn->depth) {
+        my $level = @$txns;
         pop @$txns;
         $lookup->rollback_level;
+        $self->row_states->rollback_level;
+        $self->_temps_rolled_back($level, $unknown) if $self->{+TEMPS};
     }
 }
 
@@ -2329,8 +2909,8 @@ sub _drop_levels {
 
 =item $conn->_abandon($txn)
 
-For a transaction whose outcome is unknown: drops it as C<_drop_levels> does,
-then empties every remaining transaction lookup level, so no row held from
+For a transaction whose outcome is unknown: drops it as C<_drop_levels> does
+(ending the temporary tables and views it touched), then empties every remaining transaction lookup level, so no row held from
 inside the transaction is canon. The outside level is kept.
 
 =back
@@ -2340,8 +2920,118 @@ inside the transaction is canon. The outside level is kept.
 sub _abandon {
     my $self = shift;
     my ($txn) = @_;
-    $self->_drop_levels($txn);
+    $self->_drop_levels($txn, 1);
     $self->lookup->clear_txn_levels;
+    $self->row_states->clear_levels;
+}
+
+=pod
+
+=over 4
+
+=item $conn->_temps_committed($depth)
+
+=item $conn->_temps_rolled_back($level, $unknown)
+
+The temporary table and view transitions when the transaction at C<$depth>
+commits, or the one at C<$level> rolls back (C<$unknown> when its outcome is
+unknown), as L</"Temporary tables and views"> describes.
+
+=item $conn->_end_temp($name, $reason)
+
+Forgets a temporary table or view that no longer exists: its map entry, its
+rows in the lookup table, and the statements cached for it.
+
+=item $conn->_create_statement($statement)
+
+One item of C<create_temp>'s C<@create_sql>.
+
+=item $note = $conn->_gone_note($name)
+
+For a "not in the database map" error: why a temporary table or view of that
+name ended, as a parenthesized note, or an empty string.
+
+=item $conn->_drop_quietly($name)
+
+Sends a temporary table's or view's C<DROP> statements, warning instead of
+dying when they fail, for drops nothing can undo or report.
+
+=back
+
+=cut
+
+sub _temps_committed {
+    my $self    = shift;
+    my ($depth) = @_;
+    my $temps   = $self->{+TEMPS};
+    for my $name (sort keys %$temps) {
+        my $entry = $temps->{$name};
+        $entry->{created} = $depth - 1 if $entry->{created} == $depth;
+        next unless defined($entry->{dropped}) && $entry->{dropped} == $depth;
+        if ($depth > 1) {
+            $entry->{dropped} = $depth - 1;
+            next;
+        }
+        $self->_drop_quietly($name) unless $self->{+DIALECT}->temp_ddl_transactional;
+        $self->_end_temp($name, 'dropped');
+    }
+}
+
+sub _temps_rolled_back {
+    my $self = shift;
+    my ($level, $unknown) = @_;
+    my $temps = $self->{+TEMPS};
+    my $dbs   = $self->{+DIALECT}->temp_ddl_transactional;
+    for my $name (sort keys %$temps) {
+        my $entry   = $temps->{$name};
+        my $created = $entry->{created} >= $level;
+        next unless $created || (defined($entry->{dropped}) && $entry->{dropped} >= $level);
+        if ($unknown || $created) {
+            $self->_drop_quietly($name) if $unknown || !$dbs;
+            $self->_end_temp($name, $unknown ? 'outcome unknown' : 'rolled back');
+            next;
+        }
+        $self->{+DB_MAP}->add_table($name, delete $entry->{record});
+        $entry->{dropped} = undef;
+    }
+}
+
+sub _create_statement {
+    my $self = shift;
+    my ($statement) = @_;
+    return $self->_do($statement) unless ref($statement);
+    my ($source, $sql, $binds) = @$statement;
+    $self->_run($source->field_records, $sql, $self->_resolve_binds($source, $binds));
+    return;
+}
+
+sub _end_temp {
+    my $self = shift;
+    my ($name, $reason) = @_;
+    delete $self->{+TEMPS}->{$name};
+    $self->{+DB_MAP}->remove_table($name);
+    $self->{+GONE_TEMPS}->{$name} = $reason;
+    $self->{+LOOKUP}->remove_table($name) if $self->{+LOOKUP};
+    delete $self->{+FIND_KEYS}->{$name}   if $self->{+FIND_KEYS};
+    delete $self->{+DEFAULTS}->{$name}    if $self->{+DEFAULTS};
+    my $statements = $self->{+STATEMENTS} // {};
+    delete @{$statements}{grep { (split /\0/ => $_, 3)[1] eq $name } keys %$statements};
+    return;
+}
+
+sub _gone_note {
+    my $self   = shift;
+    my ($name) = @_;
+    my $reason = $self->{+GONE_TEMPS} && $self->{+GONE_TEMPS}->{$name} or return '';
+    return " (it was a temporary table or view, which ended: $reason)";
+}
+
+sub _drop_quietly {
+    my $self   = shift;
+    my ($name) = @_;
+    my $entry  = $self->{+TEMPS}->{$name} or return;
+    local $@;
+    eval { $self->_do($_) for @{$entry->{drop}}; 1 } or warn "Dropping the temporary $entry->{kind} '$name' failed: $@";
 }
 
 sub DESTROY {

@@ -9,7 +9,7 @@ use Web::Session::Serialize::JSON;
 use Web::Session::MySQLJSON;
 use Web::Session::_common;
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 our @ISA     = qw(Web::Session::MySQLJSON);
 
 sub populate {
@@ -328,6 +328,27 @@ For fields not listed in C<Index>, a negative value becomes a huge number
 because of the unsigned cast (C<-5> is found by
 C<searchGt( $args, $field, 50 )>). Lemonldap::NG timestamps are positive
 integers.
+
+=head2 New sessions
+
+A new session is written once, at untie, with its data: one C<INSERT>, so one
+commit, instead of an C<INSERT> of its empty data at tie and an C<UPDATE> at
+untie. A session untied unmodified is inserted when the store is freed (one
+still tied when the program ends is inserted by an C<END> block; a child
+process created by C<fork()> leaves those of its parent to it), and a session
+deleted in its own tie is never written. Until its untie, a new session can't
+be read nor found by another process.
+
+The connection is still opened, or checked when it is reused, when the
+session is tied: an unreachable database still makes the tie fail. When the
+id of the new session is given by the caller (C<setId>, as Lemonldap::NG
+does), the tie checks that no session has it, and dies if one does. If the
+C<INSERT> fails at untie, L<Apache::Session> doesn't propagate the error (an
+explicit C<save()> dies): it is tried again, with the data of that save, when
+the store is freed, with a warning if it fails again.
+
+With a C<Handle> given by the caller, the session is inserted at tie and
+updated at untie.
 
 =head1 SEE ALSO
 

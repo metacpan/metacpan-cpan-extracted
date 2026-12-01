@@ -65,6 +65,7 @@ my %WriteMakefileArgs = (
     "POSIX" => 0,
     "Pod::Usage" => 0,
     "Scalar::Util" => 0,
+    "Time::Local" => 0,
     "Time::Piece" => 0,
     "version" => 0
   },
@@ -84,7 +85,7 @@ my %WriteMakefileArgs = (
     "parent" => 0,
     "warnings" => 0
   },
-  "VERSION" => "0.008",
+  "VERSION" => "0.009",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -136,6 +137,7 @@ my %FallbackPrereqs = (
   "Test2::Tools::Subtest" => 0,
   "Test2::V0" => 0,
   "Test::Mojo" => 0,
+  "Time::Local" => 0,
   "Time::Piece" => 0,
   "experimental" => 0,
   "lib" => 0,

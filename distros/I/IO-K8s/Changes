@@ -1,6 +1,31 @@
 Revision history for IO-K8s
 
-1.112     2026-10-30 22:10:05Z
+1.113     2026-12-01 03:22:46Z
+
+  - Requires JSON::MaybeXS 1.004000, the first release with the true and
+    false subs IO-K8s calls (Strawberry Perl 5.20 ships 1.003005).
+
+  - t/154_k198_yaml11_load.t reads the to_yaml output back with JSON::PP
+    booleans and passes with JSON::PP before 4.11 and on perls before 5.36.
+
+  - t/82_volume_snapshot.t and t/96_k121_volume_group_snapshot.t pass on
+    perls with a 32-bit IV: they take the nanosecond creationTime only
+    where the IV holds it.
+
+  - load_yaml and IO::K8s::CRD->load read whitespace-only text as text on
+    every platform: it is never looked up as a path, so on Windows, where
+    '   ' names the current directory, it gives an empty list as well.
+
+  - t/92_k126_certmanager_alias.t and t/100_k133_accepted_divergence.t pass
+    on Windows: they read the drift check's output as text and write their
+    fixture files byte for byte. t/150_k188_yaml_string_quoting.t probes
+    for python3 through File::Spec->devnull.
+
+  - maint/crd-drift-check.pl --check names the shipped files relative to
+    --lib on Windows and when --lib ends in a slash; it reported each one as
+    NOT RENDERED and failed.
+
+1.112    2026-10-30 22:10:05Z
 
   - t/156_k200_keyword_property_names.t reads to_yaml back with YAML::PP,
     the YAML module IO-K8s requires. (GitHub issue 9)

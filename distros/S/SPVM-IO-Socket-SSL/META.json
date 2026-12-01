@@ -1,5 +1,5 @@
 {
-   "abstract" : "SSL/TLS Sockets with Goroutine and Context/Deadline Support.",
+   "abstract" : "SSL/TLS Sockets with Goroutine and Context Support.",
    "author" : [
       "Yuki Kimoto<kimoto.yuki@gmail.com>"
    ],
@@ -56,6 +56,6 @@
          "web" : "https://github.com/yuki-kimoto/SPVM-IO-Socket-SSL"
       }
    },
-   "version" : "0.028",
+   "version" : "0.029",
    "x_serialization_backend" : "JSON::PP version 4.07"
 }

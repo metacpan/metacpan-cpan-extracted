@@ -1,0 +1,18 @@
+requires 'perl', '5.042000';
+
+requires 'HTTP::Tiny', '0.090';
+requires 'IO::Socket::SSL', '2.095';
+requires 'Net::SSLeay', '1.94';
+requires 'Digest::SHA', '6.04';
+requires 'MIME::Base64', '3.16';
+requires 'JSON::PP', '4.18';
+requires 'Time::HiRes', '1.9778';
+requires 'Time::Local', '1.35';
+requires 'Carp', '1.54';
+requires 'Scalar::Util', '1.70';
+requires 'URI', '5.32';
+requires 'XML::LibXML', '2.0210';
+
+on 'test' => sub {
+    requires 'Test::More', '1.302214';
+};

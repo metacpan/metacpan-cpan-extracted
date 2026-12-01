@@ -215,6 +215,9 @@ sub merge { my ($f) = @_; my $w = write_fixture($f); my @r = provenance('merge',
   my $canon = $m && %$m ? JSON::PP->new->canonical->pretty->ascii->encode($m) : '';
   is($out, $canon, 'merge_ok: STDOUT is the canonical pretty ascii JSON, with its trailing newline') if length $out;
   ok(length $out, 'merge_ok: STDOUT carries the manifest');
+  # the default layer of Strawberry perl (:crlf) does not reach the manifest
+  my (undef, $crlf_out) = run_cmd([$^X, script('provenance.pl'), 'merge', @{ $w->{args} }], env => { PERLIO => ':unix:crlf' });
+  is($crlf_out, $out, 'merge_lf: under a :crlf default layer the manifest is the same bytes');
   is($m->{schema_version}, 1, 'merge_ok: schema_version 1');
   is($m->{mode}, 'release', 'merge_ok: mode release');
   is_deeply(
@@ -412,6 +415,10 @@ fails('host build without runner_image_os', sub { setp($_[0]{builds}{'windows-x8
   my ($rc, $out, $err) = provenance('artifact', "$d/META.json", '1.0');
   is($rc, 0, 'artifact_name: exit 0') or diag $err;
   is($out, "Foo-Bar-1.0.provenance\n", 'artifact_name: <name>-<version>.provenance');
+  ($rc, $out, $err) = run_cmd([$^X, script('provenance.pl'), 'artifact', "$d/META.json", '1.0'], env => { PERLIO => ':unix:crlf' });
+  is($out, "Foo-Bar-1.0.provenance\n", 'artifact_lf: under a :crlf default layer the name ends in a bare LF');
+  ($rc, $out, $err) = run_cmd([$^X, script('provenance.pl'), 'bogus'], env => { PERLIO => ':unix:crlf' });
+  is($err, "usage: provenance.pl merge|verify|artifact ...\n", 'artifact_lf: the error line ends in a bare LF too');
   unlike($out, qr/-provenance/, 'artifact_name: never <dist>-<version>-provenance (that one matches the assets download pattern)');
   for my $bad (['bad name', 'Foo Bar', '1.0'], ['slash in name', 'Foo/Bar', '1.0'], ['bad version', 'Foo-Bar', '1.0 beta'], ['shell char', 'Foo$Bar', '1.0']) {
     my ($l, $n, $v) = @$bad;
@@ -425,6 +432,12 @@ fails('host build without runner_image_os', sub { setp($_[0]{builds}{'windows-x8
 }
 
 # --- facts.sh ----------------------------------------------------------------
+# facts.sh is a POSIX sh script: without a sh on PATH (Windows without Git Bash)
+# none of it can run. The section is not indented for the SKIP block.
+
+my ($SH) = grep { -x $_ } map { File::Spec->catfile($_, 'sh') } grep { length } File::Spec->path;
+SKIP: {
+skip 'no sh on PATH: facts.sh is a sh script', 74 unless $SH;
 
 sub facts { my ($env, @args) = @_; return run_cmd(['sh', script('facts.sh'), @args], env => $env) }
 
@@ -437,7 +450,29 @@ sub facts { my ($env, @args) = @_; return run_cmd(['sh', script('facts.sh'), @ar
   chomp(my $uname_m = `uname -m`); chomp(my $uname_s = `uname -s`);
   is(one($kv, 'x_architecture'), $uname_m, 'facts_machine: architecture is uname -m');
   is(one($kv, 'x_kernel'), $uname_s, 'facts_machine: kernel is uname -s');
-  ok(length(one($kv, 'x_os') // ''), 'facts_machine: os is not empty here');
+  if ($uname_s =~ /\ALinux/ && !-r '/etc/os-release') {
+    # Android: a Linux names its distribution only in os-release; uname names the
+    # kernel, which in a container is the host's
+    is(one($kv, 'x_os'), '', 'facts_machine: a Linux without /etc/os-release has a null os, never the kernel');
+  }
+  else {
+    ok(length(one($kv, 'x_os') // ''), 'facts_machine: os is not empty here');
+  }
+}
+{ # a system whose kernel is the operating system: os is its name and release
+  my $bin = tempdir(CLEANUP => 1);
+  spew("$bin/uname", <<"PERL", 0755);
+#!$^X
+my %u = ('-s' => 'FreeBSD', '-r' => '15.1-RELEASE-p5', '-m' => 'amd64');
+exit 1 unless \@ARGV == 1 && exists \$u{\$ARGV[0]};
+print "\$u{\$ARGV[0]}\\n";
+PERL
+  my ($rc, $out, $err) = run_cmd(['sh', script('facts.sh'), 'machine', 'x_'], env => { PATH => "$bin:$ENV{PATH}" });
+  is($rc, 0, 'facts_machine_bsd: exit 0') or diag $err;
+  my ($kv) = parse_part($out);
+  is(one($kv, 'x_kernel'), 'FreeBSD', 'facts_machine_bsd: (fixture) uname -s is FreeBSD');
+  is(one($kv, 'x_os'), 'FreeBSD 15.1-RELEASE-p5', 'facts_machine_bsd: os is uname -s and uname -r');
+  is(one($kv, 'x_abi'), '', 'facts_machine_bsd: no abi is guessed');
 }
 { # no getconf on PATH: abi may be empty, the run never fails
   my $bin = tempdir(CLEANUP => 1);
@@ -445,11 +480,11 @@ sub facts { my ($env, @args) = @_; return run_cmd(['sh', script('facts.sh'), @ar
   for my $p (grep { length && -d } File::Spec->path) {
     opendir my $dh, $p or next;
     for my $n (readdir $dh) {
-      next if $n eq 'getconf' || $seen{$n}++ || -e "$bin/$n";
+      next if $n =~ /\Agetconf(?:\.exe)?\z/i || $seen{$n}++ || -e "$bin/$n";   # getconf.exe: Cygwin
       symlink "$p/$n", "$bin/$n" if -x "$p/$n" && !-d "$p/$n";
     }
   }
-  ok(!-e "$bin/getconf", 'facts_machine_nogetconf: the restricted PATH has no getconf');
+  ok(!-e "$bin/getconf" && !-e "$bin/getconf.exe", 'facts_machine_nogetconf: the restricted PATH has no getconf');
   my ($rc, $out, $err) = run_cmd(['sh', script('facts.sh'), 'machine', 'x_'], env => { PATH => $bin });
   is($rc, 0, 'facts_machine_nogetconf: exit 0 without getconf') or diag $err;
   my ($kv) = parse_part($out);
@@ -661,13 +696,13 @@ my $TAGGED = hex40('tagged');
   is(one($kv, 'source_commit'), $SRC, 'facts_plan_probe: source_commit from the checkout');
   ok(!-e $log, 'facts_plan_probe: gh is not called');
 }
+}   # SKIP: no sh on PATH
 
 # --- build-leg.sh provenance ---------------------------------------------------
 
 SKIP: {
   my ($bash) = grep { -x $_ } map { File::Spec->catfile($_, 'bash') } grep { length } File::Spec->path;
-  fail('bash is on PATH (build-leg.sh provenance cannot be driven without it)') unless $bash;
-  skip 'no bash on PATH - named failure above', 1 unless $bash;
+  skip 'no bash on PATH: build-leg.sh is a bash script', 26 unless $bash;
 
   my $leg = sub {
     my (%o) = @_;

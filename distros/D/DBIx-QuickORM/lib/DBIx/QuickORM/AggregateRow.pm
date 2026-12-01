@@ -2,7 +2,7 @@ package DBIx::QuickORM::AggregateRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 
@@ -126,7 +126,14 @@ sub set_row_data { croak "An aggregate row's data cannot be replaced" }
 =item @values = $row->inflated_fields(@names)
 
 Values inflated through each column's type, as L<DBIx::QuickORM::Role::Row>
-hands them out. C<fields> comes from there. Croaks for a name that is not a
+hands them out.
+
+    # $signups from the SYNOPSIS
+    my $newest = $signups->inflated_field('newest');                      # through the DateTime type
+    my ($total, $latest) = $signups->inflated_fields('total', 'newest');
+    my @same = $signups->inflated_fields(['total', 'newest']);
+
+C<fields> comes from there. Croaks for a name that is not a
 column.
 
 =back
@@ -178,6 +185,10 @@ sub inflated_fields {
 =item @raw = $row->raw_fields(@names)
 
 Values as fetched. C<raw_field> comes from L<DBIx::QuickORM::Role::Row>.
+
+    my ($count, $when) = $signups->raw_fields('total', 'newest');    # $when is the timestamp text
+    my @raw = $signups->raw_fields(['total', 'newest']);
+
 Croaks for a name that is not a column.
 
 =back
@@ -202,10 +213,28 @@ sub raw_fields {
 =item $h = $row->follow_fk($other_table, via => {$column => $target_field})
 
 A handle on the rows of C<$other_table> that a column's foreign key reaches.
-Without C<link>, exactly one foreign key of the columns must point at
-C<$other_table>. C<link> names one column and the field its key targets.
-C<via> does the same for a column with no key. The column and the target
-field must exist.
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $span = $orm->handle('posts')
+        ->group_by('title')
+        ->order_by('title')
+        ->fields({
+            title  => 'title',
+            first  => [min => 'user_id'],     # MIN and MAX keep user_id's facts, its key included
+            last   => [max => 'user_id'],
+            oldest => sql('MIN(user_id)'),    # the ORM cannot read SQL, so this has no key
+        })
+        ->first;
+
+    my $last   = $span->follow_fk('users', link => {last => 'id'})->only;    # first and last both reach users: name one
+    my $oldest = $span->follow_fk('users', via => {oldest => 'id'})->only;   # oldest has no key: say where it points
+
+Both take C<< {this row's column => the other table's field} >>. Without
+either, the columns' foreign keys must give exactly one such pair into
+C<$other_table>. C<link> picks one of those pairs, by its column and target
+field. C<via> follows a pair no key gives, such as from a column made by
+C<sql()>. The column and the target field must exist.
 
 The handle is C<single> when the target is the other table's primary key or
 a unique key, and C<multi> otherwise. A NULL value matches no rows.

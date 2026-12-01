@@ -2,7 +2,7 @@ package DBIx::QuickORM::WhereBuilder::RawSQL;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Scalar::Util qw/blessed/;
 
@@ -25,9 +25,20 @@ declines everything else.
 
 =head1 SYNOPSIS
 
+It is in the ORM's default chain, so a handle's C<where> reaches it:
+
     use DBIx::QuickORM::Value qw/sql/;
 
-    my @rows = $orm->handle('users')->where(sql('id > ?', 10))->all;
+    # SELECT ... FROM "users" WHERE ( id > ? )
+    my @rows = $orm->handle('users')
+        ->where(sql('id > ?', 10))
+        ->all;
+
+    # A plain string is SQL with no binds. Pass values through sql() as above,
+    # and never put untrusted input in a string like this one.
+    my @named = $orm->handle('users')
+        ->where("name LIKE 'B%'")
+        ->all;
 
 =head1 PUBLIC METHODS
 
@@ -38,7 +49,24 @@ declines everything else.
 =item ($sql, \@binds) = DBIx::QuickORM::WhereBuilder::RawSQL->build_where($where, $source, $dialect)
 
 As L<DBIx::QuickORM::Role::WhereBuilder> describes. The SQL is wrapped in
-parentheses. An empty string is no condition.
+parentheses, and an C<sql> marker's binds are tied to no field.
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my $raw = 'DBIx::QuickORM::WhereBuilder::RawSQL';
+
+    my $yes = $raw->can_build_where(sql('id > ?', 10));    # 1
+    my $no  = $raw->can_build_where({name => 'Bob'});      # 0
+
+    my ($sql, $binds) = $raw->build_where(
+        sql('id > ?', 10),
+        $orm->handle('users')->source,
+        $orm->connection->dialect,
+    );
+    # $sql:   ( id > ? )
+    # $binds: [[undef, 10]]
+
+An empty string is no condition: C<('', [])>.
 
 =back
 

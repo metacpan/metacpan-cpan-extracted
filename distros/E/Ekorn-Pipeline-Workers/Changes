@@ -2,6 +2,34 @@ Revision history for Ekorn-Pipeline-Workers
 
 Unreleased
 
+v0.1.2 2026-12-01
+
+    Two of the how-to's recipes print how long they took.
+
+    No code changes: the two recipes no longer promise what a busy
+    computer can make untrue (Ekorn-Pipeline 2026-0070).
+
+    - The how-to's "Crunch numbers on several cores" and "Fetch, then
+      compute" print the times they took, rather than whether they were
+      faster, which a busy computer can make untrue (Ekorn-Pipeline
+      2026-0070).
+
+v0.1.1 2026-11-30
+
+    B is listed among the requirements, and bold around code is bold.
+
+    No code changes. B, a core module, is in the cpanfile
+    (Ekorn-Pipeline 2026-0065's D21), and bold around code in the
+    manuals reads as bold on MetaCPAN (Ekorn-Pipeline 2026-0069).
+
+    - cpanfile lists B, which the check of a function's module uses
+      (Ekorn-Pipeline 2026-0065, D21), beside the other core modules it
+      lists.
+    - In the manuals' POD, and so on MetaCPAN, bold that starts or ends
+      with code, or has it within, is bold, rather than left with its
+      asterisks, or the text between two such bolds made bold instead
+      (Ekorn-Pipeline 2026-0069).
+
 v0.1.0 2026-11-29
 
     Stages that run each value in a worker process, with a user guide

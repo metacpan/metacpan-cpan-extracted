@@ -40,7 +40,7 @@
             "Test::NoTabs" : "0",
             "Test::Perl::Critic" : "0",
             "Test::Pod" : "1.41",
-            "Test::Pod::Coverage::More" : "0.004",
+            "Test::Pod::Coverage::More" : "0.005",
             "Test::Pod::LinkCheck" : "0",
             "Test::Synopsis" : "0",
             "Test::Vars" : "0",
@@ -87,7 +87,7 @@
    "provides" : {
       "Perl::Critic::Distribution" : {
          "file" : "lib/Perl/Critic/Distribution.pm",
-         "version" : "0.003"
+         "version" : "0.004"
       }
    },
    "release_status" : "stable",
@@ -102,7 +102,7 @@
          "web" : "https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution"
       }
    },
-   "version" : "0.003",
+   "version" : "0.004",
    "x_contributors" : [
       "troglodyne-bot <troglodyne-bot@users.noreply.github.com>",
       "troglodyne-robot <trogbot@troglodyne.net>"

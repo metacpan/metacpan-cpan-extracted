@@ -41,6 +41,12 @@ like($D->new(server_version => 120000)->fields_sql, qr/attgenerated <> ''/, "and
 is($D->error_kind(7, '40P01', 'text'), 'deadlock',              "Kinds come from the SQLSTATE");
 is($D->error_kind(7, '40001', 'text'), 'serialization_failure', "including serialization failures");
 
+subtest release_inherited => sub {
+    my %h = (Active => 0);
+    $D->release_inherited(\%h);
+    is(\%h, {Active => 0, InactiveDestroy => 1}, "An inactive handle only gets InactiveDestroy, its socket left alone");
+};
+
 subtest binary_bind_attrs => sub {
     # DBD::Pg is only suggested. Some platforms (GNU/Hurd, Haiku) have none.
     skip_all "DBD::Pg is not installed" unless eval { require DBD::Pg; 1 };

@@ -5,7 +5,7 @@
       "Jose Luis Martinez Torres <jlmartin@cpan.org>"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Dist::Zilla version 6.037, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "apache_2_0"
    ],
@@ -34,7 +34,7 @@
             "LWP::ConsoleLogger" : "0"
          },
          "requires" : {
-            "IO::K8s" : "1.109",
+            "IO::K8s" : "1.113",
             "IO::Socket::SSL" : "0",
             "JSON::MaybeXS" : "0",
             "LWP::Protocol::https" : "0",
@@ -52,186 +52,187 @@
       },
       "test" : {
          "requires" : {
-            "Test::Exception" : "0"
+            "Test::Exception" : "0",
+            "Test::Warn" : "0"
          }
       }
    },
    "provides" : {
       "Kubernetes::REST" : {
          "file" : "lib/Kubernetes/REST.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::APIError" : {
          "file" : "lib/Kubernetes/REST/APIError.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Admissionregistration" : {
          "file" : "lib/Kubernetes/REST/Admissionregistration.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Apiextensions" : {
          "file" : "lib/Kubernetes/REST/Apiextensions.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Apiregistration" : {
          "file" : "lib/Kubernetes/REST/Apiregistration.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Apps" : {
          "file" : "lib/Kubernetes/REST/Apps.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::AuthExec" : {
          "file" : "lib/Kubernetes/REST/AuthExec.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::AuthToken" : {
          "file" : "lib/Kubernetes/REST/AuthToken.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::AuthTokenFile" : {
          "file" : "lib/Kubernetes/REST/AuthTokenFile.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Authentication" : {
          "file" : "lib/Kubernetes/REST/Authentication.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Authorization" : {
          "file" : "lib/Kubernetes/REST/Authorization.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Autoscaling" : {
          "file" : "lib/Kubernetes/REST/Autoscaling.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Batch" : {
          "file" : "lib/Kubernetes/REST/Batch.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI" : {
          "file" : "lib/Kubernetes/REST/CLI.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Cmd::Create" : {
          "file" : "lib/Kubernetes/REST/CLI/Cmd/Create.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Cmd::Delete" : {
          "file" : "lib/Kubernetes/REST/CLI/Cmd/Delete.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Cmd::Get" : {
          "file" : "lib/Kubernetes/REST/CLI/Cmd/Get.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Cmd::Raw" : {
          "file" : "lib/Kubernetes/REST/CLI/Cmd/Raw.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Crd2Class" : {
          "file" : "lib/Kubernetes/REST/CLI/Crd2Class.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Minikube" : {
          "file" : "lib/Kubernetes/REST/CLI/Minikube.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Role::Connection" : {
          "file" : "lib/Kubernetes/REST/CLI/Role/Connection.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::CLI::Watch" : {
          "file" : "lib/Kubernetes/REST/CLI/Watch.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Certificates" : {
          "file" : "lib/Kubernetes/REST/Certificates.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Coordination" : {
          "file" : "lib/Kubernetes/REST/Coordination.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Core" : {
          "file" : "lib/Kubernetes/REST/Core.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Error" : {
          "file" : "lib/Kubernetes/REST/Error.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Events" : {
          "file" : "lib/Kubernetes/REST/Events.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Example" : {
          "file" : "lib/Kubernetes/REST/Example.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::HTTPRequest" : {
          "file" : "lib/Kubernetes/REST/HTTPRequest.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::HTTPResponse" : {
          "file" : "lib/Kubernetes/REST/HTTPResponse.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::HTTPTinyIO" : {
          "file" : "lib/Kubernetes/REST/HTTPTinyIO.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Kubeconfig" : {
          "file" : "lib/Kubernetes/REST/Kubeconfig.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::LWPIO" : {
          "file" : "lib/Kubernetes/REST/LWPIO.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::LogEvent" : {
          "file" : "lib/Kubernetes/REST/LogEvent.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Networking" : {
          "file" : "lib/Kubernetes/REST/Networking.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Policy" : {
          "file" : "lib/Kubernetes/REST/Policy.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::RbacAuthorization" : {
          "file" : "lib/Kubernetes/REST/RbacAuthorization.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::RemoteError" : {
          "file" : "lib/Kubernetes/REST/RemoteError.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Role::IO" : {
          "file" : "lib/Kubernetes/REST/Role/IO.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Scheduling" : {
          "file" : "lib/Kubernetes/REST/Scheduling.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Server" : {
          "file" : "lib/Kubernetes/REST/Server.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::Storage" : {
          "file" : "lib/Kubernetes/REST/Storage.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::V0Group" : {
          "file" : "lib/Kubernetes/REST/V0Group.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       },
       "Kubernetes::REST::WatchEvent" : {
          "file" : "lib/Kubernetes/REST/WatchEvent.pm",
-         "version" : "1.110"
+         "version" : "1.113"
       }
    },
    "release_status" : "stable",
@@ -248,7 +249,7 @@
       "x_IRC" : "irc://irc.perl.org/#kubernetes",
       "x_IRC_user" : "Getty"
    },
-   "version" : "1.110",
+   "version" : "1.113",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.040001"
@@ -278,37 +279,37 @@
          {
             "class" : "Dist::Zilla::Plugin::GatherAgentContext",
             "name" : "@Author::GETTY/GatherAgentContext",
-            "version" : "0.001"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::ManifestSkip",
             "name" : "@Author::GETTY/@Filter/ManifestSkip",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaYAML",
             "name" : "@Author::GETTY/@Filter/MetaYAML",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Readme",
             "name" : "@Author::GETTY/@Filter/Readme",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ExtraTests",
             "name" : "@Author::GETTY/@Filter/ExtraTests",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ExecDir",
             "name" : "@Author::GETTY/@Filter/ExecDir",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::ShareDir",
             "name" : "@Author::GETTY/@Filter/ShareDir",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MakeMaker",
@@ -318,47 +319,52 @@
                }
             },
             "name" : "@Author::GETTY/@Filter/MakeMaker",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Manifest",
             "name" : "@Author::GETTY/@Filter/Manifest",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::TestRelease",
             "name" : "@Author::GETTY/@Filter/TestRelease",
-            "version" : "6.037"
-         },
-         {
-            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
-            "name" : "@Author::GETTY/@Filter/ConfirmRelease",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::UploadToCPAN",
             "name" : "@Author::GETTY/@Filter/UploadToCPAN",
-            "version" : "6.037"
+            "version" : "6.040"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::InstallCheck",
+            "name" : "@Author::GETTY/Author::GETTY::InstallCheck",
+            "version" : "0.330"
+         },
+         {
+            "class" : "Dist::Zilla::Plugin::ConfirmRelease",
+            "name" : "@Author::GETTY/ConfirmRelease",
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::LicenseFile",
             "name" : "@Author::GETTY/LicenseFile",
-            "version" : "0.002"
+            "version" : "0.003"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaConfig",
             "name" : "@Author::GETTY/MetaConfig",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::MetaJSON",
             "name" : "@Author::GETTY/MetaJSON",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::PodSyntaxTests",
             "name" : "@Author::GETTY/PodSyntaxTests",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Test::ChangesHasContent",
@@ -373,7 +379,7 @@
                      {
                         "class" : "Dist::Zilla::Plugin::FinderCode",
                         "name" : "@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM",
-                        "version" : "6.037"
+                        "version" : "6.040"
                      }
                   ],
                   "include_underscores" : 0
@@ -400,7 +406,7 @@
          {
             "class" : "Dist::Zilla::Plugin::MetaResources",
             "name" : "@Author::GETTY/MetaResources",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::InstallRelease",
@@ -443,92 +449,92 @@
                      {
                         "class" : "Pod::Weaver::Plugin::EnsurePod5",
                         "name" : "@CorePrep/EnsurePod5",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::H1Nester",
                         "name" : "@CorePrep/H1Nester",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::SingleEncoding",
                         "name" : "@GETTY/SingleEncoding",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Name",
                         "name" : "@GETTY/Name",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Version",
                         "name" : "@GETTY/Version",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Region",
                         "name" : "@GETTY/Prelude",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Synopsis",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Description",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Overview",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Generic",
                         "name" : "@GETTY/Stability",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Leftovers",
                         "name" : "@GETTY/Leftovers",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Region",
                         "name" : "@GETTY/postlude",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::GenerateSection",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Support",
                         "name" : "@GETTY/Support",
-                        "version" : "4.020"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Section::GenerateSection",
                         "name" : "@GETTY/Contributing",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Section::Authors",
                         "name" : "@GETTY/Authors",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
-                        "class" : "Pod::Weaver::Section::Legal",
+                        "class" : "Pod::Weaver::Section::Author::GETTY::Legal",
                         "name" : "@GETTY/Legal",
-                        "version" : "4.020"
+                        "version" : "0.330"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
                         "name" : "@GETTY/List",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      },
                      {
                         "class" : "Pod::Weaver::Plugin::Transformer",
                         "name" : "@GETTY/GETTY",
-                        "version" : "4.020"
+                        "version" : "4.022"
                      }
                   ]
                }
@@ -545,7 +551,7 @@
                }
             },
             "name" : "@Author::GETTY/@Git::VersionManager/pluginbundle version",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::RewriteVersion::Transitional",
@@ -615,7 +621,7 @@
                   "branch" : null,
                   "changelog" : "Changes",
                   "signed" : 0,
-                  "tag" : "1.110",
+                  "tag" : "1.113",
                   "tag_format" : "%v",
                   "tag_message" : "v%V"
                },
@@ -649,7 +655,7 @@
          {
             "class" : "Dist::Zilla::Plugin::NextRelease",
             "name" : "@Author::GETTY/@Git::VersionManager/NextRelease",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::Git::Commit",
@@ -667,7 +673,8 @@
                   ],
                   "allow_dirty_match" : [
                      "(?^:^bin/)",
-                     "(?^:^lib/.*\\.pm$)"
+                     "(?^:^lib/.*\\.pm$)",
+                     "(?^:^script/)"
                   ],
                   "changelog" : "Changes"
                },
@@ -700,64 +707,64 @@
             "version" : "2.052"
          },
          {
-            "class" : "Dist::Zilla::Plugin::GitHub::CreateRelease",
-            "name" : "@Author::GETTY/GitHub::CreateRelease",
-            "version" : "0.0012"
+            "class" : "Dist::Zilla::Plugin::Author::GETTY::GitHubRelease",
+            "name" : "@Author::GETTY/Author::GETTY::GitHubRelease",
+            "version" : "0.330"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":InstallModules",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":IncModules",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":TestFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ExtraTestFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ExecFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":PerlExecFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":ShareFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":MainModule",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":AllFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : ":NoFiles",
-            "version" : "6.037"
+            "version" : "6.040"
          },
          {
             "class" : "Dist::Zilla::Plugin::FinderCode",
             "name" : "@Author::GETTY/MetaProvides::Package/AUTOVIV/:InstallModulesPM",
-            "version" : "6.037"
+            "version" : "6.040"
          }
       ],
       "zilla" : {
@@ -765,7 +772,7 @@
          "config" : {
             "is_trial" : 0
          },
-         "version" : "6.037"
+         "version" : "6.040"
       }
    },
    "x_authority" : "cpan:JLMARTIN",

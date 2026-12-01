@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1::OpaqueDeviceConfiguration;
 # ABSTRACT: OpaqueDeviceConfiguration contains configuration parameters for a driver in a format defined by the driver vendor.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s driver => Str, 'required';
@@ -23,7 +23,7 @@ IO::K8s::Api::Resource::V1::OpaqueDeviceConfiguration - OpaqueDeviceConfiguratio
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 driver
 

@@ -137,7 +137,7 @@ package Astro::Coord::ECI::Utils;
 use strict;
 use warnings;
 
-our $VERSION = '0.135';
+our $VERSION = '0.136';
 our @ISA = qw{Exporter};
 
 use Carp;
@@ -1617,7 +1617,7 @@ sub __sprintf {
     my ( $tplt, @args ) = @_;
     defined $tplt
 	or return undef;	## no critic (ProhibitExplicitReturnUndef)
-    no if $] gt '5.021002', qw{ warnings redundant };
+    no if $] > 5.021002, qw{ warnings redundant };
     return sprintf $tplt, @args;
 }
 

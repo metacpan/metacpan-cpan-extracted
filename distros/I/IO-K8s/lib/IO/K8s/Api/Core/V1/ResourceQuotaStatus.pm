@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ResourceQuotaStatus;
 # ABSTRACT: ResourceQuotaStatus defines the enforced hard limits and observed use.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s hard => HashRef[Quantity];
@@ -23,7 +23,7 @@ IO::K8s::Api::Core::V1::ResourceQuotaStatus - ResourceQuotaStatus defines the en
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 hard
 

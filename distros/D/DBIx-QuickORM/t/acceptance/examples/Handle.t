@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Handle.pm. Whenever an example
 # there changes, change its copy here to match: t/acceptance/Examples.t fails while any example has
 # no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -70,7 +72,6 @@ do_for_pg {
         is([map { $_->field('name') } $emailed->all],                      ['Alice'],        "and");
         is([sort map { $_->field('name') } $either->all],                  ['Alice', 'Bob'], "or");
         is([map { $_->field('name') } $bob->all],                          ['Bob'],          "where");
-        is([map { $_->field('name') } $alice->and({email => undef})->all], [],               "and needs both");
     }
 
     # EXAMPLES: Compare with SQL
@@ -105,7 +106,6 @@ do_for_pg {
 
         is(ref($data[0]), 'HASH', "rows are hashrefs");
         ok(length($name),                     "holding the row data");
-        ok($orm->is_canon(users => $data[0]), "data_only rows are the cache's copies");
         is([sort map { $_->{name} } @bare], [sort map { $_->{name} } @data], "bare gives the same rows");
         ok(!$orm->is_canon(users => $bare[0]), "which the cache never saw");
     }
@@ -138,7 +138,6 @@ do_for_pg {
         );    # an arrayref of the new rows
 
         is([map { $_->field('title') } @$posts], ['Post 1', 'Post 2', 'Post 3'], "insert_many gives the rows");
-        ok($posts->[0]->is_canon, "canonical");
     }
 
     # EXAMPLES: Loop over the same rows twice at once
@@ -255,6 +254,8 @@ do_for_pg {
         while (my $user = $h->next) {                               # the handle's own position
             push @names => $user->field('name');
         }
+        $h->reset;
+        my $again = $h->next;                                       # the first row again
 
         my $it = $h->iter;                                          # a new position over the same rows
         $h->clear;                                                  # forget the rows, so the next read runs the query again
@@ -264,8 +265,8 @@ do_for_pg {
         is(scalar(@all),             5,                                        "all");
         is(\@names,                  ['Alice', 'Alice', 'Amy', 'Bob', 'Busy'], "next on the handle");
         is($it->next->field('name'), 'Alice',                                  "iter starts at the first row");
+        is($again->field('id'),      $first->field('id'),                      "reset goes back to the first row");
         is($bob->field('name'),      'Bob',                                    "only");
-        like(dies { $h->where({name => 'Alice'})->only }, qr/more than one/, "only croaks on more than one row");
     }
 
     # Writing
@@ -305,6 +306,304 @@ do_for_pg {
         $user = $users->find($id);                                              # a single value, for a single-field key
 
         is($user->field('name'), 'Alice', "find takes the key in each form");
+    }
+
+    # Start over with a small known set of rows for the remaining examples.
+    $orm->clear_cache;
+    $db->connect->do('TRUNCATE posts, users RESTART IDENTITY');
+    {
+        my $alice = $orm->insert(users => {name => 'Alice', email => 'alice@example.com'});
+        $orm->insert(users => {name => 'Amy', referred_by => $alice->field('id')});
+        $orm->insert(users => {name => 'Bob', email => 'bob@example.com'});
+        $orm->insert(users => {name => 'Amy', email => 'amy@example.com'});
+        $orm->insert(posts => {user_id => 1, title => "Alice $_", views => $_}) for 0, 60, 70;
+        $orm->insert(posts => {user_id => 2, title => 'Amy 0', views => 0});
+    }
+    $id = 1;
+
+    # temp_table
+    {
+        my $h = $orm->handle('posts')->where({views => 0});
+
+        my $t = $h->temp_table(
+            name => 'unread',
+            pk   => ['id'],
+        );
+        my $kept = $h->temp_table;    # the same table, not a new one
+        my @rows = $t->handle->all;
+
+        $t->drop;
+        my $live = $h->temp_table->is_live ? $h->temp_table : $h->temp_table(rebuild => 1);
+
+        my $v = $h->temp_view;    # a view over the same query, kept beside the table
+
+        ok($kept == $t,                     "a call without arguments returns the kept table itself");
+        is(scalar(@rows),     2,             "the table holds the query's rows");
+        ok(!$t->is_live,                    "the dropped one is gone");
+        ok($live->is_live && $live != $t,   "a dropped kept table is rebuilt");
+        ok($h->temp_table == $live,         "and kept");
+        is($v->kind,          'view',        "temp_view keeps a view");
+        is(scalar($v->handle->all), 2,       "over the same query");
+        $v->drop;
+        $live->drop;
+    }
+
+    # where
+    {
+        use DBIx::QuickORM::Value qw/sql/;
+
+        my $users  = $orm->handle('users');
+        my $alice  = $users->where({name => 'Alice'});
+        my $either = $users->where([{name => 'Alice'}, {name => 'Bob'}]);    # an arrayref is OR
+        my $lower  = $users->where(sql('lower(name) = ?', 'alice'));    # SQL with binds
+        my $silent = $users->where('email IS NULL');                     # SQL used as written
+        my $where  = $alice->where;                                      # {name => 'Alice'}
+
+        is([map { $_->field('name') } $alice->all],  ['Alice'],         "a hashref where");
+        is([sort map { $_->field('name') } $either->all], ['Alice', 'Bob'], "an arrayref is OR");
+        is([map { $_->field('name') } $lower->all],  ['Alice'],         "an sql() where with a bind");
+        is([map { $_->field('id') } $silent->all],   [2],               "a plain SQL string");
+        is($where,                                   {name => 'Alice'}, "without an argument, the condition");
+    }
+
+    # and, or
+    {
+        # the string goes in parentheses, so its OR stays grouped:
+        # (name = 'Amy' OR name = 'Bob') AND email IS NOT NULL
+        my $emailed = $orm->handle('users')
+            ->where(q{name = 'Amy' OR name = 'Bob'})
+            ->and({email => {'!=' => undef}});
+
+        is([sort map { $_->field('id') } $emailed->all], [3, 4], "the string's OR stays grouped");
+    }
+
+    # group_by, having
+    {
+        use DBIx::QuickORM::Value qw/sql/;
+
+        # one row per user with more than two posts, holding user_id
+        my @busy = $orm->handle('posts')
+            ->group_by('user_id')
+            ->having(sql('COUNT(*) > ?', 2))
+            ->all;
+
+        # a computed field's name works in having
+        my @read = $orm->handle('posts')
+            ->group_by('user_id')
+            ->fields({
+                user_id     => 'user_id',
+                total_views => [sum => 'views'],
+            })
+            ->having({total_views => {'>' => 100}})
+            ->all;
+
+        # several fields are a list, not an arrayref
+        my @pairs = $orm->handle('posts')
+            ->group_by('user_id', 'views')
+            ->all;    # one row per user and view count
+
+        is([map { $_->field('user_id') } @busy],                   [1],         "having with an sql() marker");
+        is([map { [$_->field('user_id'), $_->field('total_views')] } @read], [[1, 130]], "having on a computed field");
+        is([sort { $a->[0] <=> $b->[0] || $a->[1] <=> $b->[1] } map { [$_->field('user_id'), $_->field('views')] } @pairs], [[1, 0], [1, 60], [1, 70], [2, 0]], "grouped by both fields");
+    }
+
+    # row_class
+    {
+        package My::User;
+        use parent 'DBIx::QuickORM::Row';
+
+        sub greeting { 'Hello, ' . $_[0]->field('name') }
+
+        package main;
+
+        my $user  = $orm->handle('users')->row_class('My::User')->find($id);
+        my $hello = $user->greeting;
+
+        my $data = $orm->handle('users')->row_class(undef)->find($id);    # a hashref
+
+        isa_ok($user, ['My::User'], "rows of the class");
+        is($hello,      'Hello, Alice', "with its methods");
+        is(ref($data),  'HASH',         "undef gives row data");
+        is($data->{name}, 'Alice',      "of the row");
+    }
+
+    # no_cache, cache
+    {
+        my $fresh = $orm->handle('users')->no_cache;
+        my @seen  = $fresh->all;            # as fetched, not canonical
+        my $user  = $fresh->find($id);      # find still gives the canonical row
+        my @canon = $fresh->cache->all;     # back through the lookup table
+
+        ok(!$seen[0]->is_canon, "no_cache rows are not canonical");
+        ok($user->is_canon,     "find gives the canonical row");
+        ok($canon[0]->is_canon, "cache brings the lookup table back");
+    }
+
+    # where_builders
+    {
+        # this handle's where always goes to SQL::Abstract
+        my $h = $orm->handle('users')
+            ->where_builders(['DBIx::QuickORM::WhereBuilder::SQLAbstract'])
+            ->where({name => 'Bob'});
+        my $builders = $h->where_builders;    # the handle's own list
+
+        is($builders,                             ['DBIx::QuickORM::WhereBuilder::SQLAbstract'], "the handle's own list");
+        is([map { $_->field('name') } $h->all],   ['Bob'],                                       "renders the where");
+    }
+
+    # Computed columns: a column with its facts adjusted
+    {
+        use DBIx::QuickORM::Value qw/sql/;
+
+        my $stats = $orm->handle('users')
+            ->fields({
+                # \'SQL' is short for sql('SQL')
+                users    => \'COUNT(*)',
+                # the created field's type (a lazy DateTime), declared as a date
+                newest   => {
+                    sql     => sql('CAST(MAX(created) AS date)'),
+                    like    => 'created',
+                    db_type => 'date',
+                },
+                # a foreign key to a field: [$table, $field] or {$table => $field}
+                referrer => {
+                    sql => sql('MIN(referred_by)'),
+                    fk  => ['users', 'id'],
+                },
+                # a type of your choosing: an arrayref from JSON
+                names    => {
+                    sql  => sql('json_agg(name ORDER BY name)'),
+                    type => 'JSON',
+                },
+            })
+            ->only;
+
+        my $newest = $stats->field('newest');
+        my $day    = $newest->datetime_ref->ymd;              # datetime_ref gives the DateTime
+        my $names  = $stats->field('names');                  # ['Alice', 'Amy', ...]
+        my $first  = $stats->follow_fk('users')->only;        # the referrer's row
+
+        is($stats->field('users'),          4,                               "\\'SQL' is an sql() column");
+        isa_ok($newest->datetime_ref, ['DateTime'], "like gives the field's type");
+        is($day, $orm->handle('users')->order_by({-desc => 'created'})->first->field('created')->datetime_ref->ymd, "the newest row's date");
+        is($first->field('name'), 'Alice', "an fk given as [\$table, \$field] follows to that row");
+        is($names,                          ['Alice', 'Amy', 'Amy', 'Bob'], "type gives the type chosen");
+    }
+
+    # maybe_*, can_*
+    {
+        my $dbh = $db->connect;
+
+        my $posts = $orm->handle('posts');
+
+        # in a child process where this database and ORM allow one
+        my $it  = $posts->maybe_forked->iter;
+        my @all = $it->all;
+
+        # the same choice by hand
+        my $h = $posts->can_forked ? $posts->forked : $posts->sync;
+
+        # an ORM given a dbh has no second connection
+        my $given = DBIx::QuickORM->new(dbh => $dbh);
+        my $async = $given->handle('posts')->can_async;    # true: its own connection
+        my $aside = $given->handle('posts')->can_aside;    # false
+
+        is(scalar(@all),               4,        "maybe_forked reads the rows");
+        is($posts->maybe_forked->mode, 'forked', "maybe_forked picks forked where it can run");
+        is($h->mode,                   'forked', "as the choice by hand does");
+        ok($async,                               "an ORM given a dbh can still run async");
+        ok(!$aside,                              "but not aside");
+    }
+
+    # sync
+    {
+        my $aside = $orm->handle('posts')->aside;
+        my $now   = $aside->sync;    # $now->mode is undef
+
+        # a temporary table needs an ordinary handle
+        my $t = $orm->temp_table($aside->sync);
+
+        is($aside->mode,       'aside', "the original keeps its mode");
+        is($now->mode,         undef,   "sync clears it");
+        is($t->handle->count,  4,       "the temporary table holds the rows");
+        $t->drop;
+    }
+
+    # join options
+    {
+        # Posts, their author, and whoever referred the author.
+        my @rows = $orm->handle('posts')
+            ->join('users', as => 'author')
+            ->left_join(
+                'users',
+                as   => 'referrer',
+                from => 'author',
+                link => {referred_by => 'id'},
+            )
+            ->all;
+        my $referrer = $rows[0]->row('referrer');    # undef when nobody referred the author
+
+        # Different users sharing a name. No key links the names, so via names the fields.
+        my @same = $orm->handle('users')
+            ->inner_join(
+                'users',
+                as  => 'twin',
+                via => {name => 'name'},
+            )
+            ->where('users.id <> twin.id')
+            ->data_only
+            ->all;
+        my $twin = $same[0]->{'twin.name'};    # row data, keyed component.field
+
+        is(
+            [sort { $a->[0] cmp $b->[0] || ($a->[1] // '') cmp ($b->[1] // '') } map { [$_->row('author')->field('name'), $_->row('referrer') ? $_->row('referrer')->field('name') : undef] } @rows],
+            [['Alice', undef], ['Alice', undef], ['Alice', undef], ['Amy', 'Alice']],
+            "each post's author and the author's referrer",
+        );
+        is([sort map { $_->{'users.id'} . '-' . $_->{'twin.id'} } @same], ['2-4', '4-2'], "every pair of different users sharing a name");
+        is(ref($same[0]),                          'HASH', "data_only gives row data");
+        ok(defined($twin),                         "keyed component.field");
+        is([grep { $_->{'users.name'} ne $_->{'twin.name'} } @same], [], "only matching names pair");
+    }
+
+    # CRUD on a handle
+    {
+        # Hold Alice's row so the cache keeps it, then rename her through another connection: only a
+        # read of the database sees the change.
+        my $held = $orm->handle('users')->find($id);
+        $db->connect->do(q{UPDATE users SET name = 'Alicia' WHERE id = 1});
+        is($orm->handle('users')->find($id)->field('name'), 'Alice', "find gives the cached row");
+
+        my $users = $orm->handle('users');
+        my $user  = $users->find($id);
+        $user = $users->refresh_row($user, cache => 0);    # read again from the database
+
+        my $data = $users->data_only->find($id);    # data_only makes rows plain hashrefs
+
+        is($user->field('name'), 'Alicia', "refresh_row reads the database");
+        is(ref($data),           'HASH',  "data_only on a handle gives row data");
+        is($data->{name},        'Alicia', "of the row");
+    }
+
+    # find_or_insert
+    {
+        my $users = $orm->handle('users');
+        my $gil   = $users->find_or_insert(
+            {
+                name  => 'Gil',
+                email => 'gil@example.com',
+            },
+            by => ['email'],
+        );
+        my $same = $users->data_only->find_or_insert(
+            {email => 'gil@example.com'},
+            by => ['email'],
+        );    # finds Gil's row as row data: no insert, so no name needed
+
+        is($gil->field('name'), 'Gil',              "inserted");
+        is(ref($same),          'HASH',             "the handle's row class");
+        is($same->{id},         $gil->field('id'),  "the same row, found");
+        is($users->count,       5,                  "inserted once");
     }
 };
 

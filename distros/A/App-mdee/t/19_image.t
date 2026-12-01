@@ -167,9 +167,29 @@ my $doc = md('doc.md', "# Title\n\n![logo](a.png)\n\ntext with ![inline](a.png) 
 # the HTML <img> of a README made from POD, and an image as a link
 {
     my $out = mdee_out("$base,$img", md('html.md', join "\n",
-	'<p><img src="a.png" width="100"></p>', '',
+	'<p><img src="a.png"></p>', '',
 	'[![badge](a.png)](https://example.com/)', ''));
     is(scalar(() = $out =~ /$PH/g), 16, 'HTML <img> and a linked image: both shown');
+}
+
+# the width and height of an HTML <img> are its size in points, as a
+# browser shows it: a pixel of the 16x34 cell to a point (64x68 is
+# 4x2 cells without them).  Text::ANSI::Image 0.05 takes the size so.
+SKIP: {
+    require Text::ANSI::Image;
+    eval { Text::ANSI::Image->VERSION('0.05') }
+	or skip 'Text::ANSI::Image 0.05 is needed for the size of <img>', 6;
+    my $cells = sub {
+	my $out = mdee_out("$base,$img", md('size.md', "$_[0]\n"));
+	my @r = grep { /$PH/ } split /\n/, $out;
+	[ scalar(() = ($r[0] // '') =~ /$PH/g), scalar @r ];
+    };
+    is_deeply($cells->('<img src="a.png" width="128">'), [ 8, 4 ], '<img width>: 128 points, twice the pixels');
+    is_deeply($cells->('<img src="a.png" height="34">'), [ 2, 1 ], '<img height>: the width by the ratio');
+    is_deeply($cells->(q(<img width='32px' src="a.png">)), [ 2, 1 ], '<img width="32px">, in single quotes');
+    is_deeply($cells->('<img src="a.png" width="50%">'), [ 4, 2 ], '<img width="50%">: not taken');
+    is_deeply($cells->('<img src="a.png" data-width="64">'), [ 4, 2 ], 'data-width: not taken');
+    is_deeply($cells->('![logo](a.png)'), [ 4, 2 ], 'a Markdown image: the pixels of the image');
 }
 
 # only the types in image_types are shown

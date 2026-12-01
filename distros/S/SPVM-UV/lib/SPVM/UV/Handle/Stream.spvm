@@ -27,9 +27,11 @@ class UV::Handle::Stream extends UV::Handle {
   
   method close : void ($close_cb : UV::Callback::Close = undef) {
     
-    $self->read_stop;
-    
-    $self->SUPER::close($close_cb);
+    if ($self->{loop}) {
+      $self->read_stop;
+      
+      $self->SUPER::close($close_cb);
+    }
   }
   
 }

@@ -12,6 +12,10 @@
 # Not part of the distribution
 ^CLAUDE\.md$
 
+# The source of the POD in lib/SimpleFlow.pm, which md2pod.pl generates from
+# it; the tarball carries that POD and the plain README [@Basic] writes.
+^README\.md$
+
 # Author-only helper, like md2pod.pl above: it hardcodes a perlbrew layout,
 # uses modern perl, and tests lib/ rather than anything shipped.
 ^test\.all\.perls\.pl$

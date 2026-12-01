@@ -3,17 +3,17 @@ abstract: 'Yet another config module'
 author:
   - 'Nicolas Mendoza <mendoza@pvv.ntnu.no>'
 build_requires:
-  ExtUtils::MakeMaker: 6.36
+  ExtUtils::MakeMaker: 6.59
   File::Share: 0
   Test::More: 0
   Test::Output: 0
 configure_requires:
-  ExtUtils::MakeMaker: 6.36
+  ExtUtils::MakeMaker: 6.59
   Module::Install: 0
 distribution_type: module
 dynamic_config: 1
 generated_by: 'Module::Install version 1.21'
-license: perl
+license: restrictive
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
   version: 1.4
@@ -21,7 +21,6 @@ name: Config-ROFL
 no_index:
   directory:
     - inc
-    - share
     - t
 requires:
   Carp: 0
@@ -40,6 +39,8 @@ requires:
   Types::Standard: 0
   YAML::XS: 0
   namespace::clean: 0
+  perl: 5.10.0
 resources:
-  license: http://dev.perl.org/licenses/
-version: '1.12'
+  bugtracker: https://github.com/nicomen/config-rofl/issues
+  repository: https://github.com/nicomen/config-rofl
+version: '1.13'

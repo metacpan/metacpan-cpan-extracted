@@ -1,6 +1,6 @@
 package IO::K8s::Api::Node::V1::Scheduling;
 # ABSTRACT: Scheduling specifies the scheduling constraints for nodes supporting a RuntimeClass.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s nodeSelector => HashRef[Str];
@@ -23,7 +23,7 @@ IO::K8s::Api::Node::V1::Scheduling - Scheduling specifies the scheduling constra
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 nodeSelector
 

@@ -1,5 +1,9 @@
 # App::SlimPacker
 
+[![CPAN](https://img.shields.io/cpan/v/App-SlimPacker)](https://metacpan.org/dist/App-SlimPacker)
+[![Kwalitee](https://cpants.cpanauthors.org/dist/App-SlimPacker.svg)](https://cpants.cpanauthors.org/dist/App-SlimPacker)
+[![CPAN Testers](https://img.shields.io/badge/CPAN%20Testers-matrix-blue)](https://matrix.cpantesters.org/?dist=App-SlimPacker)
+
 Fatpack-style bundler with PPI-based minification for standalone Perl scripts.
 
 `slimpack` turns a boot script plus its module tree into a single

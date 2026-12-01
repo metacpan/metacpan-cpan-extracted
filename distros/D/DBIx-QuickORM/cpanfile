@@ -10,6 +10,7 @@ requires "DateTime::Format::ISO8601" => "0";
 requires "DateTime::Format::MySQL" => "0.08";
 requires "DateTime::Format::Pg" => "0";
 requires "DateTime::TimeZone" => "2.44";
+requires "Getopt::Yath" => "2.000011";
 requires "Importer" => "0.026";
 requires "Object::HashBase" => "0.016";
 requires "Role::Tiny" => "2.000003";

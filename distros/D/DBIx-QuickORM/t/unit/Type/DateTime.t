@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBI;
 use DateTime;
 use DateTime::Format::Strptime;
@@ -26,7 +29,7 @@ subtest claims => sub {
     is($T->_kind($_->[0]), $_->[1], "kind of $_->[0]->{type}")
         for [\%DATE, 'date'], [\%TS, 'timestamp'], [{type => 'datetime'}, 'timestamp'], [\%TZ, 'timestamptz'], [{type => 'timestamp with time zone'}, 'timestamptz'], [{type => 'timestamp without time zone'}, 'timestamp'];
     is($T->_kind(\%TS, {timestamp => 1}),                                                                     'timestamptz', "A base type the dialect lists as an instant is a timestamp with time zone");
-    is(warnings { is($T->_kind({}, {timestamp => 1}), 'timestamp', "A record with no type is a timestamp") }, [],             "and gives no warnings");
+    is(warnings { is($T->_kind({}, {timestamp => 1}), 'timestamp', "A record with no type is a timestamp") }, [],            "and gives no warnings");
 };
 
 subtest formats => sub {
@@ -86,6 +89,7 @@ subtest canonical_key_value => sub {
     is($key->('2024-02-04 03:35:06.12+05:30',                                                                                     \%TZ), '2024-02-03T22:05:06.120000000Z', "from text in another offset too");
     is($key->('2024-02-03 22:05:06.120000000+0000',                                                                               \%TZ), '2024-02-03T22:05:06.120000000Z', "and from what deflate gives");
     is($key->(DateTime->new(year => 2024, month => 2, day => 4, hour => 3, minute => 35, second => 6, nanosecond => 120_000_000), \%TZ), '2024-02-03T22:05:06.120000000Z', "A floating DateTime is in the ORM's zone");
+    is($key->('2024-02-04 03:35:06.12',                                                                                          \%TZ), '2024-02-03T22:05:06.120000000Z', "and so is text without an offset");
 
     is($key->($utc,                                               \%TS), '2024-02-03T22:05:06.120000000', "A timestamp is its own wall clock, whatever its zone, as deflate writes it");
     is($key->('2024-02-03 22:05:06.12',                           \%TS), '2024-02-03T22:05:06.120000000', "as text");
@@ -210,6 +214,13 @@ EOT
     close($fh);
 
     is(\%got, {built => 0, year => 2024, error => 'kept'}, "A builder may call DateTime->new without loading DateTime, which loads on first use, leaving \$@ alone");
+};
+
+subtest db_type_for => sub {
+    my %d = map {
+        $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
+    } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
+    is({map { $_ => $T->db_type_for($d{$_}) } keys %d}, {PostgreSQL => 'timestamptz', MySQL => 'datetime(6)', MariaDB => 'datetime(6)', SQLite => 'datetime', DuckDB => 'timestamptz'}, "The column type for each backend");
 };
 
 done_testing;

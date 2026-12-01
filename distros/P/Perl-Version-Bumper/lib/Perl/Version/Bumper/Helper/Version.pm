@@ -1,7 +1,7 @@
 use v5.10;
 
 package Perl::Version::Bumper::Helper::Version;
-$Perl::Version::Bumper::Helper::Version::VERSION = '0.277';
+$Perl::Version::Bumper::Helper::Version::VERSION = '0.289';
 use strict;
 use warnings;
 use Carp qw( croak );

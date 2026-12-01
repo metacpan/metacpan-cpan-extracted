@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::X509Subject;
 # ABSTRACT: Requested set of X509 certificate subject attributes.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s countries           => [Str];
@@ -34,7 +34,7 @@ IO::K8s::CertManager::V1::X509Subject - Requested set of X509 certificate subjec
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 countries
 

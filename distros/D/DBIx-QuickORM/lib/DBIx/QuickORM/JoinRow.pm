@@ -2,7 +2,7 @@ package DBIx::QuickORM::JoinRow;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 
@@ -81,8 +81,12 @@ sub aliases { @{$_[0]->{+ALIASES}} }
 
 =item $row = $jrow->row($name)
 
-The component's row, or undef when a left join matched nothing. Croaks for a
-name that is not a component.
+The component's row, or undef when a left join matched nothing.
+
+    my @rows  = $orm->handle('users')->left_join('posts')->all;
+    my @quiet = grep { !defined $_->row('posts') } @rows;    # users with no posts
+
+Croaks for a name that is not a component.
 
 =back
 

@@ -1,5 +1,5 @@
 This archive contains the distribution Dist-Zilla-Plugin-Docker-API,
-version 0.107:
+version 0.108:
 
   Build and publish Docker images as Dist::Zilla release artifacts
 

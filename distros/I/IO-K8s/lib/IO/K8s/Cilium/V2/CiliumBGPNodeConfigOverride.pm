@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumBGPNodeConfigOverride;
 # ABSTRACT: CiliumBGPNodeConfigOverride specifies configuration overrides for a CiliumBGPNodeConfig.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2',
     resource_plural => 'ciliumbgpnodeconfigoverrides',
@@ -23,7 +23,7 @@ IO::K8s::Cilium::V2::CiliumBGPNodeConfigOverride - CiliumBGPNodeConfigOverride s
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

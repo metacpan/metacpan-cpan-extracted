@@ -6,13 +6,13 @@ author:
 build_requires:
   ExtUtils::MakeMaker: '0'
   File::Slurp: '0'
-  Test::More: '0.47'
+  Test::More: '0.96'
   Test::UseAllModules: '0.09'
   Time::Moment: '0'
 configure_requires:
   ExtUtils::MakeMaker: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150010'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -25,7 +25,7 @@ no_index:
 provides:
   Archive::Lha:
     file: lib/Archive/Lha.pm
-    version: '0.23'
+    version: '0.24'
   Archive::Lha::CRC:
     file: lib/Archive/Lha/CRC.pm
   Archive::Lha::Constants:
@@ -76,5 +76,5 @@ requires:
 resources:
   bugtracker: https://github.com/nicomen/archive-lha/issues
   repository: https://github.com/nicomen/archive-lha.git
-version: '0.23'
+version: '0.24'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

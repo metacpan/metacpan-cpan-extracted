@@ -27,7 +27,7 @@ lib/Archive/ppport.h
 LICENSE
 Makefile.PL
 MANIFEST			This list of files
-README
+README.md
 SECURITY.md
 t/00_load.t
 t/20_decode.t

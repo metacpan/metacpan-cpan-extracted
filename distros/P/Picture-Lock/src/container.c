@@ -2130,24 +2130,24 @@ int piclock_lock_set(const piclock_what *what, const char *to, const piclock_set
 }
 
 /* When a file that was unlocked was last changed, put on the file that was
- * made of it: that time, or the nearest this system's clock holds, which is
- * then counted and told. When it was last read is left as the system has
- * it, as it is for everything in a directory. */
+ * made of it: that time, or the nearest this system's clock holds and the
+ * system will set, which is then counted and told. When it was last read is
+ * left as the system has it, as it is for everything in a directory. */
 static int file_timed(int fd, piclock_report *report, piclock_tree_note note, void *note_ctx)
 {
-    struct timespec times[2];
-    int64_t nearest = piclock_clock_nearest(report->seconds);
+    int64_t seconds = piclock_clock_nearest(report->seconds);
+    uint32_t nanoseconds = seconds == report->seconds ? report->nanoseconds : 0;
+    int another = seconds != report->seconds;
+    int given = piclock_time_give(fd, &seconds, &nanoseconds);
 
-    times[0].tv_sec  = 0;
-    times[0].tv_nsec = UTIME_OMIT;
-    times[1].tv_sec  = (time_t)nearest;
-    times[1].tv_nsec = nearest == report->seconds ? (long)report->nanoseconds : 0;
-    if (nearest != report->seconds) {
+    if (given < 0)
+        return -1;
+    if (another || given > 0) {
         report->times++;
         if (note)
             note(note_ctx, PICLOCK_NOTE_TIME, (const uint8_t *)"", 0, 0);
     }
-    return futimens(fd, times);
+    return 0;
 }
 
 int piclock_unlock_set(const char *from, const uint8_t *locked, size_t locked_len,

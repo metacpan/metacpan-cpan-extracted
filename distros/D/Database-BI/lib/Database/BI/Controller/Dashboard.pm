@@ -3,7 +3,7 @@ package Database::BI::Controller::Dashboard;
 use strict;
 use warnings;
 
-our $VERSION = '0.024.0';
+our $VERSION = '0.025.0';
 
 use Mojo::Base 'Mojolicious::Controller', -strict, -signatures;
 
@@ -20,6 +20,9 @@ use Mojo::File;
 use Mojo::JSON		qw(encode_json decode_json from_json to_json);
 use Mojo::Parameters;
 use Mojo::URL;
+use Encode ();
+use Mojo::Transaction::HTTP ();
+use Database::BI::Alert ();
 use Mojo::Util		qw(url_escape encode xml_escape secure_compare);
 use Digest::SHA		qw(hmac_sha256_hex);
 use Scalar::Util ();
@@ -42,7 +45,7 @@ use version ();
 # As many digits as a request parameter may have and still be exact in a Perl
 # number.  More than this is not a page number or a limit, it is someone probing.
 Readonly my $MAX_WHOLE_NUMBER_DIGITS => 15;
-Readonly my %ANALYSIS_KEYS => map { $_ => 1 } qw(id version created updated name datasets joins combines fields measures params visuals layout bookmarks hierarchies);
+Readonly my %ANALYSIS_KEYS => map { $_ => 1 } qw(id version created updated name datasets joins combines fields measures params visuals layout bookmarks hierarchies alerts);
 Readonly my $MAX_HISTOGRAM_BINS      => 200;
 
 # What a text card on a canvas may be styled with.  The fonts are ones browsers
@@ -73,6 +76,11 @@ Readonly my @SUPPORTED_EXT => qw( csv db sql sqlite sqlite3 xml tsv psv xlsx jso
 # Use \z (absolute end-of-string) not $ (which permits a trailing \n before \z).
 # A query param decoded from "file.csv%0A" has basename "sales.csv\n"; without \z
 # that passes the extension guard and reaches realpath with an embedded newline.
+# Text formats an upload may be converted from another encoding (XML names its
+# own; the rest are binary).
+Readonly my $TEXT_EXT_RE   => qr/\.(?:csv|tsv|psv|json|jsonl|ndjson)\z/i;
+# The encodings an upload can be converted from, as /open?enc= may name them.
+Readonly my %UPLOAD_ENCODINGS => map { $_ => 1 } qw(Windows-1252 UTF-16LE UTF-16BE);
 Readonly my $EXT_RE        => do { my $p = join '|', @SUPPORTED_EXT; qr/\.(?:$p)\z/i };
 
 # Table name safe-identifier pattern -- must match DataSource's TABLE_NAME_RE
@@ -161,6 +169,10 @@ Readonly my %MESSAGES => (
 	error_upload_ext       => 'Unsupported file type. Accepted: CSV, TSV, PSV, XML, JSON, SQLite (.sql, .sqlite, .sqlite3), Berkeley DB (.db), XLSX',
 	error_upload_too_large => 'File too large (maximum %s MiB)',
 	error_upload_save      => 'Could not save uploaded file',
+	error_alerts_data      => 'The data of this canvas could not be read, so there is nothing to check',
+	error_alerts_store     => 'Alerts need the model folder, which is switched off or cannot be written',
+	error_alerts_none      => 'This canvas has no alert thresholds yet',
+	upload_encoding_note   => 'This file is not UTF-8, so it was read as %s and saved as UTF-8. If accented letters or symbols look wrong, it was in another encoding.',
 	error_uploads_clear    => 'Could not clear the uploaded files',
 	error_export_sqlite    => 'Could not build the SQLite export; the server log has the reason',
 	error_path_required    => '"path" parameter is required',
@@ -290,11 +302,12 @@ Readonly my %MESSAGES => (
 	freshness_stale_msg         => 'Source data has changed since this analysis was last saved',
 	error_agg_fn                => 'Unknown aggregate function "%s"; expected one of: %s, or p1 to p100 for a percentile',
 	error_range_name            => 'Unknown time range "%s"; expected one of: %s',
+	error_pdf_too_many          => 'This view has %d rows, more than the %d the server will lay out in a PDF. Filter the view, or export it as CSV.',
 	error_range_column          => 'A time range is applied to one column: add rcol=<column> to the URL',
 	error_filter_op             => 'Unknown filter operator "%s" in f=%s; expected one of: %s',
 	error_filter_column         => 'There is no column called "%s" to filter on (f=%s); the columns are: %s',
 	error_range_column_unknown  => 'There is no column called "%s" for the time range (rcol=%s); the columns are: %s',
-	error_span_interval         => 'Unknown time bucket "%s" for span=; use a count and one of s, m, h, d, w, mon, q or y, for example 1h or 15m',
+	error_span_interval         => 'Unknown time bucket "%s" for span=; use a count and one of s, m, h, d, w, mon, q, y, dec or c, for example 1h or 15m',
 	error_span_no_column        => 'A time bucket needs one column to bucket: add tcol=<column>, or name exactly one of the dimensions this page already takes',
 	error_span_tcol_orphan      => 'tcol=%s names the column to bucket, but span=<interval> is missing',
 	error_span_tcol_unknown     => 'Column "%s" is not in this view, so there is nothing to bucket',
@@ -339,6 +352,13 @@ Readonly my %NAMED_COLORS          => map { $_ => 1 } qw(
 );
 Readonly my $MAX_PREFIX_LEN        => 20;
 Readonly my $DEFAULT_PER_PAGE      => 200;
+# A PDF of more rows than this is laid out in a process of its own (about 0.4 ms
+# a row), so the worker goes on serving meanwhile; and how long that may take.
+Readonly my $PDF_SUBPROCESS_ROWS => 2_000;
+Readonly my $PDF_SUBPROCESS_SECONDS => 600;
+
+# Most rows the server lays out in a PDF (config print_pdf_max_rows).
+Readonly my $PDF_MAX_ROWS          => 50_000;
 Readonly my $MAX_PER_PAGE          => 2_000;
 # The page sizes offered under a table or pivot and on /preferences; 0 is every
 # row on one page.  The preference is the cookie $PAGE_SIZE_COOKIE (the server
@@ -2192,6 +2212,49 @@ sub _time_range_request ($c) {
 		range_specs => $specs,
 	);
 	return 1;
+}
+
+# view_heading($c, $title) -> { title => STRING, lines => [STRING, ...] }
+#
+# Purpose: Say what a printed view shows: its filters, its time range and
+#          whether duplicates were removed, in words.  The table page carries
+#          it for Print (data-heading), and a PDF prints it above the table,
+#          so the two say the same.
+# Entry:   $c -- the controller; reads f=, d= and the stash's time_range.
+#          $title -- the view's name.
+# Exit:    A hashref; lines is empty for an unfiltered view.
+# Notes:   A package function, called from BI.pm's before_render hook as well.
+sub view_heading {
+	my ($c, $title) = @_;
+	my %word = (
+		eq => 'is', ne => 'is not', contains => 'contains', starts => 'starts with',
+		lt => '<', le => '<=', gt => '>', ge => '>=',
+		empty => 'is empty', notempty => 'is not empty', differ => 'differs from column',
+		between => 'is between', in => 'is one of',
+	);
+	my @filters;
+	for my $spec (@{ $c->every_param('f') // [] }) {
+		my ($col, $op, $val) = split /:/, $spec, 3;
+		next unless defined $col && length $col && defined $op && $word{$op};
+		$val //= '';
+		if ($op eq 'between') {
+			my ($lo, $hi) = _between_bounds($val);
+			$val = defined $hi ? "$lo and $hi" : $val;
+		} elsif ($op eq 'in') {
+			my $list = eval { Mojo::JSON::decode_json($val) };
+			$val = join ', ', @$list if ref $list eq 'ARRAY';
+		}
+		push @filters, join ' ', $col, $word{$op}, ($op =~ /\A(?:empty|notempty)\z/ ? () : $val);
+	}
+	my @lines;
+	push @lines, 'Filters: ' . join('; ', @filters) if @filters;
+	my $range = $c->stash('time_range');
+	if (ref $range eq 'HASH' && defined $range->{col}) {
+		push @lines, sprintf 'Time range: %s on %s (%s to %s)',
+			$range->{label} // $range->{name}, $range->{col}, $range->{lo} // '', $range->{hi} // '';
+	}
+	push @lines, 'Duplicate rows removed' if $c->param('d');
+	return { title => $title // '', lines => \@lines };
 }
 
 # _filter_request($c) -> bool
@@ -5179,7 +5242,10 @@ sub _store_lock {
 	my $fh;
 	{
 		local ($@, $!);
-		my $opened = eval { no autodie; open($fh, '>>', $lock_path) };
+		# No "no autodie" here: this file does not use autodie, and on perl 5.28
+		# (autodie 2.29) a "no autodie" with none in scope leaves every later
+		# flock and unlink in the package "Undefined subroutine called".
+		my $opened = eval { open($fh, '>>', $lock_path) };
 		unless ($opened) {
 			$self->app->log->warn("Cannot open $lock_path, so saving without a lock: $!");
 			return bless({}, 'Database::BI::Controller::Dashboard::StoreLock');
@@ -5293,7 +5359,7 @@ sub _tidy_analysis {
 	my $doc = $_[0];
 
 	delete $doc->{$_} for grep { ref $doc->{$_} ne 'ARRAY' } qw(datasets visuals joins measures combines bookmarks layout hierarchies);
-	delete $doc->{$_} for grep { ref $doc->{$_} ne 'HASH' } qw(fields params);
+	delete $doc->{$_} for grep { ref $doc->{$_} ne 'HASH' } qw(fields params alerts);
 	delete $doc->{$_} for grep { ref $doc->{$_} } qw(name updated);
 
 	if ($doc->{datasets}) {
@@ -5510,6 +5576,10 @@ sub _validate_analysis_parts :Protected ($self, $doc) {
 	if (defined $doc->{params}) {
 		return 'params must be a hash'
 			unless ref $doc->{params} eq 'HASH';
+	}
+	if (defined $doc->{alerts}) {
+		my $aerr = _alerts_error($doc->{alerts});
+		return $aerr if $aerr;
 	}
 	return undef;
 }
@@ -7887,6 +7957,64 @@ sub _render_csv :Protected ($self, $records, $columns, $name) {
 	$self->render(data => _serialize_csv($records, $columns));
 }
 
+# _render_pdf($self, $records, \@columns, $name, $label) -> void (renders response)
+#
+# Purpose: The view as a PDF made here, for views too many rows for the
+#          browser to lay out.  A heading names the filters and time range;
+#          sort=/dir= order the rows as the table showed them.
+# Entry:   $name is a safe filename stem; $label the view's name.
+# Exit:    Renders the PDF, or 413 past config print_pdf_max_rows (default
+#          $PDF_MAX_ROWS).  Past $PDF_SUBPROCESS_ROWS rows it renders later,
+#          from a subprocess (not on Windows, where Mojolicious has none).
+sub _render_pdf :Protected ($self, $records, $columns, $name, $label) {
+	my $max = $self->app->config('print_pdf_max_rows');
+	$max = $PDF_MAX_ROWS unless defined $max && !ref $max && $max =~ /\A[0-9]+\z/ && $max > 0;
+	if (@$records > $max) {
+		return $self->render(status => 413,
+			text => sprintf(_message_text('error_pdf_too_many'), scalar @$records, $max));
+	}
+	my $sort = $self->param('sort');
+	if (defined $sort && length $sort && grep { $_ eq $sort } @$columns) {
+		$records = _sort_records($records, $sort, ($self->param('dir') // '') eq 'desc' ? 'desc' : 'asc');
+	}
+	my $heading = view_heading($self, $label);
+	require Database::BI::Pdf;
+	my @cols = @$columns;
+	my @lines = @{ $heading->{lines} };
+	push @lines, scalar(@$records) . ' row' . (@$records == 1 ? '' : 's')
+		. ', printed ' . Database::BI::Util::minute_stamp(localtime);
+	my %page = (
+		title   => $heading->{title},
+		lines   => \@lines,
+		columns => \@cols,
+		rows    => [ map {
+			my $r = $_;
+			[ map { my $v = $r->{$_}; !defined $v ? '' : ref $v ? Mojo::JSON::encode_json($v) : $v } @cols ]
+		} @$records ],
+	);
+	my $send = sub ($c, $pdf) {
+		$c->stash(buffer => 0);
+		$c->res->headers->content_type('application/pdf');
+		$c->res->headers->content_disposition(qq{attachment; filename="${name}.pdf"});
+		$c->render(data => $pdf);
+	};
+	return $self->$send(Database::BI::Pdf::table_pdf(%page))
+		if @$records <= $PDF_SUBPROCESS_ROWS || $^O eq 'MSWin32';
+
+	# Every message is worded above: the request's language does not last
+	# past this action.
+	$self->render_later;
+	$self->inactivity_timeout($PDF_SUBPROCESS_SECONDS);
+	require Mojo::IOLoop;
+	Mojo::IOLoop->subprocess->run(
+		sub { return Database::BI::Pdf::table_pdf(%page) },
+		sub ($subprocess, $error, $pdf = undef) {
+			return $self->reply->exception($error) if $error;
+			$self->$send($pdf);
+		},
+	);
+}
+
 # _render_sqlite($self, $records, \@columns, $name) -> void (renders response)
 #
 # Purpose: Write $records to a SQLite database and emit it as a binary download.
@@ -8627,6 +8755,13 @@ sub open_file ($self) {
 
 	my ($page, $per_page, $offset) = $self->_pagination;
 
+	# An upload that was converted from another encoding says so (the name is
+	# one of a short list, so the reader cannot put text of their own here).
+	my $enc = $self->param('enc');
+	if (defined $enc && $UPLOAD_ENCODINGS{$enc}) {
+		$self->stash(upload_encoding_note => $self->_i18n('upload_encoding_note', $enc));
+	}
+
 	# Bare redis:// URL (no table name) -- redirect to key-listing page.
 	if ($file_path =~ $REDIS_URL_RE) {
 		return $self->redirect_to('/tables?l=' . url_escape($file_path));
@@ -8805,7 +8940,7 @@ sub open_file ($self) {
 	my $filename = $file->basename;
 	my $lspec    = 'path:' . $file->to_string;
 
-	my $it = $self->param('it') // $named_it;	# optional: select a specific internal table
+	my $it = $self->param('it') // $self->param('sheet') // $named_it;	# optional: select a specific internal table
 
 	# A table opened from the schema browser belongs to a file in data_dir.  Name
 	# it as table:store/sales so the join, filter and export panels keep the
@@ -9149,8 +9284,13 @@ count.  Filters are not applied.
 
 =head4 OUTPUT
 
-  200 application/json   { "min": "YYYY-MM-DD", "max": "YYYY-MM-DD" }
+  200 application/json   { "min": "YYYY-MM-DD", "max": "YYYY-MM-DD",
+                           "windows": [ { "name", "label", "lo", "hi" }, ... ] }
   200 application/json   { "min": null, "max": null }  (no parseable dates)
+
+windows are the first and last decade and year of the column's own extent
+(Database::BI::Util::data_windows), which the Time range menu offers as "First
+decade in the data" and so on.  A window as long as the data is not listed.
   400 application/json   { "error": "..." }
 
 =head3 FORMAL SPECIFICATION
@@ -9189,7 +9329,13 @@ sub range_api ($self) {
 
 	return $self->render(json => { min => undef, max => undef }) unless @dates;
 	@dates = sort @dates;
-	$self->render(json => { min => $dates[0], max => $dates[-1] });
+	# windows: the first and last decade and year of this column, for the Time
+	# range menu's entries that follow the data (see Util::data_windows).
+	$self->render(json => {
+		min     => $dates[0],
+		max     => $dates[-1],
+		windows => Database::BI::Util::data_windows($dates[0], $dates[-1]),
+	});
 }
 
 =head2 join_tables
@@ -9555,7 +9701,7 @@ C<GET /export> -- Stream the current logical view as a browser file download.
   ?l=        string   (required) Left table spec.
   ?j=        string   (repeatable) Join steps.
   ?f=        string   (repeatable) Filter specs.
-  ?format=   string   "csv" (default), "sqlite", or "json".
+  ?format=   string   "csv" (default), "sqlite", "json" or "pdf".
   ?xcol=     string   (repeatable) Keep only these columns, in this order.
 
 =head4 DOMAIN CONSTRAINTS: ?xcol=
@@ -9592,7 +9738,9 @@ Exact lowercase string match.
 =item Valid partitions
 
 C<csv> (explicit CSV), C<sqlite> (SQLite binary), C<json> (JSON array),
-absent/undef (defaults to CSV).
+C<pdf> (a table under a heading naming the filters and time range; also
+takes C<sort=> and C<dir=>; 413 past config C<print_pdf_max_rows>, default
+200,000), absent/undef (defaults to CSV).
 
 =item Invalid partitions (all fall back to CSV)
 
@@ -9686,6 +9834,8 @@ sub export_data ($self) {
 
 	my $format = $self->param('format') // 'csv';
 	(my $safe_name = lc $left_label) =~ s/[^a-z0-9_]+/_/g;
+
+	return $self->_render_pdf($records, $columns, $safe_name, $left_label) if $format eq 'pdf';
 
 	return $format eq 'sqlite' ? $self->_render_sqlite($records, $columns, $safe_name)
 	     : $format eq 'json'   ? $self->_render_json($records, $columns, $safe_name)
@@ -10103,7 +10253,8 @@ Multipart form upload, field name: C<file>.
 
 =head4 OUTPUT
 
-  200 application/json   { "url": "/open?path=/abs/path/file.csv", "path": "/abs/path/file.csv" }
+  200 application/json   { "url": "/open?path=/abs/path/file.csv", "path": "/abs/path/file.csv",
+                           "encoding": "UTF-8" }
   400 application/json   { "error": "No file received" }
   413 application/json   { "error": "File too large to upload (limit: 50 MB)" }
   415 application/json   { "error": "Unsupported file type. Accepted: ..." }
@@ -10116,8 +10267,16 @@ Multipart form upload, field name: C<file>.
   error_upload_too_large  -- the upload body exceeded MAX_UPLOAD_MIB (50 MiB).
   error_upload_save       -- move_to failed or the destination file was not
                              created (I/O error, full disk, permission error).
+  upload_encoding_note    -- a CSV, TSV, PSV, JSON or JSON Lines upload was not
+                             UTF-8; it was converted, and the reply's C<note>
+                             and the table page say what it was read as.
 
 =head3 IMPLEMENTATION NOTES
+
+A text upload that is not valid UTF-8 is read as Windows-1252 and saved as
+UTF-8; one with a UTF-16 byte-order mark is read as UTF-16 (C<_convert_upload>).
+The reply then carries C<encoding> and C<note>, and C<url> ends C<&enc=NAME>,
+which makes the table page show the note.  Other files are not touched.
 
 The C<move_to> call is wrapped with the C<eval { ...; 1 }> idiom (not
 C<eval {}> + C<if ($@)>).  Mojolicious dispatch and DESTROY-phase evals can
@@ -10212,10 +10371,44 @@ sub upload_file ($self) {
 		);
 	}
 
+	# A file that is not UTF-8 is converted, and the reply says what it was read as.
+	my ($encoding, $converted) = $filename =~ $TEXT_EXT_RE ? _convert_upload($dest) : ('UTF-8', 0);
+	$encoding //= 'UTF-8';
+
 	$self->render(json => {
-		url  => '/open?path=' . url_escape($dest),
+		url  => '/open?path=' . url_escape($dest) . ($converted ? '&enc=' . url_escape($encoding) : ''),
 		path => $dest,
+		encoding => $encoding,
+		($converted ? (note => $self->_i18n('upload_encoding_note', $encoding)) : ()),
 	});
+}
+
+# _convert_upload($path) -> ($encoding, $converted)
+#
+# Purpose: Names the encoding of an uploaded text file and, when it is not
+#          UTF-8, rewrites it as UTF-8, which is what every reader here expects.
+# Entry:   $path is the staged copy (nobody else reads it yet).
+# Exit:    ('UTF-8', 0) for ASCII and UTF-8, with or without a BOM (a BOM is
+#          read past elsewhere); ('UTF-16LE' | 'UTF-16BE', 1) for a file with
+#          that BOM; ('Windows-1252', 1) for any other bytes, the encoding of
+#          Excel's plain "CSV" on Windows (Latin-1 text reads the same except
+#          for 0x80-0x9F).  An unreadable or unwritable file is left alone.
+sub _convert_upload ($path) {
+	local ($@, $!);
+	my $bytes = eval { Mojo::File->new($path)->slurp };
+	return ('UTF-8', 0) unless defined $bytes && length $bytes;
+	my ($name, $text);
+	if ($bytes =~ /\A\xFF\xFE(?!\x00\x00)/) {
+		($name, $text) = ('UTF-16LE', Encode::decode('UTF-16LE', substr($bytes, 2)));
+	} elsif ($bytes =~ /\A\xFE\xFF/) {
+		($name, $text) = ('UTF-16BE', Encode::decode('UTF-16BE', substr($bytes, 2)));
+	} elsif (eval { Encode::decode('UTF-8', $bytes, Encode::FB_CROAK() | Encode::LEAVE_SRC()); 1 }) {
+		return ('UTF-8', 0);
+	} else {
+		($name, $text) = ('Windows-1252', Encode::decode('cp1252', $bytes));
+	}
+	my $ok = eval { Mojo::File->new($path)->spurt(Encode::encode('UTF-8', $text)); 1 };
+	return $ok ? ($name, 1) : ('UTF-8', 0);
 }
 
 sub clear_uploads ($self) {
@@ -11345,7 +11538,7 @@ sub tables_view ($self) {
 
 	if ($spec =~ /\Atable:([A-Za-z0-9_]+)\z/) {
 		my $data_dir   = _data_dir_for($self->app);
-		my @exts       = qw(sql sqlite sqlite3 db json);
+		my @exts       = qw(sql sqlite sqlite3 db json xlsx);
 		my $table_name = _table_stem($data_dir, $1, @exts) // lc $1;
 		for my $ext (@exts) {
 			my $p = $data_dir->child("$table_name.$ext");
@@ -11365,7 +11558,7 @@ sub tables_view ($self) {
 		}
 		my $file = eval { Mojo::File->new($path_arg)->realpath };
 		return $self->reply->not_found
-			unless defined $file && -f $file && $file->basename =~ /\.(?:sql|sqlite|sqlite3|db|json)\z/i;
+			unless defined $file && -f $file && $file->basename =~ /\.(?:sql|sqlite|sqlite3|db|json|xlsx)\z/i;
 		$file_path  = $file->to_string;
 		($db_label  = $file->basename) =~ s/\.[^.]+\z//;
 		$back_url   = '/browse?path=' . url_escape($file->dirname->to_string);
@@ -11465,6 +11658,8 @@ sub tables_view ($self) {
 		# listed by Database::Join.
 		my $schema = $file_path =~ /\.json\z/i
 			? eval { Database::BI::Model::DataSource->json_lists($file_path) }
+			: $file_path =~ /\.xlsx\z/i
+			? eval { Database::BI::Model::DataSource->xlsx_sheets($file_path) }
 			: eval { require Database::Join::Catalog; Database::Join::Catalog->schema(file => $file_path) };
 		return $self->reply->not_found unless $schema;
 		for my $table_info (@{$schema}) {
@@ -11473,7 +11668,7 @@ sub tables_view ($self) {
 			# Database::Abstraction refuses this name, so the card says so
 			# rather than linking to an error.  A JSON list's name never
 			# reaches SQL, so any name opens.
-			if ($tname !~ $TABLE_NAME_RE && $file_path !~ /\.json\z/i) {
+			if ($tname !~ $TABLE_NAME_RE && $file_path !~ /\.(?:json|xlsx)\z/i) {
 				(my $safe = $tname) =~ s/[^A-Za-z0-9_]/_/g;
 				$safe = "_$safe" unless $safe =~ /\A[A-Za-z_]/;
 				push @tables, { name => $tname, columns => \@cols, unusable => 1, safe_name => $safe };
@@ -12108,6 +12303,30 @@ sub stats_view ($self) {
 # Calculated-field CRUD  (POST /calc/save, POST /calc/delete, GET /calc/list)
 # ---------------------------------------------------------------------------
 
+# _calc_syntax_problem($expr) -> $message | undef
+#
+# Whether the formula can be read at all.  Save has no table to check column
+# names against (a name may come from a lookup, an extraction or a cross-row
+# column), so an "Unknown column" answer is taken as a column that will exist
+# and compiling goes on; any other error is a mistake in the formula itself.
+# The loop is bounded, so a formula naming many columns cannot spin.
+sub _calc_syntax_problem {
+	my ($expr) = @_;
+	require Database::BI::Calc;
+	my %cols;
+	for (1 .. 200) {
+		my $calc = Database::BI::Calc->new(expr => $expr, columns => [ sort keys %cols ]);
+		return undef unless $calc->has_error;
+		my $err = $calc->error;
+		if ($err =~ /\AUnknown column '([^']+)'/ && !$cols{$1}) {
+			$cols{$1} = 1;
+			next;
+		}
+		return $err =~ /\S/ ? $err : 'the formula cannot be read';
+	}
+	return undef;
+}
+
 sub calc_save ($self) {
 	my $lock = $self->_models_lock;	# read, change and write as one step
 	my $spec = canonical_spec($self->param('l') // '');
@@ -12122,6 +12341,15 @@ sub calc_save ($self) {
 	) unless $name =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/;
 	return $self->render(json => { error => 'expr= required' }, status => 400)
 		unless length $expr;
+
+	# A formula that cannot be read is refused now, in words, rather than saved
+	# and found out each time the table is drawn.
+	if (defined(my $problem = _calc_syntax_problem($expr))) {
+		return $self->render(
+			json   => { error => $self->_i18n('error_calc_compile', $name, $problem) },
+			status => 400,
+		);
+	}
 
 	my $models = $self->_read_models;
 	$models->{fields}{$spec}{$name} = $expr;
@@ -12172,6 +12400,10 @@ sub groups_save ($self) {
 		unless length $col;
 	return $self->render(json => { error => 'group= required' }, status => 400)
 		unless length $group_name;
+	# A group with no values would match no row and show as (other) for all of
+	# them, so a blank box is a mistake to report, not a group to keep.
+	return $self->render(json => { error => 'values= required: one value on each line' }, status => 400)
+		unless grep { /\S/ } @values;
 
 	my $models = $self->_read_models;
 	$models->{groups}{$spec}{$col}{$group_name} = \@values;
@@ -15789,6 +16021,257 @@ sub analyses_share ($self) {
 		token => $token, url => $url, expires => $expires,
 		lasts_restart => $self->_share_links_last ? Mojo::JSON::true() : Mojo::JSON::false(),
 	});
+}
+
+# ---------------------------------------------------------------------------
+# Alerts: thresholds kept on a canvas, checked from the panel or on a timer
+# ---------------------------------------------------------------------------
+
+Readonly my $ALERT_MAX_THRESHOLDS => 50;
+Readonly my $ALERT_RECENT         => 20;
+
+# _alerts_error(\%alerts) -> $message | undef
+#
+# Purpose: Refuse a canvas's alerts that the check could not read.
+# Entry:   { thresholds => [ { measure, op, value, col?, fn? } ], suppress?,
+#          recovery? }.
+# Exit:    A plain-English reason, or undef.
+sub _alerts_error {
+	my ($alerts) = @_;
+	return 'alerts must be an object' unless ref $alerts eq 'HASH';
+	my $list = $alerts->{thresholds} // [];
+	return 'alerts.thresholds must be an array' unless ref $list eq 'ARRAY';
+	return "alerts.thresholds may hold at most $ALERT_MAX_THRESHOLDS entries" if @$list > $ALERT_MAX_THRESHOLDS;
+	my %ops = map { $_ => 1 } Database::BI::Alert::operators();
+	my %fns = map { $_ => 1 } Database::BI::Alert::functions();
+	for my $t (@$list) {
+		return 'each alert threshold must be an object' unless ref $t eq 'HASH';
+		for my $k (qw(measure op value)) {
+			return "an alert threshold needs $k" unless defined $t->{$k} && !ref $t->{$k} && length $t->{$k};
+		}
+		return 'an alert threshold names a measure of 1 to 200 characters without control characters'
+			unless length $t->{measure} <= 200 && $t->{measure} !~ /[\x00-\x1f\x7f:|]/;
+		return "an alert threshold's comparison must be one of " . join(' ', sort keys %ops)
+			unless $ops{ $t->{op} };
+		return "an alert threshold's value must be a number"
+			unless $t->{value} =~ /\A-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?\z/;
+		if (defined $t->{fn} || defined $t->{col}) {
+			return "an alert threshold's function must be one of " . join(' ', sort keys %fns)
+				unless defined $t->{fn} && !ref $t->{fn} && $fns{ $t->{fn} };
+			return 'an alert threshold needs a column unless it counts rows'
+				if $t->{fn} ne 'count' && !(defined $t->{col} && !ref $t->{col} && length $t->{col});
+			return 'an alert threshold names a column of up to 200 characters without control characters'
+				if defined $t->{col} && (ref $t->{col} || length $t->{col} > 200 || $t->{col} =~ /[\x00-\x1f\x7f]/);
+		}
+	}
+	if (defined $alerts->{suppress} && (ref $alerts->{suppress} || length $alerts->{suppress})) {
+		return 'alerts.suppress must be a time such as 30m, 6h or 1d'
+			unless !ref $alerts->{suppress} && defined Database::BI::Alert::parse_duration($alerts->{suppress});
+	}
+	return undef;
+}
+
+# _alerts_of(\%canvas) -> { thresholds, suppress, recovery }
+#
+# Purpose: The canvas's alerts in one shape, whether or not it has any.
+sub _alerts_of {
+	my ($a) = @_;
+	my $al = ref $a->{alerts} eq 'HASH' ? $a->{alerts} : {};
+	return {
+		thresholds => [ grep { ref $_ eq 'HASH' } @{ ref $al->{thresholds} eq 'ARRAY' ? $al->{thresholds} : [] } ],
+		suppress   => defined $al->{suppress} && !ref $al->{suppress} ? $al->{suppress} : '',
+		recovery   => $al->{recovery} ? 1 : 0,
+	};
+}
+
+# _alert_files($c) -> ($state_path, $log_path) | ()
+#
+# Purpose: Where alerts keep their memory and their log: the model folder,
+#          beside analyses.json, where script/bi-alert keeps its state too.
+sub _alert_files {
+	my ($c) = @_;
+	my $apath = $c->_analyses_path // return ();
+	my $dir = Mojo::File->new($apath)->dirname;
+	return ($dir->child('alerts-state.json')->to_string, $dir->child('alerts-log.json')->to_string,
+		$dir->child('alerts-run.json')->to_string);
+}
+
+# GET /api/analyses/:id/alerts
+#
+# What the canvas's Alerts panel shows: the thresholds, the measures the canvas
+# already defines, the recent alerts, and whether a delivery command is set.
+sub alerts_get ($self) {
+	my $id = $self->stash('id') // '';
+	return $self->render(json => { error => _message_text('error_analysis_id_invalid') }, status => 400)
+		unless $id =~ /\A[A-Za-z0-9]+\z/;
+	my $a = $self->_read_analyses->{$id};
+	return $self->render(json => { error => sprintf(_message_text('error_analysis_not_found'), $id) }, status => 404)
+		unless $a;
+
+	my $of = _alerts_of($a);
+	my (undef, $log) = _alert_files($self);
+	my @recent = grep { ($_->{id} // '') eq $id } Database::BI::Alert::load_log($log);
+	@recent = reverse @recent;
+	splice @recent, $ALERT_RECENT if @recent > $ALERT_RECENT;
+	for my $e (@recent) { $e->{when} = Database::BI::Alert::iso($e->{time}) }
+
+	my $every = $self->app->config('alert_every');
+	$self->render(json => {
+		%$of,
+		spec     => ($a->{datasets} && $a->{datasets}[0] ? $a->{datasets}[0]{spec} : undef),
+		measures => [ map { $_->{as} // $_->{alias} } grep { ref $_ eq 'HASH' } Database::BI::Alert::measures_of($a) ],
+		recent   => \@recent,
+		notify   => $self->app->config('alert_notify_cmd') ? Mojo::JSON::true() : Mojo::JSON::false(),
+		every    => (defined $every && length $every ? "$every" : undef),
+	});
+}
+
+# POST /api/analyses/:id/alerts/check   { "dry": true }
+#
+# Checks the canvas's thresholds now, exactly as the timer does.  "dry" reports
+# without recording anything or delivering.
+sub alerts_check ($self) {
+	my $id = $self->stash('id') // '';
+	return $self->render(json => { error => _message_text('error_analysis_id_invalid') }, status => 400)
+		unless $id =~ /\A[A-Za-z0-9]+\z/;
+	return $self->render(json => { error => sprintf(_message_text('error_analysis_not_found'), $id) }, status => 404)
+		unless $self->_read_analyses->{$id};
+	my $body = length($self->req->body // '') ? eval { decode_json($self->req->body) } : {};
+	return $self->render(json => { error => _analysis_json_error($@) }, status => 400)
+		unless ref $body eq 'HASH';
+
+	my $r = check_alerts($self, $id, dry => $body->{dry} ? 1 : 0);
+	return $self->render(json => { error => $r->{error} }, status => $r->{status} // 400) if $r->{error};
+	$self->render(json => $r);
+}
+
+# check_alerts($c, $id, %opt) -> \%result
+#
+# Purpose: Check one canvas's thresholds against its first dataset: what the
+#          Alerts panel's buttons and the timer both do.
+# Entry:   $c is a controller; $id a saved canvas.  dry => 1 reports only; now
+#          => $epoch replaces the clock (tests).
+# Exit:    { lines, crossings, recoveries, delivered, problem?, dry } -- or
+#          { error, status } when nothing could be checked.
+# Side Effects: Unless dry: records announced crossings in alerts-state.json
+#          (the throttle and recovery memory script/bi-alert shares), appends to
+#          alerts-log.json, and runs config alert_notify_cmd once when anything
+#          is announced.  A delivery that fails records nothing, so the next
+#          check announces it again.
+sub check_alerts {
+	my ($c, $id, %o) = @_;
+	croak 'check_alerts() needs a controller and a canvas id' unless ref $c && defined $id;
+	my $a = $c->_read_analyses->{$id}
+		or return { error => sprintf(_message_text('error_analysis_not_found'), $id), status => 404 };
+	my $of = _alerts_of($a);
+	return { error => _message_text('error_alerts_none'), status => 400 } unless @{ $of->{thresholds} };
+
+	my ($state_path, $log_path) = _alert_files($c);
+	return { error => _message_text('error_alerts_store'), status => 503 } unless defined $state_path;
+
+	my $spec = $a->{datasets} && $a->{datasets}[0] ? $a->{datasets}[0]{spec} : undef;
+	my ($source) = defined $spec ? $c->_open_spec($spec) : ();
+	my $records = $source ? eval { $source->fetch_all } : undef;
+	return { error => _message_text('error_alerts_data'), status => 400 } unless ref $records eq 'ARRAY';
+
+	my @measures = Database::BI::Alert::measures_of($a);
+	my $results = Database::BI::Alert::measure_results(\@measures, $records);
+
+	my $dry      = $o{dry} ? 1 : 0;
+	my $now      = $o{now} // time;
+	my $suppress = Database::BI::Alert::parse_duration($of->{suppress}) // 0;
+	my $lock     = _store_lock($c, $state_path);
+	my ($state, $problem) = Database::BI::Alert::load_state($state_path);
+	$c->app->log->warn("Alerts: $problem") if defined $problem;
+
+	my $outcome = Database::BI::Alert::evaluate(
+		id => $id, results => $results, now => $now, state => $state,
+		checks => [ map { Database::BI::Alert::check_for($_) } @{ $of->{thresholds} } ],
+		suppress => $suppress, suppress_text => $of->{suppress}, recovery => $of->{recovery}, keep => 1,
+	);
+	my @crossings  = @{ $outcome->{crossings} };
+	my @recoveries = @{ $outcome->{recoveries} };
+
+	my @text = (
+		'Analysis: ' . ($a->{name} // ''),
+		'Rows:     ' . scalar(@$records),
+		'Measures:',
+		(map { '  ' . $_ . ' = ' . ($results->{$_} // '(null)') } sort keys %$results),
+		@{ $outcome->{lines} },
+	);
+	my %result = (lines => \@text, crossings => \@crossings, recoveries => \@recoveries,
+		delivered => undef, dry => $dry);
+
+	my @announced = (@crossings, @recoveries);
+	my $failed = 0;
+	my $command = $c->app->config('alert_notify_cmd');
+	if (!$dry && @announced && defined $command && length $command) {
+		my @parts;
+		push @parts, sprintf('%d threshold crossing%s', scalar @crossings, @crossings == 1 ? '' : 's') if @crossings;
+		push @parts, sprintf('%d recover%s', scalar @recoveries, @recoveries == 1 ? 'y' : 'ies') if @recoveries;
+		my ($ok, $why) = Database::BI::Alert::deliver(
+			command => $command, event => (@crossings ? 'crossed' : 'recovery'),
+			subject => (@announced == 1 ? $announced[0] : join(', ', @parts)),
+			message => join("\n", @text) . "\n", timeout => 30,
+		);
+		$result{delivered} = $ok ? 1 : 0;
+		unless ($ok) {
+			$failed = 1;
+			$result{problem} = $why;
+			$c->app->log->warn("Alerts: $why; the alert is not recorded, so the next check announces it again");
+		}
+	}
+
+	# A failed delivery has told nobody, so the throttle must not remember it.
+	unless ($dry || $failed) {
+		if ($outcome->{changed}) {
+			my ($ok, $why) = Database::BI::Alert::save_state($state_path, $state);
+			$c->app->log->warn("Alerts: $why") unless $ok;
+		}
+		if (@announced) {
+			my ($ok, $why) = Database::BI::Alert::append_log($log_path, $now, $id, \@crossings, \@recoveries);
+			$c->app->log->warn("Alerts: $why") unless $ok;
+		}
+	}
+	return \%result;
+}
+
+# run_scheduled_alerts($app, %opt) -> $count
+#
+# Purpose: The timer's work: check every canvas that has thresholds.  Called
+#          every config alert_every seconds by every worker, so a stamp in
+#          alerts-run.json, taken under a lock, lets one worker in a period do it.
+# Entry:   every => seconds between checks; now => $epoch (tests).
+# Exit:    How many canvases were checked (0 when another worker had, or none).
+sub run_scheduled_alerts {
+	my ($app, %o) = @_;
+	# A controller of our own kind, as the scripts make one; it holds its
+	# transaction weakly, so this sub keeps it.
+	my $tx = Mojo::Transaction::HTTP->new;
+	my $c  = Database::BI::Controller::Dashboard->new(app => $app, tx => $tx);
+	my (undef, undef, $run_path) = _alert_files($c);
+	return 0 unless defined $run_path;
+	my $now = $o{now} // time;
+	my $every = $o{every} // 0;
+	{
+		my $lock = _store_lock($c, $run_path);
+		my ($run) = Database::BI::Alert::load_state($run_path);
+		return 0 if $run->{last_run} && $now - $run->{last_run} < $every * 0.9;
+		$run->{last_run} = $now;
+		Database::BI::Alert::save_state($run_path, $run);
+	}
+	my $count = 0;
+	my $all = $c->_read_analyses;
+	for my $id (sort keys %$all) {
+		next unless @{ _alerts_of($all->{$id})->{thresholds} };
+		my $r = eval { check_alerts($c, $id, now => $now) };
+		if (!$r || $r->{error}) {
+			$app->log->warn("Alerts: canvas $id not checked: " . ($r ? $r->{error} : _tidy_error($@)));
+			next;
+		}
+		$count++;
+	}
+	return $count;
 }
 
 # GET /share/:id?token=...

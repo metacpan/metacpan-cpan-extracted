@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta2::DeviceClaimConfiguration;
 # ABSTRACT: DeviceClaimConfiguration is used for configuration parameters in DeviceClaim.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s opaque => 'Resource::V1beta2::OpaqueDeviceConfiguration';
@@ -23,7 +23,7 @@ IO::K8s::Api::Resource::V1beta2::DeviceClaimConfiguration - DeviceClaimConfigura
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 opaque
 

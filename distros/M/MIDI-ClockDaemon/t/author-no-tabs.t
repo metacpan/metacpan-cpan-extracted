@@ -17,7 +17,9 @@ use Test::NoTabs;
 my @files = (
     'lib/MIDI/ClockDaemon.pm',
     't/00-compile.t',
-    't/01-methods.t'
+    't/01-methods.t',
+    't/02-clock.t',
+    't/lib/Test/FakeMidiOut.pm'
 );
 
 notabs_ok($_) foreach @files;

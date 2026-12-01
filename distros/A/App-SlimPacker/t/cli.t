@@ -9,6 +9,8 @@ use File::Temp qw(tempdir);
 use File::Path qw(mkpath);
 
 use lib "$FindBin::Bin/../lib";
+use lib "$FindBin::Bin/lib";
+use ShellQuote qw(shq);
 
 my $LIB = "$FindBin::Bin/../lib";
 my $CLI = "$FindBin::Bin/../bin/slimpack";
@@ -19,12 +21,12 @@ my $TD;
 sub run {
     my @args = @_;
     our $TD_HOLDER;
-    my $cover = '';
+    my @cover;
     if ($ENV{COVER_DB}) {
         my $sel = join ',', '-silent,+select,App/SlimPacker', '+select,bin/slimpack';
-        $cover = qq{-MDevel::Cover=-db,$ENV{COVER_DB},$sel };
+        @cover = ("-MDevel::Cover=-db,$ENV{COVER_DB},$sel");
     }
-    my $cmd = join ' ', (qq{'$^X'} . " -I'$LIB' $cover") . ("'$CLI'"), map { "'$_'" } @args;
+    my $cmd = join ' ', map { shq($_) } $^X, "-I$LIB", @cover, $CLI, @args;
     my $out = `$cmd 2>&1`;
     $out =~ s/^Devel::Cover:.*\n//mg;
     my $rc  = $? >> 8;
@@ -98,7 +100,7 @@ my ($td, $out, $rc);
     write_fixture("$fixture/auto/Fake/Mod/.packlist", "$fixture/Fake/Mod.pm\n");
     write_fixture("$fixture/Fake/None.pm", "package Fake::None;\n1;\n");
     {
-        local $ENV{PERL5LIB} = join(':', $fixture, ($ENV{PERL5LIB} // ()));
+        local $ENV{PERL5LIB} = join($Config::Config{path_sep}, $fixture, ($ENV{PERL5LIB} // ()));
         ($out, $rc) = run('packlists-for', 'Fake::Mod');
         is $rc, 0, 'packlists-for exits 0 (bare module name)';
         unlike $out, qr/Failed to load/, 'bare module name normalised, no load failure';

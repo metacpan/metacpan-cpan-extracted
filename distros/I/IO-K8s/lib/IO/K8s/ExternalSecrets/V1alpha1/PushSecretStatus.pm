@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::PushSecretStatus;
 # ABSTRACT: PushSecretStatus indicates the history of the status of PushSecret.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s conditions            => ['+IO::K8s::ExternalSecrets::V1alpha1::PushSecretStatusCondition'];
@@ -26,7 +26,7 @@ IO::K8s::ExternalSecrets::V1alpha1::PushSecretStatus - PushSecretStatus indicate
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 conditions
 

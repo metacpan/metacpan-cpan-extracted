@@ -1,0 +1,42 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kvset+json"
+      },
+      "method" : "GET",
+      "path_and_query" : "/kv?snapshot=phase5-fixture-snapshot&api-version=2023-10-01"
+   },
+   "response" : {
+      "body" : {
+         "etag" : "fixture-etag",
+         "items" : [
+            {
+               "content_type" : null,
+               "etag" : "fixture-etag",
+               "key" : "phase5-fixture-alpha",
+               "label" : "integration",
+               "last_modified" : "2024-01-01T00:00:00+00:00",
+               "locked" : false,
+               "tags" : {},
+               "value" : "captured labeled alpha"
+            },
+            {
+               "content_type" : null,
+               "etag" : "fixture-etag",
+               "key" : "phase5-fixture-beta",
+               "label" : "integration",
+               "last_modified" : "2024-01-01T00:00:00+00:00",
+               "locked" : false,
+               "tags" : {},
+               "value" : "captured labeled beta"
+            }
+         ]
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.kvset+json; charset=utf-8",
+         "etag" : "\"fixture-etag\""
+      },
+      "status" : 200
+   }
+}

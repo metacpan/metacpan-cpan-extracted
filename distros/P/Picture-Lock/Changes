@@ -1,4 +1,13 @@
 Revision history for Picture-Lock
 
+0.02    2026-12-01
+        - Fix: src/windows.c did not compile where the system headers expect a Windows before Vista, as with Strawberry Perl 5.24.
+        - Fix: a file that may not be written was left open to writing when it was unlocked on Windows.
+        - Fix: on Windows the null device was taken for a person at a terminal.
+        - Fix: unlock stopped at a time before 1970 on DragonFly BSD, which sets none. It is given the first second of 1970 and told of.
+        - Fix t/70-command.t under a umask other than 022, and on Cygwin.
+        - Fix t/40-archive.t on GNU Hurd.
+        - Fix t/40-archive.t and t/50-lock.t on Haiku.
+
 0.01    2026-11-30
         First version.

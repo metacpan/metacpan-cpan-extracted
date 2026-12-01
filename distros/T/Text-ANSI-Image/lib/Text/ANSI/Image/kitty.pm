@@ -84,7 +84,11 @@ my $serial = 0;
 
 sub render {
     my($self, $file, $w, $h, $type, $cols, $rows) = @_;
+    # not reduced below twice the pixels of the cells, on the screen
+    # (which the tty tells) or of the image, so that it is drawn finely
     my $cw = ($self->terminal)[2] || $Text::ANSI::Image::CELL[0];
+    my($sw) = $self->screen_cell;
+    $cw = $sw if $sw and $sw > $cw;
     my $png = $self->png($file, $w, $type, $cols * $cw * 2) // return;
     # an id of 24 bits that another program is not likely to use
     my $id = ((($$ & 0xffff) << 8) | (++$serial & 0xff)) | 0x010000;

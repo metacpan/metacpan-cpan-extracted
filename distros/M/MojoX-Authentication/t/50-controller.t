@@ -24,7 +24,11 @@ my $mauth = MojoX::Authentication->new(
          {
             class => 'MojoX::Authentication::Model::Hash',
             args  => { db => { foo => { secret => 'right' } },
-                       secrets_are_cleartext => 1 },
+                       secrets_are_cleartext => 1,
+                       # Argon2 at its minimum, slow testers time out
+                       # otherwise: see t/36
+                       crypt_passphrase => { encoder => { module => q<Argon2>,
+                          memory_cost => q<8k>, time_cost => 1 } } },
          },
          FakeSAML2->new,
       ],

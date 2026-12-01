@@ -1,6 +1,6 @@
 package IO::K8s::Role::HelmManaged;
 # ABSTRACT: Role for K3s Helm chart management
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use Moo::Role;
 
 # The fluent setters below build the spec through IO::K8s::Role::SpecBuilder
@@ -57,7 +57,7 @@ IO::K8s::Role::HelmManaged - Role for K3s Helm chart management
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SYNOPSIS
 

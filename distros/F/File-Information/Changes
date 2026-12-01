@@ -1,3 +1,8 @@
+v0.18  2026-12-01Z
+    - Added RFC 6920 names to digest_info()
+    - Added support for --by-ise in file-information-dump
+    - Added support to find files by ise in stores
+
 v0.17  2026-05-01Z
     - Corrected support for GIMP Palette files (gpl)
     - Corrected some regex for binary data

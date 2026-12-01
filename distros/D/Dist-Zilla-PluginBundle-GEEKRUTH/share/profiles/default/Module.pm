@@ -1,12 +1,14 @@
 package {{$name}};
-use Modern::Perl;
+use Modern::Perl '2019';  # v5.28
 use Carp;
+
+# ABSTRACT:
+# VERSION
+# AUTHORITY
 
 1;
 
 __END__
-
-# ABSTRACT:
 
 =pod
 

@@ -22,7 +22,7 @@ use Date::Manip;
 use Getopt::Long 2.33;
 use Pod::Usage;
 
-our $VERSION = '0.135';
+our $VERSION = '0.136';
 
 my %opt;
 

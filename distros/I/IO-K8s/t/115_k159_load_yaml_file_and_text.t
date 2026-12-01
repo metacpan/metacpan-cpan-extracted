@@ -129,6 +129,21 @@ subtest 'GUARD: empty / whitespace-only text gives []' => sub {
     is_deeply($k8s->load_yaml('# note'),  [], 'comment only');
 };
 
+# Claim: whitespace-only text is never looked up as a path. Windows drops
+# trailing spaces from a path, so there '   ' names the current directory; a
+# directory named '   ' in the current directory does the same here.
+subtest 'GUARD: whitespace-only text is text even where it names a directory' => sub {
+    my $cwd  = Path::Tiny->cwd;
+    my $here = tempdir();
+    mkdir "$here/   " or plan skip_all => "no directory named '   ' here: $!";
+    chdir $here or die "chdir $here: $!";
+    my ($objs, $err);
+    eval { $objs = $k8s->load_yaml('   '); 1 } or $err = $@;
+    chdir $cwd or die "chdir $cwd: $!";
+    is($err, undef, "'   ' does not die as a directory");
+    is_deeply($objs, [], "'   ' gives []");
+};
+
 # Claim: a one-line YAML mapping is still YAML text, block or flow.
 subtest 'GUARD: one-line mappings still load' => sub {
     my $objs = $k8s->load_yaml('{apiVersion: v1, kind: Namespace, metadata: {name: ns1}}');

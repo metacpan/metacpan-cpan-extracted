@@ -30,7 +30,7 @@ use Ekorn::Pipeline::Stop          ();
 use Ekorn::Pipeline::Workers::Pool ();
 use Ekorn::Pipeline::Workers::Wire qw(resolve);
 
-our $VERSION = 'v0.1.0';
+our $VERSION = 'v0.1.2';
 
 # Its whole purpose is its three stages, so all three are exported by
 # default, as Futures' are (Ekorn-Pipeline's 2026-0064, D12).

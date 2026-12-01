@@ -1,7 +1,7 @@
 use v5.10;
 
 package Perl::Version::Bumper;
-$Perl::Version::Bumper::VERSION = '0.277';
+$Perl::Version::Bumper::VERSION = '0.289';
 
 use strict;
 use warnings;
@@ -11,13 +11,17 @@ use Path::Tiny ();
 use PPI::Document;
 use PPI::Token::Operator;
 use PPI::Token::Attribute;
+use PPIx::Literal;
 use Carp qw( carp croak );
 
 use Perl::Version::Bumper::Helper::Version qw(
-    version_fmt
-    version_use
-    stable_version
-    stable_version_dec
+  version_fmt
+  version_use
+  stable_version
+  stable_version_dec
+);
+use Perl::Version::Bumper::Helper::PPI qw(
+  drop_statement
 );
 
 # CLASS METHODS
@@ -118,141 +122,6 @@ sub version_num { shift->{version_num} }
 
 # PRIVATE FUNCTIONS
 
-sub __evaluate {
-    map ref()
-      ? $_->[0] eq 'CODE'
-          ? sub { }    # leave anonymous subs as is
-          : $_->[0] eq '[' ? [ __SUB__->( @$_[ 1 .. $#$_ ] ) ]    # ARRAY
-        : $_->[0] eq '{' ? { __SUB__->( @$_[ 1 .. $#$_ ] ) }      # HASH
-        : __SUB__->( @$_[ 1 .. $#$_ ] )    # LIST (flattened)
-      : $_,                                # SCALAR
-      @_;
-}
-
-# given a list of PPI tokens, construct a Perl data structure
-sub _ppi_list_to_perl_list {
-
-    # are there constants we ought to know about?
-    my $constants = ref $_[-1] eq 'HASH' ? pop @_ : {};
-
-    # make sure we have tokens (i.e. deconstruct Statement and Structure objects)
-    my @tokens = grep $_->significant, map $_->tokens, @_;
-    my @stack  = my $root = my $ptr = [];
-    my $prev;
-    while ( my $token = shift @tokens ) {
-        if ( $token->isa('PPI::Token::Structure') ) {
-            if ( $token =~ /\A[[{(]\z/ ) {    # opening
-                $ptr = $token eq '{' && $prev && $prev eq 'sub'    # sub { ... }
-                  ? do { pop @{ $stack[-1] }; ['CODE'] }    # drop 'sub' token
-                  : ["$token"];
-                push @{ $stack[-1] }, $ptr;
-                push @stack,          $ptr;
-            }
-            elsif ( $token =~ /\A[]})]\z/ ) {                      # closing
-                pop @stack;
-                $ptr = $stack[-1];
-            }
-        }
-        elsif ( $token eq ',' || $token eq '=>' ) { }              # skip
-        elsif ( $token->isa('PPI::Token::Symbol') ) {              # variable
-
-            # construct the expression back (and keep the object around)
-            my $expr = PPI::Document->new( \join '', $token, @tokens );
-
-            # PPI::Document -> PPI::Statement
-            # -> PPI::Token::Symbol (ignored), PPI::Sructure::Subscript (maybe)
-            my ( undef, $subscript ) = $expr->child(0)->children;
-            if ( $subscript && $subscript->isa('PPI::Structure::Subscript') ) {
-                shift @tokens for $subscript->tokens;    # drop subcript tokens
-                push @$ptr, "$token$subscript";          # symbol + subscript
-            }
-            else {
-                push @$ptr, "$token";                    # simple symbol
-            }
-        }
-        elsif ($token->isa('PPI::Token::Word')                     # undef
-            && $token eq 'undef'
-            && ( $tokens[0] ? $tokens[0] ne '=>' : !!1 ) )
-        {
-            push @$ptr, undef;
-        }
-        elsif ($token->isa('PPI::Token::HereDoc') ) {              # heredoc
-            push @$ptr, join '', $token->heredoc;
-        }
-        else {
-            my $next_sibling = $token->snext_sibling;
-            push @$ptr,
-
-              # maybe a known constant?
-                exists $constants->{$token} && ( $next_sibling ? $next_sibling ne '=>' : !!1 )
-                                        ? $constants->{$token}
-
-              # various types of strings
-              : $token->can('literal')  ? $token->literal
-              : $token->can('simplify') ? do {
-                  my $clone = $token->clone;
-                  $clone->simplify && $clone->can('literal')
-                                        ? $clone->literal
-                                        : "$clone";
-                }
-              : $token->can('string')   ? $token->string
-
-              # stop at the first operator
-              : $token->isa( 'PPI::Token::Operator' ) ? last
-
-              # give up and just stringify
-              :                         "$token";
-        }
-        $prev = $token;
-    }
-    return __evaluate(@$root);
-}
-
-sub _drop_statement {
-    my ( $stmt, $keep_comments ) = @_;
-
-    # remove non-significant elements before the statement
-    while ( my $prev_sibling = $stmt->previous_sibling ) {
-        last if $prev_sibling->significant;
-        last if $prev_sibling =~ /\n\z/;
-        $prev_sibling->remove;
-    }
-
-    # remove non-significant elements after the statement
-    # if there was no significant element before it on the same line
-    # (i.e. it was the only statement on the line)
-    $stmt->document->index_locations;
-    if (  !$stmt->sprevious_sibling
-        || $stmt->sprevious_sibling->location->[0] ne $stmt->location->[0] )
-    {
-
-        # collect non-significant elements until next newline (included)
-        my ( $next, @to_drop ) = ($stmt);
-        while ( $next = $next->next_sibling ) {
-            if ( $next->significant ) {    # might be a compound statement
-                for my $child ( $next->children ) {
-                    last if $child->significant;
-                    push @to_drop, $child;
-                    last if $child =~ /\n\z/;
-                }
-                last;
-            }
-            push @to_drop, $next;
-            last if $next =~ /\n\z/;
-        }
-
-        # do not drop comments if asked to keep them
-        @to_drop = grep !$_->isa('PPI::Token::Comment') && $_ ne "\n", @to_drop
-          if $keep_comments && grep $_->isa('PPI::Token::Comment'), @to_drop;
-        $_->remove for @to_drop;
-
-        $stmt->document->flush_locations;
-    }
-
-    # and finally remove it
-    $stmt->remove;
-}
-
 sub _drop_bare {
    my ( $type, $module, $doc ) = @_;
     my $use_module = $doc->find(
@@ -267,7 +136,7 @@ sub _drop_bare {
         }
     );
     if ( ref $use_module ) {
-        _drop_statement($_) for @$use_module;
+        drop_statement($_) for @$use_module;
     }
     return;
 }
@@ -371,7 +240,7 @@ sub _replace_stmt {
         $old_stmt->insert_before( $_->remove ) for $new_stmt->elements;
         $old_stmt->remove;
     }
-    else { _drop_statement( $old_stmt, $keep_comments ); }
+    else { drop_statement( $old_stmt, $keep_comments ); }
 }
 
 my %feature_shine = (
@@ -569,7 +438,7 @@ sub _handle_compat_modules {
 
                     # some compat modules have no unimport() sub
                     # so we drop the useless `no $compat`
-                    _drop_statement($include_compat)
+                    drop_statement($include_compat)
                       if exists $feature_in_bundle->{known}{$feature}
                       || $feature{$feature}{compat}{$compat} > 0;
                 }
@@ -600,7 +469,7 @@ sub _handle_compat_modules {
                       && ( exists $feature_in_bundle->{enabled}{$feature}
                         || $feature{$feature}{compat}{$compat} < 0 );
 
-                    _drop_statement($include_compat) if $drop_stmt;
+                    drop_statement($include_compat) if $drop_stmt;
                 }
             }
         }
@@ -702,7 +571,7 @@ sub _cleanup_bundled_features {
 
     # drop experimental warnings, if any
     for my $warn_line ( _find_include( warnings => $doc, 'no' ) ) {
-        my @old_args = _ppi_list_to_perl_list( $warn_line->arguments );
+        my @old_args = PPIx::Literal->convert( $warn_line->arguments );
         next unless grep /\Aexperimental::/, @old_args;
         my @new_args = grep {
             ( my $feature = $_ ) =~ s/\Aexperimental:://;
@@ -730,7 +599,7 @@ sub _cleanup_bundled_features {
             my @remove;
             my $votes = $feature_votes{$status}{$stmt};
 
-	    # check all features controlled by that statement
+            # check all features controlled by that statement
             for my $feature ( grep $_, keys %$votes ) {
                 next
                   if !$votes->{$feature}[0]    # no deletion vote
@@ -777,12 +646,12 @@ sub _insert_version_stmt {
     # record individual features being enabled/disabled
     for my $module (qw( feature experimental )) {
         for my $use_feature ( _find_include( $module => $doc, 'use' ) ) {
-            my @old_args = _ppi_list_to_perl_list( $use_feature->arguments );
+            my @old_args = PPIx::Literal->convert( $use_feature->arguments );
             _add_feature_to_scope( $use_feature, $_, ENABLED ) for @old_args;
             $feature_votes{+ENABLED}{$use_feature}{''} = \@old_args;
         }
         for my $no_feature ( _find_include( $module => $doc, 'no' ) ) {
-            my @old_args = _ppi_list_to_perl_list( $no_feature->arguments );
+            my @old_args = PPIx::Literal->convert( $no_feature->arguments );
             _add_feature_to_scope( $no_feature, $_, DISABLED ) for @old_args;
             $feature_votes{+DISABLED}{$no_feature}{''} = \@old_args;
         }
@@ -856,7 +725,7 @@ sub bump_ppi {
 
             if ( $old_num <= $self->version_num ) {
                 _insert_version_stmt( $self, $doc, $old_num );
-                _drop_statement( $use_v, !!1 );
+                drop_statement( $use_v, !!1 );
             }
         }
     }

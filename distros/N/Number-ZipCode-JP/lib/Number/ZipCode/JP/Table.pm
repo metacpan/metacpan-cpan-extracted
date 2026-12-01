@@ -3,7 +3,7 @@ package Number::ZipCode::JP::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.20261030';
+our $VERSION = '0.20261130';
 
 no warnings 'once';
 

@@ -1,6 +1,8 @@
 # Test origin: AI
 use Test2::V0;
+
 use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
 
 use DBI;
 use DBIx::QuickORM;
@@ -300,6 +302,22 @@ subtest passthrough => sub {
     $map->field(things => 'note')->{passthrough} = 1;
     my $again = DBIx::QuickORM->new(dbh => $dbh, db_map => $map, types => {things => {prefs => 'JSON', at => 'DateTime'}})->db_map;
     ok(!$again->field(things => 'note')->{passthrough}, "A given map's marks are worked out again");
+};
+
+subtest elective => sub {
+    my $orm = orm(
+        elective    => ['gone'],
+        types       => {gone => {a => 'JSON'}},
+        omit        => {gone => ['a']},
+        row_classes => {gone => undef},
+        fks         => {gone => {users => {a => 'id'}}, users => {gone => {id => 'a'}}},
+    );
+    ok($orm,                                        "Arguments naming an absent elective table are dropped instead of croaking");
+    ok(!$orm->db_map->table('users')->{fk}->{gone}, "as are foreign keys to it");
+    like(dies { $orm->handle('gone') }, qr/The table 'gone' is not in the database map \(it is elective, and this database does not have it\)/, "A handle on it says it is elective and absent");
+
+    like(dies { orm(types    => {gone => {a => 'JSON'}}) }, qr/'types' names the table 'gone', which is not in the database map/, "Without elective it still croaks");
+    like(dies { orm(elective => 'gone') },                  qr/'elective' must be an arrayref of table names/,                    "elective is a list of names");
 };
 
 subtest db_map => sub {

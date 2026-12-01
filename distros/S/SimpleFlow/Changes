@@ -1,7 +1,40 @@
 Revision history for SimpleFlow
 
 
-0.1961 2026-11-18 (Claude Opus 5.5 helped)
+0.1962 2026-11-30
+
+ [Fixed]
+
+ - **An interrupt that reached `parallel()` just after it forked a task
+     reached no task, and the step ran on to its end.** `parallel()` passes
+     HUP, INT, QUIT and TERM on to the processes it has recorded as running,
+     and recorded a process only once `fork()` had returned; one that
+     arrived in between found nothing to send to. The forked worker had a
+     window of its own: from the fork until `task()` held these signals
+     back, one passed on to it went to the caller's handler, which the
+     worker restores, and not to the command. The interrupts are now held
+     back from before each fork until the process is recorded, and in the
+     worker until `task()`'s own handlers are in place. A CPAN tester on
+     perl 5.30.3, x86_64-linux-quadmath, failed 1 subtest of
+     `t/07.coverage.t` this way: the step ran its full 30 s and
+     `parallel()` returned with no failure. `t/14.fixes.t` sends the signal
+     inside the window, and fails against 0.1961, and against 0.1961 with
+     only the first window closed. A module defect.
+
+ [Tests]
+
+ - **The test of `quiet => 1` allowed the quiet log to be at most 8 bytes
+     shorter than the other.** The record's `duration`, `start.time` and CPU
+     times are printed in as many digits as the NV needs, up to 34 for a
+     `__float128`, so on a quadmath perl the two logs differ in length from
+     run to run: from 8 bytes shorter to 10 longer in 300 runs here. A CPAN
+     tester on perl 5.32.1, i686-linux-64int-quadmath, found it 9 shorter
+     and failed 1 subtest of `t/02.fixes.t`. The test now compares the two
+     logs with every number masked, which also catches a lost line. The
+     module was right.
+
+
+0.1961 2026-11-18
 
  [Fixed]
 
@@ -39,7 +72,7 @@ Revision history for SimpleFlow
      `t/lib/Platform.pm`, and skips when it did not. The module reports what
      `times()` gives; the documentation of `cpu.user` now names the Hurd.
 
-0.196 2026-11-17 (Claude Opus 5.5 helped)
+0.196 2026-11-17
 
  [Added]
 
@@ -99,7 +132,7 @@ Revision history for SimpleFlow
      module; the copy lagged, and 0.195's POD said "version 0.194".
      `md2pod.pl` now writes the POD into `lib/SimpleFlow.pm` itself again.
 
-0.195 2026-10-07 (Claude Opus 5.5 helped)
+0.195 2026-10-07
 
  [Tests]
 
@@ -113,7 +146,7 @@ Revision history for SimpleFlow
      its input newer than its output with a `sleep 2` between the writes,
      and now sets both times with `utime`. The module is unchanged.
 
-0.194 2026-10-05 (Claude Opus 5.5 helped)
+0.194 2026-10-05
 
  [Fixed]
 
@@ -150,7 +183,7 @@ Revision history for SimpleFlow
      HUP, INT, QUIT, TERM and TSTP inherited ignored. It fails against
      0.193's tests, and roughly doubles the time the suite takes.
 
-0.193 2026-10-03 (Claude Opus 5.5 helped)
+0.193 2026-10-03
 
  [Changed]
 
@@ -170,7 +203,7 @@ Revision history for SimpleFlow
      `failed.outputs`, are not arguments and keep their names. A
      `stale_cmd` digest recorded by 0.192 is still valid.
 
-0.192 2026-10-02 (Claude Opus 5.5 helped)
+0.192 2026-10-02
 
  [Fixed]
 
@@ -276,7 +309,7 @@ Revision history for SimpleFlow
 
  - `t/09.fixes.t` covers each of the above, and fails against 0.191.
 
-0.191 2026-09-27 (Claude Opus 5.5 helped)
+0.191 2026-09-27
 
  [Fixed]
 
@@ -312,7 +345,7 @@ Revision history for SimpleFlow
  - A string `cmd` inside a wrapper is run by `cmd.exe /c` on MSWin32, not by
      `/bin/sh -c` as the documentation said.
 
-0.19 2026-09-26 (Claude Opus 5.5 helped)
+0.19 2026-09-26
 
  [Fixed]
 
@@ -509,7 +542,7 @@ Revision history for SimpleFlow
      make `system` return -1: win32.c's `do_aspawn` sets the status to
      255 * 256, so `exit` is 255. The test now expects 255 there.
 
-0.181 2026-09-25 (Claude Opus 5 helped)
+0.181 2026-09-25
 
  [Tests]
 
@@ -524,7 +557,7 @@ Revision history for SimpleFlow
      string, which MSWin32 retries through `cmd.exe`, is required only to
      fail with a non-zero `exit` there rather than `-1`.
 
-0.18 2026-09-24 (Claude Opus 5 helped)
+0.18 2026-09-24
 
  [Fixed]
 
@@ -605,7 +638,7 @@ Revision history for SimpleFlow
      command's output escaped an in-memory `STDOUT`; it now asserts that the
      output is in the record.
 
-0.17 2026-09-14 (Claude Opus 5 helped)
+0.17 2026-09-14
 
  [Fixed]
 
@@ -678,7 +711,7 @@ Revision history for SimpleFlow
      `md2pod.pl`. The distribution is 17 files, and passes its own suite (60
      tests) when the tests are run inside the built tree.
 
-0.162 2026-09-12 (Claude Opus 5 helped)
+0.162 2026-09-12
 
  [Tests]
 
@@ -699,7 +732,7 @@ Revision history for SimpleFlow
      `quiet` was wrong: on every version the record goes to the terminal
      unless `quiet => 1` and to the log either way.
 
-0.161 2026-09-07 (Claude Opus 5 helped)
+0.161 2026-09-07
 
  [Fixed]
 
@@ -751,7 +784,7 @@ Revision history for SimpleFlow
      generating it.
 
 
-0.16 2026-08-28 (Claude Opus 5 helped)
+0.16 2026-08-28
 
  [Fixed]
 
@@ -824,7 +857,7 @@ Revision history for SimpleFlow
      `output.files` always was. A scalar argument used to be stored raw.
  - `POSIX` (core) is now a dependency, for `_exit` in the timeout child.
 
-0.15 2026-07-17 (Claude Opus 4.8 helped)
+0.15 2026-07-17 
 
  - addition of `output.file`, a single-file convenience form of `output.files`. It
    takes one plain filename, cannot be combined with `output.files`, and dies if
@@ -834,7 +867,7 @@ Revision history for SimpleFlow
 
  - improved coverage testing
 
-0.14 2026-06-29 (Claude Opus 4.8 helped)
+0.14 2026-06-29 
 
  [`task`]
  - **New:** accepts a flat key/value list as well as a hash ref —
@@ -854,7 +887,7 @@ Revision history for SimpleFlow
 
 0.13 2026-06-11
 
- [Fixed (Claude Opus 4.8 helped)]
+ [Fixed]
 
  - **Exit status and signal are now decoded correctly.** `task()` previously
      computed the exit code (`$status >> 8`) and *then* derived the signal as

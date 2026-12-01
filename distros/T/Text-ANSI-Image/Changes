@@ -1,5 +1,14 @@
 Revision history for Perl extension Text-ANSI-Image
 
+0.06 2026-11-30T16:59:32Z
+
+    - An image takes as many cells as its pixels divided by 8x17 (or
+      TERM_CELLSIZE), about a character of a web page, whatever the
+      display and the font: it grows with the font, as an image of a web
+      page does when the page is zoomed, and is drawn finer on a Retina
+      display.  The size of a cell is no longer asked of the terminal,
+      and shellenv is removed
+
 0.05 2026-11-30T07:33:37Z
 
     - An image of no size given is as large as a web browser shows it, a

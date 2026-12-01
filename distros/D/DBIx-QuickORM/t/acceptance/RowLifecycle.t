@@ -161,7 +161,7 @@ do_for_all_dbs {
             $found = $orm->find_or_insert(people => {id => 25, name => 'f'});
             $_[0]->rollback;
         });
-        my $state = sub { DBIx::QuickORM::LookupTable->row_state($_[0]) // 'in db' };
+        my $state = sub { DBIx::QuickORM::RowState->state($_[0]) // 'in db' };
         is([map { $_->is_in_db } $viv, @many, $found], [0, 0, 0, 0], "A row insert, insert_many, and find_or_insert are undone too");
         is($state->($data),                            'vivified',   "and so is a plain insert's row data");
 

@@ -9,6 +9,8 @@ use Carp qw(croak);
 use Mojo::File ();
 use Mojo::URL;
 use Database::BI::I18N ();
+use Database::BI::Alert ();
+use Scalar::Util ();
 use Database::BI::Util ();
 use Database::BI::Sessions;
 use CHI	();
@@ -19,27 +21,12 @@ use Database::BI::Model::DataSource;
 use Database::BI::Tutorial;
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.024.0 into META; a plain dotted string becomes v0.024.0 there.
-use version; our $VERSION = version->declare('0.024.0');
+# writes 0.025.0 into META; a plain dotted string becomes v0.025.0 there.
+use version; our $VERSION = version->declare('0.025.0');
 
 # The roadmap after 0.021.0, from its gap analysis (2026-11-06).
 #
 # Features:
-# TODO: More JSON: JSON Lines (.jsonl, .ndjson); optional dot-path flattening
-#	of nested objects (address.city) instead of JSON text; reading a large
-#	file as a stream rather than all at once.
-# TODO: Ranges for historical data: windows anchored to the data rather than
-#	to today ("the first decade in the data"), and decade and century span=
-#	buckets for year columns.
-# TODO: Multi-sheet XLSX: ?sheet= and a sheet picker, through the /tables
-#	cards that JSON and SQLite use.
-# TODO: A better Print: a heading naming the view's filters and range, a
-#	"print the rows shown" mode, and a server-side PDF for views too large
-#	for the browser to lay out (Print asks first past 10,000 rows).
-# TODO: Encoding on upload: detect Windows-1252 (a BOM is read past since
-#	0.021.0) and say which encoding was used.
-# TODO: Alerts in the app: a canvas panel to set bi-alert's thresholds and
-#	see recent alerts, so they do not need cron.
 # TODO: More databases: PostgreSQL through Database::Join::Catalog, as MariaDB
 #	is, and a columnar backend (DuckDB or Parquet) for files too large for
 #	SQLite extracts.
@@ -148,7 +135,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 =head1 VERSION
 
-0.024.0
+0.025.0
 
 =head1 DESCRIPTION
 
@@ -370,7 +357,18 @@ columns, and dedup), read from C<GET /export?format=json>, with the columns in
 the order the table shows them and sorted as it is sorted.  Nothing else on
 the page is printed, and the header row repeats on each printed page.  A row
 deleted from the page with Delete selected is still printed; a deleted column
-is not.
+is not.  Every print starts with a heading: the view's name, its filters in
+words (C<region is North; amount E<gt> 20>), its time range and whether
+duplicates were removed, and when it was printed.  B<Print shown>, beside it,
+prints only the rows the table shows now (this page of a long view), as it
+shows them.  B<PDF> asks the server to lay out every row (C<GET
+/export?format=pdf>, which takes C<xcol=>, C<sort=> and C<dir=> like the
+page) for a view too large for the browser.  Print offers it when a view has
+more than 10,000 rows.  The PDF uses the PDF's own Helvetica: Latin-1 text
+prints as written, any other character as C<?>, and a cell wider than its
+column is cut short.  A view of more than config C<print_pdf_max_rows> rows
+(default 50,000) is refused with a 413.  Past 2,000 rows the PDF is made in a
+separate process, so the server goes on answering (not on Windows).
 
 =item *
 
@@ -402,7 +400,12 @@ through without re-encoding; the application serves the resulting page as
 C<text/html; charset=UTF-8>, so full Unicode is displayed correctly as
 long as the source file itself is UTF-8.  A UTF-8 byte-order mark at the
 start of a CSV, TSV, PSV or JSON file (Excel's "CSV UTF-8" writes one) is
-read past, so it is not part of the first column's name.
+read past, so it is not part of the first column's name.  A file dropped
+on the page (C<POST /upload>) that is a CSV, TSV, PSV, JSON or JSON Lines file
+and is not valid UTF-8 is read as Windows-1252 (what Excel's plain "CSV" writes
+on Windows), or as UTF-16 when it starts with that byte-order mark; the saved
+copy is UTF-8, and the table page says which encoding was used.  A file opened
+from a folder, not uploaded, is read as it is.
 
 Filter values (C<f=col:op:val>) are decoded from the URL by Mojolicious
 before reaching the controller and are compared against cell values as
@@ -558,7 +561,12 @@ is set to that at startup unless it is already set).
 Opens any supported file by absolute path (C<?path=>).  Accepts C<?f=>
 filters.  When the file is a multi-table SQLite database, passing
 C<?it=E<lt>tableE<gt>> selects a specific internal table instead of the
-auto-detected first one.
+auto-detected first one.  An Excel workbook with several sheets is treated the
+same way: C</open> sends you to C</tables>, which lists the sheets, and
+C<?sheet=E<lt>nameE<gt>> (or C<?it=>) opens one.  C<?enc=> only adds the note
+saying which encoding an uploaded file was converted from: C<Windows-1252>,
+C<UTF-16LE> or C<UTF-16BE> (any other value is ignored).  The upload's reply
+links with it.
 
 =item C<GET /join>
 
@@ -780,7 +788,7 @@ Renders a pivot/crosstab table.  Parameters:
   topn=N               keep only the top-N row groups
   topn_col=<alias>     measure alias to rank by (required when topn= is set)
   max_cols=N           collapse tail column combos beyond top-N into "Other"
-  format=csv|sqlite|json|xlsx  stream result as a download
+  format=csv|sqlite|json|xlsx|pdf  stream result as a download
   back=<url>           URL for the back breadcrumb link
   f=                   result filters applied before aggregating (repeatable)
 
@@ -1229,6 +1237,22 @@ that a canvas's Share panel downloads; that panel also makes the read-only
 C</share/:id> link (C<POST /api/analyses/:id/share>) and its C</embed/:id>
 code.
 
+=item C<GET /api/analyses/:id/alerts>
+
+The canvas's alert settings as its Alerts panel shows them: C<thresholds>
+(each C<{ measure, op, value }>, with C<col> and C<fn> when the panel defined
+the measure), C<suppress>, C<recovery>, the C<measures> the canvas already
+defines, the C<spec> of its data, the C<recent> alerts (newest first, each with
+C<when>, C<kind> and C<text>), whether a delivery command is set (C<notify>) and
+how often the server checks (C<every>).  The settings are saved with
+C<PATCH /api/analyses/:id> and an C<alerts> key.
+
+=item C<POST /api/analyses/:id/alerts/check>
+
+Checks the canvas's thresholds now, as the timer does, and returns
+C<{ lines, crossings, recoveries, delivered, problem, dry }>.  C<{ "dry": true }>
+reports without recording or delivering anything.  See L</Alerts>.
+
 =item C<GET /calc/list>
 
 Returns C<{ fields: { name: expr } }> for stored virtual calc fields
@@ -1454,6 +1478,16 @@ dates it happened to resolve to when it was written.  The vocabulary is
 A C<this> period ends today; the completed one is C<last_month>,
 C<last_quarter> and so on.
 
+For historical data the Time range menu has four more entries, under
+"Anchored to the data": the first decade, the last decade, the first year and
+the last year of the chosen column's own extent (C</api/range> lists them as
+C<windows>, from L<Database::BI::Util/data_windows>).  A window is counted in
+calendar years from the first day in the data, or back from the last, and one
+as long as the data is not offered.  Unlike the names above they are not
+C<range=> values: choosing one adds the two filters C<< col:ge:lo >> and
+C<< col:le:hi >> for that column, so the link keeps the dates it was made with
+and the toolbar shows them as ordinary chips.
+
 The range is applied as two ordinary filters on that column --
 C<< col:ge:lo >> and C<< col:le:hi >> -- so the table view, every chart, the
 pivot, the column statistics, the insights page, the exports and a saved canvas
@@ -1497,8 +1531,9 @@ The chart and pivot panels carry a C<Time bucket> menu for it, and the line
 graph panel an C<Aggregate> menu beside it and a C<Lines by> menu, which
 sends C<series=>.
 
-C<span=> takes a count and one of C<s>, C<m>, C<h>, C<d>, C<w>, C<mon>, C<q>
-or C<y> -- C<15m>, C<6h>, C<2d>, C<3mon>, C<1q> -- and is refused, naming the
+C<span=> takes a count and one of C<s>, C<m>, C<h>, C<d>, C<w>, C<mon>, C<q>,
+C<y>, C<dec> (a decade) or C<c> (a century) -- C<15m>, C<6h>, C<2d>, C<3mon>,
+C<1q>, C<1dec> -- and is refused, naming the
 interval and the parameter, when the count is zero or the unit is not one of
 those.  It expands into the calculated field a reader could have typed,
 C<< <col>_span:span(<col>,'1h') >>, so there is one pipeline and one set of
@@ -1511,9 +1546,10 @@ Labels are ISO at the bucket's own resolution -- C<2026-10-27T14:00:00>,
 C<2026-10-27>, C<2026-10-01> -- so they sort chronologically as strings and a
 bucketed chart comes out in the right order with no second sort.  C<d>, C<w>,
 C<mon>, C<q> and C<y> are computed from the local calendar, so a daylight-saving
-day is one bucket and a leap day is its own date; C<s>, C<m> and C<h> floor the
-interval out of the epoch.  A value that cannot be read as a time lands in one
-visible C<(unparseable)> bucket rather than disappearing.
+day is one bucket and a leap day is its own date.  C<s>, C<m> and C<h> are
+counted on the local clock too: an hour starts on the hour in every time zone,
+and C<6h> starts at 00:00, 06:00, 12:00 and 18:00.  A value that cannot be read
+as a time lands in one visible C<(unparseable)> bucket rather than disappearing.
 
 C<agg=> on C</graph> is the timechart: one point per bucket, aggregated with
 the measure vocabulary a pivot's C<m=> uses (C<sum>, C<avg>, C<min>, C<max>,
@@ -2245,6 +2281,46 @@ and the time.  Exit status is 0 on success, 1 when an extract could not be built
 (the others still are), and 2 on bad arguments.  Run C<--all> from cron after
 the data files are refreshed.
 
+=head2 Alerts
+
+A saved canvas's B<Alerts...> panel keeps limits on the numbers worked out from
+its first dataset (rows, or a total, average, smallest, largest or count of
+different values of a column) so that cron is not needed.  Each is a threshold
+as C<script/bi-alert> understands it: C<count gt 1000>.  The panel can also
+keep how often a crossing that stays crossed may be announced again
+(C<suppress>, such as C<6h>) and whether the end of a crossing is announced
+too.  They are stored on the canvas as C<alerts>, so the JSON the Share panel
+downloads carries them.
+
+B<Check now> checks at once, and B<Try it> does the same without recording or
+sending anything.  With C<alert_every> in C<database_bi.conf> the running server
+checks every canvas that has thresholds on that timer (C<'15m'>, C<'1h'>, or a
+number of seconds; at least a minute; unset = never).  Every worker process has
+the timer, and a stamp in C<alerts-run.json> lets one of them do each period.
+The check reads the file in the server's own process, so a very large dataset is
+better left to C<script/bi-extract> and cron.
+
+What is announced is listed in the panel (the newest 200, across canvases, are
+kept in C<alerts-log.json> in the model folder).  Nothing leaves the machine
+unless C<alert_notify_cmd> is set, and it can be set only there, never from the
+browser, because it is a command:
+
+    alert_every      => '15m',
+    alert_notify_cmd => 'mail -s "$BI_ALERT_SUBJECT" oncall@example.com',
+
+It is run through the shell, once for each check that announces something, with
+the text on standard input and C<BI_ALERT_EVENT>, C<BI_ALERT_SUBJECT> and
+C<BI_ALERT_MESSAGE_FILE> set, exactly as C<bi-alert --notify-cmd>, and is
+stopped after 30 seconds.  On Windows it runs through C<cmd.exe>, which expands
+C<%BI_ALERT_SUBJECT%> before reading the line, so there the characters
+C<& | E<lt> E<gt> ^ % " !> in the subject become spaces.  A delivery that fails is logged and records nothing,
+so the next check announces it again.  The memory that throttles and recovers an
+alert is C<alerts-state.json>, the same file C<script/bi-alert> uses, so cron
+and the application agree about what has been announced.  The panel's thresholds name their measure C<count> or
+C<E<lt>columnE<gt>_E<lt>functionE<gt>> (C<amount_sum>); C<script/bi-alert> works
+those out too, so C<--threshold amount_sum:gt:1000> checks one the panel made,
+though the command line has its own thresholds and does not read the panel's.
+
 =head2 script/bi-alert
 
 Reports one or more saved analyses, and turns a crossed threshold into a
@@ -2554,17 +2630,13 @@ works correctly in production without any special workarounds.
 
 =head1 ROADMAP
 
-Features planned for future releases (post-0.019.0).  Items are ordered by
+Features planned for future releases.  Items are ordered by
 priority.  Items shipped before this release (XLSX export, the copy-link
 button, the column statistics panel, folder filter/join propagation, the
-aggregate/measure layer and the C<between> and C<in> filter operators) are no
-longer listed.
+aggregate/measure layer, multi-sheet XLSX and the C<between> and C<in> filter
+operators) are no longer listed.
 
 =over 4
-
-=item * B<Multi-sheet XLSX> (Medium) -- C<_detect_file_info> reads only the
-first worksheet.  A C<?sheet=> URL param with a sheet-name picker would
-expose the full workbook.
 
 =item * B<SSE streaming for large join results> (Low) -- The join pipeline
 blocks the HTTP response until all rows are assembled.  Mojolicious supports
@@ -2605,12 +2677,8 @@ data is shipped or downloaded.
 #
 # Completed since 0.010.0, so no longer listed here: XLSX export (B), the
 # copy-link button on chart pages (C), the column statistics panel (D), and
-# folder-view filter/join propagation (F).  The same list lives in the POD
+# folder-view filter/join propagation (F), and multi-sheet XLSX (E).  The same list lives in the POD
 # ROADMAP above; keep the two in step.
-#
-# E. [NEW 0.010.0] Multi-sheet XLSX (Medium priority)
-#    _detect_file_info reads only worksheet index 0.  A ?sheet= URL param
-#    with a sheet-name picker would expose the full workbook.
 #
 # H. [NEW 0.010.0] SSE streaming for large join results (Low priority)
 #    The join pipeline blocks the HTTP response until all rows are assembled.
@@ -2709,6 +2777,17 @@ sub startup ($self) {
 	_check_url_private_hosts($self->config('url_private_hosts'));
 	_check_map_bounds_ranks($self->config('map_bounds_ranks'));
 	_check_share_secret($self->config('share_secret'));
+	my $alert_every = _check_alerts($self->config('alert_every'), $self->config('alert_notify_cmd'));
+	if ($alert_every) {
+		# Every worker has this timer; run_scheduled_alerts lets one of them act a period.
+		my $weak = $self;
+		Scalar::Util::weaken($weak);
+		Mojo::IOLoop->recurring($alert_every => sub {
+			return unless $weak;
+			my $ok = eval { Database::BI::Controller::Dashboard::run_scheduled_alerts($weak, every => $alert_every); 1 };
+			$weak->log->warn("Alerts: the timed check failed: $@") unless $ok;
+		});
+	}
 	_check_export_dirs($self, $self->config('export_dirs'));
 	croak 'ai_calls_per_hour: give a whole number of provider calls an hour, or 0 for no limit'
 		if defined $self->config('ai_calls_per_hour') && $self->config('ai_calls_per_hour') !~ /\A[0-9]+\z/;
@@ -3097,6 +3176,10 @@ sub startup ($self) {
 			push @time, $active->{col}
 				if ref($active) eq 'HASH' && !grep { $_ eq $active->{col} } @time;
 			$args->{time_columns} = \@time;
+
+			# What Print writes above the table: the view's filters and range.
+			my $heading = Database::BI::Controller::Dashboard::view_heading($c, $args->{title} // $c->stash('title'));
+			$args->{print_heading} = Mojo::JSON::to_json($heading);
 		}
 
 		# Mojolicious's own 404 page has no navigation and no breadcrumb; an
@@ -3297,6 +3380,8 @@ sub startup ($self) {
 	$r->patch('/api/analyses/:id/visuals/:visual')->to('Dashboard#analyses_update_visual');
 	$r->delete('/api/analyses/:id/visuals/:visual')->to('Dashboard#analyses_delete_visual');
 	$r->get('/api/analyses/:id/export') ->to('Dashboard#analyses_export');
+	$r->get('/api/analyses/:id/alerts')        ->to('Dashboard#alerts_get');
+	$r->post('/api/analyses/:id/alerts/check') ->to('Dashboard#alerts_check');
 
 	# extracts, catalog, sharing, embedding, per-visual downloads
 	$r->get('/canvases')                      ->to('Dashboard#canvases_view');
@@ -3568,6 +3653,25 @@ sub _check_map_bounds_ranks {
 	return if $ok;
 	(my $error = $@ // 'unknown error') =~ s/ at \S+ line \d+\.?\n?\z//;
 	croak "map_bounds_ranks: $error";
+}
+
+# _check_alerts( $every, $command ) -> $seconds | undef
+#
+# Purpose: Refuse alert settings that would not do what they say.  alert_every
+#          is how often the running server checks every canvas that has alert
+#          thresholds (a time such as 15m; at least a minute; unset = never);
+#          alert_notify_cmd is the shell command that delivers an announcement.
+sub _check_alerts {
+	my ($every, $command) = @_;
+	if (defined $command) {
+		croak 'alert_notify_cmd: give the shell command to run, as a string' if ref $command;
+	}
+	return undef unless defined $every && (ref $every || length $every);
+	croak 'alert_every: give a time such as 15m, 1h or 900' if ref $every;
+	my $seconds = Database::BI::Alert::parse_duration($every);
+	croak "alert_every: '$every' is not a time such as 15m, 1h or 900" unless defined $seconds;
+	croak 'alert_every: at least 60 seconds' if $seconds < 60;
+	return $seconds;
 }
 
 # _check_share_secret( $value ) -> void

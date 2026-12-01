@@ -1,11 +1,15 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBD::SQLite::Constants qw/DBD_SQLITE_STRING_MODE_UNICODE_STRICT/;
 
 use Config qw/%Config/;
 use DBI;
 use POSIX();
+use DBIx::QuickORM;
 use DBIx::QuickORM::Connection;
 use DBIx::QuickORM::Map;
 
@@ -42,8 +46,13 @@ subtest scan => sub {
     isa_ok($conn->db_map, ['DBIx::QuickORM::Map'], "Without a map the database is scanned into one");
     is($conn->db_map->pk('users'), ['id'], "with the tables");
 
-    my $map = DBIx::QuickORM::Map->new(tables => {});
-    ref_is(DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $map)->db_map, $map, "A given map is used as is");
+    my $record = {fields => {}};
+    my $map    = DBIx::QuickORM::Map->new(tables => {t => $record});
+    my $own    = DBIx::QuickORM::Connection->new(dbh => $dbh, db_map => $map)->db_map;
+    ref_is_not($own, $map, "A given map is held as the Connection's own copy");
+    ref_is($own->table('t'), $record, "sharing its table records");
+    $own->add_table(extra => {fields => {}});
+    ok(!$map->table('extra'), "but not its table hash");
 };
 
 subtest lookup => sub {
@@ -53,6 +62,21 @@ subtest lookup => sub {
     isa_ok($lookup, ['DBIx::QuickORM::LookupTable'], "Built on first use");
     ref_is($conn->lookup, $lookup, "and kept");
     ok(!$lookup->retain, "retain follows retain_cache (off)");
+
+    {
+        local @INC = (
+            sub {
+                return unless $_[1] eq 'My/Late/Lookup.pm';
+                my $src = "package My::Late::Lookup; our \@ISA = ('DBIx::QuickORM::LookupTable::Identity'); 1;";
+                open(my $fh, '<', \$src) or die "Cannot read a string: $!";
+                return $fh;
+            },
+            @INC
+        );
+        my $late = DBIx::QuickORM::Connection->new(dbh => dbh(), db_map => $map, lookup_class => 'My::Late::Lookup');
+        isa_ok($late->lookup, ['My::Late::Lookup'], "A lookup_class not loaded yet is loaded");
+    }
+    like(dies { DBIx::QuickORM::Connection->new(dbh => dbh(), db_map => $map, lookup_class => 'DBIx::QuickORM::Map') }, qr/^The lookup table class 'DBIx::QuickORM::Map' does not compose DBIx::QuickORM::Role::LookupTable/, "A class without the role croaks");
 
     my $row = $lookup->ingest(users => {id => 1});
     ok($conn->is_canon(users  => $row),                               "Primary keys come from the map");
@@ -142,6 +166,71 @@ subtest release_in_child => sub {
 
     undef $conn;
     is($released, 0, "Freed in the process that opened it, it does not");
+};
+
+subtest create_temp_needs_setup => sub {
+    my $dbh  = dbh();
+    my $conn = DBIx::QuickORM::Connection->new(dbh => $dbh, time_zone => 'UTC');
+
+    like(
+        dies { $conn->create_temp('scratch', 'table', ['CREATE TEMPORARY TABLE scratch (id INTEGER PRIMARY KEY)'], ['DROP TABLE scratch']) },
+        qr/create_temp\(\) needs a setup code reference/,
+        "croaks without a setup",
+    );
+    ok(!$dbh->selectrow_array(q{SELECT 1 FROM temp.sqlite_master WHERE name = 'scratch'}), "before creating anything");
+};
+
+subtest no_types_without_orm => sub {
+    my $dbh = dbh();
+    $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, prefs_json TEXT)");
+
+    my $typed = DBIx::QuickORM->new(dbh => $dbh, row_class => undef);
+    is($typed->db_map->field(users => 'prefs_json')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "An ORM's autotyping gives the JSON-named field a type");
+
+    my $conn = DBIx::QuickORM::Connection->new(dbh => $dbh, time_zone => 'UTC');
+    ok(!$conn->db_map->field(users => 'prefs_json')->{orm_type}, "A Connection given only a handle gives it none");
+    like(
+        dies { $conn->deflate(users => {prefs_json => {theme => 'dark'}}) },
+        qr/^The field 'prefs_json' of 'users' has no type to deflate a reference with/,
+        "so a Perl structure for it croaks",
+    );
+    is($conn->deflate(users => {prefs_json => '{"a":1}'}), {prefs_json => '{"a":1}'}, "and JSON text is sent as is");
+
+    my $row = $conn->insert(users => {prefs_json => '{"theme":"dark"}'});
+    is($row->{prefs_json}, '{"theme":"dark"}', "and read back as text");
+};
+
+subtest release_inherited => sub {
+    skip_all "fork is emulated with threads on Windows" if $Config{d_pseudofork};
+    my $conn = DBIx::QuickORM::Connection->new(dbh => dbh(), time_zone => 'UTC');
+
+    $conn->release_inherited;
+    ok(!$conn->dbh->{InactiveDestroy}, "In the process that opened it, release_inherited does nothing");
+
+    my $pid = fork // die "Could not fork: $!";
+    unless ($pid) {
+        $conn->release_inherited;
+        my $released = $conn->dbh->{InactiveDestroy} ? 1 : 0;
+        my $again    = eval { $conn->release_inherited; 1 } ? 1 : 0;
+        POSIX::_exit($released && $again ? 0 : 1);
+    }
+    waitpid($pid, 0);
+    is($?, 0, "In a child it sets InactiveDestroy on the inherited handle at once, and a second call is harmless");
+    ok(!$conn->dbh->{InactiveDestroy}, "leaving the parent's handle alone");
+    is($conn->dbh->selectrow_array('SELECT 1'), 1, "which still runs queries");
+};
+
+subtest txn_caller => sub {
+    my $conn = DBIx::QuickORM::Connection->new(dbh => dbh(), time_zone => 'UTC');
+
+    my $line = __LINE__ + 1;
+    my $txn  = $conn->txn;
+    is($txn->opened_at, __FILE__ . " line $line", "A transaction is opened where txn was called");
+    $txn->rollback;
+
+    my $wrap = sub { $conn->txn($_[0], caller => ['Some::Pkg', 'Wrapper.pm', 42]) };
+    is($wrap->(sub { $_[0]->opened_at }), 'Wrapper.pm line 42', "caller => [frame] names another place");
+    is($wrap->(sub { $_[0]->caller }), ['Some::Pkg', 'Wrapper.pm', 42], "kept as the transaction's caller");
 };
 
 done_testing;

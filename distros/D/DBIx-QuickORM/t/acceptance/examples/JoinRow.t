@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/JoinRow.pm. Whenever an example
 # there changes, change its copy here to match: t/acceptance/Examples.t fails while any example has
 # no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -26,6 +28,18 @@ do_for_pg {
     is($name,                 'Alice',            "the joined row");
     is(\@names,               ['posts', 'users'], "aliases in join order");
     is($title,                'Hello',            "the raw data");
+
+    # row
+    {
+        $orm->insert(users => {name => 'Bob'});
+
+        my @rows  = $orm->handle('users')->left_join('posts')->all;
+        my @quiet = grep { !defined $_->row('posts') } @rows;    # users with no posts
+
+        is([map { $_->row('users')->field('name') } @quiet], ['Bob'], "a left join that matched nothing gives undef");
+        my ($bob) = grep { $_->row('users')->field('name') eq 'Bob' } @rows;
+        is($bob->row('posts'), undef, "Bob's posts component is undef");
+    }
 };
 
 done_testing;

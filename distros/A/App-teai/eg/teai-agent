@@ -1,0 +1,27 @@
+#!/usr/bin/env perl
+use v5.36;
+
+my %CLI = map { $_ => 1 } qw(claude codex agy muse kimi grok);
+my ($agent, @args) = @ARGV;
+unless (defined $agent && $CLI{$agent}) {
+    print STDERR "usage: teai-agent CLI [ARGS...]   CLI: claude codex agy muse kimi grok\n";
+    exit 2;
+}
+unless (grep { -f "$_/$agent" && -x _ } map { length ? $_ : '.' } split /:/, $ENV{PATH} // '', -1) {
+    print STDERR "teai-agent: $agent not found on PATH\n";
+    exit 127;
+}
+my $out = qx{teai join --agent \Q$agent\E};
+exit($? >> 8 || 1) if $?;
+my ($id) = $out =~ /\Aexport TEAI_SESSION=(\S+)\n\z/ or die "teai-agent: unexpected join output: $out";
+$ENV{TEAI_SESSION} = $id;
+print STDERR "teai session $id\n";
+if ($agent eq 'codex') {
+    my @env = ('TEAI_SESSION', 'XDG_RUNTIME_DIR', sort grep { /\ATEAI_[A-Za-z0-9_]+\z/ && $_ ne 'TEAI_SESSION' } keys %ENV);
+    unshift @args, '-c', 'mcp_servers.teai.env_vars=[' . join(',', map { qq("$_") } @env) . ']';
+}
+if ($agent eq 'kimi') {
+    unshift @args, '--mcp', 'teai=teai mcp', '--mcp-tools', 'teai:teai_whoami,teai_send,teai_ask,teai_reply,teai_inbox,teai_message';
+    unshift @args, '--preset', 'teai' if -f "$ENV{HOME}/.config/kimi/presets/teai.txt";
+}
+exec { $agent } $agent, @args or die "teai-agent: cannot run $agent: $!\n";

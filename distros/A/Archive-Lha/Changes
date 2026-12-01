@@ -1,5 +1,9 @@
 Revision history for Archive-Lha
 
+0.24  2026-12-01 (Nicolas Mendoza)
+    - Fix installing on perl 5.12 and older: require a Test::More that has
+      subtest
+
 0.23  2026-10-19 (Nicolas Mendoza)
     - Fix POD coverage test failure on smokers that enable TEST_POD
     - Fix DOS timestamps being converted as UTC instead of local time

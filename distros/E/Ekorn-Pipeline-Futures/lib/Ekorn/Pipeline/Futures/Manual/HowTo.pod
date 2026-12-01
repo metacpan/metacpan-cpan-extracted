@@ -782,6 +782,37 @@ Each block carries on while the stage is handling Cream, the last
 value, so every result says Cream. With other values or stages, it
 could be any of them.
 
+Trying to keep C<$_> with C<local> is worse. It stops the whole program:
+
+    use v5.36;
+    use Future::AsyncAwait;
+    use IO::Async::Loop;
+    use Ekorn::Pipeline;
+    use Ekorn::Pipeline::Futures qw(in_futures);
+
+    my $loop = IO::Async::Loop->new;
+
+    my $pipeline = Ekorn::Pipeline->new(
+        in_futures(3, async sub {
+            local $_ = $_;    # a mistake: local can't be kept over a wait
+            await $loop->delay_future(after => 0.1);
+            return "found $_";
+        }),
+    );
+
+    say for $pipeline->(qw(Abba Blur Cream));
+
+The program ends at the first C<await>, before any result, with a
+message that starts C<Future::AsyncAwait panic>. It isn't an error that
+C<try> can catch. It happens only when the block really has to wait: if
+the answer is ready already, the block works, so a quick test may not
+show you the mistake. The same goes for a C<local> of any other package
+variable, or of one element of a hash such as C<%ENV>, that's still in
+force at the C<await>.
+
+The fix is the one above: name the value in the signature, or copy it
+to a C<my>.
+
 The same goes for anything else that changes as the run goes on, such
 as Ekorn's C<result_original> and C<result_number>: read them before the
 first C<await>.
@@ -6030,7 +6061,7 @@ C<Stop>. This guide still names what each program uses.
 
 =item *
 
-**C<in_futures_any> became C<in_futures_as_ready>.** The old name read
+B<C<in_futures_any> became C<in_futures_as_ready>.> The old name read
 like Future's C<needs_any>, which finishes at the first, and the guide
 had to say twice that it doesn't. A future is I<ready> when it's done,
 failed or cancelled, which is when this stage passes a result on.
@@ -6057,21 +6088,28 @@ not from the stages. Each has a recipe:
 
 =item *
 
-**C<sleep> stops everything, silently.** Wait with C<await>, as
+B<C<sleep> stops everything, silently.> Wait with C<await>, as
 L<Run three slow look-ups at once|/"Run three slow look-ups at once">
 shows.
 
 =item *
 
-**C<$_> and the run's context belong to another value after an
-C<await>.** Read them before the first C<await>, as
+B<C<$_> and the run's context belong to another value after an
+C<await>.> Read them before the first C<await>, as
 L<Name the value, rather than reading C<$_> after waiting|/"Name the value, rather than reading $_ after waiting">
 and L<Ask before the first C<await>, not after|/"Ask before the first await, not after">
 show.
 
 =item *
 
-**C<use Mojo::Base> turns warnings back on,** so
+B<A C<local> in force at an C<await> that waits ends the program,>
+C<local $_> included. Copy the value to a C<my> instead, as
+L<Name the value, rather than reading C<$_> after waiting|/"Name the value, rather than reading $_ after waiting">
+shows.
+
+=item *
+
+B<C<use Mojo::Base> turns warnings back on,> so
 C<use experimental qw(try)> must come after it, as
 L<Check each response's status|/"Check each response's status"> says.
 
@@ -6096,7 +6134,7 @@ can be wasted.
 
 =item *
 
-**C<from_csv> needs Text::CSV,** which Ekorn::Pipeline only
+B<C<from_csv> needs Text::CSV,> which Ekorn::Pipeline only
 recommended until v0.5.1, so the CSV recipes installed it by name.
 Ekorn now requires it (its roadmap 2026-0068), and this distribution
 requires that Ekorn.

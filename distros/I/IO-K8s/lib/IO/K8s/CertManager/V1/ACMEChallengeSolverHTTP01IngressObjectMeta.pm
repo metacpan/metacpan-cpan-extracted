@@ -1,6 +1,6 @@
 package IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressObjectMeta;
 # ABSTRACT: ObjectMeta overrides for the ingress used to solve HTTP01 challenges.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s annotations => HashRef[Str];
@@ -22,7 +22,7 @@ IO::K8s::CertManager::V1::ACMEChallengeSolverHTTP01IngressObjectMeta - ObjectMet
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 annotations
 

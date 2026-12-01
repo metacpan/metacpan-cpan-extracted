@@ -59,6 +59,7 @@ do { my $x = {
                     },
        'runtime' => {
                       'recommends' => {
+                                        'Digest::SHA' => '5.96',
                                         'JSON::XS' => '4.06',
                                         'Plack::Request' => '0.99',
                                         'Ref::Util::XS' => '0',
@@ -66,6 +67,7 @@ do { my $x = {
                                       },
                       'requires' => {
                                       'Carp' => '0',
+                                      'Crypt::Digest' => '0',
                                       'Crypt::PK::Ed25519' => '0',
                                       'Crypt::PK::RSA' => '0',
                                       'HTTP::Message' => '6.41',

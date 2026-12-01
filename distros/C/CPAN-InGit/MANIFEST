@@ -19,6 +19,7 @@ lib/CPAN/InGit/DistTree.pm
 lib/CPAN/InGit/MirrorTree.pm
 lib/CPAN/InGit/MutableTree.pm
 lib/CPAN/InGit/Server.pm
+screenshot.png
 share/Dockerfile
 share/archive_tree_index.html.ep
 share/dist_diff.html.ep

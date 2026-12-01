@@ -88,18 +88,20 @@ my %KEYS = (
         unique => [['email'], ['first', 'last']],
         fk     => {people => [{manager_id => 'id'}], orgs => [{org_code => 'code'}]},
     },
-    logs   => {pk => undef, unique => [], fk => {}},
-    0      => {pk => ['0'], unique => [], fk => {0 => [{parent => '0'}]}},
-    'café' => {pk => undef, unique => [], fk => {}},
+    logs          => {pk => undef, unique => [], fk => {}},
+    0             => {pk => ['0'], unique => [], fk => {0 => [{parent => '0'}]}},
+    'café'        => {pk => undef, unique => [], fk => {}},
+    'people_view' => {pk => undef, unique => [], fk => {}},
 );
 
 my %FIELDS = (
-    orgs    => [qw/id code name/],
-    members => [qw/org_id user_id role/],
-    people  => [qw/id manager_id org_code first last email amount born active MixedCase/],
-    logs    => [qw/msg seen/],
-    0       => ['0', 'parent'],
-    'café'  => ['☺'],
+    orgs          => [qw/id code name/],
+    members       => [qw/org_id user_id role/],
+    people        => [qw/id manager_id org_code first last email amount born active MixedCase/],
+    logs          => [qw/msg seen/],
+    0             => ['0', 'parent'],
+    'café'        => ['☺'],
+    'people_view' => [qw/id email/],
 );
 
 do_for_all_dbs {
@@ -114,7 +116,9 @@ do_for_all_dbs {
     my $tables = $map->tables;
 
     isa_ok($map, ['DBIx::QuickORM::Map'], "The ORM has a map");
-    is([sort keys %$tables], [sort keys %KEYS], "Only the namespace's tables: no views, temporary tables, system tables, or other namespaces");
+    is([sort keys %$tables],                                [sort keys %KEYS], "The namespace's tables and views: no temporary tables, system tables, or other namespaces");
+    is([sort grep { $tables->{$_}->{view} } keys %$tables], ['people_view'],   "A view is marked as one");
+    ok(!grep({ $_->{db_fills} || $_->{db_refuses_value} } values %{$tables->{people_view}->{fields}}), "and its fields have no fill facts");
 
     my %keys = map { my $t = $tables->{$_}; ($_ => {pk => $t->{pk}, unique => $t->{unique}, fk => $t->{fk}}) } keys %$tables;
     is(\%keys, \%KEYS, "Primary, unique, and foreign keys are the same on every backend");

@@ -183,7 +183,7 @@ A block may give one of three things:
 
 =item *
 
-**One thing C<await> takes:** a Future, such as an IO::Async::Future,
+B<One thing C<await> takes:> a Future, such as an IO::Async::Future,
 a Future::Mojo, or a Mojo::Promise, as Mojo::UserAgent's C<get_p>
 and Mojo's own C<async> subs give. The stage waits for it, and its
 values, however many, are the results.
@@ -265,6 +265,14 @@ C<await>, and name the value, rather than reading C<$_> after:
     # A came from a
     # B came from b
 
+Don't try to keep C<$_> with C<local $_ = $_;>. A C<local> of C<$_>, or of
+any other package variable or an element of one, mustn't still be in
+force at an C<await> that has to wait. Future::AsyncAwait, as of version
+0.71, can't set such a block aside: it panics and aborts the whole
+program, which C<try> can't catch. If what's awaited is ready already,
+nothing goes wrong, so a quick test can pass with the mistake in it.
+Name the value, as above, or copy it to a C<my>.
+
 A stage after this one sees each result's own original, as the stages
 keep each value's place with it, even when the results come out of
 order, as C<in_futures_as_ready>'s do.
@@ -289,9 +297,9 @@ a result: it was still waiting after its wait".
 
 =head1 Order, and how many wait at once
 
-**C<in_futures>B< passes results on in the order the values came. A
+B<C<in_futures>> passes results on in the order the values came. A
 value's results wait until every value before it has passed on its
-own. >C<in_futures_as_ready>** passes each value's results on as soon
+own. B<C<in_futures_as_ready>> passes each value's results on as soon
 as they're ready.
 
 At most C<$n> values have been given to a block and not been passed on:
@@ -481,7 +489,7 @@ explains.
 
 =item *
 
-**C<in_futures_as_ready> isn't Future's C<needs_any>.** C<needs_any>
+B<C<in_futures_as_ready> isn't Future's C<needs_any>.> C<needs_any>
 finishes with the first Future to be done. C<in_futures_as_ready>
 passes on every value's results, each as soon as it's ready, and
 finishes only when they all have. To keep only the first, put a

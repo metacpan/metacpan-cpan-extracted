@@ -450,6 +450,7 @@ subtest 'quiet => 1' => sub {
 	# back empty too and give the game away.
 	my %captured;
 	my %log_size;
+	my %log_shape; # the log with every number replaced by '#', and quiet's own value by 'Q'
 	my %command_stdout;
 	# The command's own output does not land in %captured and never did: file
 	# descriptor 1 is not the in-memory STDOUT. Up to 0.17 it did not land in
@@ -486,6 +487,11 @@ subtest 'quiet => 1' => sub {
 		}
 		close $log;
 		$log_size{$quiet} = -s $log_name;
+		open my $in, '<', $log_name or die "cannot read $log_name: $!";
+		$log_shape{$quiet} = do { local $/; <$in> };
+		close $in;
+		$log_shape{$quiet} =~ s/^(\s*quiet\s+)[01]\b/${1}Q/m;
+		$log_shape{$quiet} =~ s/[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?/#/g;
 	}
 	# positive sentinel: the command ran, both times, and was captured
 	is($command_stdout{0}, 'HUSH', "the command ran and its output is in the record, without quiet");
@@ -493,8 +499,16 @@ subtest 'quiet => 1' => sub {
 	cmp_ok(length $captured{0}, '>', 0, 'without quiet the chatter reaches STDOUT');
 	is($captured{1}, '',                'with quiet => 1 nothing reaches STDOUT');
 	cmp_ok($log_size{1}, '>', 0,        'the log is still written when quiet => 1');
-	cmp_ok($log_size{1}, '>=', $log_size{0} - 8,
-		'and the log is no shorter than it is without quiet');
+	# Up to 0.1961 this compared the sizes of the two logs, allowing the quiet
+	# one to be 8 bytes shorter. The record's duration, start.time and CPU
+	# times are printed in as many digits as the NV needs, and an NV that is
+	# a __float128 needs up to 34: on perl 5.44.0-quadmath here, the quiet log
+	# was from 8 bytes shorter to 10 longer in 300 runs, and a CPAN smoker
+	# (5.32.1, i686-linux-64int-quadmath, report
+	# 7f00db26-e465-11f1-920c-d67aa3ae5932) found it 9 shorter. The module
+	# was right; the test's slack was a guess. The logs are now compared with
+	# the numbers masked, which also catches a line lost, not only bytes.
+	is($log_shape{1}, $log_shape{0}, 'and the log holds what it holds without quiet, numbers aside');
 };
 
 # --- 15. timeout -----------------------------------------------------------

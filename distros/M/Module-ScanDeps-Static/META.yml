@@ -9,7 +9,7 @@ configure_requires:
   ExtUtils::MakeMaker: '6.64'
   File::ShareDir::Install: '0'
 dynamic_config: 1
-generated_by: 'ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010'
+generated_by: 'ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015'
 license: perl
 meta-spec:
   url: http://module-build.sourceforge.net/META-spec-v1.4.html
@@ -22,10 +22,10 @@ no_index:
 provides:
   Module::ScanDeps::FindRequires:
     file: lib/Module/ScanDeps/FindRequires.pm
-    version: v1.9.5
+    version: 1.9.6
   Module::ScanDeps::Static:
     file: lib/Module/ScanDeps/Static.pm
-    version: v1.9.5
+    version: 1.9.6
 requires:
   CLI::Simple: v2.1.1
   IO::Scalar: '2.113'
@@ -40,5 +40,5 @@ resources:
   bugtracker: https://github.com/rlauer6/Module-ScanDeps-Static/issues
   homepage: https://github.com/rlauer6/Module-ScanDeps-Static
   repository: https://github.com/rlauer6/Module-ScanDeps-Static
-version: v1.9.5
+version: v1.9.6
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

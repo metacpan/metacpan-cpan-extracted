@@ -28,6 +28,7 @@ my $s3 = AWS::S3->new(
   access_key_id     => $ENV{AWS_ACCESS_KEY_ID}     // 'foo',
   secret_access_key => $ENV{AWS_SECRET_ACCESS_KEY} // 'bar',
   endpoint          => 'bad.hostname.',
+  secure            => 0,    # these tests assert on http:// URIs
 );
 
 my $bucket_name = "aws-s3-test-" . int(rand() * 1_000_000) . '-' . time() . "-foo";
@@ -64,7 +65,7 @@ subtest 'create bucket strange temporary redirect' => sub {
             return HTTP::Response->new(
                 307,
                 'TEMPORARY REDIRECT',
-                [ Location => 'http://example.org' ],
+                [ Location => 'http://bar.eu.bad.hostname./' ],
                 '<fake>TemporaryRedirect</fake>'
             );
         }
@@ -73,7 +74,7 @@ subtest 'create bucket strange temporary redirect' => sub {
             # the PUT is sent again, but to the forwarded location
 
             is( $req->method, 'PUT', 'redirected and second PUT request' );
-            is( $req->uri->as_string, 'http://example.org', '... and to the correct URI' );
+            is( $req->uri->as_string, 'http://bar.eu.bad.hostname./', '... and to the correct URI' );
 
             $i++;
             return Mocked::HTTP::Response->new( 200, q{} );
@@ -122,7 +123,7 @@ for my $case ( qw(ListAllMyBucketsResult.xml ListAllMyBucketsResult-noxmlns.xml)
         return Mocked::HTTP::Response->new( 400,$xml );
     };
 
-    throws_ok { $s3->add_bucket( name => 'too many buckets', location => 'us-west-1' ) }
+    throws_ok { $s3->add_bucket( name => 'too-many-buckets', location => 'us-west-1' ) }
     qr/TooManyBuckets/, 'add_bucket throws an error';
 }
 __DATA__

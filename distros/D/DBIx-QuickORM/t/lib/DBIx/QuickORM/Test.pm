@@ -3,6 +3,7 @@ use strict;
 use warnings;
 
 use Config qw/%Config/;
+use Test2::API qw/context/;
 use Test2::IPC qw/cull/;
 use Test2::Tools::Basic qw/fail skip_all/;
 use Test2::Tools::Mock qw/mock/;
@@ -10,7 +11,7 @@ use Test2::Tools::Subtest qw/subtest_buffered/;
 
 use Exporter qw/import/;
 our @EXPORT    = qw/do_for_all_dbs/;
-our @EXPORT_OK = qw/db_sets on_execute/;
+our @EXPORT_OK = qw/db_sets on_execute skip_dbs pg_extension_works/;
 
 =pod
 
@@ -58,15 +59,15 @@ themselves. MySQL-family sets connect through L<DBD::MariaDB>.
 Runs the block for every set from C<db_sets>, at most
 C<QORM_TEST_CONCURRENCY> (default 4) at a time, and returns when all are
 done. C<$db> is a started L<DBIx::QuickDB> driver instance. A child that
-exits abnormally is a failure. Skips the whole test where C<fork> is only
-emulated.
+exits abnormally is a failure. Where C<fork> is only emulated, skips the
+sets with C<skip_dbs>.
 
 =cut
 
 sub do_for_all_dbs(&) {
     my ($code) = @_;
 
-    skip_all "database sets each need a real child process" if $Config{d_pseudofork};
+    return skip_dbs("database sets each need a real child process") if $Config{d_pseudofork};
 
     my $max = $ENV{QORM_TEST_CONCURRENCY} || 4;
     my %running;
@@ -79,6 +80,49 @@ sub do_for_all_dbs(&) {
     _reap(\%running, 0);
 
     return;
+}
+
+=pod
+
+=item skip_dbs($reason)
+
+Skips the database sets: the whole test when it has emitted no results yet,
+otherwise one skipped result, so the tests already run keep a valid plan.
+
+=cut
+
+sub skip_dbs {
+    my ($reason) = @_;
+    my $ctx = context();
+    unless ($ctx->hub->count) {
+        $ctx->release;
+        skip_all $reason;
+    }
+    $ctx->skip('database sets', $reason);
+    $ctx->release;
+    return;
+}
+
+=pod
+
+=item $bool = pg_extension_works($dbh, $name)
+
+True when PostgreSQL can create the extension: tried in a transaction that is
+rolled back. Listed in C<pg_available_extensions> is not enough, since a
+server may ship an extension's control file without its library.
+
+=cut
+
+sub pg_extension_works {
+    my ($dbh, $name) = @_;
+    return 0 unless $dbh->selectrow_array('SELECT 1 FROM pg_available_extensions WHERE name = ?', undef, $name);
+
+    local $dbh->{RaiseError} = 1;
+    local $dbh->{PrintError} = 0;
+    $dbh->begin_work;
+    my $ok = eval { $dbh->do('CREATE EXTENSION IF NOT EXISTS ' . $dbh->quote_identifier($name)); 1 };
+    $dbh->rollback;
+    return $ok ? 1 : 0;
 }
 
 =pod
@@ -106,7 +150,7 @@ my %ENGINE = (postgresql => 'PostgreSQL', mariadb => 'MariaDB', mysql => 'MySQLC
 sub db_sets {
     my @sets = map { {name => lc($_), driver => $_, family => $FAMILY{$_}, bin => undef} } qw/SQLite DuckDB PostgreSQL MariaDB MySQLCom Percona/;
 
-    for my $bin (glob("$ENV{HOME}/dbs/*/bin")) {
+    for my $bin ($ENV{HOME} ? glob("$ENV{HOME}/dbs/*/bin") : ()) {
         my ($name, $engine) = $bin =~ m{/(([a-z]+)-[\d.]+)/bin$} or next;
         my $driver = $ENGINE{$engine} or next;
         push @sets => {name => $name, driver => $driver, family => $FAMILY{$driver}, bin => $bin};
@@ -171,7 +215,12 @@ sub _run_set {
     my $ok = eval {
         require Test2::Tools::QuickDB;
         subtest_buffered $set->{name} => sub {
+            # QuickDB's viable() ignores the dbd_driver asked for, and passes on DBD::mysql alone.
+            skip_all "DBD::MariaDB is not installed" if $spec{dbd_driver} && !eval { require DBD::MariaDB; 1 };
             my $db = Test2::Tools::QuickDB::get_db_or_skipall(\%spec);
+            require DBIx::QuickORM::Dialect;
+            my $why = DBIx::QuickORM::Dialect->for_dbh($db->connect)->unsupported;
+            skip_all $why if $why;
             $code->($db, {%$set});
         };
         1;

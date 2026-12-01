@@ -49,6 +49,8 @@ misc/agent-context/.claude/skills/getty-perl-moo/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-moose/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-pod/SKILL.md
 misc/agent-context/.claude/skills/getty-perl-release-author-getty/SKILL.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/bundle-options.md
+misc/agent-context/.claude/skills/getty-perl-release-author-getty/references/license.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/SKILL.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/cards.md
 misc/agent-context/.claude/skills/kanban-issues-karr-coordination/references/claims.md

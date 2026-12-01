@@ -1,9 +1,12 @@
 # Test origin: AI
 use Test2::V0;
+
 use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
 
 use DBI;
 use DBIx::QuickORM;
+use DBIx::QuickORM::Value qw/sql/;
 
 package My::Row {
     use Object::HashBase qw{<orm <table row_data};
@@ -154,6 +157,21 @@ subtest inflation_cache => sub {
     $row->set_row_data({%$data, v => 'new'});
     ref_is($row->field('tags'), $tags, "New row data keeps the cached value of a field whose raw value did not change");
     is($DBIx::QuickORM::Test::Type::Box::INFLATED, 1, "without inflating again");
+
+    {
+        my $mock = mock 'DBIx::QuickORM::LookupTable::Identity' => (override => [differ => sub { 0 }]);
+        my $was  = $row->field('tags');
+        $row->set_row_data({%{$row->row_data}, tags => 'z'});
+        ref_is($row->field('tags'), $was, "The lookup table's differ decides what counts as changed");
+        $row->set_row_data({%{$row->row_data}, tags => 'a,b'});
+    }
+
+    {
+        my $kept = $row->field('tags');
+        my $mock = mock 'DBIx::QuickORM' => (override => [connection => sub { die "connection() was called\n" }]);
+        $row->set_row_data({%{$row->row_data}, v => 'again'});
+        ref_is($row->field('tags'), $kept, "Keeping cached values reaches no connection(), so a forked child does not reconnect");
+    }
 
     $row->set_row_data({%{$row->row_data}, tags => 'a,b,c'});
     my $new = $row->field('tags');
@@ -310,6 +328,40 @@ subtest primitives => sub {
     is($row->delete, 1, "delete calls the Connection's delete_row");
     ok($row->was_deleted && !$row->is_in_db, "and the row is marked deleted");
     like(dies { $row->update({v => 'box:x'}) }, qr/^Cannot update a row that is not in the database; insert it first/, "so it can no longer be updated");
+};
+
+subtest update_compare_and_swap => sub {
+    my $orm    = orm();
+    my $dbh    = $orm->connection->dbh;
+    my $stored = sub { [$dbh->selectrow_array('SELECT tags, v FROM t WHERE id = 1')] };
+    my $row    = $orm->insert(t => {id => 1, tags => ['a'], v => 'one'});
+
+    ref_is($row->update({tags => ['b']}, cas => ['v']), $row, "A compare-and-swap that matches returns the row");
+    ref_is($row->update({v => 'two'}, auto_cas => 1),   $row, "and so does an auto_cas one");
+    is($stored->(), ['b', 'two'], "both were written");
+
+    $dbh->do("UPDATE t SET v = 'elsewhere' WHERE id = 1");
+    my $data = $row->row_data;
+    is($row->update({tags => ['c']}, cas => ['v']), undef, "cas: undef once the compared field changed elsewhere");
+    is($row->update({v => 'three'}, auto_cas => 1), undef, "auto_cas: undef once a changed field changed elsewhere");
+    ref_is($row->row_data, $data, "the row is left as it was");
+    is($row->field('v'), 'two',             "still holding what it read");
+    is($stored->(),      ['b', 'elsewhere'], "and nothing was written");
+};
+
+subtest update_with_sql => sub {
+    my $orm = orm();
+    my $row = $orm->insert(t => {id => 1, v => '5'});
+
+    my @sql;
+    my $watch = mock 'DBI::st' => (around => [execute => sub { my $orig = shift; push @sql => $_[0]->{Statement}; $orig->(@_) }]);
+    $row->update({v => sql('v || ?', '!')});
+    my $v = $row->field('v');
+    undef $watch;
+
+    is($v, '5!', "A field changed with sql() reads the database's new value");
+    is(scalar(@sql), 1, "in one statement");
+    like($sql[0], qr/^UPDATE .* RETURNING /, "an UPDATE that reads it back");
 };
 
 done_testing;

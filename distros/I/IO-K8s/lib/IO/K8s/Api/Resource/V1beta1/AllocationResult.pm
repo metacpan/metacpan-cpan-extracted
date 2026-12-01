@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta1::AllocationResult;
 # ABSTRACT: AllocationResult contains attributes of an allocated resource.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s allocationTimestamp => Time;
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1beta1::AllocationResult - AllocationResult contains at
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 allocationTimestamp
 

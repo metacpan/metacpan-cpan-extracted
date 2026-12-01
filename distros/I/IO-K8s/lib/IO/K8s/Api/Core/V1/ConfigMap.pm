@@ -1,6 +1,6 @@
 package IO::K8s::Api::Core::V1::ConfigMap;
 # ABSTRACT: ConfigMap holds configuration data for pods to consume.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject;
 with 'IO::K8s::Role::Namespaced';
 
@@ -29,7 +29,7 @@ IO::K8s::Api::Core::V1::ConfigMap - ConfigMap holds configuration data for pods 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 DESCRIPTION
 

@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::AlibabaCloudENIStatus;
 # ABSTRACT: AlibabaCloud is the AlibabaCloud specific status of the node.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s enis => { '+IO::K8s::Cilium::V2::AlibabaCloudENI' => 1 };
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2::AlibabaCloudENIStatus - AlibabaCloud is the AlibabaCloud sp
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 enis
 

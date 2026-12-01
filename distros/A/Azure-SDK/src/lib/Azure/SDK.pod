@@ -1,0 +1,205 @@
+=encoding utf8
+
+=head1 NAME
+
+Azure::SDK - Perl SDK for Azure data-plane services
+
+=head1 SYNOPSIS
+
+  use v5.42;
+  use Azure::SDK::Storage::Blobs;
+
+  my $blobs = Azure::SDK::Storage::Blobs->new(
+      connection_string => $ENV{AZURE_STORAGE_CONNECTION_STRING},
+  );
+
+  $blobs->create_container('reports', if_not_exists => 1);
+  $blobs->upload_blob(
+      'reports',
+      'daily.txt',
+      "All systems nominal\n",
+      content_type => 'text/plain',
+      overwrite    => 1,
+  );
+
+  say $_->name for @{ $blobs->list_all_blobs('reports') };
+  print $blobs->download_blob('reports', 'daily.txt')->body;
+
+  # Failed requests throw Azure::SDK::Core::Error objects
+  use Azure::SDK::AppConfiguration;
+
+  my $config = Azure::SDK::AppConfiguration->new(
+      connection_string => $ENV{APP_CONFIGURATION_CONNECTION_STRING},
+  );
+
+  my $setting = eval { $config->get_configuration_setting('app:message') };
+  if (my $error = $@) {
+      die $error unless ref $error && $error->isa('Azure::SDK::Core::Error');
+      warn sprintf "App Configuration returned %s (%s)\n",
+          $error->status // 'no status', $error->code // 'no code';
+  }
+
+=head1 DESCRIPTION
+
+C<Azure::SDK> is a Perl client library for selected Azure data-plane services.
+Each service ships as its own client class under the C<Azure::SDK> namespace,
+and every client sends its requests through the shared L<Azure::SDK::Core>
+pipeline, which provides retries, telemetry, redacted diagnostics, credential
+application, and TLS-verified HTTP transport.
+
+The SDK is built on Perl's core C<class> feature and requires Perl 5.42 or
+newer. It has no dependency on .NET, Docker, or any Azure command-line tooling:
+a CPAN client and a connection string for your Azure resource are enough.
+
+This document is the entry point for the distribution. Each client and model
+class has its own reference documentation, linked below.
+
+=head1 SERVICE CLIENTS
+
+=over
+
+=item L<Azure::SDK::Storage::Blobs>
+
+Azure Blob Storage: container lifecycle, Block Blob upload and download, blob
+properties, conditional requests with ETags, and lazy blob listing.
+
+=item L<Azure::SDK::Storage::Queues>
+
+Azure Queue Storage: queue lifecycle, properties and metadata, lazy queue
+listing, and message send, peek, receive, update, delete, and clear operations.
+
+=item L<Azure::SDK::Storage::Tables>
+
+Azure Table Storage: table lifecycle, typed EDM entities, bound query filters,
+optimistic concurrency with opaque ETags, and atomic same-partition
+transactions.
+
+=item L<Azure::SDK::AppConfiguration>
+
+Azure App Configuration: key-value CRUD with conditional ETags, label and key
+filtering, lazy paging, synchronization tokens, and snapshot lifecycle
+operations.
+
+=back
+
+=head1 AUTHENTICATION
+
+Every service client accepts a C<connection_string>:
+
+=over
+
+=item * Blob, Queue, and Table Storage accept an account-key (Shared Key)
+connection string or a C<SharedAccessSignature> connection string.
+
+=item * Blob, Queue, and Table Storage also accept an C<endpoint> combined with
+an L<Azure::SDK::Core::Credential::Sas>, or a service URL that already carries
+a precomputed SAS query.
+
+=item * App Configuration accepts its access-key connection string and signs
+each request with HMAC-SHA256.
+
+=back
+
+SAS generation and Microsoft Entra ID authentication are not implemented yet.
+See each client's C<new> documentation for the exact constructor arguments.
+
+=head1 CORE
+
+Service clients share the following building blocks, which are also available
+for custom clients:
+
+=over
+
+=item L<Azure::SDK::Core>
+
+The shared client that owns the endpoint and client options, builds the policy
+pipeline, sends requests, and normalizes failures.
+
+=item L<Azure::SDK::Core::ClientOptions>
+
+Client configuration, including retry, diagnostics, and transport settings, and
+the factory for the default policy pipeline.
+
+=item L<Azure::SDK::Core::Error>
+
+The exception object thrown for failed requests, carrying the HTTP status,
+Azure error code, and a bounded response body.
+
+=item L<Azure::SDK::Core::Pager>
+
+Lazy iteration over paged list operations.
+
+=back
+
+=head1 CONSTRUCTOR
+
+=head2 new
+
+  my $sdk = Azure::SDK->new;
+
+Creates a small object describing the installed distribution. The optional
+named parameters C<name> and C<version> default to C<Azure::SDK> and the
+distribution C<$VERSION>. Service clients do not need an C<Azure::SDK>
+instance; construct them directly.
+
+=head1 METHODS
+
+=head2 name
+
+Returns the SDK name.
+
+=head2 version
+
+Returns the SDK version. The shared core also uses C<$Azure::SDK::VERSION> when
+building the default C<User-Agent> header.
+
+=head1 SUPPORT
+
+Source code, examples, and development documentation live on GitHub:
+
+L<https://github.com/Omnideth/perl-azure-sdk>
+
+GitHub issue intake is not open yet. For reproducible non-security defects or
+contribution-scope questions, email L<mailto:omnideth@gmail.com>. Support is best
+effort, with no response-time guarantee. See the contribution guide:
+
+L<https://github.com/Omnideth/perl-azure-sdk/blob/main/CONTRIBUTING.md>
+
+Report suspected vulnerabilities privately using the security policy:
+
+L<https://github.com/Omnideth/perl-azure-sdk/blob/main/SECURITY.md>
+
+The repository also contains runnable examples and an optional
+L<Aspire|https://aspire.dev> harness that runs the SDK against local Azure
+emulators.
+
+=head1 SEE ALSO
+
+=over
+
+=item L<Azure::SDK::Storage::Blobs>
+
+=item L<Azure::SDK::Storage::Queues>
+
+=item L<Azure::SDK::Storage::Tables>
+
+=item L<Azure::SDK::AppConfiguration>
+
+=item L<Azure::SDK::Core>
+
+=item L<Azure REST API reference|https://learn.microsoft.com/rest/api/azure/>
+
+=back
+
+=head1 AUTHOR
+
+Omnideth L<https://github.com/Omnideth>, L<mailto:omnideth@gmail.com>
+
+=head1 COPYRIGHT AND LICENSE
+
+This software is copyright (c) 2026 by Omnideth.
+
+This is free software, licensed under the MIT License. See the F<LICENSE> file
+included with this distribution.
+
+=cut

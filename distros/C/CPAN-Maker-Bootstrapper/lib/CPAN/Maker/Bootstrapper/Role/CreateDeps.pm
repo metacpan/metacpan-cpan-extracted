@@ -55,7 +55,7 @@ sub find_deps {
   require Module::ScanDeps::Static;
 
   foreach my $m ( @{$modules} ) {
-    my $scanner = Module::ScanDeps::Static->new( { path => $m } );
+    my $scanner = Module::ScanDeps::Static->new( { path => $m, recommend_require => $TRUE } );
     $scanner->parse;
     $requires{$m} = [ keys %{ $scanner->get_require } ];
   }

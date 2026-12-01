@@ -3,9 +3,12 @@ package AWS::S3::HTTPRequest;
 
 use Moose;
 use Moose::Util::TypeConstraints;
-use AWS::S3::Signer;
+use AWS::S3::Signer::V4;
 
+use Digest::SHA ();
+use HTTP::Date ();
 use HTTP::Headers;
+use HTTP::Request;
 use URI;
 
 with 'AWS::S3::Roles::Bucket';
@@ -78,21 +81,29 @@ sub http_request {
 
     my $uri = $s->bucket_uri( $s->path );
 
-    my $signer = AWS::S3::Signer->new(
-        s3      => $s->s3,
-        method  => $method,
-        uri     => $uri,
-        content => $content ? \$content : undef,
-        headers => [ $headers->flatten ],
-    );
+    $headers->header( 'Date' => HTTP::Date::time2str( time ) );
+    $headers->header( 'Host' => URI->new( $uri )->host );
 
-    $headers->header( 'Authorization'  => $signer->auth_header );
-    $headers->header( 'Date'           => $signer->date );
-    $headers->header( 'Host'           => URI->new( $uri )->host );
-    $headers->header( 'content-length' => $signer->content_length ) if $content;
-    $headers->header( 'content-type'   => $signer->content_type ) if $content;
+    if ( $content ) {
+        $headers->header( 'content-length' => length $content );
+        $headers->header( 'content-type'   => $method eq 'GET' ? '' : 'text/plain' );
+    }
 
     my $request = HTTP::Request->new( $method, $uri, $headers, $content );
+
+    # sign with a v4 signature, as the other requests do
+    my $s3     = $s->s3;
+    my $signer = AWS::S3::Signer::V4->new(
+        -access_key => $s3->access_key_id,
+        -secret_key => $s3->secret_access_key,
+    );
+
+    $request->header( 'X-Amz-Security-Token' => $s3->session_token )
+        if defined $s3->session_token;
+
+    my $digest = Digest::SHA::sha256_hex( $request->content );
+    $request->header( 'X-Amz-Content-SHA256' => $digest );
+    $signer->sign( $request, $s3->region, $digest );
 
     return $request;
 }    # end http_request()

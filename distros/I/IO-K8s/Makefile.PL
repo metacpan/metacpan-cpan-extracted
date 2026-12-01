@@ -17,7 +17,7 @@ my %WriteMakefileArgs = (
   "NAME" => "IO::K8s",
   "PREREQ_PM" => {
     "Import::Into" => 0,
-    "JSON::MaybeXS" => 0,
+    "JSON::MaybeXS" => "1.004000",
     "Module::Runtime" => 0,
     "Moo" => "2.000000",
     "Net::IP" => 0,
@@ -35,7 +35,7 @@ my %WriteMakefileArgs = (
     "Test::Exception" => 0,
     "Test::More" => 0
   },
-  "VERSION" => "1.112",
+  "VERSION" => "1.113",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -44,7 +44,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Import::Into" => 0,
-  "JSON::MaybeXS" => 0,
+  "JSON::MaybeXS" => "1.004000",
   "Module::Runtime" => 0,
   "Moo" => "2.000000",
   "Net::IP" => 0,

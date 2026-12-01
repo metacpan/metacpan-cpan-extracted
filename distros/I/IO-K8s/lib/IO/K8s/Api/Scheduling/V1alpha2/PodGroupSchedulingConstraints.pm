@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1alpha2::PodGroupSchedulingConstraints;
 # ABSTRACT: PodGroupSchedulingConstraints defines scheduling constraints (e.g. topology) for a PodGroup.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s topology => ['Scheduling::V1alpha2::TopologyConstraint'];
@@ -20,7 +20,7 @@ IO::K8s::Api::Scheduling::V1alpha2::PodGroupSchedulingConstraints - PodGroupSche
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 topology
 

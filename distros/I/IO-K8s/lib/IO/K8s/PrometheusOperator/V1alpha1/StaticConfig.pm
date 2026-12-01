@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::StaticConfig;
 # ABSTRACT: StaticConfig defines a Prometheus static configuration.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s labels  => HashRef[Str];
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1alpha1::StaticConfig - StaticConfig defines a Pro
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 labels
 

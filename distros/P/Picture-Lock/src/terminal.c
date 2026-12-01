@@ -6,6 +6,10 @@
 #include <string.h>
 
 #if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #include <io.h>
 #define read_some(fd, to, room) _read((fd), (to), (unsigned)(room))
 #else
@@ -49,9 +53,17 @@ int piclock_terminal_line(int fd, char *buf, size_t cap, size_t *len)
 
 #if defined(_WIN32)
 
+/* A person is at a console. The device that holds nothing is a device of
+ * characters as a console is, and nobody is at it: the console is the one
+ * that has a mode to give. */
 int piclock_terminal_is(FILE *stream)
 {
-    return stream && _isatty(_fileno(stream)) ? 1 : 0;
+    DWORD mode = 0;
+    int fd = stream ? _fileno(stream) : -1;
+
+    if (fd < 0 || !_isatty(fd))
+        return 0;
+    return GetConsoleMode((HANDLE)_get_osfhandle(fd), &mode) ? 1 : 0;
 }
 
 int piclock_terminal_secret(const char *prompt, char *buf, size_t cap, size_t *len)

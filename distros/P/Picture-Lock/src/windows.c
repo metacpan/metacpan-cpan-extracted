@@ -1,3 +1,18 @@
+/* What the system's headers declare depends on which Windows they are told
+ * to expect, and they are told by the first of them that is read. Some of
+ * the calls below came with Windows Vista. A compiler whose headers expect
+ * an earlier one leaves them out, so it is told here, before any header. */
+#if defined(_WIN32)
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0600
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#if defined(WINVER) && WINVER < 0x0600
+#undef WINVER
+#define WINVER 0x0600
+#endif
+#endif
+
 #include "piclock/config.h"
 #include "piclock/windows.h"
 
@@ -739,6 +754,45 @@ static int removed_directory(wchar_t *wide)
     return answer;
 }
 
+/* A file that may not be written is one the system will not remove. Its
+ * mark is taken off for the removing and put back after it, through a
+ * handle that is open across both. The mark is the file's and not the
+ * name's: a file with a second name lives on under that one, and is still
+ * not to be written. -1 with the system's own word for why, where it does
+ * not go. */
+static int removed_though_shut(const wchar_t *wide)
+{
+    FILE_BASIC_INFO basic;
+    HANDLE held;
+    DWORD was, said = 0;
+    BOOL gone = FALSE;
+
+    held = CreateFileW(wide, FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, ALL_MAY, NULL, OPEN_EXISTING,
+                       FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (held == INVALID_HANDLE_VALUE)
+        return -1;
+    if (!GetFileInformationByHandleEx(held, FileBasicInfo, &basic, sizeof basic)) {
+        said = GetLastError();
+    } else {
+        was = basic.FileAttributes;
+        memset(&basic, 0, sizeof basic);
+        basic.FileAttributes = (was & ~(DWORD)FILE_ATTRIBUTE_READONLY) ? (was & ~(DWORD)FILE_ATTRIBUTE_READONLY)
+                                                                       : FILE_ATTRIBUTE_NORMAL;
+        if (!SetFileInformationByHandle(held, FileBasicInfo, &basic, sizeof basic)) {
+            said = GetLastError();
+        } else {
+            gone = DeleteFileW(wide);
+            if (!gone)
+                said = GetLastError();
+            basic.FileAttributes = was;
+            (void)SetFileInformationByHandle(held, FileBasicInfo, &basic, sizeof basic);
+        }
+    }
+    CloseHandle(held);
+    SetLastError(said);
+    return gone ? 0 : -1;
+}
+
 /* A file that may not be written may still be removed, as it may wherever
  * a mode is more than one bit. A link to a directory is removed as a
  * directory is, and is the link that goes. */
@@ -757,9 +811,7 @@ static int removed_file(wchar_t *wide)
             if ((attributes & FILE_ATTRIBUTE_DIRECTORY) && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
                 answer = RemoveDirectoryW(wide) ? 0 : -1;
             } else if (attributes & FILE_ATTRIBUTE_READONLY) {
-                if (SetFileAttributesW(wide, (attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY) ? (attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY)
-                                                                                             : FILE_ATTRIBUTE_NORMAL))
-                    answer = DeleteFileW(wide) ? 0 : -1;
+                answer = removed_though_shut(wide);
             }
             if (answer != 0)
                 said = GetLastError();

@@ -46,7 +46,7 @@ use App::FileSync::Transport::SSH;
 use App::FileSync::Trash;
 use App::FileSync::Verify;
 
-use version; our $VERSION = version->declare('0.003.0');
+use version; our $VERSION = version->declare('0.003.1');
 
 # Tunables, kept as package variables so tests can localise them.
 our $CHUNK          = 262_144;
@@ -81,7 +81,7 @@ App::FileSync::Client - sync one repo, and the client-side repo commands
 
 =head1 VERSION
 
-0.003.0
+0.003.1
 
 =head1 SYNOPSIS
 
@@ -881,8 +881,8 @@ sub cache {
 # Exit:        returns a result hashref; a lock refusal is a result, not an
 #              exception.  A configuration without a client_id raises
 #              client.no_client_id before anything is started.
-# Side effects: holds the lock for the session; starts and closes the
-#              transport.  When the transport failed, its own error text
+# Side effects: holds the lock and ignores SIGPIPE for the session; starts
+#              and closes the transport.  When the transport failed, its own error text
 #              ("Permission denied (publickey)", a host key mismatch) is
 #              raised instead of the protocol error it caused.
 sub _run_session :Private {
@@ -894,6 +894,12 @@ sub _run_session :Private {
 	my $client_id = $self->{config}{client_id};
 	$self->_throw('client.no_client_id') unless defined $client_id && length $client_id;
 	my $lock = $self->_lock() or return $self->_locked_result();
+
+	# An ssh that fails at once ("Permission denied", a bad option) can exit
+	# before the hello is written.  SIGPIPE would then end this process with
+	# no message; ignored, the write fails with EPIPE, the connection is
+	# marked as failed, and ssh's own diagnostic is reported below.
+	local $SIG{PIPE} = 'IGNORE';
 
 	my $transport = $self->_transport($repo);
 	my $connection = App::FileSync::Protocol->new(in => $transport->reader(), out => $transport->writer());

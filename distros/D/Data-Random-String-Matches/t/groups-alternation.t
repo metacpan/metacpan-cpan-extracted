@@ -54,4 +54,19 @@ check(qr/([|]|c)/, '|', 'c');
 # An escaped $ is not an anchor
 check(qr/\$5|6\$/, '$5', '6$');
 
+# Each repetition of a group is chosen afresh
+check(qr/(a|b){3}/, qw(aaa aab aba abb baa bab bba bbb));
+check(qr/(?:x|y){2}/, qw(xx xy yx yy));
+
+# A backreference is to the last repetition, and numbering is unaffected
+check(qr/(a|b){2}\1/, qw(aaa abb baa bbb));
+check(qr/(?:(a|b)(c)){2}(d)\1\2\3/, qw(acacdacd acbcdbcd bcacdacd bcbcdbcd));
+check(qr/(?:(?<n>x|y)){2}\k<n>/, qw(xxx xyy yxx yyy));
+check(qr/(a|\1b){2}/, 'aa', 'aab');
+
+# Captures from earlier repetitions are not relied on, since Perl versions differ
+check(qr/(?:(a)|b){2}\1/, 'aaa', 'baa');
+check(qr/((a)|b){2}\2/, 'aaa', 'baa');
+check(qr/(?:x(a)?){2}\1/, 'xxaa', 'xaxaa');
+
 done_testing();

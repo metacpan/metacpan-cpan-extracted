@@ -15,7 +15,7 @@ in `.claude/rules/dist-zilla-plugin-licensefile-rules.md`.
 | Implement / refactor / debug the plugin, the command, cpanfile | `dist-zilla-plugin-licensefile-worker` (default) |
 | Commits, `Changes`, card → done, pre-release audit | `dist-zilla-plugin-licensefile-release-manager` |
 
-The agents carry their conventions via `briefing.skills` (see `.claude/agents/`); the
+The agents carry their conventions via `skills:` (see `.claude/agents/`); the
 main agent delegates rather than loading them. Architecture, the fulltext-vs-license
 rationale and the shared `filename`/`wanted_text`/`comparable` contract live in skill
 `dist-zilla-plugin-licensefile-core` (source under `.claude/skills/`). House rules,

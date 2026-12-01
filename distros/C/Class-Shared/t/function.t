@@ -968,8 +968,10 @@ subtest 'Class::Shared::Protocol::_read_exact' => sub {
 	($got) = Class::Shared::Protocol::_read_exact($r, 3);
 	ok(defined $got, 'no timeout means no select');
 
-	# Reading from something that is not a readable handle.
-	pipe(my $r2, my $w2) or die;
+	# Reading from something that is not a readable handle.  This must not be
+	# the write end of a pipe: some systems, FreeBSD among them, have two-way
+	# pipes, so a read of that end waits for data for ever.
+	open(my $w2, '>', File::Spec->catfile(tempdir(CLEANUP => 1), 'write-only')) or die;
 	{
 		# perl warns that the handle is write-only; that is the point.
 		local $SIG{__WARN__} = sub { };

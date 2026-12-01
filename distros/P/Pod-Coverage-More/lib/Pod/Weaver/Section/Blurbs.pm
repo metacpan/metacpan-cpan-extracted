@@ -1,7 +1,7 @@
 # ABSTRACT: Weave the POD of each sub that has a blurb, from its blurb and its code
 # PODNAME: Pod::Weaver::Section::Blurbs
 
-package Pod::Weaver::Section::Blurbs 0.005;
+package Pod::Weaver::Section::Blurbs 0.006;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -22,10 +22,11 @@ has header => ( is => 'ro', isa => 'Str', default => 'METHODS' );
 # @param   document  Pod::Elemental::Document  the POD that is woven
 # @param   input     HashRef  with C<filename>, the path of the module from the current directory, and C<ppi_document>, the module as L<PPI> reads it
 # @returns nothing
-# @throws  when the child perl cannot load the module
+# @throws  when the child perl cannot load the module, except under C<dzil listdeps>, where it adds nothing
 # @example $section->weave_section( $document, { filename => 'lib/Some/Module.pm', ppi_document => $ppi } );
 sub weave_section {
     my ( $self, $document, $input ) = @_;
+    return if _under_listdeps();
     my $file    = $input->{filename}                    or return;
     my $package = _package_of( $input->{ppi_document} ) or return;
 
@@ -46,6 +47,15 @@ sub weave_section {
     }
     push @{ $document->children }, Pod::Elemental::Element::Nested->new( { command => 'head1', content => $self->header, children => \@elements } );
     return;
+}
+
+# Whether dzil listdeps runs this weave, because a frame of the call stack is in its package.
+sub _under_listdeps {
+    my $level = 0;
+    while ( my ($package) = caller $level++ ) {
+        return 1 if $package eq 'Dist::Zilla::App::Command::listdeps';
+    }
+    return 0;
 }
 
 # The first package that the PPI document declares.
@@ -104,7 +114,7 @@ Pod::Weaver::Section::Blurbs - Weave the POD of each sub that has a blurb, from 
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 
@@ -128,6 +138,11 @@ the process of the build, it runs in a child perl, with the directory that the m
 A file whose package no module file on C<@INC> holds, such as a script that declares C<package Some::Program>,
 loads by its path instead, so a script must run its program only when nothing loads it, as C<exit main(@ARGV) if !caller;> does.
 The module must compile, and its prerequisites must be installed.
+
+Under C<dzil listdeps>, this section adds nothing.  C<listdeps> runs every file munger, L<Dist::Zilla::Plugin::PodWeaver> among them, to find the prerequisites, and then it discards the files.
+POD changes no prerequisite, and a child perl cannot load a module whose prerequisites are not installed yet.
+So C<dzil listdeps --missing> can name those prerequisites before they are installed.
+Dist::Zilla does not tell a plugin which command runs it, so this section looks for the package of C<listdeps> in its call stack.
 
 =head1 USAGE
 
@@ -166,7 +181,7 @@ Adds the generated sections of the module that C<input> describes to C<document>
 
 Returns nothing.
 
-Dies when the child perl cannot load the module.
+Dies when the child perl cannot load the module, except under C<dzil listdeps>, where it adds nothing.
 
     $section->weave_section( $document, { filename => 'lib/Some/Module.pm', ppi_document => $ppi } );
 

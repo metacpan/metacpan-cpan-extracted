@@ -238,6 +238,7 @@ my @calls = (
     [ 'Picture::Lock::_tree_pack',             \&Picture::Lock::_tree_pack, "$dir/tree", leave_out => "$dir/tree/out.piclock" ],
     [ 'Picture::Lock::_tree_unpack',           \&Picture::Lock::_tree_unpack, $stream, $empty, 16 ],
     [ 'Picture::Lock::_clock_bits',            \&Picture::Lock::_clock_bits, 0 ],
+    [ 'Picture::Lock::_clock_begins',          \&Picture::Lock::_clock_begins, 0 ],
     [ 'Picture::Lock::_name_folded',           \&Picture::Lock::_name_folded, 'Readme.txt' ],
     [ 'Picture::Lock::_name_windows',          \&Picture::Lock::_name_windows, 'Readme.txt' ],
     [ 'Picture::Lock::_portable',              \&Picture::Lock::_portable, $stream ],
@@ -315,7 +316,7 @@ my %apart = map { $_ => 1 } qw(
         }
     }
     is_deeply(\@missed, [], 'every function of the engine is in the list below, or is set apart with a reason');
-    cmp_ok(scalar @calls, '>=', 81, 'and the list is the size it was');
+    cmp_ok(scalar @calls, '>=', 82, 'and the list is the size it was');
 }
 
 # A code reference among the arguments makes a fresh value for each call.

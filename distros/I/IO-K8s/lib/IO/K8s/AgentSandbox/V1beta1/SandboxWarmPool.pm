@@ -1,6 +1,6 @@
 package IO::K8s::AgentSandbox::V1beta1::SandboxWarmPool;
 # ABSTRACT: SandboxWarmPool
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'extensions.agents.x-k8s.io/v1beta1',
     resource_plural => 'sandboxwarmpools',
@@ -33,7 +33,7 @@ IO::K8s::AgentSandbox::V1beta1::SandboxWarmPool - SandboxWarmPool
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

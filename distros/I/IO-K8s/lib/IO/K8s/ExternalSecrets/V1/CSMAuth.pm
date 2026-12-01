@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::CSMAuth;
 # ABSTRACT: CSMAuth contains a secretRef for credentials.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s secretRef => '+IO::K8s::ExternalSecrets::V1::CSMAuthSecretRef';
@@ -20,7 +20,7 @@ IO::K8s::ExternalSecrets::V1::CSMAuth - CSMAuth contains a secretRef for credent
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 secretRef
 

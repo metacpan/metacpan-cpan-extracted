@@ -1,0 +1,25 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.labelset+json"
+      },
+      "method" : "GET",
+      "path_and_query" : "/labels?name=integration&api-version=1.0"
+   },
+   "response" : {
+      "body" : {
+         "@nextLink" : "/labels?name=integration&api-version=1.0&after=<continuation>",
+         "items" : [
+            {
+               "name" : "integration"
+            }
+         ]
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.labelset+json; charset=utf-8",
+         "link" : "</labels?name=integration&api-version=1.0&after=<continuation>>; rel=\"next\""
+      },
+      "status" : 200
+   }
+}

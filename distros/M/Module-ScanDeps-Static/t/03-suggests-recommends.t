@@ -41,6 +41,14 @@ eval {
     }
 };
 
+eval { require lc table_name($class) . '.mdl'; };
+eval { require uc($module); };
+eval { require Foo::Bar . $suffix; };
+eval { require $module; };
+
+eval { require Foo::Bar; };
+eval { require English; };
+
 if (1) {
     # require those
     require Indented::NoEval::Module;
@@ -122,6 +130,30 @@ subtest 'recommend_require does not clobber eval-detected suggests' => sub {
     Nested::Brace::Module Indented::NoEval::Module)
   ) {
     ok( !exists $require->{$m}, "$m never leaked into hard require" );
+  }
+};
+
+########################################################################
+subtest 'computed require expressions are not module dependencies' => sub {
+########################################################################
+  my $scanner = scan();
+
+  my $require    = $scanner->get_require;
+  my $recommends = $scanner->get_recommends;
+  my $suggests   = $scanner->get_suggests;
+
+  for my $module (qw(lc uc)) {
+    ok( !exists $require->{$module},    "$module is not a hard require" );
+    ok( !exists $recommends->{$module}, "$module is not a recommendation" );
+    ok( !exists $suggests->{$module},   "$module is not a suggestion" );
+  }
+
+  ok( exists $suggests->{'Foo::Bar'}, 'static Foo::Bar require is a suggestion' );
+  ok( exists $suggests->{English},    'static unqualified English require is a suggestion' );
+
+  for my $module (qw(Foo::Bar English)) {
+    ok( !exists $require->{$module},    "$module is not a hard require" );
+    ok( !exists $recommends->{$module}, "$module is not a recommendation" );
   }
 };
 

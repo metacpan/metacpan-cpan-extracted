@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta1::CapacityRequestPolicy;
 # ABSTRACT: CapacityRequestPolicy defines how requests consume device capacity.  Must not set more than one ValidRequestValues.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s default => Quantity;
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1beta1::CapacityRequestPolicy - CapacityRequestPolicy d
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 default
 

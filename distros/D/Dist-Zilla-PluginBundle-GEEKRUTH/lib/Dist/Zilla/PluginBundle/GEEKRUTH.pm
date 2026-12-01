@@ -1,6 +1,7 @@
 package Dist::Zilla::PluginBundle::GEEKRUTH;
 use Modern::Perl;
-our $VERSION = '4.0004'; # VERSION
+
+our $VERSION = '4.0101'; # VERSION
 our $AUTHORITY = 'cpan:GEEKRUTH'; # AUTHORITY
 
 # ABSTRACT: Be like GeekRuthie when you build your dists
@@ -16,96 +17,230 @@ use Type::Tiny;
 use Types::Standard qw/ Str ArrayRef /;
 
 sub version_range {
-    my ( $from, $to ) = @_;
-    return join ',', grep { not $_ % 2 } $from .. $to;
+   my ( $from, $to ) = @_;
+   return join ',', grep { not $_ % 2 } $from .. $to;
 }
 
 has badge => (
-    isa     => 'ArrayRef',
-    is      => 'ro',
-    default => sub { [] },
+   isa     => 'ArrayRef',
+   is      => 'ro',
+   default => sub { [] },
 );
 
 sub configure {
-    my ($self) = @_;
-    my $arg = $self->payload;
+   my ($self) = @_;
+   my $arg = $self->payload;
 
-    my $release_branch = $arg->{release_branch} || 'releases';
-    my $dev_branch     = $arg->{dev_branch}     || 'main';
-    my $upstream       = $arg->{upstream}       || 'origin';
+   my $release_branch = $arg->{release_branch} || 'releases';
+   my $dev_branch     = $arg->{dev_branch}     || 'main';
+   my $upstream       = $arg->{upstream}       || 'origin';
+   my $help_wanted    = $arg->{help_wanted};
 
-    my %mb_args;
-    $mb_args{mb_class} = $arg->{mb_class} if $arg->{mb_class};
+   my %mb_args;
+   $mb_args{mb_class} = $arg->{mb_class} if $arg->{mb_class};
+   $self->config_slice('mb_class');
 
-    my $builder = $arg->{builder} || 'MakeMaker';
+   my $builder = $arg->{builder} || 'MakeMaker';
+
+   # ------------------------------------------------------------------
+   # Source gathering and file selection
+   # ------------------------------------------------------------------
 
    $self->add_plugins(
-      [ $builder, ( \%mb_args ) x ( $builder eq 'ModuleBuild' ) ] );
+      [
+         'Git::GatherDir' => {
+            exclude_filename => [
+               'Makefile.PL',
+               'Build.PL',
+               'META.json',
+               'META.yml',
+               'MANIFEST',
+               'cpanfile',
+            ],
+         },
+      ],
+   );
    $self->add_plugins(
       qw/
-         Git::Contributors
-         ContributorsFile
-         Test::Compile
-         CoalescePod
-         InstallGuide
-         Covenant
-         ContributorCovenant
-   
-         Codeberg::Update
-         /,
+          PruneCruft
+          ManifestSkip
+          ExecDir
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Version management
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      'PreviousVersion::Changelog',
+      [
+         'NextVersion::Semantic' => {
+            major    => 'MAJOR, API CHANGES',
+            minor    => 'MINOR, NEW FEATURES, ENHANCEMENTS',
+            revision => 'REVISION, BUG FIXES, DOCUMENTATION, STATISTICS',
+            format   => '%d.%02d%02d',
+         }
+      ],
+   );
+
+   # ------------------------------------------------------------------
+   # Repository integration and contributors
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      'Codeberg::Update',
       [
          'Codeberg::Meta' => {
             remote   => $upstream,
             p3rl     => 1,
             metacpan => 0,
          },
+      ],
+      qw/
+          Git::Contributors
+          ContributorsFile
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Distribution policies and documentation
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      qw/
+          License
+          Covenant
+          ContributorCovenant
+          InstallGuide
+          /,
+      [
          'SecurityPolicy' => {
-            'policy_class' => 'Software::Security::Policy::Individual'
+            '-policy' => 'Individual',
          },
       ],
+   );
+
+   if ( $help_wanted ) {
+      $self->add_plugins(
+         [
+            'HelpWanted' => { map { $_ => 1 } split q{ }, $help_wanted }
+         ]
+      );
+   }
+
+   # ------------------------------------------------------------------
+   # Source and POD munging
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
       qw/
-         MetaYAML
-         MetaJSON
-         PodWeaver
-         License
-         /,
-      [
-         NextRelease => {
-            time_zone => 'America/New_York',
-         }
-      ],
-      qw/
-         MetaProvides::Package
-         MetaData::BuiltWith
-         Manifest
-         ManifestSkip
-         Git::GatherDir
-         PruneCruft
-         ExecDir
-         OurPkgVersion
-         INI::Baked
-         /,
+          OurPkgVersion
+          /,
       [
          Authority => {
             authority      => $arg->{authority} // 'cpan:GEEKRUTH',
             locate_comment => 1,
          }
       ],
-      qw/ Test::ReportPrereqs /,
+      qw/
+          CopyrightYearFromGit
+          CoalescePod
+          PodWeaver
+          ReadmeMarkdownFromPod
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Changelog management
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      [
+         'ChangeStats::Git' => {
+            group          => 'STATISTICS',
+            develop_branch => $dev_branch,
+            release_branch => $release_branch,
+         }
+      ],
+      [
+         NextRelease => {
+            time_zone => 'America/New_York',
+         }
+      ],
+   );
+
+   # ------------------------------------------------------------------
+   # Prerequisites and distribution metadata
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
       [
          AutoPrereqs => {
             skip => 'parent',
             ( skip => $arg->{autoprereqs_skip} ) x !!$arg->{autoprereqs_skip}
          }
       ],
-      qw/ Prereqs::Plugins
-         CheckChangesHasContent
-         ReadmeMarkdownFromPod
-         TestRelease
-         ConfirmRelease
-         Git::Check
-         CopyrightYearFromGit
-         /,
+      [
+         'MinimumPerl' => {
+            default_version => '5.028',
+         }
+      ],
+      qw/
+          Prereqs::Plugins
+          MetaProvides::Package
+          MetaData::BuiltWith
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Generated tests
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      qw/
+          Test::Compile
+          Test::ReportPrereqs
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Build artifacts
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      [ $builder, ( \%mb_args ) x ( $builder eq 'ModuleBuild' ) ],
+      qw/
+          CPANFile
+          MetaYAML
+          MetaJSON
+          CycloneDX
+          INI::Baked
+          Manifest
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Release validation
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      qw/
+          CheckChangesHasContent
+          Git::Check
+          SchwartzRatio
+          RunExtraTests
+          TestRelease
+          ConfirmRelease
+          /,
+   );
+
+   # ------------------------------------------------------------------
+   # Release and repository management
+   # ------------------------------------------------------------------
+
+   $self->add_plugins(
+      'Git::Commit',
       [
          'Git::CommitBuild' => {
             release_branch       => $release_branch,
@@ -115,65 +250,27 @@ sub configure {
       [
          'Git::Tag' => {
             tag_format => 'v%v',
-            branch     => $release_branch
+            branch     => $release_branch,
          }
       ],
    );
 
-    $self->add_plugins(
-        'PreviousVersion::Changelog',
-        [
-            'NextVersion::Semantic' => {
-                major    => 'MAJOR, API CHANGES',
-                minor    => 'MINOR, NEW FEATURES, ENHANCEMENTS',
-                revision => 'REVISION, BUG FIXES, DOCUMENTATION, STATISTICS',
-                format   => '%d.%02d%02d',
+   if ( $ENV{FAKE} or $arg->{fake_release} ) {
+      $self->add_plugins('FakeRelease');
+   }
+   else {
+      $self->add_plugins(
+         [
+            'Git::Push' => {
+               push_to => join q{ },
+               $upstream, $dev_branch, $release_branch,
             }
-        ],
-        [
-            'ChangeStats::Git' => {
-                group          => 'STATISTICS',
-                develop_branch => $dev_branch,
-                release_branch => $release_branch,
-            }
-        ],
-        'Git::Commit',
-    );
+         ],
+         'FakeRelease',
+      );
+   }
 
-    if ( $ENV{FAKE} or $arg->{fake_release} ) {
-        $self->add_plugins('FakeRelease');
-    } else {
-        $self->add_plugins(
-            [
-                'Git::Push' => { push_to => join q{ }, $upstream, $dev_branch, $release_branch }
-            ],
-            qw/FakeRelease/,
-        );
-    }
-
-    $self->add_plugins(
-        qw/
-            SchwartzRatio
-            RunExtraTests
-            /,
-    );
-
-    if ( my $help_wanted = $arg->{help_wanted} ) {
-        $self->add_plugins(
-            [
-                'HelpWanted' => { map { $_ => 1 } split q{ }, $help_wanted },
-            ]
-        );
-    }
-
-    $self->add_plugins(
-       qw/CPANFile/,
-       [ 'MinimumPerl' => { default_version => '5.012' } ],
-    );
-
-    $self->config_slice('mb_class');
-
-    return;
+   return;
 }
 
 1;
@@ -190,87 +287,138 @@ Dist::Zilla::PluginBundle::GEEKRUTH - Be like GeekRuthie when you build your dis
 
 =head1 VERSION
 
-version 4.0004
+version 4.0101
 
 =head1 DESCRIPTION
 
 This is the plugin bundle that Ruthie uses to release
 her distributions. It's roughly equivalent to
 
-   [Git::Contributors]
-   [ContributorsFile]
-   [Test::Compile]
-   [CoalescePod]
-   [MakeMaker]
-   [InstallGuide]
-   [Covenant]
-   [ContributorCovenant]
-   [SecurityPolicy]
-   -policy = Individual
+This is the plugin bundle that Ruthie uses to release
+her distributions. It's roughly equivalent to:
 
-   [Codeberg::Update]
-   [Codeberg::Meta]
-      p3rl = 1
-      metacpan = 0
+    ; Source gathering and file selection
 
-   [MetaYAML]
-   [MetaJSON]
-   [PodWeaver]
-   [License]
-   [NextRelease]
-   time_zone = America/New_York
-   
-   [MetaProvides::Package]
-   [MetaData::BuiltWith]
-   [Manifest]
-   [ManifestSkip]
-   [Git::GatherDir]
-   [PruneCruft]
-   [ExecDir]
-   [OurPkgVersion]
-   [INI::Baked]
-   [Authority]
-   locate_comment =    
-   [Test::ReportPrereqs]
-   [TidyAll]
-   [AutoPrereqs]
-   [Prereqs::Plugins]
-   [CheckChangesHasContent]
-   [ReadmeMarkdownFromPod]
-   [TestRelease]
-   [ConfirmRelease]
-   [Git::Check]
-   [CopyrightYearFromGit]
-   
-   [PreviousVersion::Changelog]
-   [NextVersion::Semantic]
-   major = MAJOR, API CHANGE
-   minor = MINOR, ENHANCEMENTS
-   revision = REVISION, BUG FIXES
-   format = %d.%02d%02d
-   
-   [ChangeStats::Git]
-   group=STATISTICS
-   develop_branch=main
-   
-   [Git::CommitBuild]
-   release_branch = releases
-   multiple_inheritance = 1
-   
-   [Git::Tag]
-   tag_format = v%v
-   branch     = releases
-   
-   [Git::Commit]
-   [FakeRelease]
-   [Git::Push]
-   push_to = origin main releases
-   
-   [SchwartzRatio]
-   [RunExtraTests]
-   [Test::UnusedVars]
-   [CPANFile]
-   [MinimumPerl]
+    [Git::GatherDir]
+    exclude_filename = Makefile.PL
+    exclude_filename = Build.PL
+    exclude_filename = META.json
+    exclude_filename = META.yml
+    exclude_filename = MANIFEST
+    exclude_filename = cpanfile
+
+    [PruneCruft]
+    [ManifestSkip]
+    [ExecDir]
+
+    ; Version management
+
+    [PreviousVersion::Changelog]
+
+    [NextVersion::Semantic]
+    major = MAJOR, API CHANGES
+    minor = MINOR, NEW FEATURES, ENHANCEMENTS
+    revision = REVISION, BUG FIXES, DOCUMENTATION, STATISTICS
+    format = %d.%02d%02d
+
+    ; Repository integration and contributors
+
+    [Codeberg::Update]
+
+    [Codeberg::Meta]
+    remote = origin
+    p3rl = 1
+    metacpan = 0
+
+    [Git::Contributors]
+    [ContributorsFile]
+
+    ; Distribution policies and documentation
+
+    [License]
+    [Covenant]
+    [ContributorCovenant]
+    [InstallGuide]
+
+    [SecurityPolicy]
+    -policy = Individual
+
+    ; Source and POD munging
+
+    [OurPkgVersion]
+
+    [Authority]
+    authority = cpan:GEEKRUTH
+    locate_comment = 1
+
+    [CopyrightYearFromGit]
+    [CoalescePod]
+    [PodWeaver]
+    [ReadmeMarkdownFromPod]
+
+    ; Changelog management
+
+    [ChangeStats::Git]
+    group = STATISTICS
+    develop_branch = main
+    release_branch = releases
+
+    [NextRelease]
+    time_zone = America/New_York
+
+    ; Prerequisites and distribution metadata
+
+    [AutoPrereqs]
+    skip = parent
+
+    [MinimumPerl]
+    default_version = 5.028
+
+    [Prereqs::Plugins]
+    [MetaProvides::Package]
+    [MetaData::BuiltWith]
+
+    ; Generated tests
+
+    [Test::Compile]
+    [Test::ReportPrereqs]
+
+    ; Build artifacts
+
+    [MakeMaker]
+    [CPANFile]
+    [MetaYAML]
+    [MetaJSON]
+    [CycloneDX]
+    [INI::Baked]
+    [Manifest]
+
+    ; Release validation
+
+    [CheckChangesHasContent]
+    [Git::Check]
+    [SchwartzRatio]
+    [RunExtraTests]
+    [TestRelease]
+    [ConfirmRelease]
+
+    ; Release and repository management
+
+    [Git::Commit]
+
+    [Git::CommitBuild]
+    release_branch = releases
+    multiple_inheritance = 1
+
+    [Git::Tag]
+    tag_format = v%v
+    branch = release
+
+    [Git::Push]
+    push_to = origin main release
+
+    [FakeRelease]
+    ; because I prefer to push to PAUSE manually!
 
 =head1 ARGUMENTS
 

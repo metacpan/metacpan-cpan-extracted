@@ -1,6 +1,6 @@
 package IO::K8s::CRD::Emitter;
 # ABSTRACT: Render generated IO::K8s classes as house-style Perl source
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use v5.10;
 use Moo;
 use Carp qw( croak );
@@ -748,7 +748,7 @@ IO::K8s::CRD::Emitter - Render generated IO::K8s classes as house-style Perl sou
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SYNOPSIS
 

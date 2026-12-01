@@ -11,7 +11,7 @@ use Ekorn::Pipeline::Errors qw(croakf);
 use namespace::clean;
 
 # Croak at the line that called Ekorn::Pipeline.
-our $VERSION = 'v0.5.2';
+our $VERSION = 'v0.5.3';
 
 our @CARP_NOT = @Ekorn::Pipeline::Errors::INTERNAL;
 

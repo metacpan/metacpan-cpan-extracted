@@ -6,7 +6,7 @@ use Encode ();
 use Dist::Zilla::File::InMemory;
 with 'Dist::Zilla::Role::FileGatherer';
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 
 # Per-harness default sets, used when neither `dir` nor `file` is given.
@@ -179,7 +179,7 @@ Dist::Zilla::Plugin::GatherAgentContext - Snapshot the agent context (.claude/.c
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

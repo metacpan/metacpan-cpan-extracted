@@ -5,7 +5,7 @@ use Dist::Zilla::App -command;
 use Dist::Zilla::Plugin::LicenseFile;
 use Path::Tiny;
 
-our $VERSION = '0.002';
+our $VERSION = '0.003';
 
 
 sub abstract { 'write the LICENSE file into the repository' }
@@ -47,7 +47,7 @@ Dist::Zilla::App::Command::genlicense - write the LICENSE file into the reposito
 
 =head1 VERSION
 
-version 0.002
+version 0.003
 
 =head1 SYNOPSIS
 

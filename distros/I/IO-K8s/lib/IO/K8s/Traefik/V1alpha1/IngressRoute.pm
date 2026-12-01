@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::IngressRoute;
 # ABSTRACT: IngressRoute is the CRD implementation of a Traefik HTTP Router.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'traefik.io/v1alpha1',
     resource_plural => 'ingressroutes';
@@ -24,7 +24,7 @@ IO::K8s::Traefik::V1alpha1::IngressRoute - IngressRoute is the CRD implementatio
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

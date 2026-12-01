@@ -1,5 +1,8 @@
 Revision history for Pod-Coverage-More
 
+0.006 2026-11-30 TEODESIAN
+    - Let dzil listdeps --missing name the prerequisites of a module whose prerequisites are not installed yet, rather than stop in [Blurbs]
+
 0.005 2026-11-25 TEODESIAN
     - A placeholder with a default in a signature, such as $ = undef, has no name, so the POD may call it anything
 

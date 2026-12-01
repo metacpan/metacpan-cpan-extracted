@@ -1,6 +1,6 @@
 package CPAN::InGit;
 
-our $VERSION = '0.008'; # VERSION
+our $VERSION = '0.009'; # VERSION
 # ABSTRACT: Manage custom CPAN trees to pin versions for your projects
 
 use Git::Raw::Repository;
@@ -41,7 +41,7 @@ sub _build_useragent($self) {
    return Mojo::UserAgent->new;
 }
 
-has cve_feed_url              => ( is => 'rw', default => 'https://cpan-security.github.io/cpansa-feed/cpansa.json' );
+has cve_feed_url              => ( is => 'rw', default => 'https://raw.githubusercontent.com/briandfoy/cpan-security-advisory/master/cpan-security-advisory.json' );
 has cve_feed_path             => ( is => 'rw', lazy => 1, builder => 1 );
 has cve_feed_max_age          => ( is => 'rw', default => 12*60*60 );
 sub _build_cve_feed_path($self) {
@@ -64,8 +64,17 @@ sub load_advisories($self, %options) {
       eval {
          require Mojo::Date;
          my $url= $self->cve_feed_url;
-         my $tx= $self->useragent->get($url,
-            defined $mtime? { 'If-Modified-Since' => Mojo::Date->new($mtime)->to_string } : ());
+         my %cond;
+         if (defined $mtime) {
+            $cond{'If-Modified-Since'}= Mojo::Date->new($mtime)->to_string;
+            # The ETag is only meaningful for the copy it was saved with
+            if (open my $fh, '<:raw', "$path.etag") {
+               my $etag= <$fh> // '';
+               chomp $etag;
+               $cond{'If-None-Match'}= $etag if $etag =~ /\A(?:W\/)?"[\x21\x23-\x7E]*"\z/;
+            }
+         }
+         my $tx= $self->useragent->get($url, %cond? \%cond : ());
          my $res= $tx->result;
          $log->debugf(" GET %s -> %s %s", $url, $res->code, $res->message);
          if (defined $mtime && $res->code == 304) {
@@ -79,8 +88,18 @@ sub load_advisories($self, %options) {
             binmode $tmp;
             $tmp->print($bytes) && $tmp->close or die "write($tmp): $!\n";
             chmod 0666 & ~umask, "$tmp";
+            # Never leave the ETag of the previous copy beside a new one
+            unlink "$path.etag";
             rename "$tmp", $path or die "rename($tmp, $path): $!\n";
             $tmp->unlink_on_destroy(0);
+            my $etag= $res->headers->etag;
+            if (defined $etag && length $etag) {
+               if (open my $fh, '>:raw', "$path.etag") {
+                  print $fh "$etag\n";
+                  close $fh or $log->warnf("write(%s.etag): %s", $path, $!);
+               }
+               else { $log->warnf("open(%s.etag): %s", $path, $!) }
+            }
          }
          else {
             die $res->code.' '.$res->message."\n";
@@ -579,13 +598,18 @@ and removed when this object is destroyed.
 
 =head2 cve_feed_url
 
-URL of the CPAN Security Advisory feed.  This is the same file the web interface uses.
+URL of the CPAN Security Advisory database.  The default is C<cpan-security-advisory.json>
+of L<https://github.com/briandfoy/cpan-security-advisory>, the data of L<CPANSA::DB>, and is
+the same file the web interface uses.  The format of the
+L<cpansa-feed|https://github.com/CPAN-Security/cpansa-feed> is also understood.
 
 =head2 cve_feed_path
 
 Path of the file holding the latest downloaded copy of the feed.  The default is a file named
 C<cpan-ingit-cpansa.json> inside of the Git directory of L</git_repo>.  There is only ever
 one copy; it is replaced when a newer one is downloaded, and can be deleted at any time.
+The C<ETag> of the download, if the server gave one, is kept beside it in a file of the same
+name with C<.etag> appended.
 
 =head2 cve_feed_max_age
 
@@ -600,9 +624,13 @@ there is a newer one.  Defaults to 12 hours.
 
 Return a L<CPAN::InGit::Advisories> object for the CPAN Security Advisory feed, downloading
 it to L</cve_feed_path> when there is no copy or the copy is older than
-L</cve_feed_max_age>.  The download is conditional, so an unchanged feed is not transferred
-again.  If the download fails and there is an older copy, a warning is logged and the older
-copy is used.  If there is no copy at all, this dies.
+L</cve_feed_max_age>.  The download is conditional (C<If-None-Match> with the C<ETag> of the
+copy, and C<If-Modified-Since>), so an unchanged feed is not transferred again.  If the
+download fails and there is an older copy, a warning is logged and the older copy is used.
+If there is no copy at all, this dies.
+
+This doesn't complain about a feed which the server has stopped updating; see
+L<CPAN::InGit::Advisories/stale_warning>.
 
 Options:
 
@@ -750,7 +778,7 @@ before installing them.
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 AUTHOR
 

@@ -310,7 +310,7 @@ SKIP: {
     {
         my $client =
           do { no warnings "once"; $Web::Session::Store::Redis::redis };
-        my $get = $client->can('get');
+        my $multi = $client->can('multi');
         my $nid    = newSession( $hargs, uid => 'dwho', _utime => $now );
         tie %a, $package, $nid, $hargs;
         $a{x} = 'a';
@@ -324,14 +324,15 @@ SKIP: {
                 $aborted++ unless ( defined $res );
                 return $res;
             };
-            local *{"${client}::get"} = sub {
-                my @res = $get->(@_);
-                if ( $_[1] eq $nid and !$updated++ ) {
+            # WATCH and GET are sent together: B writes when A opens its
+            # transaction, once A has read the session
+            local *{"${client}::multi"} = sub {
+                unless ( $updated++ ) {
                     tie %b, $package, $nid, $hargs;
                     $b{uid} = 'rtyler';
                     untie %b;
                 }
-                return wantarray ? @res : $res[0];
+                return $multi->(@_);
             };
             untie %a;
         }

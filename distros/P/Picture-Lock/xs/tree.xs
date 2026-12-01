@@ -20,6 +20,17 @@ _clock_bits(bits)
     RETVAL
 
 void
+_clock_begins(year)
+    SV *year
+  PREINIT:
+    uint32_t pretended;
+  CODE:
+    pretended = number_between(aTHX_ "_clock_begins", "the year a clock begins in", settled(aTHX_ year), 0, 1970);
+    if (pretended != 0 && pretended != 1970)
+        croak("_clock_begins: a clock is taken to begin in 1970, or 0 for where its own does");
+    piclock_clock_begins((int)pretended);
+
+void
 _tree_check(root)
     SV *root
   PREINIT:

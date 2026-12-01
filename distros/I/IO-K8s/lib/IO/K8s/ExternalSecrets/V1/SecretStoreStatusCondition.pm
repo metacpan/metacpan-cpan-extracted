@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::SecretStoreStatusCondition;
 # ABSTRACT: SecretStoreStatusCondition contains condition information for a SecretStore.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s lastTransitionTime => Time;
@@ -28,7 +28,7 @@ IO::K8s::ExternalSecrets::V1::SecretStoreStatusCondition - SecretStoreStatusCond
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 lastTransitionTime
 

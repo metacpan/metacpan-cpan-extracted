@@ -6,9 +6,16 @@ use lib 't/lib';
 use Images;
 use Text::ANSI::Image;
 
-# TERM_CELLSIZE: the pixels of an image which a cell takes, in place of
-# those of the screen, which the tty tells (twice as many on a Retina
-# display), so that an image takes the same cells on any display
+# The pixels of an image which a cell takes: 8x17 by default, or
+# TERM_CELLSIZE, never those of the screen which the tty tells (twice as
+# many on a Retina display, and more with a larger font), so that an
+# image takes the same cells on any display and with any font
+
+{
+    local $ENV{TERM_CELLSIZE};
+    my $img = Text::ANSI::Image->new(method => 'kitty', term => '100x30');
+    is_deeply([ $img->cells(640, 340) ], [ 80, 20 ], 'cells: 8x17 by default');
+}
 
 sub term { [ Text::ANSI::Image->terminal(shift) ] }
 
@@ -40,9 +47,9 @@ for my $wrong ('large', '8', '0x17', '8x17x2') {
     is(scalar @warn, 0, 'TERM_CELLSIZE empty: no warning');
 }
 
-# size: the size of the image in points, as the width and height of an
-# HTML <img>; a point is $DENSITY (1) pixel of the size of a cell, so
-# that an image of 640 pixels given 320 points takes half the cells
+# size: the size of the image, as the width and height of an
+# HTML <img>, in pixels of CSS, so that an image of 640 pixels given
+# 320 takes half the cells
 {
     use File::Temp qw(tempdir);
     my $dir = tempdir(CLEANUP => 1);
@@ -50,14 +57,10 @@ for my $wrong ('large', '8', '0x17', '8x17x2') {
     my $img = Text::ANSI::Image->new(method => 'kitty', term => '200x60:16x34');
     my $n = sub { my @r = $img->rows($file, @_); (scalar(() = $r[0] =~ /\x{10EEEE}/g), scalar @r) };
     is_deeply([ $n->() ], [ 40, 10 ], 'no size: the pixels of the image');
-    is_deeply([ $n->(size => [ 320 ]) ], [ 20, 5 ], 'size: the width in points, the height by the ratio');
+    is_deeply([ $n->(size => [ 320 ]) ], [ 20, 5 ], 'size: the width given, the height by the ratio');
     is_deeply([ $n->(size => [ undef, 160 ]) ], [ 20, 5 ], 'size: the height alone');
     is_deeply([ $n->(size => [ 320, 320 ]) ], [ 20, 10 ], 'size: both');
     is_deeply([ $n->(size => [ 4000 ]) ], [ 200, 48 ], 'size: not wider than the terminal');
 }
-
-# shellenv is exported for the shell
-ok(do { Text::ANSI::Image->import('shellenv'); defined &main::shellenv },
-   'shellenv can be imported');
 
 done_testing;

@@ -1,3 +1,20 @@
+0.330     2026-12-01 00:49:32Z
+
+  - The bundle requires the plugin versions released together with it:
+    Docker::API 0.108, GatherAgentContext 0.003 and LicenseFile 0.003.
+    Dist::Zilla 6.040 loads its pragmas with "use v5.22.0", and
+    these plugins now declare perl 5.022, which ends the smokers' DEPFAIL
+    on older perls.
+
+  - The provenance facts name the operating system of a machine whose
+    kernel is the system (the BSDs, Solaris, Haiku) by its uname name and
+    release instead of leaving machine.os null. A Linux without
+    os-release keeps a null os rather than the kernel's name.
+
+  - The binary release workflow's plan, publish and provenance scripts end
+    their lines in a bare LF on Windows too, as pp-args.pl already does,
+    so their output is the same bytes on every platform.
+
 0.329     2026-11-20 22:26:55Z
 
   - The binary release workflow unpacks the dist tarball below

@@ -764,6 +764,8 @@ subtest q(runin and runout options) => sub {
     like($default, qr/debug: nup .*--boundary=word/, q(nup gets --boundary=word by default));
     my $none = `COLUMNS=200 $mdee -ddn --boundary=none $test_md 2>&1`;
     like($none, qr/debug: nup .*--boundary=none/, q(--boundary=none is passed to nup));
+    like($default, qr/fold_boundary=word\b/, q(the md module gets --boundary=word by default));
+    like($none, qr/fold_boundary=none\b/, q(--boundary=none is passed to the md module too));
     my $bad = `$mdee -n --boundary=foo $test_md 2>&1`;
     like($bad, qr/--boundary: word, space or none expected/, q(--boundary rejects other values));
 

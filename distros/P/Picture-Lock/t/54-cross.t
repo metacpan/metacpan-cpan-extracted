@@ -31,6 +31,7 @@ my @ship = qw(
     darwin-thread-multi-2level-5.42.0
     i686-linux-5.36.3
     i686-linux-gnu-thread-multi-64int-5.36.0
+    s390x-linux-gnu-thread-multi-5.36.0
     x86_64-linux-ld-5.40.2
 );
 

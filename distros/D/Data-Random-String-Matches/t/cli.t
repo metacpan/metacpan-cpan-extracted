@@ -87,6 +87,8 @@ subtest 'Version option' => sub {
 	my $result = run_cli('--version');
 
 	like($result->{stdout}, qr/random-string version/, 'Shows version');
+	require './lib/Data/Random/String/Matches.pm';
+	like($result->{stdout}, qr/ version \Q$Data::Random::String::Matches::VERSION\E$/m, 'Version matches the module');
 	is($result->{exit}, 0, 'Exits successfully');
 };
 
@@ -94,8 +96,12 @@ subtest 'Version option' => sub {
 subtest 'Man option' => sub {
 	my $result = run_cli('--man');
 
-	like($result->{stdout}, qr/NAME/, 'Shows man page');
-	like($result->{stdout}, qr/SYNOPSIS/, 'Shows man page');
+	# --man goes through perldoc, so settings such as
+	# PERLDOC=-MPod::Perldoc::ToTextOverstrike can add bold and underlining
+	(my $text = $result->{stdout}) =~ s/.\x08|\e\[[0-9;]*m//g;
+
+	like($text, qr/NAME/, 'Shows man page');
+	like($text, qr/SYNOPSIS/, 'Shows man page');
 	is($result->{exit}, 0, 'Exits successfully');
 };
 
@@ -198,6 +204,28 @@ subtest 'Bad pattern errors' => sub {
 	my $result = run_cli('{');
 
 	isnt($result->{exit}, 0, 'Exits failure with bad arg');
+};
+
+# Test unique generation, with and without smart mode
+subtest 'Unique strings' => sub {
+	for my $args (['--unique'], ['-u'], ['--unique', '--smart']) {
+		# All ten digits, so duplicates would be almost certain without --unique
+		my $result = run_cli(@{$args}, '-c', '10', '\d');
+
+		is($result->{exit}, 0, "@{$args}: exits successfully");
+		is_deeply([ sort split(/\n/, $result->{stdout}) ], [ 0 .. 9 ], "@{$args}: every string differs");
+		is($result->{stderr}, '', "@{$args}: no warnings");
+	}
+};
+
+subtest 'Not enough unique strings' => sub {
+	for my $args (['-u'], ['-u', '-s']) {
+		my $result = run_cli(@{$args}, '-c', '5', '[ab]');
+
+		is($result->{exit}, 0, "@{$args}: exits successfully");
+		is_deeply([ sort split(/\n/, $result->{stdout}) ], [ 'a', 'b' ], "@{$args}: outputs those there are");
+		like($result->{stderr}, qr/Only generated 2 unique strings out of 5 requested/, "@{$args}: warns");
+	}
 };
 
 done_testing();

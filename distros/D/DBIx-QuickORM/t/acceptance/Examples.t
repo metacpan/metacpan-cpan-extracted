@@ -1,4 +1,5 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 use Test2::V0;
 
 use File::Find qw/find/;
@@ -24,6 +25,8 @@ my @COVERED = qw{
     DBIx::QuickORM::Manual::Dialects
     DBIx::QuickORM::Manual::DBIC
     DBIx::QuickORM::Manual::Optimizations
+    DBIx::QuickORM::Manual::TempTables
+    DBIx::QuickORM::Manual::SchemaBuilding
     DBIx::QuickORM
     DBIx::QuickORM::Handle
     DBIx::QuickORM::Row
@@ -31,6 +34,12 @@ my @COVERED = qw{
     DBIx::QuickORM::JoinRow
     DBIx::QuickORM::Iterator
     DBIx::QuickORM::Txn
+    DBIx::QuickORM::SchemaBuilder::Table
+    DBIx::QuickORM::SchemaBuilder::Table::Temp
+    DBIx::QuickORM::SchemaBuilder::View
+    DBIx::QuickORM::SchemaBuilder::ORM
+    DBIx::QuickORM::Command::GenerateSQL
+    DBIx::QuickORM::Source::Table::Temp
     DBIx::QuickORM::DSL
     DBIx::QuickORM::ORM
     DBIx::QuickORM::Value
@@ -40,6 +49,27 @@ my @COVERED = qw{
     DBIx::QuickORM::Type::DateTime::Lazy
     DBIx::QuickORM::Role::Row
     DBIx::QuickORM::Role::Type
+    DBIx::QuickORM::Connection
+    DBIx::QuickORM::LookupTable
+    DBIx::QuickORM::LookupTable::Identity
+    DBIx::QuickORM::LookupTable::Scoped
+    DBIx::QuickORM::LookupTable::Unchecked
+    DBIx::QuickORM::Role::LookupTable
+    DBIx::QuickORM::RowState
+    DBIx::QuickORM::Debug
+    DBIx::QuickORM::Exception::DB
+    DBIx::QuickORM::Dialect
+    DBIx::QuickORM::Dialect::PostgreSQL
+    DBIx::QuickORM::Dialect::MySQL
+    DBIx::QuickORM::Dialect::MariaDB
+    DBIx::QuickORM::Dialect::SQLite
+    DBIx::QuickORM::Dialect::DuckDB
+    DBIx::QuickORM::Role::SQLBuilder
+    DBIx::QuickORM::Role::WhereBuilder
+    DBIx::QuickORM::SQLBuilder::SQLAbstract
+    DBIx::QuickORM::WhereBuilder::RawSQL
+    DBIx::QuickORM::WhereBuilder::Simple
+    DBIx::QuickORM::WhereBuilder::SQLAbstract
 };
 
 # Documentation blocks that are not code, with all whitespace removed (see normalize()).
@@ -118,7 +148,7 @@ for my $module (@COVERED) {
 
 # =for highlighter applies to every verbatim block after it until the next one, so a block must match the
 # language in effect: SQL blocks under language=sql, and no SQL statement left under language=perl.
-my $SQL = qr/^\s*(?:CREATE|SELECT|INSERT|UPDATE|DELETE|ALTER|DROP|WITH)\b/;
+my $SQL = qr/^\s*(?:CREATE|SELECT|INSERT|UPDATE|DELETE|ALTER|DROP|WITH|SET|PRAGMA)\b/;
 my @modules;
 find({no_chdir => 1, wanted => sub { push @modules => $_ if m/\.pm\z/ }}, 'lib');
 for my $file (sort @modules) {

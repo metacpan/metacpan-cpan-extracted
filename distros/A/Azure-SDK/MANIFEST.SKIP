@@ -1,0 +1,49 @@
+# Version control and editor state
+^\.git(?:/|$)
+^\.gitattributes$
+^\.gitignore$
+^\.github/
+^\.agents/
+^\.vscode/
+^\.devcontainer/
+^\.pause$
+
+# Local dependency installs and generated build output
+^local/
+^artifacts/
+^blib/
+^Makefile$
+^Makefile\.old$
+^MYMETA\.(json|yml)$
+^MANIFEST\.bak$
+^blibdirs\.ts$
+^pm_to_blib$
+^pm_to_blib\.ts$
+^Azure-SDK-[0-9._]+/
+^Azure-SDK-[0-9._]+\.tar$
+^Azure-SDK-[0-9._]+\.tar\.gz$
+
+# Repository-only Aspire and planning assets
+^aspire\.config\.json$
+^nuget\.config$
+^Directory\.Build\.props$
+^Directory\.Packages\.props$
+^apphosts/
+^commands/
+^data/
+^docs/
+^dotnet/
+^skills/
+^src/scripts/
+^tests/aspire/
+^tests/(integration|live|manual|smoke|tooling)/
+^pr-comments\.md$
+
+# Repository-only GitHub Markdown documents (CPAN ships POD + generated README)
+^README\.md$
+^CONTRIBUTING\.md$
+^SECURITY\.md$
+^CODE_OF_CONDUCT\.md$
+
+# Development lockfile; CPAN consumers use Makefile.PL/META prerequisites.
+^cpanfile\.snapshot$

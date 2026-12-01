@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::EmbeddedObjectMetadata;
 # ABSTRACT: metadata defines EmbeddedMetadata contains metadata relevant to an EmbeddedResource.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s annotations => HashRef[Str];
@@ -24,7 +24,7 @@ IO::K8s::PrometheusOperator::V1::EmbeddedObjectMetadata - metadata defines Embed
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 annotations
 

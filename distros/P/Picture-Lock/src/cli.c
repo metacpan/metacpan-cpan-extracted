@@ -986,7 +986,7 @@ static int lock_it(command *c)
     piclock_cost cost;
     piclock_text line;
     const uint8_t *inside[PICTURES];
-    uint32_t radius[PICTURES], given_radius = 0;
+    uint32_t radius[PICTURES] = { 0 }, given_radius = 0;
     size_t len, last, i, pictures = c->times[O_IMAGE], taken_len = 0;
     uint8_t *taken = NULL;
     char *made = NULL;
@@ -1504,7 +1504,7 @@ static int rekey_it(command *c)
     const clicked *now_clicks = &c->clicks;
     const uint8_t *inside[PICTURES];
     const char *phrase;
-    uint32_t radius[PICTURES], given_radius = 0;
+    uint32_t radius[PICTURES] = { 0 }, given_radius = 0;
     size_t pictures, new_given = c->times[O_NEW_IMAGE], i, bare = 0;
     int status, radius_given = 0, code, why, bake, has_phrase, in_place;
 

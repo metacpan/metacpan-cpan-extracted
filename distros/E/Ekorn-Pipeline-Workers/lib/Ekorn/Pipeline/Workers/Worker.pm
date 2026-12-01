@@ -11,7 +11,7 @@ use Ekorn::Pipeline::Workers::Wire qw(
     write_frame read_frame resolve unplaced
     token_variable);
 
-our $VERSION = 'v0.1.0';
+our $VERSION = 'v0.1.2';
 
 
 # A worker: a new perl, run as

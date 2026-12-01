@@ -25,7 +25,7 @@ use App::FileSync::Constants qw($MAX_DELTA_BLOCK);
 use App::FileSync::I18N qw(throw os_error);
 use App::FileSync::IO qw(open_file);
 
-use version; our $VERSION = version->declare('0.003.0');
+use version; our $VERSION = version->declare('0.003.1');
 
 # Tunables (package variables so tests can shrink them with "local").
 our $MIN_SIZE   = 65_536;

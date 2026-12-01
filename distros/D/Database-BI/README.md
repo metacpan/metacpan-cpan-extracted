@@ -4,7 +4,7 @@ Database::BI - Web-based Business Intelligence viewer for data files
 
 ## Version
 
-0.024.0
+0.025.0
 
 ## Description
 
@@ -174,7 +174,18 @@ columns, and dedup), read from `GET /export?format=json`, with the columns in
 the order the table shows them and sorted as it is sorted.  Nothing else on
 the page is printed, and the header row repeats on each printed page.  A row
 deleted from the page with Delete selected is still printed; a deleted column
-is not.
+is not.  Every print starts with a heading: the view's name, its filters in
+words (`region is North; amount > 20`), its time range and whether
+duplicates were removed, and when it was printed.  **Print shown**, beside it,
+prints only the rows the table shows now (this page of a long view), as it
+shows them.  **PDF** asks the server to lay out every row (`GET
+/export?format=pdf`, which takes `xcol=`, `sort=` and `dir=` like the
+page) for a view too large for the browser.  Print offers it when a view has
+more than 10,000 rows.  The PDF uses the PDF's own Helvetica: Latin-1 text
+prints as written, any other character as `?`, and a cell wider than its
+column is cut short.  A view of more than config `print_pdf_max_rows` rows
+(default 50,000) is refused with a 413.  Past 2,000 rows the PDF is made in a
+separate process, so the server goes on answering (not on Windows).
 - **URL import** -- `/import` fetches an HTML table from any public URL and
 renders it in the browser without saving to disc.
 - **Redis data source** (optional) -- when the `Redis` or `Redis::Fast` module
@@ -198,7 +209,12 @@ through without re-encoding; the application serves the resulting page as
 `text/html; charset=UTF-8`, so full Unicode is displayed correctly as
 long as the source file itself is UTF-8.  A UTF-8 byte-order mark at the
 start of a CSV, TSV, PSV or JSON file (Excel's "CSV UTF-8" writes one) is
-read past, so it is not part of the first column's name.
+read past, so it is not part of the first column's name.  A file dropped
+on the page (`POST /upload`) that is a CSV, TSV, PSV, JSON or JSON Lines file
+and is not valid UTF-8 is read as Windows-1252 (what Excel's plain "CSV" writes
+on Windows), or as UTF-16 when it starts with that byte-order mark; the saved
+copy is UTF-8, and the table page says which encoding was used.  A file opened
+from a folder, not uploaded, is read as it is.
 
 Filter values (`f=col:op:val`) are decoded from the URL by Mojolicious
 before reaching the controller and are compared against cell values as
@@ -366,7 +382,12 @@ perl Makefile.PL
     Opens any supported file by absolute path (`?path=`).  Accepts `?f=`
     filters.  When the file is a multi-table SQLite database, passing
     `?it=<table>` selects a specific internal table instead of the
-    auto-detected first one.
+    auto-detected first one.  An Excel workbook with several sheets is treated the
+    same way: `/open` sends you to `/tables`, which lists the sheets, and
+    `?sheet=<name>` (or `?it=`) opens one.  `?enc=` only adds the note
+    saying which encoding an uploaded file was converted from: `Windows-1252`,
+    `UTF-16LE` or `UTF-16BE` (any other value is ignored).  The upload's reply
+    links with it.
 
 - `GET /join`
 
@@ -607,7 +628,7 @@ perl Makefile.PL
     topn=N               keep only the top-N row groups
     topn_col=<alias>     measure alias to rank by (required when topn= is set)
     max_cols=N           collapse tail column combos beyond top-N into "Other"
-    format=csv|sqlite|json|xlsx  stream result as a download
+    format=csv|sqlite|json|xlsx|pdf  stream result as a download
     back=<url>           URL for the back breadcrumb link
     f=                   result filters applied before aggregating (repeatable)
     ```
@@ -1075,6 +1096,22 @@ perl Makefile.PL
     `/share/:id` link (`POST /api/analyses/:id/share`) and its `/embed/:id`
     code.
 
+- `GET /api/analyses/:id/alerts`
+
+    The canvas's alert settings as its Alerts panel shows them: `thresholds`
+    (each `{ measure, op, value }`, with `col` and `fn` when the panel defined
+    the measure), `suppress`, `recovery`, the `measures` the canvas already
+    defines, the `spec` of its data, the `recent` alerts (newest first, each with
+    `when`, `kind` and `text`), whether a delivery command is set (`notify`) and
+    how often the server checks (`every`).  The settings are saved with
+    `PATCH /api/analyses/:id` and an `alerts` key.
+
+- `POST /api/analyses/:id/alerts/check`
+
+    Checks the canvas's thresholds now, as the timer does, and returns
+    `{ lines, crossings, recoveries, delivered, problem, dry }`.  `{ "dry": true }`
+    reports without recording or delivering anything.  See ["Alerts"](#alerts).
+
 - `GET /calc/list`
 
     Returns `{ fields: { name: expr } }` for stored virtual calc fields
@@ -1302,6 +1339,16 @@ this_year, last_year
 A `this` period ends today; the completed one is `last_month`,
 `last_quarter` and so on.
 
+For historical data the Time range menu has four more entries, under
+"Anchored to the data": the first decade, the last decade, the first year and
+the last year of the chosen column's own extent (`/api/range` lists them as
+`windows`, from ["data\_windows" in Database::BI::Util](https://metacpan.org/pod/Database%3A%3ABI%3A%3AUtil#data_windows)).  A window is counted in
+calendar years from the first day in the data, or back from the last, and one
+as long as the data is not offered.  Unlike the names above they are not
+`range=` values: choosing one adds the two filters `col:ge:lo` and
+`col:le:hi` for that column, so the link keeps the dates it was made with
+and the toolbar shows them as ordinary chips.
+
 The range is applied as two ordinary filters on that column --
 `col:ge:lo` and `col:le:hi` -- so the table view, every chart, the
 pivot, the column statistics, the insights page, the exports and a saved canvas
@@ -1347,8 +1394,9 @@ The chart and pivot panels carry a `Time bucket` menu for it, and the line
 graph panel an `Aggregate` menu beside it and a `Lines by` menu, which
 sends `series=`.
 
-`span=` takes a count and one of `s`, `m`, `h`, `d`, `w`, `mon`, `q`
-or `y` -- `15m`, `6h`, `2d`, `3mon`, `1q` -- and is refused, naming the
+`span=` takes a count and one of `s`, `m`, `h`, `d`, `w`, `mon`, `q`,
+`y`, `dec` (a decade) or `c` (a century) -- `15m`, `6h`, `2d`, `3mon`,
+`1q`, `1dec` -- and is refused, naming the
 interval and the parameter, when the count is zero or the unit is not one of
 those.  It expands into the calculated field a reader could have typed,
 `<col>_span:span(<col>,'1h')`, so there is one pipeline and one set of
@@ -1361,9 +1409,10 @@ Labels are ISO at the bucket's own resolution -- `2026-10-27T14:00:00`,
 `2026-10-27`, `2026-10-01` -- so they sort chronologically as strings and a
 bucketed chart comes out in the right order with no second sort.  `d`, `w`,
 `mon`, `q` and `y` are computed from the local calendar, so a daylight-saving
-day is one bucket and a leap day is its own date; `s`, `m` and `h` floor the
-interval out of the epoch.  A value that cannot be read as a time lands in one
-visible `(unparseable)` bucket rather than disappearing.
+day is one bucket and a leap day is its own date.  `s`, `m` and `h` are
+counted on the local clock too: an hour starts on the hour in every time zone,
+and `6h` starts at 00:00, 06:00, 12:00 and 18:00.  A value that cannot be read
+as a time lands in one visible `(unparseable)` bucket rather than disappearing.
 
 `agg=` on `/graph` is the timechart: one point per bucket, aggregated with
 the measure vocabulary a pivot's `m=` uses (`sum`, `avg`, `min`, `max`,
@@ -2125,6 +2174,48 @@ and the time.  Exit status is 0 on success, 1 when an extract could not be built
 (the others still are), and 2 on bad arguments.  Run `--all` from cron after
 the data files are refreshed.
 
+### Alerts
+
+A saved canvas's **Alerts...** panel keeps limits on the numbers worked out from
+its first dataset (rows, or a total, average, smallest, largest or count of
+different values of a column) so that cron is not needed.  Each is a threshold
+as `script/bi-alert` understands it: `count gt 1000`.  The panel can also
+keep how often a crossing that stays crossed may be announced again
+(`suppress`, such as `6h`) and whether the end of a crossing is announced
+too.  They are stored on the canvas as `alerts`, so the JSON the Share panel
+downloads carries them.
+
+**Check now** checks at once, and **Try it** does the same without recording or
+sending anything.  With `alert_every` in `database_bi.conf` the running server
+checks every canvas that has thresholds on that timer (`'15m'`, `'1h'`, or a
+number of seconds; at least a minute; unset = never).  Every worker process has
+the timer, and a stamp in `alerts-run.json` lets one of them do each period.
+The check reads the file in the server's own process, so a very large dataset is
+better left to `script/bi-extract` and cron.
+
+What is announced is listed in the panel (the newest 200, across canvases, are
+kept in `alerts-log.json` in the model folder).  Nothing leaves the machine
+unless `alert_notify_cmd` is set, and it can be set only there, never from the
+browser, because it is a command:
+
+```perl
+alert_every      => '15m',
+alert_notify_cmd => 'mail -s "$BI_ALERT_SUBJECT" oncall@example.com',
+```
+
+It is run through the shell, once for each check that announces something, with
+the text on standard input and `BI_ALERT_EVENT`, `BI_ALERT_SUBJECT` and
+`BI_ALERT_MESSAGE_FILE` set, exactly as `bi-alert --notify-cmd`, and is
+stopped after 30 seconds.  On Windows it runs through `cmd.exe`, which expands
+`%BI_ALERT_SUBJECT%` before reading the line, so there the characters
+`& | < > ^ % " !` in the subject become spaces.  A delivery that fails is logged and records nothing,
+so the next check announces it again.  The memory that throttles and recovers an
+alert is `alerts-state.json`, the same file `script/bi-alert` uses, so cron
+and the application agree about what has been announced.  The panel's thresholds name their measure `count` or
+`<column>_<function>` (`amount_sum`); `script/bi-alert` works
+those out too, so `--threshold amount_sum:gt:1000` checks one the panel made,
+though the command line has its own thresholds and does not read the panel's.
+
 ### Script/Bi-Alert
 
 Reports one or more saved analyses, and turns a crossed threshold into a
@@ -2416,15 +2507,12 @@ works correctly in production without any special workarounds.
 
 ## Roadmap
 
-Features planned for future releases (post-0.019.0).  Items are ordered by
+Features planned for future releases.  Items are ordered by
 priority.  Items shipped before this release (XLSX export, the copy-link
 button, the column statistics panel, folder filter/join propagation, the
-aggregate/measure layer and the `between` and `in` filter operators) are no
-longer listed.
+aggregate/measure layer, multi-sheet XLSX and the `between` and `in` filter
+operators) are no longer listed.
 
-- **Multi-sheet XLSX** (Medium) -- `_detect_file_info` reads only the
-first worksheet.  A `?sheet=` URL param with a sheet-name picker would
-expose the full workbook.
 - **SSE streaming for large join results** (Low) -- The join pipeline
 blocks the HTTP response until all rows are assembled.  Mojolicious supports
 server-sent events, which could progressively stream rows to a JS table

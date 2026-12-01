@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumNetworkPolicyNodeStatus;
 # ABSTRACT: CiliumNetworkPolicyNodeStatus is the status of a Cilium policy rule for a specific node.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s annotations         => HashRef[Str];
@@ -30,7 +30,7 @@ IO::K8s::Cilium::V2::CiliumNetworkPolicyNodeStatus - CiliumNetworkPolicyNodeStat
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 annotations
 

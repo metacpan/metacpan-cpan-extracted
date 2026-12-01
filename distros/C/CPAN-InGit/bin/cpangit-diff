@@ -1,6 +1,6 @@
 #! /usr/bin/env perl
 # PODNAME: cpangit-diff
-our $VERSION = '0.008'; # VERSION
+our $VERSION = '0.009'; # VERSION
 # ABSTRACT: compare two CPAN distributions, for reviewing an upgrade
 
 use v5.36;
@@ -233,7 +233,7 @@ distribution could not be found or read.
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 AUTHOR
 

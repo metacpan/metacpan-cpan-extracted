@@ -14,7 +14,7 @@ use Getopt::Long 2.33;
 use Pod::Usage;
 use XML::Writer;
 
-our $VERSION = '0.135';
+our $VERSION = '0.136';
 
 my %opt = (
     latitude => 52.069858,	# Degrees north of Equator
@@ -91,7 +91,7 @@ my @passes = $iss->pass( $start_time, $start_time + $days * 86400 );
 # Put the output into UTF-8 mode, since that is what we intend to use.
 # This gets eval'ed to hide it if we're using Perl 5.6.
 
-$] ge '5.008'
+$] >= 5.008
     and eval "binmode STDOUT, ':encoding(utf-8)'";
 
 # Now fire up the XML generator.

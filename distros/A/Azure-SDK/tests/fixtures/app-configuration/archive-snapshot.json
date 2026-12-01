@@ -1,0 +1,43 @@
+{
+   "request" : {
+      "body" : {
+         "status" : "archived"
+      },
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.snapshot+json",
+         "content-type" : "application/vnd.microsoft.appconfig.snapshot+json",
+         "if-match" : "\"fixture-etag\""
+      },
+      "method" : "PATCH",
+      "path_and_query" : "/snapshots/phase5-fixture-snapshot?api-version=2023-10-01"
+   },
+   "response" : {
+      "body" : {
+         "composition_type" : "key_label",
+         "created" : "2026-11-24T05:19:39.9729981+00:00",
+         "etag" : "fixture-etag",
+         "expires" : "2026-11-24T06:19:40.032413+00:00",
+         "filters" : [
+            {
+               "key" : "phase5-fixture-*",
+               "label" : "integration"
+            }
+         ],
+         "items_count" : 2,
+         "name" : "phase5-fixture-snapshot",
+         "retention_period" : 3600,
+         "size" : 300,
+         "status" : "archived",
+         "tags" : {
+            "purpose" : "protocol-fixture"
+         }
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.snapshot+json; charset=utf-8",
+         "etag" : "\"fixture-etag\"",
+         "last-modified" : "Mon, 01 Jan 2024 00:00:00 GMT",
+         "link" : "</kv?snapshot=phase5-fixture-snapshot&api-version=2023-10-01>; rel=\"items\""
+      },
+      "status" : 200
+   }
+}

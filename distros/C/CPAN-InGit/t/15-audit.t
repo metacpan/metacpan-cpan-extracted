@@ -17,6 +17,7 @@ my $feed_json= "WARNING: this text precedes the JSON\n" . JSON::PP->new->canonic
    ],
    Vuln    => [ { id => 'CPANSA-Vuln-2024-01', cves => [], affected_versions => ['>=1.0,<3.0', '==0.5'] } ],
    Current => [ { cves => ['CVE-2020-0001'], affected_versions => ['<0.9'] } ],
+   Bare    => [ { cves => ['CVE-2023-0001'], affected_versions => ['1.0.0', '1.0.2'] } ],
    Always  => [ { cves => ['CVE-2021-0001'] } ],
    Odd     => [ { cves => ['CVE-2022-0001'], affected_versions => ['before 2.0'] } ],
 });
@@ -35,6 +36,8 @@ subtest advisories => sub {
    is( $ids->('Vuln', '3.0'), [], 'outside of ANDed range' );
    is( $ids->('Vuln', '0.5'), ['CPANSA-Vuln-2024-01'], 'ranges are ORed' );
    is( $ids->('Vuln', '0.6'), [], 'outside every range' );
+   is( $ids->('Bare', '1.0.2'), ['CVE-2023-0001'], 'a bare version is that version' );
+   is( $ids->('Bare', '1.0.3'), [], 'a bare version is not a lower bound' );
    is( $ids->('Always', '99'), ['CVE-2021-0001'], 'no ranges means every version' );
    is( $ids->('Odd', '5'), ['CVE-2022-0001'], 'unreadable range is reported rather than hidden' );
    is( $ids->('Unknown', '1'), [], 'unknown dist' );
@@ -53,16 +56,54 @@ subtest advisories => sub {
    like( dies { CPAN::InGit::Advisories->new_from_json('<html>not found</html>') }, qr/Missing CPANSA JSON/, 'not a feed' );
 };
 
+subtest cpansa_db_format => sub {
+   my $db= sub ($epoch) {
+      JSON::PP->new->canonical->encode({
+         meta => { epoch => $epoch, generator => 'util/generate' },
+         module2dist => { Example => 'Example' },
+         dists => {
+            Example => { main_module => 'Example', versions => [], advisories => [
+               { id => 'CPANSA-Example-2025-01', cves => ['CVE-2025-0001'], distribution => 'Example',
+                 reported => '2025-01-02', affected_versions => ['<1.02'], fixed_versions => ['>=1.02'] },
+            ] },
+            Clean => { main_module => 'Clean' },
+         },
+      });
+   };
+   my $now= time;
+   my $adv= CPAN::InGit::Advisories->new_from_json($db->($now - 86400));
+   is( [ map @{ $_->{ids} }, $adv->affecting('Example', '1.00') ], [ 'CVE-2025-0001', 'CPANSA-Example-2025-01' ], 'affected' );
+   is( [ $adv->affecting('Example', '1.02') ], [], 'not affected' );
+   is( [ $adv->affecting('Clean', '1') ], [], 'dist without advisories' );
+   is( $adv->generated, $now - 86400, 'generated' );
+   is( $adv->data_date, $now - 86400, 'data_date is the generation time, not the newest report' );
+   is( $adv->stale_warning, undef, 'recent database is not stale' );
+   like( $adv->stale_warning(3600), qr/may be out of date: its newest update is from \d{4}-\d\d-\d\d \(1 days ago\)/, 'custom max age' );
+   $adv= CPAN::InGit::Advisories->new_from_json($db->($now - 86400*45));
+   like( $adv->stale_warning, qr/newest update is from \d{4}-\d\d-\d\d \(45 days ago\)/, 'old database is stale' );
+   like( dies { CPAN::InGit::Advisories->new_from_json('{"dists":{"Example":[]}}') }, qr/Invalid CPANSA distribution/, 'malformed dists' );
+
+   # The older feed doesn't say when it was generated, so the newest report stands in for that
+   my $feed= CPAN::InGit::Advisories->new_from_json($feed_json);
+   is( $feed->generated, undef, 'feed has no generation time' );
+   is( POSIX::strftime('%Y-%m-%d %H:%M:%S', gmtime $feed->data_date), '2025-01-02 00:00:00', 'data_date from newest report' );
+   like( $feed->stale_warning, qr/newest advisory is from 2025-01-02 \(\d+ days ago\)/, 'stale feed' );
+   my $today= POSIX::strftime('%Y-%m-%d', gmtime);
+   is( CPAN::InGit::Advisories->new_from_json(qq|{"Example":[{"reported":"$today"},{"reported":"soon"}]}|)->stale_warning,
+      undef, 'feed with a recent report is not stale' );
+   like( CPAN::InGit::Advisories->new_from_json('{"Example":[{}]}')->stale_warning, qr/no dates/, 'feed without dates' );
+};
+
 my $repodir= File::Temp->newdir(CLEANUP => $ENV{TEST_CPAN_MIRROR_INGIT_CLEANUP} // 1);
 my $git_repo= Git::Raw::Repository->init($repodir, 1);
 my $cpan_repo= CPAN::InGit->new(repo => $git_repo);
 
 {
    package FakeUA;
-   sub new($class) { bless { requests => [], response => [ 200, '' ] }, $class }
+   sub new($class) { bless { requests => [], response => [ 200, '' ], etag => undef }, $class }
    sub get($self, $url, $headers={}) {
       push @{ $self->{requests} }, { url => $url, %$headers };
-      return bless { r => $self->{response} }, 'FakeUA::Tx';
+      return bless { r => $self->{response}, etag => $self->{etag} }, 'FakeUA::Tx';
    }
    package FakeUA::Tx;
    sub result($self)     { $self }
@@ -70,6 +111,8 @@ my $cpan_repo= CPAN::InGit->new(repo => $git_repo);
    sub message($self)    { 'Message' }
    sub is_success($self) { $self->{r}[0] == 200 }
    sub body($self)       { $self->{r}[1] }
+   sub headers($self)    { $self }
+   sub etag($self)       { $self->{etag} }
 }
 
 subtest load_advisories => sub {
@@ -113,6 +156,28 @@ subtest load_advisories => sub {
    $ua->{response}= [ 200, 'garbage' ];
    $repo->load_advisories(refresh => 1);
    is( slurp($path), $feed_json, 'a non-feed does not replace the copy' );
+
+   # A server which gives an ETag is asked whether the copy still matches it
+   ok( !-e "$path.etag", 'no etag file when the server gave none' );
+   $ua->{response}= [ 200, $feed_json ];
+   $ua->{etag}= '"abc123"';
+   $repo->load_advisories(refresh => 1);
+   is( slurp("$path.etag"), qq{"abc123"\n}, 'etag saved beside the copy' );
+   $ua->{requests}= [];
+   $ua->{response}= [ 304, '' ];
+   $adv= $repo->load_advisories(refresh => 1);
+   is( $ua->{requests}, [ { url => $repo->cve_feed_url, 'If-Modified-Since' => match qr/GMT\z/, 'If-None-Match' => '"abc123"' } ],
+      'conditional request with the etag' );
+   is( slurp("$path.etag"), qq{"abc123"\n}, 'etag kept after 304' );
+   is( scalar $adv->affecting('Example', '1.00'), 1, 'copy still usable after 304' );
+   $ua->{response}= [ 200, $feed_json ];
+   $ua->{etag}= undef;
+   $repo->load_advisories(refresh => 1);
+   ok( !-e "$path.etag", 'old etag removed when the new copy has none' );
+   mkfile("$path.etag", qq{"x"\r\nX-Injected: 1\n});
+   $ua->{requests}= [];
+   $repo->load_advisories(refresh => 1);
+   ok( !exists $ua->{requests}[0]{'If-None-Match'}, 'malformed etag file is ignored' );
 
    my $other= "$repodir/other.json";
    $ua->{response}= [ 200, '{"Other":[]}' ];
@@ -178,7 +243,11 @@ subtest find_upgrades => sub {
 
 subtest cpangit_audit => sub {
    my $feed_file= "$repodir/feed.json";
-   mkfile($feed_file, $feed_json);
+   # An advisory reported today keeps the list from being reported as out of date
+   my $today= POSIX::strftime('%Y-%m-%d', gmtime);
+   mkfile($feed_file, $feed_json =~ s/\}\z/,"Recent":[{"reported":"$today","affected_versions":["<0"]}]}/r);
+   my $old_feed_file= "$repodir/old-feed.json";
+   mkfile($old_feed_file, $feed_json);
    my @cmd= ($^X, "-I$FindBin::Bin/../lib", "$FindBin::Bin/../bin/cpangit-audit", "--git-dir=$repodir");
    my $run= sub (@args) {
       my $errfile= File::Temp->new;
@@ -215,7 +284,8 @@ subtest cpangit_audit => sub {
    is( JSON::PP->new->utf8->decode($out),
       {
          branch => 'app', sources => ['source'],
-         cve_list => { path => $feed_file, url => T, fetched => match qr/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/ },
+         cve_list => { path => $feed_file, url => T, fetched => match qr/\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/,
+                       data_date => "${today}T00:00:00Z", warning => undef },
          dists => [
             @expected,
             { author_path => 'V/VU/VULN/Vuln-2.0.tar.gz', dist => 'Vuln', version => '2.0', upgrades => [],
@@ -225,6 +295,17 @@ subtest cpangit_audit => sub {
          failed_assertions => [],
       },
       'json' );
+
+   # A list whose newest advisory is old has probably stopped being updated
+   my @old= ('--branch=app', "--cve-file=$old_feed_file", '--no-fetch');
+   (my $old_out, $exit, $err)= $run->(@old, '--json', '-q');
+   is( $exit, 0, 'an old CVE list is still used' );
+   is( $err, "WARNING: The CVE list may be out of date: its newest advisory is from 2025-01-02 (${\ int((time - 1735776000)/86400) } days ago)\n",
+      'warning on STDERR, even when quiet' );
+   is( JSON::PP->new->utf8->decode($old_out)->{cve_list},
+      hash { field data_date => '2025-01-02T00:00:00Z'; field warning => match qr/\AThe CVE list may be out of date/; etc; },
+      'warning in the json' );
+   is( JSON::PP->new->utf8->decode($old_out)->{dists}, JSON::PP->new->utf8->decode($out)->{dists}, 'same report' );
 
    ($out, $exit, $err)= $run->(@common, '--cve-only', '--outdated-only');
    is( $exit, 2, 'conflicting options' );

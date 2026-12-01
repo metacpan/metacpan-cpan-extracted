@@ -1,0 +1,9 @@
+#!perl
+use v5.36;
+
+if (($ARGV[0] // '') eq 'hook') {
+    local $SIG{__WARN__} = sub { };
+    exit 0 unless eval { require App::teai; App::teai->can('cmd_hook') };
+}
+require App::teai;
+exit App::teai::run(@ARGV);

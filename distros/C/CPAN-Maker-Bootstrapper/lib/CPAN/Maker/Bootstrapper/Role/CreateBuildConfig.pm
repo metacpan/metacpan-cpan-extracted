@@ -61,8 +61,8 @@ sub _build_config {
     BASEDIR               => $defaults{basedir},
     PERLTIDYRC            => $defaults{perltidyrc},
     PERLCRITICRC          => $defaults{perlcriticrc},
-    SYNTAX_CHECKING       => $defaults{syntax_checking},
     BOOTSTRAPPER_DIST_DIR => dist_dir('CPAN-Maker-Bootstrapper'),
+    $defaults{syntax_checking} ? ( SYNTAX_CHECKING => $defaults{syntax_checking} ) : (),
   );
 
   my %helpers = (

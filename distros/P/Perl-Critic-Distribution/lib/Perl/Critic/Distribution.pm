@@ -1,4 +1,4 @@
-package Perl::Critic::Distribution 0.003;
+package Perl::Critic::Distribution 0.004;
 
 # ABSTRACT: Parse a distribution once, for every policy that needs all of it.
 
@@ -41,6 +41,9 @@ our %FOR;
 our %COLLECTORS;
 
 Readonly::Array my @AREAS => qw{ bin lib t xt };
+
+# The part that each directory of blib/ holds a copy of.
+Readonly::Hash my %BLIB_AREA => ( lib => 'lib', script => 'bin' );
 
 Readonly::Array my @DIST_MARKERS => qw{ dist.ini Makefile.PL Build.PL META.json META.yml cpanfile .git };
 
@@ -221,7 +224,7 @@ sub root_of {
     foreach my $depth ( reverse 0 .. $#dirs ) {
         my $ancestor = File::Spec->catpath( $volume, File::Spec->catdir( @dirs[ 0 .. $depth ] ), q{} );
         my $area     = $depth < $#dirs && $area{ $dirs[ $depth + 1 ] } ? $dirs[ $depth + 1 ] : undef;
-        $area //= 'lib' if $depth + 1 < $#dirs && $dirs[ $depth + 1 ] eq 'blib' && $dirs[ $depth + 2 ] eq 'lib';
+        $area //= $BLIB_AREA{ $dirs[ $depth + 2 ] } if $depth + 1 < $#dirs && $dirs[ $depth + 1 ] eq 'blib';
 
         my $marked = 0;
         foreach my $marker (@DIST_MARKERS) {
@@ -394,7 +397,7 @@ Perl::Critic::Distribution - Parse a distribution once, for every policy that ne
 
 =head1 VERSION
 
-version 0.003
+version 0.004
 
 =head1 SYNOPSIS
 
@@ -536,10 +539,11 @@ in it.  So a file in F<t/lib> is in F<t/>, not in a distribution whose root is
 F<t/>.  With no such directory anywhere above, the root is the directory that
 holds the nearest F<bin/>, F<lib/>, F<t/> or F<xt/> that the file is in.
 
-A module in F<blib/lib> of a root is in F<lib/> of that root.  ExtUtils::MakeMaker
-and Module::Build copy F<lib/> there, and the tests of a build, such as the
-author test of Perl::Critic, read that copy.  Nothing else in F<blib/> is in
-any part.
+A module in F<blib/lib> of a root is in F<lib/> of that root, and a program in
+F<blib/script> is in F<bin/>.  ExtUtils::MakeMaker and Module::Build copy
+F<lib/> and the programs of the distribution there, and the tests of a build,
+such as the author test of Perl::Critic, read those copies.  Nothing else in
+F<blib/> is in any part.
 
 Returns a list of two Str, the root and the part, or an empty list when the
 file is in none of the parts.

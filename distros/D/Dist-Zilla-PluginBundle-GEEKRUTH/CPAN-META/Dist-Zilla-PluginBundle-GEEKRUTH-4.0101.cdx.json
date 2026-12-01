@@ -1,0 +1,127 @@
+{
+   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
+   "bomFormat": "CycloneDX",
+   "metadata": {
+      "authors": [
+         {
+            "email": "ruth@hiruthie.me",
+            "name": "D Ruth Holloway"
+         }
+      ],
+      "component": {
+         "bom-ref": "Dist-Zilla-PluginBundle-GEEKRUTH@4.0101",
+         "description": "Be like GeekRuthie when you build your dists",
+         "externalReferences": [
+            {
+               "type": "documentation",
+               "url": "https://metacpan.org/pod/Dist::Zilla::PluginBundle::GEEKRUTH"
+            },
+            {
+               "type": "issue-tracker",
+               "url": "https://codeberg.org/GeekRuthie/Dist-Zilla-PluginBundle-GEEKRUTH/issues"
+            },
+            {
+               "type": "vcs",
+               "url": "https://codeberg.org/GeekRuthie/Dist-Zilla-PluginBundle-GEEKRUTH"
+            },
+            {
+               "type": "website",
+               "url": "https://p3rl.org/Dist::Zilla::PluginBundle::GEEKRUTH"
+            }
+         ],
+         "group": "CPAN",
+         "name": "Dist-Zilla-PluginBundle-GEEKRUTH",
+         "purl": "pkg:cpan/Dist-Zilla-PluginBundle-GEEKRUTH@4.0101",
+         "type": "library",
+         "version": "4.0101"
+      },
+      "licenses": [
+         {
+            "expression": "Artistic-1.0-Perl OR GPL-1.0-or-later"
+         }
+      ],
+      "lifecycles": [
+         {
+            "phase": "pre-build"
+         }
+      ],
+      "timestamp": "2026-11-30T17:31:33Z",
+      "tools": {
+         "components": [
+            {
+               "externalReferences": [
+                  {
+                     "type": "chat",
+                     "url": "irc://irc.perl.org/#distzilla"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/pod/Dist::Zilla::Plugin::CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx/issues"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/Leont/dist-zilla-plugin-cyclonedx"
+                  }
+               ],
+               "group": "CPAN",
+               "name": "Dist-Zilla-Plugin-CycloneDX",
+               "purl": "pkg:cpan/Dist-Zilla-Plugin-CycloneDX@0.001",
+               "type": "library",
+               "version": "0.001"
+            },
+            {
+               "bom-ref": "SBOM-CycloneDX@1.09",
+               "description": "Perl distribution for CycloneDX",
+               "externalReferences": [
+                  {
+                     "type": "website",
+                     "url": "https://metacpan.org/pod/SBOM::CycloneDX"
+                  },
+                  {
+                     "type": "documentation",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "vcs",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX"
+                  },
+                  {
+                     "type": "issue-tracker",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/issues"
+                  },
+                  {
+                     "type": "license",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/LICENSE"
+                  },
+                  {
+                     "type": "release-notes",
+                     "url": "https://github.com/giterlizzi/perl-SBOM-CycloneDX/blob/main/Changes"
+                  },
+                  {
+                     "type": "distribution",
+                     "url": "https://metacpan.org/dist/SBOM-CycloneDX"
+                  }
+               ],
+               "group": "CPAN",
+               "licenses": [
+                  {
+                     "license": {
+                        "id": "Artistic-2.0"
+                     }
+                  }
+               ],
+               "name": "SBOM-CycloneDX",
+               "type": "library",
+               "version": "1.09"
+            }
+         ]
+      }
+   },
+   "serialNumber": "urn:uuid:0b8635e1-8590-43e6-a0e6-15f7090be9e0",
+   "specVersion": "1.7",
+   "version": 1
+}

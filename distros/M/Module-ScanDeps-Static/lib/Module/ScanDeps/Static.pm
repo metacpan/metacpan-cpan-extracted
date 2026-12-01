@@ -10,7 +10,6 @@ use CLI::Simple::Utils qw(slurp);
 use CLI::Simple::Constants qw(:booleans :chars);
 use Data::Dumper;
 use English qw( -no_match_vars );
-use Getopt::Long;
 use JSON;
 use IO::Scalar;
 use List::Util qw( max none );
@@ -21,7 +20,7 @@ use parent qw( CLI::Simple);
 use Readonly;
 Readonly::Scalar my $DEFAULT_MIN_CORE_VERSION => $PERL_VERSION;
 
-our $VERSION = '1.9.5';
+our $VERSION = '1.9.6';
 
 caller or exit __PACKAGE__->main();
 
@@ -418,9 +417,22 @@ sub parse_line { ## no critic (Subroutines::ProhibitExcessComplexity)
         : $tier eq 'recommends' ? 'add_recommends'
         :                         'add_suggests';
 
-      while ( $body =~ /\b(?:require|use)\s+([\w:]+)(?:\s+([\d.]+))?/gxsm ) {
+      # Recognize static require operands, including those without
+      # a trailing semicolon at the end of an eval block.
+      while (
+        $body =~ /\brequire\s+
+            ([A-Za-z_]\w*(?:::\w+)*)
+            (?=\s*(?:;|\z))
+           /gxsm
+      ) {
+        $self->$adder( $1, undef );
+      }
+
+      # Preserve use statements and their version constraints.
+      while ( $body =~ /\buse\s+([A-Za-z_]\w*(?:::\w+)*)(?:\s+([\d.]+))?/gxsm ) {
         $self->$adder( $1, $2 );
       }
+
     }
 
     return 1;
@@ -2211,7 +2223,7 @@ false.
 
 =head1 VERSION
 
-This documentation refers to version 1.9.5
+This documentation refers to version 1.9.6
 
 =head1 AUTHOR
 

@@ -4,7 +4,7 @@ use Moose;
 use File::Spec;
 with 'Dist::Zilla::Role::MetaProvider';
 
-our $VERSION = '0.329';
+our $VERSION = '0.330';
 
 
 
@@ -161,7 +161,7 @@ Dist::Zilla::Plugin::Author::GETTY::GiteaMeta - Add Gitea/Forgejo (incl. Codeber
 
 =head1 VERSION
 
-version 0.329
+version 0.330
 
 =head1 DESCRIPTION
 

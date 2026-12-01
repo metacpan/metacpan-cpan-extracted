@@ -1,7 +1,7 @@
 # ABSTRACT: Read the comment above each sub, which says what POD cannot be inferred from its code
 # PODNAME: Pod::Coverage::More::Blurb
 
-package Pod::Coverage::More::Blurb 0.005;
+package Pod::Coverage::More::Blurb 0.006;
 
 use 5.036;
 use warnings FATAL => q{all};
@@ -200,7 +200,7 @@ Pod::Coverage::More::Blurb - Read the comment above each sub, which says what PO
 
 =head1 VERSION
 
-version 0.005
+version 0.006
 
 =head1 SYNOPSIS
 

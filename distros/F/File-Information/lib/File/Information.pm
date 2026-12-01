@@ -22,7 +22,7 @@ use File::Information::Tagpool;
 
 use parent 'Data::Identifier::Interface::Known';
 
-our $VERSION = v0.17;
+our $VERSION = v0.18;
 
 my $HAVE_FILE_VALUEFILE = eval {require File::ValueFile::Simple::Reader; 1;};
 my $HAVE_UNIX_MKNOD     = eval {require Unix::Mknod; 1;};
@@ -201,6 +201,16 @@ sub for_identifier {
                 next unless defined $hash;
                 next unless defined $hash->{'pool-name-suffix'};
                 return $self->for_link(path => $pool->_catfile('data', $hash->{'pool-name-suffix'}), %opts);
+            }
+        }
+    }
+
+    if (scalar @{$self->{store}}) {
+        my $id = Data::Identifier->new($opts{type} => $opts{identifier});
+        foreach my $store ($self->store(as => 'File::FStore')) {
+            my $file = eval { $store->query(ise => $id) };
+            if (defined $file) {
+                return $self->for_link(path => $file->filename, %opts);
             }
         }
     }
@@ -568,7 +578,7 @@ File::Information - generic module for extracting information from filesystems
 
 =head1 VERSION
 
-version v0.17
+version v0.18
 
 =head1 SYNOPSIS
 
@@ -850,6 +860,10 @@ An arrayref to a list of aliases for this digest.
 A boolean indicating if the digest is considered unsafe by this module.
 B<Security:> Note that a digest not defined unsafe by this module may still be unsafe to use.
 This can for example happen if the digest became unsafe after the release of the version of this module.
+
+=item C<rfc6920>
+
+The name of the algorithm as per RFC 6920 if any.
 
 =item C<rfc9530>
 

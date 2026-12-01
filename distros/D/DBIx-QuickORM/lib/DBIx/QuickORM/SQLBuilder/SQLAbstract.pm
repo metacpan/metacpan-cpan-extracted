@@ -2,7 +2,7 @@ package DBIx::QuickORM::SQLBuilder::SQLAbstract;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 use Scalar::Util qw/blessed/;
@@ -39,7 +39,7 @@ L<DBIx::QuickORM::WhereBuilder::SQLAbstract>.
 
 A C<where> uses L<SQL::Abstract>'s syntax with its C<columns> bind type.
 Binds inside literal SQL are C<[$name, $value]> pairs, as in
-C<< \["age > ?", [age => 40]] >>. The name decides how the value is bound
+C<< \["views > ?", [views => 40]] >>. The name decides how the value is bound
 when it is a field of the table. A name with a dot is read as qualified
 (C<table.field>).
 
@@ -56,22 +56,37 @@ C<< \[$sql, @binds] >>. The others become binds of the field they are under,
 resolved when the SQL runs.
 
 As with any L<SQL::Abstract> literal, an C<sql> marker directly under a field
-supplies its own operator: C<< {hits => sql('= 2 + ?', 5)} >>, or
-C<< {hits => {'=' => sql('2 + ?', 5)}} >>. Markers inside L<SQL::Abstract>'s
+supplies its own operator: C<< {views => sql('= 2 + ?', 5)} >>, or
+C<< {views => {'=' => sql('2 + ?', 5)}} >>. Markers inside L<SQL::Abstract>'s
 own literal SQL are left to its binds.
+
+L<DBIx::QuickORM::WhereBuilder::SQLAbstract> shows the C<where> shapes.
 
 =head1 SYNOPSIS
 
-    my $orm = DBIx::QuickORM->new(..., sql_builder => 'DBIx::QuickORM::SQLBuilder::SQLAbstract');
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        sql_builder => 'DBIx::QuickORM::SQLBuilder::SQLAbstract',    # the default
+    );
 
-    my ($sql, $binds) = $orm->sql_builder->select(
-        $source,
+    my $builder = $orm->sql_builder;
+    my $users   = $orm->handle('users')->source;
+    my $dialect = $orm->connection->dialect;
+
+    my ($sql, $binds) = $builder->select(
+        $users,
         $dialect,
         where => {name => 'bob'},
         limit => 10,
     );
+    # $sql:   SELECT * FROM "users" WHERE ( "name" = ? ) LIMIT 10
+    # $binds: [['name', 'bob']]
 
 =head1 PUBLIC METHODS
+
+These fulfil L<DBIx::QuickORM::Role::SQLBuilder>, which describes their
+arguments. Each croaks on a request key it does not know. The examples use
+C<$builder> and C<$dialect> from the L</SYNOPSIS>.
 
 =over 4
 
@@ -81,33 +96,101 @@ A new builder. It takes no arguments.
 
 =item ($sql, \@binds) = $builder->select($source, $dialect, %request)
 
-=item ($sql, \@binds) = $builder->count($source, $dialect, where => $where)
+A C<SELECT> of the request's fields, conditions, order, and window.
 
-=item ($sql, \@binds) = $builder->update($source, $dialect, \%values, where => $where)
+    my $posts = $orm->handle('posts')->source;
 
-=item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where)
+    my ($sql, $binds) = $builder->select(
+        $posts,
+        $dialect,
+        fields => {
+            user_id => 'user_id',
+            posts   => ['count', 'id'],
+        },
+        group_by => ['user_id'],
+        having   => {posts => {'>' => 1}},
+        order_by => {-desc => 'posts'},
+        offset   => 5,
+    );
+    # $sql: SELECT count("id") AS "posts", "user_id" AS "user_id" FROM "posts"
+    #       GROUP BY "user_id" HAVING ( count("id") > ? ) ORDER BY "posts" DESC
+    #       LIMIT 9223372036854775807 OFFSET 5
+    # $binds: [['posts', 1]]
+    # the LIMIT: an offset without a limit gets the largest 64-bit integer,
+    # since some databases take an OFFSET only after a LIMIT
 
-=item $where = $builder->combine_where(op => $op, left => $left, right => $right)
+Computed columns come in name order. A C<having> naming one writes its SQL
+where the dialect cannot name the alias there.
 
-As L<DBIx::QuickORM::Role::SQLBuilder> describes. Each croaks on a request
-key it does not know.
+The function name of C<[$func, $field]> is written into the SQL as given. A
+handle checks it is a word, but a direct call does not, so pass only fixed
+names, never user input.
 
 A C<select> that adds nothing to a query source returns the query as it is.
 
-C<update> croaks without a hashref of at least one value. An C<sql> marker as
-a value is written into the SQL.
+=item ($sql, \@binds) = $builder->count($source, $dialect, where => $where, where_builders => \@builders)
 
-C<combine_where> returns C<< {-and => [$left, $right]} >> or C<< {-or =>
-[$left, $right]} >>, and croaks on any other C<op>. A plain-string side is
-raw SQL, as a C<where>.
+=item ($sql, \@binds) = $builder->delete($source, $dialect, where => $where, where_builders => \@builders)
+
+As L<DBIx::QuickORM::Role::SQLBuilder> describes.
+
+    my ($count_sql, $count_binds) = $builder->count($users, $dialect, where => {name => 'bob'});
+    # SELECT COUNT(*) AS count FROM "users" WHERE ( "name" = ? )
+    # [['name', 'bob']]
+
+    my ($delete_sql, $delete_binds) = $builder->delete($users, $dialect, where => {name => 'bob'});
+    # DELETE FROM "users" WHERE ( "name" = ? )
+    # [['name', 'bob']]
+
+=item ($sql, \@binds) = $builder->update($source, $dialect, \%values, where => $where, where_builders => \@builders)
+
+An C<UPDATE> setting each field to its value, fields in name order.
+
+    use DBIx::QuickORM::Value qw/sql/;
+
+    my ($sql, $binds) = $builder->update(
+        $orm->handle('posts')->source,
+        $dialect,
+        {views => sql('views + ?', 1)},
+        where => {id => 7},
+    );
+    # $sql:   UPDATE "posts" SET "views" = views + ? WHERE ( "id" = ? )
+    # $binds: [[undef, 1], ['id', 7]]
+
+An C<sql> marker is written into the SQL, its binds tied to no field: an
+undef field means the value is bound without a field's type. Any other value
+is a C<?> bound as its field. A C<binary> marker keeps its field name too, and
+the Connection binds it as binary whatever the field.
+
+It croaks without a hashref of at least one value.
+
+=item $where = $builder->combine_where(op => $op, left => $left, right => $right)
+
+C<< {-and => [$left, $right]} >> or C<< {-or => [$left, $right]} >>.
+
+    my $both = $builder->combine_where(
+        op    => 'and',
+        left  => {name => 'Bob'},
+        right => 'id > 10 OR id < 5',
+    );
+    # {-and => [{name => 'Bob'}, \['( id > 10 OR id < 5 )']]}
+
+    my $any = $builder->combine_where(
+        op    => 'or',
+        left  => {name => 'Bob'},
+        right => {},
+    );
+    # {}: an empty side matches every row
 
 A side that is wholly literal SQL, a plain string, an C<sql> marker, or
 C<< \[...] >>, is wrapped in parentheses, so an C<OR> in it stays grouped.
 Literal SQL you nest inside C<-and> or C<-or> yourself is not touched.
 
 A side that is undef, an empty string, or an empty hash or array matches
-every row: under C<and> the other side is returned as it is, and under C<or>
+every row. Under C<and> the other side is returned as it is, and under C<or>
 the result is C<{}>.
+
+It croaks on an C<op> other than C<'and'> or C<'or'>.
 
 =back
 
@@ -217,6 +300,22 @@ sub sqla {
 
 A copy of C<$where> with every value marker, at any depth, in the form
 L<SQL::Abstract> takes.
+
+    use DBIx::QuickORM::Value qw/sql inflated raw/;
+
+    my $where = $builder->convert_where({
+        name  => sql('= lower(?)', 'BOB'),
+        email => inflated(undef),
+        id    => raw(5),
+    });
+    # {
+    #     name  => \['= lower(?)', [undef, 'BOB']],
+    #     email => undef,
+    #     id    => {-value => raw(5)},
+    # }
+
+An C<sql> marker becomes literal SQL, its binds tied to no field. Any other
+marker becomes C<< {-value => $marker} >>, a bind of the field it is under.
 
 A marker holding undef becomes a plain undef, so it gives C<IS NULL> (or
 C<IS NOT NULL> under C<!=>) as a plain undef does.

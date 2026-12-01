@@ -1,5 +1,10 @@
 Revision history for Perl extension Business::OnlinePayment::IPPay.
 
+0.13  Mon 30 Nov 2026 12:36:26 PM PST
+        - Update tests for new test server
+        - Disable avs_code and cvv2_response tests for now
+        - Disable reverse auth test for now
+
 0.12  Thu 08 Sep 2022 12:41:25 PM PDT
         - Default name to first_name + last_name when it is empty
         - Same for ship_name

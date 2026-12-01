@@ -30,6 +30,7 @@ WriteMakefile(
   PREREQ_PM        => {
       'CLI::Simple' => '2.3.0',
       'CPAN::Maker' => '2.0.11',
+      'CPAN::Meta' => '2.150010',
       'Class::Accessor::Fast' => '0.51',
       'Config::Tiny' => '2.30',
       'Email::Valid' => '1.204',
@@ -39,14 +40,12 @@ WriteMakefile(
       'File::Which' => '1.27',
       'HTTP::Tiny' => '0',
       'IO::Interactive' => '1.027',
-      'IO::Scalar' => '2.113',
       'IO::Socket::SSL' => '0',
       'JSON' => '4.10',
       'Log::Log4perl' => '0',
       'Module::Metadata' => '1.000038',
       'Module::ScanDeps::Static' => '1.9.3',
       'Net::SSLeay' => '0',
-      'Pod::Extract' => '1.0.2',
       'Readonly' => '2.05',
       'Role::Tiny' => '2.002004',
       'Text::ASCIITable' => '0.22',
@@ -61,6 +60,7 @@ WriteMakefile(
     'File::ShareDir::Install' => 0,
     },
   TEST_REQUIRES => {
+      'JSON::PP' => '0',
       'Role::Tiny' => '2.002005'
     },
   META_MERGE =>    {
@@ -71,17 +71,15 @@ WriteMakefile(
                      'runtime'=>{
                                     'suggests'=>{
                                                     'Git::Raw'=>'0.90',
-                                                    'LLM::API'=>'1.0.1',
                                                     'Perl::Critic'=>'1.156',
-                                                    'Perl::Tidy'=>'20260204',
-                                                    'Term::ANSI::Color'=>'0'
+                                                    'Perl::Tidy'=>'20260204'
                                                   }
                                   }
                    },
       'provides'=>{
                       'CPAN::Maker::Bootstrapper'=>{
                                                        'file'=>'lib/CPAN/Maker/Bootstrapper.pm',
-                                                       'version'=>'2.5.0'
+                                                       'version'=>'2.6.2'
                                                      },
                       'CPAN::Maker::Bootstrapper::ConfigReader'=>{
                                                                      'file'=>'lib/CPAN/Maker/Bootstrapper/ConfigReader.pm',
@@ -91,6 +89,10 @@ WriteMakefile(
                                                                   'file'=>'lib/CPAN/Maker/Bootstrapper/Constants.pm',
                                                                   'version'=>'undef'
                                                                 },
+                      'CPAN::Maker::Bootstrapper::Role::AddPlugin'=>{
+                                                                        'file'=>'lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm',
+                                                                        'version'=>'2.6.2'
+                                                                      },
                       'CPAN::Maker::Bootstrapper::Role::CreateBuildConfig'=>{
                                                                                 'file'=>'lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm',
                                                                                 'version'=>'undef'
@@ -119,9 +121,13 @@ WriteMakefile(
                                                                        'file'=>'lib/CPAN/Maker/Bootstrapper/Role/DistFile.pm',
                                                                        'version'=>'undef'
                                                                      },
+                      'CPAN::Maker::Bootstrapper::Role::DistImporter'=>{
+                                                                           'file'=>'lib/CPAN/Maker/Bootstrapper/Role/DistImporter.pm',
+                                                                           'version'=>'2.6.2'
+                                                                         },
                       'CPAN::Maker::Bootstrapper::Role::ExtraFiles'=>{
                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/ExtraFiles.pm',
-                                                                         'version'=>'2.5.0'
+                                                                         'version'=>'2.6.2'
                                                                        },
                       'CPAN::Maker::Bootstrapper::Role::Filter'=>{
                                                                      'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Filter.pm',
@@ -129,7 +135,7 @@ WriteMakefile(
                                                                    },
                       'CPAN::Maker::Bootstrapper::Role::Importer'=>{
                                                                        'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Importer.pm',
-                                                                       'version'=>'2.5.0'
+                                                                       'version'=>'2.6.2'
                                                                      },
                       'CPAN::Maker::Bootstrapper::Role::Init'=>{
                                                                    'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Init.pm',
@@ -137,36 +143,8 @@ WriteMakefile(
                                                                  },
                       'CPAN::Maker::Bootstrapper::Role::Installer'=>{
                                                                         'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Installer.pm',
-                                                                        'version'=>'2.5.0'
+                                                                        'version'=>'2.6.2'
                                                                       },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::Annotator'=>{
-                                                                             'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/Annotator.pm',
-                                                                             'version'=>'undef'
-                                                                           },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::ChangeLog'=>{
-                                                                             'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/ChangeLog.pm',
-                                                                             'version'=>'undef'
-                                                                           },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::Models'=>{
-                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/Models.pm',
-                                                                          'version'=>'undef'
-                                                                        },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::ReleaseNotes'=>{
-                                                                                'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/ReleaseNotes.pm',
-                                                                                'version'=>'undef'
-                                                                              },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::Reviewer'=>{
-                                                                            'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/Reviewer.pm',
-                                                                            'version'=>'undef'
-                                                                          },
-                      'CPAN::Maker::Bootstrapper::Role::LLM::Utils'=>{
-                                                                         'file'=>'lib/CPAN/Maker/Bootstrapper/Role/LLM/Utils.pm',
-                                                                         'version'=>'undef'
-                                                                       },
-                      'CPAN::Maker::Bootstrapper::Role::PAUSEUpload'=>{
-                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/PAUSEUpload.pm',
-                                                                          'version'=>'undef'
-                                                                        },
                       'CPAN::Maker::Bootstrapper::Role::PerlCritic'=>{
                                                                          'file'=>'lib/CPAN/Maker/Bootstrapper/Role/PerlCritic.pm',
                                                                          'version'=>'undef'
@@ -195,6 +173,10 @@ WriteMakefile(
                                                                            'file'=>'lib/CPAN/Maker/Bootstrapper/Role/ShowDefaults.pm',
                                                                            'version'=>'undef'
                                                                          },
+                      'CPAN::Maker::Bootstrapper::Role::Uninstall'=>{
+                                                                        'file'=>'lib/CPAN/Maker/Bootstrapper/Role/Uninstall.pm',
+                                                                        'version'=>'undef'
+                                                                      },
                       'CPAN::Maker::Bootstrapper::Role::UpdateAvailable'=>{
                                                                               'file'=>'lib/CPAN/Maker/Bootstrapper/Role/UpdateAvailable.pm',
                                                                               'version'=>'undef'

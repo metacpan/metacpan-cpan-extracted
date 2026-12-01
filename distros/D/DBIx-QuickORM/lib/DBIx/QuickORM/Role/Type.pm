@@ -2,7 +2,7 @@ package DBIx::QuickORM::Role::Type;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 use Storable();
@@ -43,7 +43,12 @@ C<_for_field> turns C<table> and C<name> into text for croaks.
 
 For C<autotype>, a type claims fields with C<base_types>, the base C<type>
 names it takes, or C<matches($field_name, \%field, $dialect)>, for fields
-known by name. It needs at least one of the two. A type used only through
+known by name (the SYNOPSIS shows C<matches>):
+
+    # claims every inet column
+    sub base_types { 'inet' }
+
+It needs at least one of the two. A type used only through
 C<types> needs neither. This role provides neither.
 
 =head2 Cached inflated values
@@ -103,10 +108,46 @@ A field with no type is keyed by its value as it is.
 
 =head2 Generated key values
 
-A type may provide C<generate_key_value($field, $conn)>, which this role does
+A type may provide C<generate_key_value(\%field, $conn)>, which this role does
 not. It returns a new inflated value for a primary key field an insert left
-out. The insert deflates it like any given value. The field's C<generate>
-hint decides when it is called.
+out.
+
+    package My::Type::RequestId;    # 32 hex digits, stored in lower case
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+
+    sub inflate             { my ($class, $raw,   $field, $conn) = @_; $raw }
+    sub deflate             { my ($class, $value, $field, $conn) = @_; lc $value }
+    sub canonical_key_value { my ($class, $value, $field, $conn) = @_; lc $value }
+
+    sub is_inflated { 1 }    # deflate every plain value sent, given or generated
+
+    # an id, not a secret: rand is predictable
+    sub generate_key_value {
+        my ($class, $field, $conn) = @_;
+        return join '' => map { sprintf('%02X', int rand 256) } 1 .. 16;
+    }
+
+    package main;
+
+    # CREATE TABLE requests (id CHAR(32) PRIMARY KEY, note TEXT)
+    my $orm = DBIx::QuickORM->new(
+        credentials => \%credentials,
+        types       => {requests => {id => '+My::Type::RequestId'}},
+    );
+
+    my $row = $orm->insert(requests => {note => 'ci'});
+    my $id  = $row->field('id');    # 32 new hex digits, in lower case
+
+    my $given = $orm->insert(
+        requests => {
+            id   => 'ABCDEF0123456789ABCDEF0123456789',
+            note => 'given',
+        },
+    );    # stored in lower case
+
+The insert deflates it like any given value. The field's C<generate> hint
+decides when it is called.
 
 L<DBIx::QuickORM::Type::UUID> provides one.
 
@@ -249,7 +290,17 @@ requires qw/inflate deflate/;
 =item $bool = $type->is_inflated($value)
 
 Whether a plain (non-reference) value is in inflated form and must be
-deflated before it is sent. Undef by default.
+deflated before it is sent.
+
+    # dates written 2024-02-03 are inflated, stored ones (20240203) are not
+    sub is_inflated {
+        my ($class, $value) = @_;
+        return $value =~ m/^\d{4}-\d\d-\d\d\z/ ? 1 : 0;
+    }
+
+Undef by default, so C<deflate> never sees an unmarked plain value unless
+this says so. A value marked C<inflated($value)> (L<DBIx::QuickORM::Value>)
+is deflated whatever this says, even under C<< raw => 1 >>.
 
 True, false, or undef when the type cannot tell. The ORM deflates a plain
 value only when this is true. A reference is always deflated.
@@ -259,6 +310,33 @@ value only when this is true. A reference is always deflated.
 =cut
 
 sub is_inflated { undef }
+
+=pod
+
+=over 4
+
+=item $db_type = $type->db_type_for($dialect)
+
+The column type a temporary table or schema building declares for a field
+of this type, when the field gives no C<db_type> of its own.
+
+    # text, but a column MySQL and MariaDB can index whole
+    sub db_type_for {
+        my ($class, $dialect) = @_;
+        return $dialect->name =~ m/^(?:MySQL|MariaDB)\z/ ? 'varchar(255)' : 'text';
+    }
+
+Undef by default, which leaves the field needing one.
+
+C<$dialect> is a L<DBIx::QuickORM::Dialect> object: the Connection's, or
+the one schema building writes for. The answer can depend on its C<name>
+and C<server_version>.
+
+=back
+
+=cut
+
+sub db_type_for { undef }
 
 =pod
 
@@ -302,8 +380,15 @@ sub inflate_on_each_read { 0 }
 
 =item $bool = $type->inflate_is_identity(\%field)
 
-True when C<inflate> returns its input unchanged for the field. False by
-default.
+True when C<inflate> returns its input unchanged for the field.
+
+    # as UUID does: inflate changes binary values only
+    sub inflate_is_identity {
+        my ($class, $field) = @_;
+        return ($field->{affinity} // '') ne 'binary';
+    }
+
+False by default.
 
 A subclass that overrides C<inflate> must override C<inflate_is_identity> too.
 
@@ -324,6 +409,45 @@ sub inflate_is_identity { 0 }
 =item $copy = $type->clone_inflated($value)
 
 A copy of an inflated value that shares nothing changeable with it.
+
+    package My::Type::Tags;    # 'a,b' text as ['a', 'b']
+    use Carp qw/croak/;
+    use Role::Tiny::With qw/with/;
+    with 'DBIx::QuickORM::Role::Type';
+
+    sub inflate { my ($class, $raw, $field, $conn) = @_; [split /,/ => $raw] }
+
+    # a tag must be non-empty and hold no comma, or it would not read back
+    sub deflate {
+        my ($class, $value, $field, $conn) = @_;
+        croak "A tag must be non-empty and hold no comma" if grep { !length || m/,/ } @$value;
+        return join ',' => @$value;
+    }
+
+    # an array of plain strings: a shallow copy is enough, and faster than dclone
+    sub clone_inflated { my ($class, $value) = @_; [@$value] }
+
+    package main;
+
+    my $temp = $orm->temp_table(sub {
+        my $t = shift;
+        $t->add_column('id', {
+            db_type     => 'integer',
+            primary_key => 1,
+        });
+        $t->add_column('tags', {
+            db_type => 'text',
+            type    => '+My::Type::Tags',
+        });
+    });
+
+    my $row = $temp->handle->insert({
+        id   => 1,
+        tags => ['a', 'b'],
+    });
+
+    push @{$row->field('tags')} => 'c';    # changes a copy
+    my $tags = $row->field('tags');        # still ['a', 'b']
 
 Called on the type class with the value, which need not be an object. By
 default a plain value is returned as it is and a reference is copied with

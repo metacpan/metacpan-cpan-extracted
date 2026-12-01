@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Changes &mdash; App::FileSync</title>
-<meta name="description" content="Release history for App::FileSync, from the first draft to 0.003.0.">
+<meta name="description" content="Release history for App::FileSync, from the first draft to 0.003.1.">
 <meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12161b" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="changelog.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="App::FileSync">
 <meta property="og:title" content="Changes &mdash; App::FileSync">
-<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.003.0.">
+<meta property="og:description" content="Release history for App::FileSync, from the first draft to 0.003.1.">
 <meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="../css/site.css">
 </head>
@@ -42,6 +42,22 @@
 
 	<p class="lede">Revision history, newest first. The authoritative list is the
 	<code>Changes</code> file in the distribution.</p>
+
+	<h2 id="v0-003-1">0.003.1 <span class="muted">&mdash; 30 November 2026</span></h2>
+
+	<h3>Bug fixes</h3>
+	<ul>
+		<li>When ssh failed at once (a rejected key, a bad option), the client could
+		die silently with exit status 141 (SIGPIPE) while sending its hello, instead
+		of reporting ssh&rsquo;s own error. The client now ignores SIGPIPE during a
+		session, so ssh&rsquo;s diagnostic is shown.</li>
+	</ul>
+
+	<h3>Testing</h3>
+	<ul>
+		<li>A regression test makes ssh exit before the client writes, which
+		t/ssh.t hit only by chance on a busy machine.</li>
+	</ul>
 
 	<h2 id="v0-003-0">0.003.0 <span class="muted">&mdash; 29 November 2026</span></h2>
 
@@ -475,7 +491,7 @@
 
 <footer class="site-footer">
 	<div class="wrap">
-		<p>App::FileSync 0.003.0 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
+		<p>App::FileSync 0.003.1 &middot; Copyright 2026 Nigel Horne &middot; GPL-2.0</p>
 		<p><a href="https://metacpan.org/dist/App-FileSync">CPAN</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync">GitHub</a> &middot;
 		<a href="https://github.com/nigelhorne/App-FileSync/issues">Issues</a> &middot;

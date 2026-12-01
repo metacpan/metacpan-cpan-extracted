@@ -16,6 +16,7 @@ docs/plans/2026-11-01-reflow-design.md
 docs/plans/2026-11-20-osc-metadata-design.md
 images/3-column.png
 images/MBP-full.png
+images/alice.png
 images/manual.png
 lib/App/Greple/md.pm
 lib/App/Greple/md/Blocks.pm

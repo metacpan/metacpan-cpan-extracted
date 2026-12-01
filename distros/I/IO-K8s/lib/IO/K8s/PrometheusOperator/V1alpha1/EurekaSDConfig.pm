@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1alpha1::EurekaSDConfig;
 # ABSTRACT: Eureka SD configurations allow retrieving scrape targets using the Eureka REST API.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s authorization        => '+IO::K8s::PrometheusOperator::V1alpha1::SafeAuthorization';
@@ -42,7 +42,7 @@ IO::K8s::PrometheusOperator::V1alpha1::EurekaSDConfig - Eureka SD configurations
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 authorization
 

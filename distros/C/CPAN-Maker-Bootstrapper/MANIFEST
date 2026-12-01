@@ -5,6 +5,7 @@ ChangeLog
 lib/CPAN/Maker/Bootstrapper.pm
 lib/CPAN/Maker/Bootstrapper/ConfigReader.pm
 lib/CPAN/Maker/Bootstrapper/Constants.pm
+lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm
 lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm
 lib/CPAN/Maker/Bootstrapper/Role/CreateConfig.pm
 lib/CPAN/Maker/Bootstrapper/Role/CreateDeps.pm
@@ -12,18 +13,12 @@ lib/CPAN/Maker/Bootstrapper/Role/Critic.pm
 lib/CPAN/Maker/Bootstrapper/Role/DarkPANRequires.pm
 lib/CPAN/Maker/Bootstrapper/Role/DepsFilter.pm
 lib/CPAN/Maker/Bootstrapper/Role/DistFile.pm
+lib/CPAN/Maker/Bootstrapper/Role/DistImporter.pm
 lib/CPAN/Maker/Bootstrapper/Role/ExtraFiles.pm
 lib/CPAN/Maker/Bootstrapper/Role/Filter.pm
 lib/CPAN/Maker/Bootstrapper/Role/Importer.pm
 lib/CPAN/Maker/Bootstrapper/Role/Init.pm
 lib/CPAN/Maker/Bootstrapper/Role/Installer.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/Annotator.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/ChangeLog.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/Models.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/ReleaseNotes.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/Reviewer.pm
-lib/CPAN/Maker/Bootstrapper/Role/LLM/Utils.pm
-lib/CPAN/Maker/Bootstrapper/Role/PAUSEUpload.pm
 lib/CPAN/Maker/Bootstrapper/Role/PerlCritic.pm
 lib/CPAN/Maker/Bootstrapper/Role/PerlTidy.pm
 lib/CPAN/Maker/Bootstrapper/Role/Provides.pm
@@ -31,6 +26,7 @@ lib/CPAN/Maker/Bootstrapper/Role/ReconcileDeps.pm
 lib/CPAN/Maker/Bootstrapper/Role/ResolveVars.pm
 lib/CPAN/Maker/Bootstrapper/Role/ScaffoldImporter.pm
 lib/CPAN/Maker/Bootstrapper/Role/ShowDefaults.pm
+lib/CPAN/Maker/Bootstrapper/Role/Uninstall.pm
 lib/CPAN/Maker/Bootstrapper/Role/UpdateAvailable.pm
 lib/CPAN/Maker/Bootstrapper/Role/Version.pm
 lib/Git/ReleaseDiffs.pm
@@ -40,6 +36,7 @@ MANIFEST			This list of files
 MANIFEST.SKIP
 postamble
 release-notes.md
+share/add-plugin.mk
 share/bash-completion.mk
 share/bootstrap.mk
 share/build-init.mk
@@ -48,12 +45,9 @@ share/builder
 share/builder.env
 share/builder.mk
 share/buildspec.yml.tmpl
-share/change-log.mk
-share/change-log.prompt
 share/class-module.pm.tmpl
 share/cli-module.pm.tmpl
 share/cmb_md5sums.txt
-share/code-review.prompt
 share/cpan-maker-bootstrapper.yml
 share/git.mk
 share/gitignore
@@ -64,11 +58,7 @@ share/MANIFEST
 share/modulino.mk
 share/modulino.tmpl
 share/perl.mk
-share/pod-review.prompt
-share/publish.mk
 share/README.md
-share/release-notes.mk
-share/release-notes.prompt
 share/test.mk
 share/test.t.tmpl
 share/update.mk
@@ -76,5 +66,8 @@ share/upgrade.mk
 share/version.mk
 t/00-cpan-maker-bootstrapper.t
 t/find-primary-package.t
+t/import-dist-comparison.t
+t/import-dist-dependencies.t
+t/import-dist-inspection.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

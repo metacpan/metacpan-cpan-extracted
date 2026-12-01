@@ -75,6 +75,6 @@
          "web" : "https://github.com/json-structure/sdk/tree/master/perl"
       }
    },
-   "version" : "v0.8.2",
+   "version" : "v0.8.3",
    "x_serialization_backend" : "JSON::PP version 4.18"
 }

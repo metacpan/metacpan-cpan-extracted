@@ -2,7 +2,7 @@ package DBIx::QuickORM::Value;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 
@@ -74,10 +74,19 @@ Already in database form: never deflated.
 Also the way to send a reference to a field without a type, such as a
 PostgreSQL array.
 
+    # tags is a TEXT[] column of a labels table
+    my $label = $orm->insert(labels => {tags => raw(['perl', 'orm'])});
+
 =item $marker = inflated($value)
 
 Deflated through the field's type, even under C<< raw => 1 >> and even when
 the type cannot tell the value is inflated.
+
+    use DateTime;
+
+    # A where value is sent as given, so mark one to deflate it.
+    my $cutoff = DateTime->now->subtract(days => 30);
+    my @recent = $orm->handle('users')->where({created => {'>=' => inflated($cutoff)}})->all;
 
 The type still decides: on a JSON field a plain value is JSON text, sent as
 is (see L<DBIx::QuickORM::Type::JSON>).
@@ -101,11 +110,18 @@ sub binary   { __PACKAGE__->_mark(binary   => @_) }
 =item $marker = sql($sql, @binds)
 
 Literal SQL in place of the value, used as written: nothing in it is quoted,
-and its binds are sent without types. Croaks unless the SQL is a non-blank
-string.
+and its binds are sent without types.
 
-In inserted values and changes the field's new value then comes back through
-C<RETURNING>, or is not fetched.
+    $post->update({views => sql('views + ?', 10)});
+    my $views = $post->field('views');    # 10 more than before
+
+Croaks unless the SQL is a non-blank string.
+
+In inserted values and changes the field's new value comes back through
+C<RETURNING>, except from an insert with C<< as_given => 1 >>, which leaves it
+out of the row. A database without it (MySQL and MariaDB, for an update) leaves
+the field out of the row too. Either way, a row object's first read of it
+fetches it with one more query.
 
 It croaks in compare-and-swap values and primary key lookups. A primary key
 set by it in an update without C<RETURNING> (MySQL, MariaDB) croaks too, since

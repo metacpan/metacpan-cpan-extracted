@@ -1,0 +1,39 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.snapshotset+json"
+      },
+      "method" : "GET",
+      "path_and_query" : "/snapshots?name=phase5-fixture-snapshot&api-version=2023-10-01"
+   },
+   "response" : {
+      "body" : {
+         "items" : [
+            {
+               "composition_type" : "key_label",
+               "created" : "2026-11-24T05:19:39.9729981+00:00",
+               "etag" : "fixture-etag",
+               "filters" : [
+                  {
+                     "key" : "phase5-fixture-*",
+                     "label" : "integration"
+                  }
+               ],
+               "items_count" : 2,
+               "name" : "phase5-fixture-snapshot",
+               "retention_period" : 3600,
+               "size" : 300,
+               "status" : "ready",
+               "tags" : {
+                  "purpose" : "protocol-fixture"
+               }
+            }
+         ]
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.snapshotset+json; charset=utf-8"
+      },
+      "status" : 200
+   }
+}

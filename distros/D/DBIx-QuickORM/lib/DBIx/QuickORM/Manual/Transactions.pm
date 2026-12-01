@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Transactions;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 =pod
 
@@ -295,6 +295,12 @@ rollback. A bulk C<update> or C<delete> drops every copy of its table's rows
 from before the transaction. So after a rollback no row the transaction wrote,
 or re-read with changed data, is canonical: C<refresh> one it updated, and
 insert again one it inserted.
+
+What a rolled-back update leaves in the row depends on C<RETURNING>. Where
+C<UPDATE> returns the row (PostgreSQL, SQLite), the row still holds the values
+it wrote, C<99> above, until you C<refresh> it. MySQL and MariaDB return
+nothing from an C<UPDATE>, so the row holds only its key afterwards, and
+reading a field fetches what the database holds now, the earlier value.
 
 A savepoint starts with the row cache of the transaction around it. Rolling
 it back restores that, so a row changed or deleted inside it is canonical

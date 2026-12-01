@@ -22,6 +22,7 @@ WriteMakefile(
 	PREREQ_PM => {
 		'Carp'		=> 0,
 		'Exporter'	=> 0,		# Core
+		'Fcntl'		=> 0,		# Core; the store lock's flock constants
 		'File::Temp'	=> 0,		# Core
 		'FindBin'	=> 0,		# Core; the scripts' lib path
 		'Getopt::Long'	=> 0,		# Core; the scripts' options
@@ -52,6 +53,7 @@ WriteMakefile(
 		'Unicode::Normalize'	=> 0,		# Dashboard.pm's table sort folds accents (core)
 		'LWP::UserAgent'		=> 0,		# Needed for Test::Mojo HTTP testing; LWP::UserAgent::Cached is used by D::A url fetch path
 		'LWP::UserAgent::Cached'	=> 0,		# Used by Database::Abstraction for URL-backed tables (import_url)
+		'Storable'		=> 0,		# Core; Boundary.pm's dclone
 		'Scalar::Util'			=> 0,		# Used in DataSource.pm (blessed, looks_like_number)
 		'JSON::PP'			=> 0,		# Boundary.pm reads Nominatim's replies with it (core, declared for completeness)
 		'DB_File'			=> 0,		# Used in DataSource.pm for Berkeley DB magic-byte detection
@@ -69,6 +71,7 @@ WriteMakefile(
 		'Excel::Writer::XLSX'	=> '1.07',
 		'POSIX'			=> 0,		# For floor/ceil in Calc.pm (core module, listed for completeness)
 		'Spreadsheet::ParseXLSX'	=> 0,
+		'PDF::API2'			=> '2.042',	# 2.042 added font(), to_string(), graphics() and the line_width names Pdf.pm uses
 		'Sub::Protected' => 0.03,
 		'Text::CSV'	=> 0,		# Files with no header row; script/bi-alert's fallback reader when Database::Abstraction cannot open the file
 		'version'        => '0.77',

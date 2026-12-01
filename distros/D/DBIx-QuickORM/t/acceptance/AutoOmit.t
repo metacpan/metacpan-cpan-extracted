@@ -74,6 +74,26 @@ do_for_all_dbs {
         is($map->table('tagged')->{default_fields}, [qw/id note owner_id uniq/], "A subclass of a named type matches too");
     };
 
+    subtest omitted_field_queries => sub {
+        # Two rows, ordinary (cached) handles, on an ORM of its own so nothing is cached yet.
+        $dbh->do(q{INSERT INTO docs (id, title, body) VALUES (2, 'two', '{"n":2}')});
+        my $lean = DBIx::QuickORM->new(dbh => $dbh, types => \%types, auto_omit => {types => ['JSON']});
+
+        my $selects = 0;
+        my $guard   = DBIx::QuickORM::Test::on_execute(sub { $selects++ if $_[0] =~ m/^\s*SELECT/i });
+        my @asked   = map { $_->field('body') } $lean->handle('docs')->fields([qw/id body/])->order_by('id')->all;
+        is($selects, 1, "Naming the omitted field in fields reads both rows in one query");
+
+        $selects = 0;
+        my @lazy = map { $_->field('body') } $lean->handle('docs')->order_by('id')->all;
+        undef $guard;
+        is($selects,                 3,                        "Without it, one query for the rows and one per row for the field left out");
+        is([map { $_->{n} } @asked], [1, 2],                   "Both read the rows' values");
+        is([map { $_->{n} } @lazy],  [map { $_->{n} } @asked], "the same either way");
+
+        $dbh->do('DELETE FROM docs WHERE id = 2');
+    };
+
     subtest by_db_type => sub {
         my $body = $orm->db_map->field(docs => 'body');
         my $by   = DBIx::QuickORM->new(dbh => $dbh, auto_omit => {db_types => [$body->{type}]});

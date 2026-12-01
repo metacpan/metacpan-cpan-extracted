@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::PodMonitor;
 # ABSTRACT: The `PodMonitor` custom resource definition (CRD) defines how `Prometheus` and `PrometheusAgent` can scrape metrics from a group of pods.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'monitoring.coreos.com/v1',
     resource_plural => 'podmonitors',
@@ -26,7 +26,7 @@ IO::K8s::PrometheusOperator::V1::PodMonitor - The `PodMonitor` custom resource d
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

@@ -1,16 +1,30 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Dialects.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
-use Test2::V0;
+use Test2::V0 '!check';    # the DSL's :temp has a check keyword
+
 use lib 't/lib';
 
 use DBI;
 use DBIx::QuickORM;
-use DBIx::QuickORM::Test qw/do_for_all_dbs/;
+use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 use DBIx::QuickORM::Test::Examples;
+use DBIx::QuickORM::Test::SQLite();
 
-# The examples that show no difference run on PostgreSQL alone.
+# The assertions here check what the examples show. The rest of each behavior is tested in the regular tests. The
+# native probes (raw SQL, or a server or driver behavior the ORM passes through) back the manual's claims about the
+# databases themselves.
+
+BEGIN {
+    $INC{"My/ORM$_.pm"} = 1 for '', '/Feelings';
+}
+
+# Turns a version string into the dialect's number: major * 1_000_000 + minor * 1_000 + patch.
+sub version_of { my ($maj, $min, $pat) = $_[0] =~ m/(\d+)\.(\d+)(?:\.(\d+))?/; $maj * 1_000_000 + $min * 1_000 + ($pat // 0) }
+
+# The examples that show no difference run on PostgreSQL alone, when a PostgreSQL set is selected.
 do_for_pg {
     my ($db) = @_;
     $db->connect->do($SCHEMA);
@@ -30,21 +44,19 @@ do_for_pg {
 
     is($name,    'PostgreSQL',                               "the dialect's name");
     is($version, $orm->connection->dbh->{pg_server_version}, "PostgreSQL's own version number");
-    like($version, qr/^\d{5,6}\z/, "as one integer");
-    is($whole, 'the row', "PostgreSQL returns updated rows");
-    isa_ok($dialect, ['DBIx::QuickORM::Dialect::PostgreSQL', 'DBIx::QuickORM::Dialect']);
+    is($whole,   'the row',                                  "PostgreSQL returns updated rows");
 
-    # BACKGROUND QUERIES AND FORKING
-    my $memory = DBIx::QuickORM->new(
-        connect => sub { DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1}) },
-    );
-    # croaks: no second connection can reach this SQLite database
-    my $ok = eval { $memory->handle(\'SELECT 1 AS one')->forked->iter; 1 };
+    unless (DBIx::QuickORM::Test::SQLite::too_old()) {
+        # BACKGROUND QUERIES AND FORKING
+        my $memory = DBIx::QuickORM->new(
+            connect => sub { DBI->connect('dbi:SQLite:dbname=:memory:', '', '', {RaiseError => 1}) },
+        );
+        # croaks: no second connection can reach this SQLite database
+        my $ok = eval { $memory->handle(\'SELECT 1 AS one')->forked->iter; 1 };
 
-    ok(!$ok, "forked croaks on an in-memory SQLite database");
-    like($@, qr/No second connection can reach this SQLite database, so forked\(\) cannot run/, "saying why");
-    is($memory->connection->dialect->supports_second_connection($memory->connection->dbh), 0, "the dialect reports it");
-    is($orm->connection->dialect->supports_second_connection($orm->connection->dbh),       1, "PostgreSQL allows one");
+        ok(!$ok, "forked croaks on an in-memory SQLite database");
+        like($@, qr/No second connection can reach this SQLite database, so forked\(\) cannot run/, "saying why");
+    }
 
     # TIME ZONES
     my $ny = DBIx::QuickORM->new(
@@ -57,8 +69,7 @@ do_for_pg {
         time_zone => 'America/New_York',
     );
 
-    is($ny->connection->dbh->selectrow_array('SHOW TIME ZONE'),  'America/New_York', "time_zone sets the session zone");
-    is($orm->connection->dbh->selectrow_array('SHOW TIME ZONE'), 'UTC',              "UTC by default");
+    is($ny->connection->dbh->selectrow_array('SHOW TIME ZONE'), 'America/New_York', "time_zone sets the session zone");
 
     # JSON
     my $cy = $orm->insert(
@@ -73,8 +84,6 @@ do_for_pg {
 
     ok(!$compared, "cas on a json column fails on PostgreSQL");
     like($@, qr/operator does not exist: json = unknown/, "as a database error");
-    isa_ok($@, ['DBIx::QuickORM::Exception::DB']);
-    is($@->kind,           undef,  "of no known kind");
     is($cy->field('name'), 'Cy B', "cas on a plain field works");
 
     my $maria_json = DBIx::QuickORM->new(
@@ -96,7 +105,7 @@ do_for_pg {
 
     is($q,                                '"users"', "double quotes on PostgreSQL");
     is([map { $_->field('name') } @rows], ['Cy B'],  "and the SQL runs");
-};
+} if grep { $_->{family} eq 'PostgreSQL' } db_sets();
 
 # The examples that show a difference run on every database.
 my %AUTO_PK = (
@@ -107,12 +116,10 @@ my %AUTO_PK = (
     DuckDB     => "INTEGER PRIMARY KEY DEFAULT nextval('users_seq')",
 );
 
-my %KEY_ONLY   = (MySQL      => 1, MariaDB => 1);
-my %NO_INSERT  = (MySQL      => 1);
-my %BIND_LIMIT = (PostgreSQL => 65535,     MySQL => 65535,     MariaDB => 65535,     SQLite => 999,       DuckDB => 7000);
-my %STATE      = (PostgreSQL => '23505',   MySQL => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
-my %NATIVE     = (PostgreSQL => 7,         MySQL => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
-my %QUOTED     = (PostgreSQL => '"users"', MySQL => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
+my %KEY_ONLY = (MySQL      => 1,         MariaDB => 1);
+my %STATE    = (PostgreSQL => '23505',   MySQL   => '23000',   MariaDB => '23000',   SQLite => 'S1000',   DuckDB => 'S1000');
+my %NATIVE   = (PostgreSQL => 7,         MySQL   => 1062,      MariaDB => 1062,      SQLite => 2067,      DuckDB => 1);
+my %QUOTED   = (PostgreSQL => '"users"', MySQL   => '`users`', MariaDB => '`users`', SQLite => '"users"', DuckDB => '"users"');
 
 do_for_all_dbs {
     my ($db, $set) = @_;
@@ -123,14 +130,15 @@ do_for_all_dbs {
     my $setup = $db->connect;
     $setup->do("CREATE SEQUENCE users_seq") if $family eq 'DuckDB';
     $setup->do("CREATE TABLE users (id $AUTO_PK{$family}, name VARCHAR(40) NOT NULL, email VARCHAR(80) UNIQUE, prefs JSON)");
+
     $setup->disconnect;
 
     my $orm     = DBIx::QuickORM->new(connect => sub { $db->connect });
     my $dialect = $orm->connection->dialect;
     is($dialect->name, $family, "the dialect is named for the server");
-    like($dialect->server_version, qr/^\d+\z/, "with a version number");
-    is(!!$dialect->supports_async,                                  $family eq 'SQLite' || $family eq 'DuckDB' ? '' : 1, "$family: async where the at-a-glance list says");
-    is($dialect->supports_second_connection($orm->connection->dbh), $family eq 'DuckDB'                        ? 0  : 1, "$family: a second connection to a database file, except DuckDB");
+    my %version_sql = (PostgreSQL => 'SHOW server_version', SQLite => 'SELECT sqlite_version()');
+    my $version_text = $orm->connection->dbh->selectrow_array($version_sql{$family} // 'SELECT version()');
+    is($dialect->server_version, $family eq 'PostgreSQL' ? $orm->connection->dbh->{pg_server_version} : version_of($version_text), "$family: the version number, from '$version_text'");
 
     # RETURNING
     my $ann = $orm->insert(
@@ -145,11 +153,8 @@ do_for_all_dbs {
     # 'Ann B' everywhere: a field the row lacks is fetched when read
     my $name = $ann->field('name');
 
-    is(\@have,                                                         $KEY_ONLY{$family} ? ['id'] : ['email', 'id', 'name', 'prefs'],  "$family: what the row holds after an update");
-    is($name,                                                          'Ann B',                                                         "the field is there when read");
-    is(!!$dialect->supports_returning_update,                          !$KEY_ONLY{$family},                                             "supports_returning_update says so");
-    is(!!$dialect->supports_returning_insert,                          !$NO_INSERT{$family},                                            "only MySQL cannot return inserted rows");
-    is([sort keys %{$orm->insert(users => {name => 'Al'})->row_data}], $NO_INSERT{$family} ? ['id'] : ['email', 'id', 'name', 'prefs'], "$family: what a row holds after an insert");
+    is(\@have, $KEY_ONLY{$family} ? ['id'] : ['email', 'id', 'name', 'prefs'], "$family: what the row holds after an update");
+    is($name,  'Ann B',                                                        "the field is there when read");
 
     # SAVEPOINTS
     my $nested = eval {
@@ -169,27 +174,6 @@ do_for_all_dbs {
         is($family, 'DuckDB', "only DuckDB has none");
         ok(!$nested, "a nested transaction croaks");
         like($@, qr/The DuckDB dialect has no savepoints, so transactions cannot be nested/, "saying so");
-        ok(!$orm->handle('users')->where({name => 'Bob'})->only, "and nothing was inserted");
-        $orm->txn(sub { $orm->insert(users => {name => 'Bob'}) });
-        ok($orm->handle('users')->where({name => 'Bob'})->only, "a transaction that does not nest works");
-    }
-
-    if ($family eq 'SQLite' || $family eq 'DuckDB') {
-        like(
-            dies {
-                $orm->txn(sub { }, isolation => 'serializable')
-            },
-            qr/cannot set a transaction isolation level/,
-            "$family: isolation croaks"
-        );
-    }
-    else {
-        ok(
-            lives {
-                $orm->txn(sub { $orm->handle('users')->count }, isolation => 'serializable')
-            },
-            "$family: isolation is accepted"
-        );
     }
 
     # TIME ZONES: an offset, on the MySQL family
@@ -207,8 +191,8 @@ do_for_all_dbs {
         );
 
         is($maria->connection->dbh->selectrow_array('SELECT @@session.time_zone'), '+05:30', "an offset sets the session zone");
-        is($orm->connection->dbh->selectrow_array('SELECT @@session.time_zone'),   '+00:00', "UTC is sent as +00:00");
 
+        # Native probe: a named zone needs the server's time zone tables.
         my $tables = $orm->connection->dbh->selectrow_array('SELECT COUNT(*) FROM mysql.time_zone_name');
         my $named  = eval { DBIx::QuickORM->new(credentials => {dsn => $dsn, user => $user, pass => $pass}, time_zone => 'America/New_York')->connection; 1 };
         if ($tables) {
@@ -230,27 +214,20 @@ do_for_all_dbs {
             types => {users => {prefs => 'JSON'}},
         );
 
-        is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "types gives the column the JSON type");
-        if ($family eq 'MariaDB') {
-            is($orm->db_map->field(users => 'prefs')->{db_type},  'longtext', "MariaDB reports a JSON column as longtext");
-            is($orm->db_map->field(users => 'prefs')->{orm_type}, undef,      "so autotype does not claim it by type");
-        }
-        else {
-            is($orm->db_map->field(users => 'prefs')->{db_type},  'json',                       "MySQL reports json");
-            is($orm->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON', "which autotype claims");
-        }
+        is($maria_json->db_map->field(users => 'prefs')->{orm_type}, 'DBIx::QuickORM::Type::JSON',               "types gives the column the JSON type");
+        is($orm->db_map->field(users => 'prefs')->{db_type},         $family eq 'MariaDB' ? 'longtext' : 'json', "Native probe: $family reports a JSON column as " . ($family eq 'MariaDB' ? 'longtext' : 'json'));
 
-        my $cy = $maria_json->insert(users => {name => 'Cy', prefs => {theme => 'dark'}});
-        $cy->refresh;    # the insert returned only the key
-        my $cas = $cy->update({name => 'Cy B'}, cas => ['prefs']);
+        # Driver probe: DBD::MariaDB returns a MySQL JSON column as UTF-8 bytes.
+        my $zoe = $maria_json->insert(users => {name => 'Zoe', prefs => {name => "Zo\x{eb}"}});
+        $zoe->refresh;
         if ($family eq 'MySQL') {
-            is($cas, undef, "MySQL: a JSON value never equals the text bind, so cas misses");
-            $cy->refresh;
-            is($cy->field('name'), 'Cy', "and nothing changed");
+            my $raw = $zoe->raw_field('prefs');
+            ok(!utf8::is_utf8($raw) && $raw =~ m/\xc3\xab/, "MySQL: the raw JSON is UTF-8 bytes");
         }
         else {
-            ok($cas, "MariaDB: longtext compares as text, so cas works");
+            like($zoe->raw_field('prefs'), qr/\x{eb}/, "MariaDB: the raw longtext is characters");
         }
+        $zoe->delete;
     }
 
     # ERRORS
@@ -272,15 +249,167 @@ do_for_all_dbs {
     my $native = $err->native;
 
     ok(!$ok, "the duplicate fails");
-    is($kind,           'unique_violation', "$family: the same kind everywhere");
-    is($state,          $STATE{$family},    "$family: the database's SQLSTATE");
-    is($native,         $NATIVE{$family},   "$family: the driver's native code");
-    is($err->retriable, 0,                  "a constraint error is not retriable");
+    is($kind,   'unique_violation', "$family: the same kind everywhere");
+    is($state,  $STATE{$family},    "$family: the database's SQLSTATE");
+    is($native, $NATIVE{$family},   "$family: the driver's native code");
 
-    # SQL YOU WRITE, BULK INSERTS
-    is($dialect->quote_identifier('users'),                                                                                               $QUOTED{$family},     "$family: identifier quoting");
-    is($dialect->bind_limit,                                                                                                              $BIND_LIMIT{$family}, "$family: the bind limit");
-    is([map { $_->field('name') } $orm->handle(\('SELECT * FROM ' . $dialect->quote_identifier('users') . ' WHERE name = \'Al\''))->all], ['Al'],               "the quoted name runs");
+    # OFFSET without LIMIT
+    my @offset_sql;
+    my $offset_guard = on_execute { push @offset_sql => $_[0] };
+    # ... LIMIT 9223372036854775807 OFFSET 1, on every database
+    my @rest = $orm->handle('users')->order_by('id')->offset(1)->all;
+    undef $offset_guard;
+
+    my @all = map { $_->field('name') } $orm->handle('users')->order_by('id')->all;
+    is([map { $_->field('name') } @rest], [@all[1 .. $#all]], "$family: an offset alone skips the first row");
+    like($offset_sql[0], qr/ LIMIT 9223372036854775807 OFFSET 1\z/, "$family: the ORM adds the largest LIMIT");
+
+    # Temporary tables in transactions
+    my @drops;
+    my $drop_guard = on_execute { push @drops => $_[0] if $_[0] =~ m/^DROP/ };
+    use DBIx::QuickORM::DSL ':temp';
+
+    my $scratch = $orm->temp_table(sub { column 'n' => {db_type => 'integer'} });
+
+    my $txn = $orm->txn;
+    $scratch->drop;    # on MySQL and MariaDB the DROP waits for the commit
+    $txn->rollback;
+
+    my $live = $scratch->is_live;    # true on every database: the drop is undone
+    undef $drop_guard;
+
+    ok($live, "$family: the rollback undid the drop");
+    is(scalar(@drops), $mysql ? 0 : 1, "$family: " . ($mysql ? 'no DROP was sent' : 'the DROP was sent and rolled back'));
+    $scratch->drop;
+
+    # Enums in temporary tables
+    {
+        my @create;
+        my $create_guard = on_execute { push @create => $_[0] if $_[0] =~ m/^CREATE/ };
+        my $moods = $orm->temp_table(sub {
+            column 'id'   => {db_type => 'integer', primary_key => 1};
+            column 'mood' => sub { enum [qw/happy sad/] };
+        });
+
+        # PostgreSQL: "mood" text, ... CHECK ("mood" IN ('happy', 'sad'))
+        $moods->handle->insert({id => 1, mood => 'sad'});
+
+        # undef on every database (in strict mode on MySQL and MariaDB): 'meh' is not one of the values
+        my $ok = eval { $moods->handle->insert({id => 2, mood => 'meh'}); 1 };
+        undef $create_guard;
+        my $strict = !$mysql || $orm->connection->dbh->selectrow_array('SELECT @@session.sql_mode') =~ m/STRICT_(?:TRANS|ALL)_TABLES/;
+
+        is(scalar(@create), 1, "$family: one CREATE, no type");
+        if ($mysql) {
+            like($create[0], qr/`mood` ENUM\('happy', 'sad'\)/, "$family: an inline ENUM");
+        }
+        else {
+            like($create[0], qr/"mood" text, .*CHECK \("mood" IN \('happy', 'sad'\)\)/, "$family: text with a CHECK");
+        }
+        if ($strict) {
+            is($ok, undef, "$family: a value outside the enum is refused");
+            is([map { $_->field('mood') } $moods->handle->all], ['sad'], "and never got in");
+        }
+        else {
+            ok($ok, "$family: not in strict mode, a value outside the enum goes in");
+            is([sort map { $_->field('mood') } $moods->handle->all], ['', 'sad'], "as an empty string");
+        }
+        $moods->drop;
+    }
+
+    # Native probe: DuckDB takes zone names only.
+    if ($family eq 'DuckDB') {
+        my $memory = sub { DBI->connect('dbi:DuckDB:dbname=:memory:', '', '', {RaiseError => 1}) };
+        ok(!eval { DBIx::QuickORM->new(connect => $memory, time_zone => '+05:30')->connection; 1 }, "DuckDB: an offset time zone fails");
+    }
+
+    # Native probe: DuckDB matches quoted names without regard to case
+    if ($family eq 'DuckDB') {
+        ok(lives { $orm->handle(\'SELECT * FROM "USERS"')->all }, "DuckDB: a quoted name in another case still matches");
+    }
+
+    # SQL YOU WRITE
+    my $q = $dialect->quote_identifier('users');
+    is($q,                                                                                      $QUOTED{$family}, "$family: identifier quoting");
+    is([map { $_->field('name') } $orm->handle(\"SELECT * FROM $q WHERE name = 'Ann B'")->all], ['Ann B'],        "the quoted name runs");
 };
+
+# Enums in schema building and column types: no database needed.
+{
+
+    package My::ORM::Feelings;
+    use DBIx::QuickORM::DSL qw/:table :schema/;
+
+    table { name 'feelings' };
+
+    schema {
+        column 'id'    => sub { db_type 'integer'; primary_key };
+        column 'mood'  => sub { enum 'mood'; not_null };
+        column 'level' => sub { enum [qw/low high/] };
+        column 'token' => sub { type 'UUID' };
+    };
+
+    package My::ORM;
+    use DBIx::QuickORM::DSL qw/:orm enum/;
+
+    enum mood => [qw/happy sad/];
+    orm { tables ['My::ORM::Feelings'] };
+
+    package main;
+
+    # CREATE TYPE "mood" AS ENUM ('happy', 'sad') before the tables,
+    # CREATE TYPE "feelings_enum_1" AS ENUM ('low', 'high') just before feelings,
+    # then "mood" "mood" NOT NULL and "level" "feelings_enum_1" (DuckDB the same)
+    my $pg = My::ORM->build_sql(dialect => 'postgresql', pretty => 1);
+
+    # no type: `mood` ENUM('happy', 'sad') NOT NULL and `level` ENUM('low', 'high')
+    my $mysql = My::ORM->build_sql(dialect => 'mysql', pretty => 1);
+
+    # "mood" text NOT NULL and "level" text, with
+    # CHECK ("mood" IN ('happy', 'sad')) and CHECK ("level" IN ('low', 'high'))
+    my $sqlite = My::ORM->build_sql(dialect => 'sqlite', pretty => 1);
+
+    my $pg_sql = <<'    SQL' =~ s/^    //gmr;
+    CREATE TYPE "mood" AS ENUM ('happy', 'sad');
+
+    CREATE TYPE "feelings_enum_1" AS ENUM ('low', 'high');
+    CREATE TABLE "feelings" (
+        "id"       integer,
+
+        "mood"     "mood"               NOT NULL,
+        "level"    "feelings_enum_1",
+        "token"    uuid,
+
+        PRIMARY KEY ("id")
+    );
+    SQL
+
+    my $mysql_sql = <<'    SQL' =~ s/^    //gmr;
+    CREATE TABLE `feelings` (
+        `id`       integer,
+
+        `mood`     ENUM('happy', 'sad')    NOT NULL,
+        `level`    ENUM('low', 'high'),
+        `token`    binary(16),
+
+        PRIMARY KEY (`id`)
+    );
+    SQL
+
+    is($pg,    $pg_sql,    "PostgreSQL: the named enum's type first, the column's own just before its table");
+    is($mysql, $mysql_sql, "MySQL: each column holds its enum's values");
+    like($sqlite, qr/"mood"\s+text\s+NOT NULL,\n\s+"level"\s+text,.*CHECK \("mood" IN \('happy', 'sad'\)\),\n\s+CHECK \("level" IN \('low', 'high'\)\)/s, "SQLite: text with a check");
+    is(scalar(My::ORM->build_sql(dialect => 'duckdb', pretty => 1)), $pg_sql, "DuckDB: the same types as PostgreSQL");
+
+    # COLUMN TYPES
+    # `token` uuid
+    my $new = My::ORM->build_sql(dialect => 'mariadb');
+
+    # `token` binary(16): MariaDB 10.6 has no uuid type
+    my $old = My::ORM->build_sql(dialect => 'mariadb', version => '10.6');
+
+    like($new, qr/`token` uuid/,         "the newest MariaDB has uuid");
+    like($old, qr/`token` binary\(16\)/, "MariaDB 10.6 does not");
+}
 
 done_testing;

@@ -41,6 +41,6 @@
    "resources" : {
       "X_twitter" : "https://twitter.com/nipotan"
    },
-   "version" : "0.20261030",
+   "version" : "0.20261130",
    "x_serialization_backend" : "JSON::PP version 2.97001"
 }

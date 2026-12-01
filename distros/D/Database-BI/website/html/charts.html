@@ -347,8 +347,10 @@ GET /pivot?l=table:sales&amp;rows=at&amp;m=amount:sum:total&amp;span=1mon</code>
 	<code>s</code>, <code>m</code>, <code>h</code>, <code>d</code>,
 	<code>w</code>, <code>mon</code>, <code>q</code> or <code>y</code>. Labels
 	are ISO at the bucket's own resolution, so they sort chronologically as
-	strings. A value that cannot be read as a time lands in one visible
-	"(unparseable)" bucket rather than disappearing.
+	strings. Hours, minutes and seconds are counted on the local clock, so
+	<code>6h</code> starts at 00:00, 06:00, 12:00 and 18:00. A value that cannot
+	be read as a time lands in one visible "(unparseable)" bucket rather than
+	disappearing.
 </p>
 
 </main>

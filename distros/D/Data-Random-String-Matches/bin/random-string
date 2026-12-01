@@ -6,7 +6,7 @@ use Getopt::Long qw(:config no_ignore_case);
 use Pod::Usage;
 use Data::Random::String::Matches;
 
-our $VERSION = '0.02';
+our $VERSION = $Data::Random::String::Matches::VERSION;
 
 # Parse command line options
 my %opts = (
@@ -75,9 +75,12 @@ if ($@) {
 	die "Error creating generator: $@";
 }
 
-# Generate strings
+# Generate strings.  This does not use generate_many(), which would ignore --smart
 my @results;
-for (1 .. $opts{count}) {
+my %seen;
+my $attempts = $opts{unique} ? $opts{count} * 100 : $opts{count};	# Duplicates need extra attempts
+
+while (@results < $opts{count} && $attempts-- > 0) {
 	my $str = eval {
 		$opts{smart} ? $gen->generate_smart() : $gen->generate();
 	};
@@ -86,7 +89,11 @@ for (1 .. $opts{count}) {
 		die "Error generating string: $@";
 	}
 
-	push @results, $str;
+	push @results, $str unless $opts{unique} && $seen{$str}++;
+}
+
+if (@results < $opts{count}) {
+	warn 'Only generated ', scalar(@results), " unique strings out of $opts{count} requested\n";
 }
 
 # Output results
@@ -159,6 +166,7 @@ random-string [options] PATTERN
 	-c, --count N		Generate N strings (default: 1)
 	-l, --length N	   Set length for fallback generation (default: 10)
 	-s, --smart		  Use smart generation only (faster)
+	-u, --unique		 Do not repeat a string
 	-S, --separator STR  Separator between outputs (default: newline)
 	-e, --examples	   Show usage examples
 	-h, --help		   Show brief help
@@ -194,10 +202,17 @@ Use only the smart generation method. This parses the regex and builds matching
 strings directly, which is much faster for complex patterns. However, it may
 not handle all edge cases.
 
+=item B<-u, --unique>
+
+Do not output the same string more than once.
+If the pattern cannot provide as many different strings as were asked for,
+or they are not found within 100 attempts for each, those which were found
+are output with a warning.
+
 =item B<-S, --separator> STRING
 
 String to use between multiple outputs. Default is newline. Supports escape
-sequences: \n (newline), \t (tab), \r (carriage return).
+sequences: \n (newline), \t (tab), \r (carriage return), \0 (NUL).
 
 =item B<-e, --examples>
 
@@ -221,42 +236,62 @@ Print version information and exit.
 
 =head2 Character Classes
 
-  [a-z]	  Lowercase letters
-  [A-Z]	  Uppercase letters
-  [0-9]	  Digits
-  [abc]	  Specific characters
-  [^a-z]	 Negated class
+  [a-z]              Lowercase letters
+  [A-Z]              Uppercase letters
+  [0-9]              Digits
+  [abc]              Specific characters
+  [^a-z]             Negated class
+  [[:digit:]]        POSIX class, [[:^digit:]] negated
 
 =head2 Escape Sequences
 
-  \d		 Digit [0-9]
-  \w		 Word character [a-zA-Z0-9_]
-  \s		 Whitespace
-  \D		 Non-digit
-  \W		 Non-word character
-  \t \n \r   Tab, newline, carriage return
+  \d                 Digit [0-9]
+  \w                 Word character [a-zA-Z0-9_]
+  \s                 Whitespace
+  \D                 Non-digit
+  \W                 Non-word character
+  \S                 Non-whitespace
+  \b \B              Word boundary and non-boundary
+  \A \z \Z           Start and end of string
+  \x41               Character in hexadecimal, also \x{263A}
+  \p{L}              Unicode property
+  \t \n \r           Tab, newline, carriage return
 
 =head2 Quantifiers
 
-  {n}		Exactly n times
-  {n,m}	  Between n and m times
-  {n,}	   At least n times
-  +		  One or more
-  *		  Zero or more
-  ?		  Zero or one
+  {n}                Exactly n times
+  {n,m}              Between n and m times
+  {n,}               At least n times
+  +                  One or more
+  *                  Zero or more
+  ?                  Zero or one
+  +? *? ??           Lazy quantifiers, also {n,m}?
+  ++ *+ ?+           Possessive quantifiers, also {n,m}+
 
 =head2 Groups and Alternation
 
-  (...)	  Capturing group
-  (?:...)	Non-capturing group
-  |		  Alternation (cat|dog)
-  \1 \2	  Backreferences
+  (...)              Capturing group
+  (?:...)            Non-capturing group
+  (?<name>...)       Named group
+  (?>...)            Atomic group
+  |                  Alternation (cat|dog)
+  \1 \2              Backreferences, also \g1, \g{1} and \g{-1}
+  \k<name>           Named backreference, also \k{name}, \k'name' and \g{name}
+
+=head2 Lookarounds and Flags
+
+  (?=...) (?!...)    Lookaheads
+  (?<=...) (?<!...)  Lookbehinds
+  (?i)               Case insensitive
+  (?x)               Ignore whitespace and comments
+
+See L<Data::Random::String::Matches> for details and limitations.
 
 =head2 Other
 
-  .		  Any character
-  ^		  Start anchor (stripped)
-  $		  End anchor (stripped)
+  .                  Any character
+  ^                  Start anchor (stripped)
+  $                  End anchor (stripped)
 
 =head1 EXAMPLES
 

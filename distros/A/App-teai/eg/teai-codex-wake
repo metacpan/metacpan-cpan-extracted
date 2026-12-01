@@ -1,0 +1,188 @@
+#!/usr/bin/env perl
+use v5.36;
+use Getopt::Long qw(GetOptionsFromArray);
+use IO::Select;
+use JSON::PP ();
+use POSIX ();
+use Time::HiRes qw(time);
+no warnings "exec";
+
+sub knob ($name, $default) { ($ENV{$name} // '') =~ /\A\d+(?:\.\d+)?\z/ ? $ENV{$name} : $default }
+my $USAGE = "usage: teai-codex-wake --thread ID [--pid PID]\n";
+my $QUEUE_BOUND = knob('TEAI_TEST_CODEX_QUEUE_BOUND', 30);
+my $POLL = knob('TEAI_TEST_CODEX_POLL', 10);
+my $LIST_BOUND = 30;
+my $KILL_AFTER = 2;
+# a hub outage past the entry's 120 s max_age drops it until the next beat
+my $ABSENT_POLLS = 2;
+my ($thread, $pid);
+{
+    local $SIG{__WARN__} = sub { };
+    GetOptionsFromArray(\@ARGV, 'thread=s' => \$thread, 'pid=i' => \$pid)
+        && !@ARGV && defined $thread && length $thread
+        && (!defined $pid || $pid > 0)
+        or do { print STDERR $USAGE; exit 2 };
+}
+
+sub start_time ($p) {
+    open my $fh, '<', "/proc/$p/stat" or return undef;
+    my $s = <$fh> // return undef;
+    $s =~ /\) (\S) (?:\S+ ){18}(\d+)/ or return undef;
+    return $1 eq 'Z' ? undef : $2;
+}
+
+my $started;
+if (defined $pid) {
+    $started = start_time($pid);
+    defined $started or do { print STDERR "teai-codex-wake: no process $pid\n"; exit 2 };
+}
+sub tui_gone () { defined $pid && (start_time($pid) // '') ne $started }
+my $session = defined $pid ? undef : $ENV{TEAI_SESSION};
+
+my $stop = 0;
+$SIG{$_} = sub { $stop = 1 } for 'INT', 'TERM', (($SIG{HUP} // '') eq 'IGNORE' ? () : 'HUP');
+$SIG{CHLD} = sub { };
+
+sub status ($st) { $st & 127 ? 128 + ($st & 127) : $st >> 8 }
+
+sub spawn ($o, @cmd) {
+    my $c = fork // do { warn "teai-codex-wake: fork: $!\n"; return undef };
+    if ($c) {
+        POSIX::setpgid($c, $c) if $o->{group};
+        return $c;
+    }
+    POSIX::setpgid(0, 0) if $o->{group};
+    open STDIN, '<', '/dev/null' or POSIX::_exit(127);
+    open STDOUT, '>&', $o->{out} or POSIX::_exit(127) if $o->{out};
+    open STDERR, '>', '/dev/null' or POSIX::_exit(127) if $o->{quiet};
+    exec { $cmd[0] } @cmd;
+    print STDERR "teai-codex-wake: cannot run $cmd[0]: $!\n";
+    POSIX::_exit(127);
+}
+
+pipe my ($rd, $wr) or die "teai-codex-wake: pipe: $!\n";
+my $wait = spawn({ out => $wr }, 'teai', 'wait', '--follow') or exit 1;
+close $wr;
+my $sel = IO::Select->new($rd);
+my ($buf, $want, $queue, $list, $waited, $seen, $absent, $told) = ('', 0, undef, undef, undef, 0, 0, 0);
+my $next_poll = time;
+
+sub reap ($kid) {
+    return 1 if defined $kid->{status};
+    return 0 unless waitpid($kid->{pid}, POSIX::WNOHANG()) == $kid->{pid};
+    $kid->{status} = $?;
+    return 1;
+}
+
+sub signal ($kid, $sig) { kill $sig, $kid->{group} ? -$kid->{pid} : $kid->{pid} }
+
+sub done ($kid) { reap($kid) && !($kid->{group} && $kid->{term} && kill 0, -$kid->{pid}) }
+
+sub bound ($kid) {
+    my $now = time;
+    if (!$kid->{term}) {
+        return 0 if $now < $kid->{t0} + $kid->{bound};
+        signal($kid, $_) for 'TERM', 'CONT';
+        return $kid->{term} = $now;
+    }
+    signal($kid, 'KILL') if $now >= $kid->{term} + $KILL_AFTER && !$kid->{killed}++;
+    return 0;
+}
+
+sub due ($kid) { $kid->{killed} ? () : $kid->{term} ? $kid->{term} + $KILL_AFTER : $kid->{t0} + $kid->{bound} }
+
+sub stop_all ($code) {
+    my @kids = grep { $_ && !done($_) } (defined $waited ? () : { pid => $wait }), $queue, $list;
+    for my $kid (@kids) {
+        signal($kid, $_) for 'TERM', 'CONT';
+        $kid->{term} //= time;
+    }
+    my $deadline = time + $KILL_AFTER;
+    while (@kids = grep { !done($_) } @kids) {
+        if (time > $deadline) {
+            signal($_, 'KILL') for @kids;
+            waitpid $_->{pid}, 0 for grep { !defined $_->{status} } @kids;
+            last;
+        }
+        select undef, undef, undef, 0.05;
+    }
+    exit $code;
+}
+
+sub presence ($kid) {
+    my ($live, $ok) = ([], !$kid->{term} && $kid->{status} == 0);
+    for my $line (split /\n/, $kid->{buf}) {
+        my $s = eval { JSON::PP->new->decode($line) };
+        $ok = 0 unless ref $s eq 'HASH';
+        $live = $s->{live} if $ok && ($s->{session} // '') eq $session;
+    }
+    unless ($ok && ref $live eq 'ARRAY') {
+        $absent = 0;
+        print STDERR "teai-codex-wake: cannot read presence (teai session list); keeps running\n" unless $told++;
+        return;
+    }
+    if (grep { $_ eq 'mcp' } @$live) { ($seen, $absent) = (1, 0) }
+    elsif ($seen && ++$absent >= $ABSENT_POLLS) { stop_all(0) }
+}
+
+while (1) {
+    stop_all(0) if $stop || tui_gone();
+    if ($queue && done($queue)) {
+        my $code = status($queue->{status});
+        print STDERR "teai-codex-wake: codex queue exited $code\n" if $code && !$queue->{term};
+        undef $queue;
+    }
+    print STDERR "teai-codex-wake: codex queue timed out\n" if $queue && bound($queue);
+    if ($list) {
+        bound($list);
+        if (!$list->{fh} && reap($list)) {
+            presence($list);
+            undef $list;
+        }
+    }
+    stop_all(status($waited)) if defined $waited && !$queue && !$want;
+    if ($want && !$queue) {
+        $want = 0;
+        my $c = spawn({ group => 1 }, 'codex', 'queue', '--thread', $thread,
+            '--message', 'teai: new mail - call teai_inbox', '--resume');
+        $queue = { pid => $c, t0 => time, bound => $QUEUE_BOUND, group => 1 } if $c;
+    }
+    my $polling = defined $session && !defined $waited;
+    if ($polling && !$list && time >= $next_poll) {
+        $next_poll = time + $POLL;
+        my ($c, $lr, $lw);
+        $c = spawn({ out => $lw, quiet => 1 }, 'teai', 'session', 'list', '--json') if pipe $lr, $lw;
+        close $lw if $lw;
+        if ($c) {
+            $list = { pid => $c, t0 => time, bound => $LIST_BOUND, fh => $lr, buf => '' };
+            $sel->add($lr);
+        }
+    }
+    my $tmo = 1;
+    for my $d (($polling && !$list ? $next_poll : ()), map { $_ ? due($_) : () } $queue, $list) {
+        $tmo = $d - time if $d - time < $tmo;
+    }
+    $tmo = 0.01 if $tmo < 0.01;
+    my @ready = $sel->count ? $sel->can_read($tmo) : ();
+    select undef, undef, undef, $tmo unless $sel->count;
+    for my $fh (@ready) {
+        my $n = sysread $fh, my $chunk, 65536;
+        next if !defined $n && $!{EINTR};
+        if ($list && $list->{fh} && $fh == $list->{fh}) {
+            if ($n) { $list->{buf} .= $chunk; next }
+            $sel->remove($fh);
+            close delete $list->{fh};
+            next;
+        }
+        stop_all(1) unless defined $n;
+        if (!$n) {
+            $sel->remove($rd);
+            close $rd;
+            waitpid $wait, 0;
+            $waited = $?;
+            next;
+        }
+        $buf .= $chunk;
+        $want = 1 while $buf =~ s/\A[^\n]*\n//;
+    }
+}

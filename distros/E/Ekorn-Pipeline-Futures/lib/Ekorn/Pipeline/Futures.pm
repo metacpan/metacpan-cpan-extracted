@@ -29,7 +29,7 @@ use Ekorn::Pipeline::Errors  ();
 use Ekorn::Pipeline::Gather  qw(gather);
 use Ekorn::Pipeline::Stop    ();
 
-our $VERSION = 'v0.1.0';
+our $VERSION = 'v0.1.1';
 
 # Its whole purpose is its two stages, so both are exported by default,
 # as Stop and Gather are (Ekorn-Pipeline's 2026-0064, D12).
@@ -308,11 +308,20 @@ the order they're ready.
 
 =over
 
-=item * B<Read the run's context before the first C<await>.> The block
-is called in the stage, as a map would be, so it sees its value's
-C<result_original>, C<result_number> and the run's context. Once it has
-waited, it resumes inside whatever the stage is doing then, and those
-say where the run has got to.
+=item * B<Read C<$_> and the run's context before the first C<await>.>
+The block is called in the stage, as a map would be, so it sees its
+value in C<$_>, and that value's C<result_original>, C<result_number>
+and the run's context. Once it has waited, it resumes inside whatever
+the stage is doing then, and those say where the run has got to. Take
+the value from the block's argument, as C<async sub ($value)> does.
+
+=item * B<No C<local> over an C<await>.> A C<local> of C<$_>, as in
+C<local $_ = $_>, or of any other package variable or an element of
+one, mustn't still be in force at an C<await> that has to wait.
+L<Future::AsyncAwait>, as of version 0.71, panics and aborts the whole
+program, which C<try> can't catch; if what's awaited is ready already,
+nothing goes wrong, so a quick test can pass. Copy the value to a C<my>
+instead.
 
 =item * B<Not inside a running loop.> These stages are for programs
 that run no loop of their own: scripts, batch jobs, scrapers and

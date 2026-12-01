@@ -1,6 +1,6 @@
 package IO::K8s::GatewayAPI::V1::GRPCMethodMatch;
 # ABSTRACT: Method specifies a gRPC request service/method matcher.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s method  => Str;
@@ -24,7 +24,7 @@ IO::K8s::GatewayAPI::V1::GRPCMethodMatch - Method specifies a gRPC request servi
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 method
 

@@ -64,7 +64,8 @@ static uint32_t longer_of(const piclock_abi_offer *offer)
 }
 
 /* The clicks of an offer that fits, as the engine takes them, in held, which
- * has room for the most there may be. Says how many there are, which may be
+ * has room for the most there may be and is cleared first, so that it never
+ * holds what was on the stack before it. Says how many there are, which may be
  * more than held holds: a number of them that no string holds is passed on
  * as it is and is for the engine to refuse, and nothing of them is then
  * read, here or there. Returns 0 for text that is not clicks, AND THERE ARE
@@ -74,6 +75,7 @@ static int offer_clicks(const piclock_abi_offer *offer, piclock_click *held, siz
     size_t i;
 
     *count = 0;
+    memset(held, 0, PICLOCK_CLICKS_MAX * sizeof *held);
     if (offer->text)
         return piclock_clicks_parse(offer->text, offer->text_len, held,
                                     PICLOCK_CLICKS_MAX, count) == PICLOCK_OK;

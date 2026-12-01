@@ -1,6 +1,6 @@
 package IO::K8s::Api::Scheduling::V1alpha3::CompositeBasicSchedulingPolicy;
 # ABSTRACT: CompositeBasicSchedulingPolicy indicates that the groups belonging to the composite group should be scheduled independently.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 1;
@@ -17,7 +17,7 @@ IO::K8s::Api::Scheduling::V1alpha3::CompositeBasicSchedulingPolicy - CompositeBa
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SUPPORT
 

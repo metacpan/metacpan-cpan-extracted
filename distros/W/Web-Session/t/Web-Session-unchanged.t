@@ -386,6 +386,7 @@ is(
         }
         return 1;
     };
+    my $deferred;
     my $check = sub {
         my ($store) = @_;
         my $name = ref $store;
@@ -405,15 +406,19 @@ is(
             "$name: unchanged data not written"
         );
 
-        # New session: insert() doesn't keep what it wrote
+        # New session: insert() at tie doesn't keep what it wrote. A store
+        # that writes a new session once inserts it at untie, and keeps it
         @calls = ();
         $store = ref($store)->new;
         $store->insert($s);
         $store->update($s);
+        $store->update($s);
         is(
             "@calls",
-            "insert update",
-            "$name: insert unchanged, then update writes"
+            $deferred ? 'insert' : 'insert update',
+            $deferred
+            ? "$name: new session written once"
+            : "$name: insert unchanged, then update writes"
         );
     };
 
@@ -438,6 +443,9 @@ is(
         };
         local *Apache::Session::Store::DBI::insert =
           sub { $fake->( 'insert', $_[1] ) };
+        local *Web::Session::Store::MariaDBJSON::connection =
+          sub { $_[0]->{dbh} //= bless {}, 'FakeDbh' };
+        $deferred = 1;
         $db = $jsonb;
         $check->( Web::Session::Store::MariaDBJSON->new );
     }
@@ -448,3 +456,7 @@ done_testing();
 # Statement handle of a faked UPDATE that matched the session
 package OneRow;
 sub rows { 1 }
+
+# Handle of a faked connection, closed without a server
+package FakeDbh;
+sub disconnect { 1 }

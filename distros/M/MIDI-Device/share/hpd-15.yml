@@ -3,6 +3,9 @@ manufacturer: "Roland"
 port:
     in: "generic"
     out: "generic"
+note_on:
+    min: 56
+    max: 79
 control_change:
   - number: 0
     note: "Bank Select"

@@ -47,6 +47,8 @@ t/Web-Session-common.t
 t/Web-Session-DBI.t
 t/Web-Session-File.t
 t/Web-Session-fork.t
+t/Web-Session-Generate-SHA256.t
+t/Web-Session-lazyPing.t
 t/Web-Session-LDAP-server.t
 t/Web-Session-LDAP.t
 t/Web-Session-lowerThan.t
@@ -64,6 +66,7 @@ t/Web-Session-PgJSON-noPool.t
 t/Web-Session-PgJSON-purgeBatches.t
 t/Web-Session-PgJSON-updateKeys.t
 t/Web-Session-PgJSON.t
+t/Web-Session-pgTimeouts.t
 t/Web-Session-populate.t
 t/Web-Session-quoteColumn.t
 t/Web-Session-quoteIdentifier.t
@@ -74,6 +77,7 @@ t/Web-Session-Redis-keysRe.t
 t/Web-Session-Redis-merge.t
 t/Web-Session-Redis-orphans.t
 t/Web-Session-Redis-purge.t
+t/Web-Session-Redis-scan.t
 t/Web-Session-Redis-searchLtGt.t
 t/Web-Session-Redis-searchOnExpr.t
 t/Web-Session-Redis.t
@@ -83,6 +87,7 @@ t/Web-Session-searchLtGt.t
 t/Web-Session-Serialize-JSON.t
 t/Web-Session-SQLite.t
 t/Web-Session-Store-DBI.t
+t/Web-Session-Store-deferredInsert.t
 t/Web-Session-Store-File.t
 t/Web-Session-Store-fork.t
 t/Web-Session-Store-MariaDBJSON.t

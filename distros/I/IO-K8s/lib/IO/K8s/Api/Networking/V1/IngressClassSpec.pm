@@ -1,6 +1,6 @@
 package IO::K8s::Api::Networking::V1::IngressClassSpec;
 # ABSTRACT: IngressClassSpec provides information about the class of an Ingress.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s controller => Str;
@@ -23,7 +23,7 @@ IO::K8s::Api::Networking::V1::IngressClassSpec - IngressClassSpec provides infor
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 controller
 

@@ -1,5 +1,5 @@
 package Kubernetes::REST::CLI::Cmd::Get;
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 # ABSTRACT: The get command of kube_client
 use Moo;
 use MooX::Cmd;
@@ -42,7 +42,7 @@ Kubernetes::REST::CLI::Cmd::Get - The get command of kube_client
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -72,7 +72,7 @@ command chain, whose first element is the L<Kubernetes::REST::CLI> root object.
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -104,5 +104,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

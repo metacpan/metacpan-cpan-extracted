@@ -1,6 +1,8 @@
 # Test origin: AI
 use Test2::V0;
+
 use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
 
 use DBI;
 use DBIx::QuickORM;
@@ -129,6 +131,30 @@ subtest format => sub {
     is(stored($orm, 'SELECT owner_uuid FROM tokens'), "{$U2}", "and so are changes");
     $orm->insert(tokens => {id => raw('raw-id'), owner_uuid => 'not a uuid'});
     is([stored($orm, "SELECT id, owner_uuid FROM tokens WHERE id = 'raw-id'")], ['raw-id', 'not a uuid'], "Values the type does not deflate are sent as given");
+};
+
+subtest format_where_and_raw => sub {
+    my $U   = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $dbh = DBI->connect('dbi:SQLite::memory:', '', '', {RaiseError => 1});
+    $dbh->do("CREATE TABLE tokens (token CHAR(36) PRIMARY KEY, note TEXT)");
+    $dbh->do("INSERT INTO tokens (token, note) VALUES (?, 'legacy')", undef, uc $U);
+
+    my $orm = DBIx::QuickORM->new(dbh => $dbh, row_class => undef, types => {tokens => {token => {class => 'UUID', format => sub { uc $_[0] }}}});
+    my $h   = $orm->handle('tokens');
+
+    is($h->find($U, cache => 0)->{note},                 'legacy', "A key is formatted before it is sent");
+    is($h->where({token => $U})->all,                    0,        "A where value is sent as given, unformatted");
+    is($h->where({token => inflated($U)})->only->{note}, 'legacy', "inflated() in a where is deflated and formatted");
+    is($h->find($U, cache => 0, raw => 1),               undef,    "A raw key bypasses the format");
+    is($h->find(uc($U), cache => 0, raw => 1)->{note},   'legacy', "so it must be given in stored form");
+
+    my $lower = DBIx::QuickORM->new(
+        dbh          => $dbh,
+        row_class    => undef,
+        types        => {tokens => {token  => {class => 'UUID', format => sub { lc $_[0] }}}},
+        type_options => {UUID   => {format => sub { uc $_[0] }}},
+    );
+    is($lower->find(tokens => uc($U), cache => 0), undef, "The field's own format wins over type_options', whatever case the key is given in");
 };
 
 subtest type_loading => sub {

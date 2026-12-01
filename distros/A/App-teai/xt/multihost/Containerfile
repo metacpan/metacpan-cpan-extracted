@@ -1,0 +1,16 @@
+FROM docker.io/perldocker/perl-tester:5.36
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl libssl-dev pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    version=v2.15.1; \
+    archive="nats-server-${version}-linux-$(dpkg --print-architecture)"; \
+    curl -fsSL --retry 3 -o /tmp/nats.tgz "https://github.com/nats-io/nats-server/releases/download/${version}/${archive}.tar.gz"; \
+    tar -xzf /tmp/nats.tgz -C /usr/local/bin --strip-components=1 "${archive}/nats-server"; \
+    rm /tmp/nats.tgz
+
+COPY cpanfile /tmp/teai-deps/cpanfile
+RUN cpanm --notest --mirror https://cpan.metacpan.org --mirror-only --installdeps /tmp/teai-deps \
+    && rm -rf /tmp/teai-deps /root/.cpanm

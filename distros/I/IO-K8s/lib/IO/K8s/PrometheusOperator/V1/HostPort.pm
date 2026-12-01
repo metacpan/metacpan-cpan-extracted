@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::HostPort;
 # ABSTRACT: HostPort represents a "host:port" network address.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s host => Str, { required => 'schema' };
@@ -22,7 +22,7 @@ IO::K8s::PrometheusOperator::V1::HostPort - HostPort represents a "host:port" ne
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 host
 

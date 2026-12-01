@@ -3,12 +3,15 @@ abstract: 'MIDI device metadata'
 author:
   - 'Gene Boggs <gene.boggs@gmail.com>'
 build_requires:
+  Data::Dumper::Compact: '0'
+  File::Basename: '0'
   File::Spec: '0'
+  File::Temp: '0'
   IO::Handle: '0'
   IPC::Open3: '0'
   Test::Exception: '0'
   Test::More: '0.88'
-  perl: '5.006'
+  perl: v5.40.0
   strict: '0'
   warnings: '0'
 configure_requires:
@@ -25,15 +28,16 @@ name: MIDI-Device
 requires:
   Carp: '0'
   File::ShareDir: '0'
+  File::Spec: '0'
   Moo: '2'
   YAML::XS: '0'
   namespace::clean: '0'
-  perl: '5.006'
+  perl: v5.40.0
   strictures: '2'
 resources:
   homepage: https://github.com/ology/MIDI-Device
   repository: https://github.com/ology/MIDI-Device.git
-version: '0.0300'
+version: '0.0304'
 x_Dist_Zilla:
   perl:
     version: '5.044000'

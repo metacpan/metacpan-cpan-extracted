@@ -1,6 +1,6 @@
 package CPAN::InGit::MutableTree;
 # ABSTRACT: Utility object that represents a Git Tree and pending changes
-our $VERSION = '0.008'; # VERSION
+our $VERSION = '0.009'; # VERSION
 
 
 use Carp;
@@ -593,7 +593,7 @@ one, and the L</branch> attribute is updated to refer to the local branch.
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 AUTHOR
 

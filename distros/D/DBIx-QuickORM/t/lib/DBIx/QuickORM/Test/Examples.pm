@@ -2,7 +2,6 @@ package DBIx::QuickORM::Test::Examples;
 use strict;
 use warnings;
 
-use Test2::Tools::Basic qw/skip_all/;
 
 use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets on_execute/;
 
@@ -84,7 +83,7 @@ sub do_for_pg(&) {
     my ($code) = @_;
 
     my @names = map { $_->{name} } grep { $_->{family} eq 'PostgreSQL' } db_sets();
-    skip_all "No PostgreSQL database set to run the examples on" unless @names;
+    return DBIx::QuickORM::Test::skip_dbs("No PostgreSQL database set to run the examples on") unless @names;
 
     local $ENV{QORM_TEST_SETS} = join ',' => @names;
     return &do_for_all_dbs($code);

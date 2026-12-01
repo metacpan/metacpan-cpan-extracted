@@ -1,0 +1,10 @@
+Revision history for App-BatchRelease
+
+0.001 2026-12-01 TEODESIAN
+    - Initial release
+    - batch-release releases every due Dist::Zilla distribution of a set of checkouts in one run, in the order of their requirements
+    - Name the members of a cycle of requirements, and the dists that a cycle holds back, apart
+    - Fetch each checkout, skip one whose default branch is behind its upstream or has none, and add --pull-latest to fast-forward it first
+    - Check the checkouts in parallel, 8 at a time by default, and add --jobs to choose how many
+    - Install the program as cpan-batch-release, not batch-release
+    - Run the release tests of each due distribution before the batch, and skip one whose tests fail, and each one that requires it

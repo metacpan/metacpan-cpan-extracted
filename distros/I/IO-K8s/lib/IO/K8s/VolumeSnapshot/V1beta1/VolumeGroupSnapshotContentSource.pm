@@ -1,6 +1,6 @@
 package IO::K8s::VolumeSnapshot::V1beta1::VolumeGroupSnapshotContentSource;
 # ABSTRACT: VolumeGroupSnapshotContentSource represents the CSI source of a group snapshot
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s groupSnapshotHandles => '+IO::K8s::VolumeSnapshot::V1beta1::GroupSnapshotHandles';
@@ -23,7 +23,7 @@ IO::K8s::VolumeSnapshot::V1beta1::VolumeGroupSnapshotContentSource - VolumeGroup
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 groupSnapshotHandles
 

@@ -16,6 +16,7 @@ requires 'Digest::SHA';   # HMAC-SHA256 share tokens, and the login's PBKDF2 pas
 requires 'Encode';   # Extract.pm and Summary.pm (core, listed for completeness)
 requires 'Excel::Writer::XLSX', '1.07';
 requires 'Exporter';   # Core
+requires 'Fcntl';   # Core; the store lock's flock constants
 requires 'File::Path', '2.07';   # For remove_tree in Dashboard.pm at runtime
 requires 'File::Spec', '3.40';
 requires 'File::Temp';   # Core
@@ -38,6 +39,7 @@ requires 'Mojolicious::Plugin::Buffer', '0.001.1';
 requires 'Mojolicious::Plugin::TemplateToolkit';
 requires 'Net::SFTP::Foreign';
 requires 'Object::Configure', '0.25';   # cache_dir for each object that keeps a cache (Database::BI::CacheDir); 0.25: configure($class, \%params), and logger => [] keeps a syslog universal.yml from opening
+requires 'PDF::API2', '2.042';   # 2.042 added font(), to_string(), graphics() and the line_width names Pdf.pm uses
 requires 'POSIX';   # For floor/ceil in Calc.pm (core module, listed for completeness)
 requires 'Params::Get', '0.17';
 requires 'Params::Validate::Strict', '0.41';
@@ -47,6 +49,7 @@ requires 'Socket', '2.010';
 requires 'Spreadsheet::ParseXLSX';
 requires 'Statistics::LineFit', '0.06';   # the line graph's trend line
 requires 'Statistics::Lite', '3.62';   # the line graph's min, max and mean when not pushed to SQL
+requires 'Storable';   # Core; Boundary.pm's dclone
 requires 'Sub::Protected', '0.03';
 requires 'Text::CSV';   # Files with no header row; script/bi-alert's fallback reader when Database::Abstraction cannot open the file
 requires 'Time::HiRes';   # Core

@@ -1,50 +1,43 @@
 package SPVM::IO::Socket::SSL;
 
-our $VERSION = "0.028";
+our $VERSION = "0.029";
 
 1;
 
 =head1 Name
 
-SPVM::IO::Socket::SSL - SSL/TLS Sockets with Goroutine and Context/Deadline Support.
+SPVM::IO::Socket::SSL - SSL/TLS Sockets with Goroutine and Context Support.
 
 =head1 Description
 
 L<IO::Socket::SSL> in L<SPVM> provides SSL/TLS communication for sockets.
 
-It is fully compatible with L<Go|SPVM::Go> goroutines. I/O operations (read, write, handshake, accept) yield control to the L<Go|SPVM::Go> scheduler when they would block by calling C<Go#gosched_io_read> or C<Go#gosched_io_write> internally.
-
-As a subclass of L<IO::Socket|SPVM::IO::Socket>, it inherits the support for **deadlines** (C<ReadDeadline> and C<WriteDeadline> options). These are highly compatible with L<Go::Context>, allowing for seamless timeout management across API boundaries.
+It works cooperatively with L<Go|SPVM::Go> goroutines and event-driven I/O. When an I/O operation would block, it yields control to the L<Go|SPVM::Go> scheduler and retries until completion or context cancellation or deadline expiration. Methods that accept a L<Go::Context|SPVM::Go::Context> argument support context-based cancellation and deadlines.
 
 =head1 Usage
 
   use IO::Socket::SSL;
   use Go;
-  use Go::Context;
-  use Go::Time;
   use Fn;
 
-  # --- Client with Go::Context and Deadline ---
+  # --- Client with Go::Context ---
   Go->go(method : void () {
     my $host = "httpbin.org";
     my $port = 443;
     
     # Create a context with a 5-second timeout
-    my $ctx_derived = Go::Context->with_timeout_sec(Go::Context->background, 5.0);
-    my $ctx = $ctx_derived->ctx;
+    my $ctx_derived = Go->bg->with_timeout_sec(5.0);
+    my $ctx = $ctx_derived->context;
     
-    # Use "ReadDeadline" and WriteDeadline options (defined in IO::Socket)
     my $socket = IO::Socket::SSL->new({
       Context => Go->bg,
       PeerAddr => $host, 
       PeerPort => $port,
-      ReadDeadline => $ctx->deadline,
-      WriteDeadline => $ctx->deadline,
     });
     
     # Send a request
     my $write_buffer = "GET /get HTTP/1.0\r\nHost: $host\r\n\r\n";
-    $socket->syswrite($write_buffer);
+    $socket->syswrite($ctx, $write_buffer);
     
     # Read response
     my $total_read_buffer = "";
@@ -52,8 +45,8 @@ As a subclass of L<IO::Socket|SPVM::IO::Socket>, it inherits the support for **d
     eval {
       while (1) {
         # This yields control to the scheduler.
-        # If the deadline is reached, it throws an exception.
-        my $read_length = $socket->sysread($read_buffer);
+        # If the context deadline is exceeded or canceled, it throws an exception.
+        my $read_length = $socket->sysread($ctx, $read_buffer);
         
         if ($read_length == 0) { last; }
         
@@ -80,11 +73,11 @@ As a subclass of L<IO::Socket|SPVM::IO::Socket>, it inherits the support for **d
 
   while (1) {
     # accept() yields control to the scheduler
-    my $accepted_socket = $server_socket->accept;
+    my $accepted_socket = $server_socket->accept(Go->bg);
     
     # Handle each connection in a new goroutine
     Go->go([$accepted_socket : IO::Socket::SSL] method : void () {
-      $accepted_socket->syswrite("HTTP/1.0 200 OK\r\n\r\nHello from Goroutine!");
+      $accepted_socket->syswrite(Go->bg, "HTTP/1.0 200 OK\r\n\r\nHello from Goroutine!");
       $accepted_socket->close;
     });
   }
@@ -129,7 +122,7 @@ Type: L<Int|SPVM::Int>
 
 Default: 1
 
-It this option is a true value, L</"configure"> method calls L</"connect_SSL"> method for a client socket, and L</"accept"> method calls L</"accept_SSL">.
+If this option is a true value, L</"configure"> method calls L</"connect_SSL"> method for a client socket, and L</"accept"> method calls L</"accept_SSL">.
 
 =head2 SSL_verify_mode
 
@@ -279,7 +272,7 @@ Returns available option names passed to L</"init"> method.
 
 C<protected method configure : void ();>
 
-Congigures the instance by the following logic.
+Configures the instance by the following logic.
 
 Calls L<configure|SPVM::IO::Socket::IP> method in the super class and calls L</"configure_SSL"> method.
 
@@ -299,13 +292,9 @@ Creates a new L<Net::SSLeay|SPVM::Net::SSLeay> object, and connects the SSL conn
 
 If there are callbacks in L</"before_connect_ssl_cbs"> field, these callbacks are performed given the instance, the new L<Net::SSLeay|SPVM::Net::SSLeay> object before calling L<Net::SSLeay#connect|SPVM::Net::SSLeay/"connect"> method.
 
-If an IO wait occurs, the program jumps to the L<goroutine scheduler|SPVM::Go>, and retries this operation until it succeeds or the timeout seconds set by L<Timeout|SPVM::IO::Socket/"Timeout"> field expires.
-
 Exceptions:
 
 Exceptions thrown by L<Net::SSLeay#connect|SPVM::Net::SSLeay/"connect"> method could be thrown.
-
-If timeout occurs, an exception is thrown with C<eval_error_id> set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>.
 
 =head2 accept_SSL
 
@@ -315,13 +304,9 @@ Creates a new L<Net::SSLeay|SPVM::Net::SSLeay> object, and accepts the SSL conne
 
 If there are callbacks in L</"before_accept_ssl_cbs"> field, these callbacks are performed given the instance, the new L<Net::SSLeay|SPVM::Net::SSLeay> object before calling L<Net::SSLeay#accept|SPVM::Net::SSLeay/"accept"> method.
 
-If an IO wait occurs, the program jumps to the L<goroutine scheduler|SPVM::Go>, and retries this operation until it succeeds or the timeout seconds set by L<Timeout|SPVM::IO::Socket/"Timeout"> field expires.
-
 Exceptions:
 
 Exceptions thrown by L<Net::SSLeay#accept|SPVM::Net::SSLeay/"accept"> method could be thrown.
-
-If timeout occurs, an exception is thrown with C<eval_error_id> set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>.
 
 =head2 accept
 
@@ -341,13 +326,9 @@ C<method sysread : int ($context : Go::Context, $buffer : mutable string, $lengt
 
 Reads the buffer $buffer at offset $offset to the length $length from the socket by calling L<Net::SSLeay#read|SPVM::Net::SSLeay/"read"> method.
 
-If an IO wait occurs, the program jumps to the L<goroutine scheduler|SPVM::Go>, and retries this operation until it succeeds or the timeout seconds set by L<Timeout|SPVM::IO::Socket/"Timeout"> field expires.
-
 Exceptions:
 
 Exceptions thrown by L<Net::SSLeay#read|SPVM::Net::SSLeay/"read"> method could be thrown.
-
-If timeout occurs, an exception is thrown with C<eval_error_id> set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>.
 
 =head2 syswrite
 
@@ -355,35 +336,21 @@ C<method syswrite : int ($context : Go::Context, $buffer : string, $length : int
 
 Writes the buffer $buffer at offset $offset to the length $length to the socket by calling L<Net::SSLeay#write|SPVM::Net::SSLeay/"write"> method.
 
-If an IO wait occurs, the program jumps to the L<goroutine scheduler|SPVM::Go>, and retries this operation until it succeeds or the timeout seconds set by L<Timeout|SPVM::IO::Socket/"Timeout"> field expires.
-
 Exceptions:
 
 Exceptions thrown by L<Net::SSLeay#write|SPVM::Net::SSLeay/"write"> method could be thrown.
 
-If timeout occurs, an exception is thrown with C<eval_error_id> set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>.
-
 =head2 shutdown_SSL
 
-C<method shutdown_SSL : int ();>
+C<method shutdown_SSL : int ($context : Go::Context = undef);>
 
 Shuts down the SSL connection by calling the L<Net::SSLeay#shutdown|SPVM::Net::SSLeay/"shutdown"> method.
-
-If an IO wait occurs, the current goroutine is suspended, and the control jumps to the L<goroutine scheduler|SPVM::Go>. This operation is retried until it succeeds or the deadline is reached.
-
-The deadline is determined by the L<ReadDeadline|SPVM::IO::Socket/"ReadDeadline">, L<WriteDeadline|SPVM::IO::Socket/"WriteDeadline">, or L<Deadline|SPVM::IO::Socket/"Deadline"> fields.
 
 Note that even though this is a shutdown (writing a close notify), it may wait for a read event if the underlying SSL protocol requires it (C<SSL_ERROR_WANT_READ>).
 
 Exceptions:
 
-Exceptions thrown by the L<Net::SSLeay#shutdown|SPVM::Net::SSLeay/"shutdown"> method could be thrown.
-
-If a timeout occurs, an exception is thrown. 
-
-If the timeout is caused by a deadline exceedance, the C<eval_error_id> is set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>. 
-
-Otherwise, if it's a general IO timeout, the C<eval_error_id> is set to the basic type ID of L<Go::Error::IOTimeout|SPVM::Go::Error::IOTimeout>.
+Exceptions thrown by L<Net::SSLeay#shutdown|SPVM::Net::SSLeay/"shutdown"> method could be thrown.
 
 =head2 alpn_selected
 
@@ -559,7 +526,7 @@ Client:
   
   $ssl_ctx->set_min_proto_version(SSL->TLS1_1_VERSION);
   
-  $socket->connect_SSL;
+  $socket->connect_SSL(Go->bg);
   
   my $ssl = $socket->ssl;
 
@@ -575,9 +542,9 @@ Server:
   
   $ssl_ctx->set_min_proto_version(SSL->TLS1_1_VERSION);
   
-  my $accepted_socket = $socket->accept;
+  my $accepted_socket = $socket->accept(Go->bg);
   
-  $accepted_socket->accept_SSL;
+  $accepted_socket->accept_SSL(Go->bg);
 
 =head2 How to create L<Net::SSLeay::X509|SPVM::Net::SSLeay::X509> objects for C<SSL_ca> option from the return value of L<Mozilla::CA#SSL_ca|SPVM::Mozilla::CA/"SSL_ca"> method?
 

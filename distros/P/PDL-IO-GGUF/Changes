@@ -1,4 +1,7 @@
 Revision history for PDL-IO-GGUF
 
-0.01    2026-11-24
-        - Initial release: pure-Perl GGUF v3 reader and writer for PDL ndarrays.
+0.011    2026-11-30
+        - Switch license to Perl 5 ("same terms as Perl itself") with LICENSE file.
+        - Add =head1 TUTORIAL POD, runnable examples/, and expanded test suite.
+        - Harden Makefile.PL metadata, MANIFEST/MANIFEST.SKIP, and cross-platform CI.
+        - Pure-Perl GGUF v3 reader and writer for PDL ndarrays.

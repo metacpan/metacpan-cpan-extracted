@@ -1,6 +1,7 @@
 # Test origin: AI
 use Test2::V0;
 use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite();
 
 use POSIX();
 use Time::HiRes qw/sleep time/;
@@ -140,6 +141,16 @@ do_for_all_dbs {
         my $txn = $dbh_orm->txn;
         $dbh_orm->handle('items')->where({id => 1})->update({name => 'uncommitted'});
         is(names($dbh_h->where({id => 1})->maybe_aside->all), ['uncommitted'], "a fallback inside a transaction sees its uncommitted writes");
+        $txn->rollback;
+    };
+
+    subtest maybe_inside_a_transaction => sub {
+        skip_all "PostgreSQL only" unless $set->{family} eq 'PostgreSQL';
+
+        my $txn = $orm->txn;
+        my $m   = $h->maybe_forked;
+        is($m->mode, 'forked', "maybe_forked picks forked inside a transaction: its check does not cover transactions");
+        like(dies { $m->all }, qr/^forked\(\) cannot start a query while a transaction is open/, "so reading it croaks");
         $txn->rollback;
     };
 
@@ -502,7 +513,7 @@ do_for_all_dbs {
 };
 
 # An in-memory SQLite database: forked cannot reach it, even through connect.
-{
+unless (DBIx::QuickORM::Test::SQLite::too_old()) {
     require DBI;
     my $mem = DBIx::QuickORM->new(
         connect => sub {

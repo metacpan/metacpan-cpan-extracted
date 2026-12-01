@@ -313,7 +313,7 @@ results.
 
 =item *
 
-**C<$key>** is a code reference, called in the program for each
+B<C<$key>> is a code reference, called in the program for each
 value, given it in C<$_> and as its argument, which returns the
 value's key. It mustn't return undef.
 
@@ -396,57 +396,57 @@ so a misspelt name is never quietly ignored.
 
 =item C<init>
 
-**C<in_workers>, C<in_workers_as_ready>:** yes
+B<C<in_workers>, C<in_workers_as_ready>:> yes
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> none
 
 =item C<init_args>
 
-**C<in_workers>, C<in_workers_as_ready>:** yes
+B<C<in_workers>, C<in_workers_as_ready>:> yes
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> C<[]>
 
 =item C<done>
 
-**C<in_workers>, C<in_workers_as_ready>:** yes
+B<C<in_workers>, C<in_workers_as_ready>:> yes
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> none
 
 =item C<window>
 
-**C<in_workers>, C<in_workers_as_ready>:** yes
+B<C<in_workers>, C<in_workers_as_ready>:> yes
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> C<2 * $n>
 
 =item C<join>
 
-**C<in_workers>, C<in_workers_as_ready>:** no
+B<C<in_workers>, C<in_workers_as_ready>:> no
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> the key's results
 
 =item C<hold>
 
-**C<in_workers>, C<in_workers_as_ready>:** no
+B<C<in_workers>, C<in_workers_as_ready>:> no
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> 1000
 
 =item C<ordered>
 
-**C<in_workers>, C<in_workers_as_ready>:** no
+B<C<in_workers>, C<in_workers_as_ready>:> no
 
-**C<once_per>:** yes
+B<C<once_per>:> yes
 
 B<Default:> 1
 
@@ -601,7 +601,7 @@ key;
 
 =item *
 
-**what C<init> returned,** if there's an C<init>, after it.
+B<what C<init> returned,> if there's an C<init>, after it.
 
 =back
 
@@ -748,9 +748,9 @@ with workers of its own, for each value, pays the start for each.
 
 =head1 Order, the window and hold
 
-**C<in_workers>B< passes results on in the order the values came. A
+B<C<in_workers>> passes results on in the order the values came. A
 value's results wait until every value before it has passed on its
-own. >C<in_workers_as_ready>** passes each value's results on as soon
+own. B<C<in_workers_as_ready>> passes each value's results on as soon
 as they're back.
 
 At most C<window> values have reached the stage and not been passed on.
@@ -768,7 +768,7 @@ waits for every value it still holds, and passes on all their results
 together, in the stage's order, as a flush gives its values all at
 once.
 
-**C<once_per>** passes each value on, joined, in the order the values
+B<C<once_per>> passes each value on, joined, in the order the values
 came, once its key's results are back; with C<< ordered => 0 >>, as soon as
 they are. A value whose key is already known needs no worker, and goes
 on as soon as its turn comes. The stage waits while C<window> keys are

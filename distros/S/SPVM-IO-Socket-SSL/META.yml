@@ -1,5 +1,5 @@
 ---
-abstract: 'SSL/TLS Sockets with Goroutine and Context/Deadline Support.'
+abstract: 'SSL/TLS Sockets with Goroutine and Context Support.'
 author:
   - 'Yuki Kimoto<kimoto.yuki@gmail.com>'
 build_requires:
@@ -29,5 +29,5 @@ requires:
   SPVM::Sys: '0.584'
 resources:
   repository: https://github.com/yuki-kimoto/SPVM-IO-Socket-SSL.git
-version: '0.028'
+version: '0.029'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'

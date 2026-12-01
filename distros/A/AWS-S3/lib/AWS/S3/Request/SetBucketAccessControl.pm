@@ -2,13 +2,12 @@
 package AWS::S3::Request::SetBucketAccessControl;
 
 use Moose;
-use AWS::S3::Signer;
 
 with 'AWS::S3::Roles::Request';
 
 has 'bucket' => (
     is       => 'ro',
-    isa      => 'Str',
+    isa      => 'AWS::S3::BucketName',
     required => 1,
 );
 
@@ -29,33 +28,20 @@ has '+_expect_nothing' => ( default => 1 );
 sub request {
     my $s = shift;
 
+    my $uri = URI->new( $s->protocol . '://' . $s->bucket . '.' . $s->endpoint . '/?acl' );
+
     if ( $s->acl_short ) {
-        my $signer = AWS::S3::Signer->new(
-            s3      => $s->s3,
-            method  => 'PUT',
-            uri     => $s->protocol . '://' . $s->bucket . '.' . $s->endpoint . '/?acl',
-            headers => [ 'x-amz-acl' => $s->acl_short ]
-        );
         return $s->_send_request(
-            $signer->method => $signer->uri => {
-                Authorization => $signer->auth_header,
-                Date          => $signer->date,
+            PUT => $uri => {
+                Date          => $s->_http_date,
                 'x-amz-acl'   => $s->acl_short
             },
             $s->acl_xml
         );
     } elsif ( $s->acl_xml ) {
-        my $signer = AWS::S3::Signer->new(
-            s3             => $s->s3,
-            method         => 'PUT',
-            uri            => $s->protocol . '://' . $s->bucket . '.' . $s->endpoint . '/?acl',
-            content        => \$s->acl_xml,
-            'content-type' => 'text/xml',
-        );
         return $s->_send_request(
-            $signer->method => $signer->uri => {
-                Authorization => $signer->auth_header,
-                Date          => $signer->date,
+            PUT => $uri => {
+                Date => $s->_http_date,
             },
             $s->acl_xml
         );

@@ -12,7 +12,7 @@ use IO::K8s::Resource ();
 use IO::K8s::Unstructured ();
 use namespace::clean;
 
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 
 # Track which classes we've auto-generated
 my %_autogen_cache;
@@ -1484,15 +1484,17 @@ sub _yaml_parser {
 }
 
 # The YAML documents in a load_yaml or IO::K8s::CRD->load argument: one
-# argument, two readings (k159, k162). Without a newline it may name a
-# file: an existing one is read as UTF-8, a directory is refused.
-# Everything else is YAML text, expected as decoded characters and parsed
-# as given, never re-encoded. A one-line argument that is no file and
-# parses to plain scalars only, not a single mapping or sequence, is a path
-# with a typo -- 'manifests/app.yaml' is valid YAML for that very string --
-# and used to come back as [] without a word. Empty or whitespace-only
-# text, a bare '---' or a comment parse to nothing defined and still give
-# no documents.
+# argument, two readings (k159, k162). A single line with something other
+# than whitespace in it may name a file: an existing one is read as UTF-8,
+# a directory is refused. Everything else is YAML text, expected as decoded
+# characters and parsed as given, never re-encoded. A one-line argument
+# that is no file and parses to plain scalars only, not a single mapping or
+# sequence, is a path with a typo -- 'manifests/app.yaml' is valid YAML for
+# that very string -- and used to come back as [] without a word. Empty or
+# whitespace-only text, a bare '---' or a comment parse to nothing defined
+# and still give no documents. Whitespace-only text is never looked up as
+# a path: Windows drops trailing spaces from a path, so '   ' there names
+# the current directory.
 #
 # $yaml is the caller's YAML::PP, so each keeps its own boolean setting.
 # Returns undef and the documents, or a refusal to follow the quoted
@@ -1501,12 +1503,12 @@ sub _yaml_parser {
 # not at its caller's.
 sub _yaml_documents {
     my ($self, $file_or_string, $yaml) = @_;
-    my $one_line = $file_or_string !~ /\n/;
-    return 'is a directory, not a file or YAML text' if $one_line && -d $file_or_string;
-    my $is_file = $one_line && -f $file_or_string;
+    my $may_be_path = $file_or_string !~ /\n/ && $file_or_string =~ /\S/;
+    return 'is a directory, not a file or YAML text' if $may_be_path && -d $file_or_string;
+    my $is_file = $may_be_path && -f $file_or_string;
     my @docs = $yaml->load_string($is_file ? $self->_slurp_utf8($file_or_string) : $file_or_string);
     return 'is neither an existing file nor YAML text'
-        if $one_line && !$is_file && !grep({ ref } @docs) && grep({ defined } @docs);
+        if $may_be_path && !$is_file && !grep({ ref } @docs) && grep({ defined } @docs);
     return (undef, @docs);
 }
 
@@ -1536,7 +1538,7 @@ IO::K8s - Objects representing things found in the Kubernetes API
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SYNOPSIS
 

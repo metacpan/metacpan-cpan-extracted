@@ -1,6 +1,6 @@
 package IO::K8s::VolumeSnapshot::V1::VolumeSnapshotClass;
 # ABSTRACT: VolumeSnapshotClass specifies parameters that a underlying storage system uses when creating a volume snapshot.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'snapshot.storage.k8s.io/v1',
     resource_plural => 'volumesnapshotclasses',
@@ -27,7 +27,7 @@ IO::K8s::VolumeSnapshot::V1::VolumeSnapshotClass - VolumeSnapshotClass specifies
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 deletionPolicy
 

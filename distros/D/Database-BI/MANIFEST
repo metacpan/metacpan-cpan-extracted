@@ -14,6 +14,7 @@ data/virginia_counties.csv
 lib/Database/BI.pm
 lib/Database/BI/Ask.pm
 lib/Database/BI/CacheDir.pm
+lib/Database/BI/Alert.pm
 lib/Database/BI/Calc.pm
 lib/Database/BI/Command/password.pm
 lib/Database/BI/Controller/Dashboard.pm
@@ -25,6 +26,7 @@ lib/Database/BI/Model/Boundary.pm
 lib/Database/BI/Model/DataSource.pm
 lib/Database/BI/Model/Geocode.pm
 lib/Database/BI/Password.pm
+lib/Database/BI/Pdf.pm
 lib/Database/BI/SafeUA.pm
 lib/Database/BI/Sessions.pm
 lib/Database/BI/Summary.pm
@@ -40,6 +42,7 @@ script/bi-extract
 script/bi-geocode
 script/database-bi
 t/alert.t
+t/alerts-panel.t
 t/all-fuzz.t
 t/ask.t
 t/basic.t
@@ -60,11 +63,14 @@ t/cross-row.t
 t/csp.t
 t/csv-quotes.t
 t/data-dir-invariant.t
+t/data-windows.t
+t/decade-bucket.t
 t/data-flow.t
 t/delta.t
 t/domain.t
 t/edge_cases.t
 t/en-us.t
+t/encoding.t
 t/export-columns.t
 t/extract-cli.t
 t/extract.t
@@ -72,6 +78,8 @@ t/fast-path.t
 t/field-extract.t
 t/file-roots.t
 t/filter.t
+t/first-time-user.t
+t/no-stray-no-autodie.t
 t/function.t
 t/geocode-online.t
 t/geocode-real.t
@@ -109,6 +117,7 @@ t/page-count.t
 t/page-size.t
 t/path-spec.t
 t/path.t
+t/print.t
 t/pod.t
 t/recommended-versions.t
 t/redis.t
@@ -135,6 +144,7 @@ t/ui-reach.t
 t/unit.t
 t/version.t
 t/wordcloud.t
+t/xlsx-sheets.t
 t/xml-document.t
 templates/web/en-us/bar.html.tt
 templates/web/en-us/browse.html.tt
@@ -217,5 +227,6 @@ website/html/index.html
 website/html/install.html
 website/index.html
 website/README.md
+t/old-dates.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

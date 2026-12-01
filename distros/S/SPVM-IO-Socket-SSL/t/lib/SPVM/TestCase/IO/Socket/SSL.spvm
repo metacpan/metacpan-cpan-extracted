@@ -531,7 +531,7 @@ class TestCase::IO::Socket::SSL {
         if ($socket) { $socket->close; }
       }
       if ($@) {
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error: " . $@;
           $success_ref->[0] = 0;
         }
@@ -602,7 +602,6 @@ class TestCase::IO::Socket::SSL {
         
         my $buffer = (mutable string)new_string_len 1024;
         
-        # This should block and eventually throw IOTimeout because the server sends nothing.
         $socket->sysread($ctx, $buffer);
         
         # If no exception is thrown, it's a failure.
@@ -611,8 +610,7 @@ class TestCase::IO::Socket::SSL {
         $socket->close;
       }
       if ($@) {
-        # Check if the error is exactly Go::Error::IOTimeout
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type: " . $@;
           $success_ref->[0] = 0;
         }
@@ -646,7 +644,6 @@ class TestCase::IO::Socket::SSL {
         my $ctx_derived = Go::Context->background->with_timeout_sec(0.5);
         my $ctx = $ctx_derived->context;
         
-        # This should block and eventually throw IOTimeout because no client connects.
         my $client_socket = $listen_socket->accept($ctx);
         
         warn "accept unexpectedly succeeded before timeout.";
@@ -655,7 +652,7 @@ class TestCase::IO::Socket::SSL {
         $listen_socket->close;
       }
       if ($@) {
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in accept: " . $@;
           $success_ref->[0] = 0;
         }
@@ -730,7 +727,7 @@ class TestCase::IO::Socket::SSL {
         }
       }
       if ($@) {
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error: " . $@;
           $success_ref->[0] = 0;
         }
@@ -804,7 +801,7 @@ class TestCase::IO::Socket::SSL {
         $success_ref->[0] = 0;
       }
       if ($@) {
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in sysread: " . $@;
           $success_ref->[0] = 0;
         }
@@ -876,7 +873,7 @@ class TestCase::IO::Socket::SSL {
         }
       }
       if ($@) {
-        unless ($@ isa Go::Error::IOTimeout) {
+        unless ($@ isa Go::Context::Error::DeadlineExceeded) {
           warn "Unexpected error type in syswrite: " . $@;
           $success_ref->[0] = 0;
         }

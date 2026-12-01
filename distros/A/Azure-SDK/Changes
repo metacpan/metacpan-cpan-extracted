@@ -1,0 +1,63 @@
+Revision history for Azure-SDK
+
+0.002 2026-11-30
+    - First stable CPAN release of Azure::SDK (requires Perl 5.42 or newer).
+    - Includes Azure::SDK::Core (policy pipeline, retries, telemetry, redacted
+      diagnostics, typed errors, lazy paging, TLS-verified HTTP transport) and
+      clients for Azure Blob Storage, Queue Storage, Table Storage, and App
+      Configuration.
+    - Authentication: Shared Key and precomputed account/service SAS
+      (endpoint + credential, SAS URL, and SharedAccessSignature connection
+      string) for Blob, Queue, and Table Storage; HMAC-SHA256 access-key
+      connection strings for App Configuration. SAS issuance and Microsoft
+      Entra ID authentication remain deferred.
+    - Carries forward all 0.001_001 and 0.001_002 trial packaging fixes:
+      explicit META_MERGE provides for all 71 modules, Perl-only Azure/SDK.pod
+      landing documentation with a dist-generated plain-text README, and
+      exclusion of repository-only GitHub Markdown files.
+
+0.001_002 2026-11-30 (TRIAL RELEASE)
+    - Added explicit META_MERGE provides metadata for all 71 modules in
+      Makefile.PL so PAUSE and MetaCPAN index class ... :isa(...) modules, and
+      verified META.json/META.yml provides coverage in the release builder.
+    - Excluded repository-only root Markdown files (README.md, CONTRIBUTING.md,
+      SECURITY.md, CODE_OF_CONDUCT.md) from the CPAN distribution and generated
+      a plain-text README from Azure/SDK.pod at distribution time so MetaCPAN
+      surfaces only Perl-only POD documentation with GitHub links for
+      contributors and Aspire emulators.
+
+0.001_001 2026-11-22 (TRIAL RELEASE)
+    - First CPAN trial (developer) release covering Azure::SDK::Core, Blob
+      Storage, Queue Storage, Table Storage, and App Configuration.
+    - Added Azure/SDK.pod as the MetaCPAN and perldoc landing page, with a
+      service client index, authentication summary, and links to the GitHub
+      repository and support policy. META resources publish homepage,
+      repository, and bugtracker metadata.
+    - Shipped CONTRIBUTING.md, SECURITY.md, and CODE_OF_CONDUCT.md in the
+      distribution.
+    - Added precomputed SAS input forms for Blob, Queue, and Table Storage:
+      endpoint plus credential, SAS service URL, and SAS connection string.
+      Account SAS passed every public operation against Azurite; container-,
+      queue-, and table-scoped service SAS passed in-scope object operations.
+      Expired, tampered, wrong-service, wrong-resource, future-start,
+      HTTPS-only, and insufficient-permission tokens were denied without
+      disclosing signatures. First-release live-Azure validation was confirmed
+      complete by the maintainer before cutting this trial. SAS generation and
+      Entra authentication remain deferred.
+    - Fixed empty service-root Shared Key canonicalization, required JSON
+      DELETE headers for Table Storage, and HTTP::Tiny Host header handling
+      for App Configuration HMAC signing.
+
+0.001 2026-07-18
+    - Initial CPAN packaging scaffold for Azure::SDK.
+    - Added shared Azure::SDK::Core pipeline foundations, including request,
+      response, context, error, policy, credential, retry, diagnostics, and
+      HTTP transport support.
+    - Added Blob, Queue, and Table Storage clients with lazy paging, typed
+      service models, conditional operations, protocol fixtures, and
+      Aspire-managed emulator validation.
+    - Added typed Table EDM entities, bound filters, opaque ETag concurrency,
+      and atomic same-partition transactions with bounded multipart handling.
+    - Added an Azure App Configuration client with HMAC authentication,
+      conditional key-value CRUD, label and key paging, and typed snapshot
+      lifecycle operations.

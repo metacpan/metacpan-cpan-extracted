@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Optimizations.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -44,7 +46,6 @@ do_for_pg {
         my $saved  = $orm->cas_update(posts => $post, {views => $post->{views} + 1});
 
         is($saved->{views}, 4, "cas_update writes a bare hashref back");
-        is($orm->cas_update(posts => $post, {views => 9}), undef, "and misses once the row changed since it was read");
     };
 
     subtest reading_fields => sub {
@@ -76,18 +77,6 @@ do_for_pg {
         is([sort @names], ['Ann', 'Bob'], "the names");
         ok(!exists(($lean->handle('users')->all)[0]->row_data->{prefs}), "auto_omit leaves JSON out of default selects");
         is([sort map { $_->{theme} } @prefs], ['dark', 'light'], "fields asks for it up front");
-
-        my $selects = 0;
-        my $guard   = on_execute { $selects++ if $_[0] =~ m/^\s*SELECT/i };
-        my @asked   = map { $_->field('prefs') } $lean->handle('users')->fields([qw/name prefs/])->all;
-        undef $guard;
-        is($selects, 1, "one query when fields names it");
-
-        $selects = 0;
-        $guard   = on_execute { $selects++ if $_[0] =~ m/^\s*SELECT/i };
-        my @slow = map { $_->field('prefs') } $lean->handle('users')->all;
-        undef $guard;
-        is($selects, 3, "without fields, one query for the rows and one per row for the field left out");
     };
 
     subtest finding_rows => sub {

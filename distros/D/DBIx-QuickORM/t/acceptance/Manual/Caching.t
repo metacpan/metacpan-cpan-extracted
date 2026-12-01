@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Caching.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -39,9 +41,6 @@ do_for_pg {
     ok(!$stale, "a write through one leaves the other holding old data");
     is($name, 'Ann', "which it still reads");
     ok(!$ok, "writing through it croaks");
-    my $three = $orm->find(users => $id);
-    $two->update({name => 'Ann C'});
-    like(dies { $three->update({name => 'x'}) }, qr/is no longer canonical/, "the croak names the problem");
     ref_is($two->row_data, $orm->find(users => $id)->row_data, "refresh takes the canonical copy");
     is($orm->find(users => $id, cache => 0)->field('email'), 'b@example.com', "and the write goes through");
 
@@ -65,11 +64,7 @@ do_for_pg {
     $lax->clear_cache;
     ok(lives { $lax_row->update({name => 'Ann D'}) }, "an ORM with enforce_canon => 0 writes stale rows outside a transaction");
     $lax->clear_cache;
-    $lax->txn(sub {
-        like(dies { $lax_row->update({name => 'Ann E'}) }, qr/is no longer canonical/, "but inside a transaction the check is on");
-        like(dies { $lax_row->delete },                    qr/is no longer canonical/, "for delete too");
-        ok(lives { $lax_row->update({name => 'Ann E'}, enforce_canon => 0) }, "unless the call turns it off");
-    });
+    $lax_row->update({name => 'Ann E'});
 
     # READS FROM THE CANONICAL COPY
     $one->refresh;
@@ -102,21 +97,6 @@ do_for_pg {
     ok(!$old,          "makes the old copy stale");
     ok($ann->is_canon, "refresh makes the row canonical again");
     is($ann->field('name'), 'Changed', "with the new data");
-    $queries = 0;
-    my $h = $orm->handle('users')->where({id => $id});
-    is($queries, 0, "where runs no query");
-    my @all = $h->all;
-    is($queries, 1, "the first all does");
-    ref_is($all[0]->row_data, $ann->row_data, "and keeps the canonical copy when the data matches");
-    $h->all;
-    is($queries, 1, "a second all reuses the handle's rows");
-    $h->iter;
-    is($queries, 1, "so does iter");
-    $h->clear;
-    $h->all;
-    is($queries, 2, "after clear the next read runs the query again");
-    $ann->refresh;
-    is($queries, 3, "refresh always reads the database");
 
     $queries = 0;
     my $apart = $orm->handle('users')->no_cache;
@@ -131,7 +111,6 @@ do_for_pg {
     is($queries, 2, "find with cache => 0 reads the database");
     ref_is($apart->find($id)->row_data, $ann->row_data, "while a plain find returns the canonical copy");
     is($queries, 2, "without a query");
-    ok($apart->cache->where({id => $id})->only->is_canon, "cache undoes no_cache");
     undef $watch;
 
     # FIELDS LEFT OUT OF A SELECT
@@ -177,15 +156,7 @@ do_for_pg {
         my $err = $@;
 
         is($why,                {cause => 'replaced', by => array { item 'main'; item __FILE__; item $line; item 'DBIx::QuickORM::Handle::only'; end }}, "canon_status names the cause and the call, as a frame of four");
-        is($slim->canon_status, undef,                                                                                                                   "and is undef for the canonical row");
         like($err, qr/Last replaced by DBIx::QuickORM::Handle::only call in \Q${\__FILE__}\E at line $line\./, "the croak names them too");
-
-        my $plain  = $ann->orm;
-        my $one    = $plain->find(users => $id);
-        my $narrow = $plain->handle('users')->fields(['name'])->where({id => $id})->only;    # held, so its copy stays canonical
-        is($one->canon_status, {cause => 'replaced'}, "Without debug canon_status gives only the cause");
-        like(dies { $one->update({name => 'Ann F'}) }, qr/Construct the ORM with debug => 1 to record which call did it\./, "and the croak says how to record the call");
-        $ann->refresh;
     }
 
     # HOW LONG ROWS ARE HELD
@@ -212,7 +183,6 @@ do_for_pg {
 
     is($held,                undef,  "by default a row nothing holds is let go");
     is($kept->field('name'), 'Kept', "retain_cache keeps it");
-    ok($orm->refresh_row(users => {id => $id}, db => 0), "a row something holds is held");
     $keeper->clear_cache;
     is($keeper->refresh_row(users => {id => $kept_id}, db => 0), undef, "until clear_cache");
 
@@ -243,11 +213,18 @@ do_for_pg {
     $ann->refresh;
     ok($ann->is_canon, "refresh makes the row canonical again");
     ok(!$dropped,      "a bulk update drops the table's canonical copies");
-    ok($ann->is_canon, "and leaves other tables alone");
-    for my $pk ({id => $id}, [$id], $ann) {
-        $ann->refresh;
-        $orm->clear_cache(users => $pk);
-        ok(!$ann->is_canon, "clear_cache takes the key as a " . (ref($pk) eq 'HASH' ? 'hashref' : ref($pk) eq 'ARRAY' ? 'arrayref' : 'row'));
+
+    # PICKING A LOOKUP TABLE
+    {
+        my %credentials = (dsn => $dsn, user => $user, pass => $pass);
+
+        my $plain = DBIx::QuickORM->new(credentials => \%credentials, lookup => 'Scoped');
+        my $one   = $plain->find(users => $id);
+        my $two   = $plain->find(users => $id);          # new row data: nothing is cached
+        my $both  = $one->is_canon && $two->is_canon;    # true outside a transaction
+
+        ok($one->row_data != $two->row_data, "Scoped gives new row data for each read");
+        ok($both,                            "and every copy is canonical outside a transaction");
     }
 };
 

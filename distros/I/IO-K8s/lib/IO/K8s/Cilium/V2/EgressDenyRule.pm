@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::EgressDenyRule;
 # ABSTRACT: EgressDenyRule contains all rule types which can be applied at egress, i.e.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s icmps       => ['+IO::K8s::Cilium::V2::ICMPRule'];
@@ -38,7 +38,7 @@ IO::K8s::Cilium::V2::EgressDenyRule - EgressDenyRule contains all rule types whi
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 icmps
 

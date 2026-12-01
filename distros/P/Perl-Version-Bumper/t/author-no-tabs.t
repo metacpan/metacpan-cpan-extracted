@@ -17,12 +17,14 @@ use Test::NoTabs;
 my @files = (
     'bin/perl-version-bump',
     'lib/Perl/Version/Bumper.pm',
+    'lib/Perl/Version/Bumper/Helper/PPI.pm',
     'lib/Perl/Version/Bumper/Helper/Version.pm',
     'lib/Perl/Version/Bumper/Rationale.pod',
     't/00-compile.t',
     't/00-report-prereqs.dd',
     't/00-report-prereqs.t',
     't/author-distmeta.t',
+    't/author-feature-coverage.t',
     't/author-no-tabs.t',
     't/author-pod-coverage.t',
     't/author-pod-syntax.t',
@@ -82,8 +84,9 @@ my @files = (
     't/bump_safely/122_defer.data',
     't/bump_safely/125_class.data',
     't/fail.t',
+    't/helper_ppi.t',
+    't/helper_version.t',
     't/lib/TestFunctions.pm',
-    't/version.t',
     't/version_doc.t'
 );
 

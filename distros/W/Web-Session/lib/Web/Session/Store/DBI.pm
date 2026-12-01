@@ -1,10 +1,11 @@
 package Web::Session::Store::DBI;
 
 use strict;
+use Scalar::Util ();
 use Apache::Session::Store::DBI;
 use Web::Session::_common;
 our @ISA     = qw(Apache::Session::Store::DBI);
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 # Connection reuse (default): returns a handle cached by DBI->connect_cached()
 # (which pings it and reconnects if needed), opened with the attributes $attr
@@ -40,8 +41,9 @@ sub _reusedHandle {
     # Fork safe, as the handles of the class methods (see _forkSafeAttr() in
     # _common.pm): a child forked after the parent tied a session must not
     # reuse the parent's handle, nor close its connection
-    my $dbh = DBI->connect_cached( $datasource, $username, $password,
-        Web::Session::_common->_forkSafeAttr($attr) )
+    my $dbh = DBI->connect_cached(
+        Web::Session::_common::_pgDataSource($datasource),
+        $username, $password, Web::Session::_common->_forkSafeAttr($attr) )
       || die $DBI::errstr;
     $self->{reuse_rollback} =
       bless \$dbh, 'Web::Session::Store::DBI::Rollback'
@@ -274,6 +276,150 @@ sub _bytes {
     my $s = shift;
     utf8::encode($s) if ( utf8::is_utf8($s) );
     return $s;
+}
+
+# New sessions written once
+#
+# Apache::Session saves a new session when it is tied (an INSERT of its empty
+# data), then at untie (an UPDATE with its data): two writes, two commits with
+# AutoCommit on. Stores that call _deferInsert() from insert() write it once:
+# update() calls _insertPending(), which inserts the session with its data;
+# a session untied unmodified is inserted when the store is freed
+# (_destroyPending(), from DESTROY) or, if it is still tied when the program
+# ends, by the END block below: during the global destruction, DBI's objects
+# may be freed before the store, in an order that Perl doesn't specify. This
+# END block runs before DBI's, which this module loads first. Under mod_perl,
+# END may also run at the end of a request: an INSERT then only comes
+# earlier, the untie that follows updates the row. A child created by fork()
+# leaves the pending INSERTs of its parent to it (the connection is the
+# parent's), and a session removed in its own tie is never written
+# (_removePending()). The stores define _insertNow(), their INSERT.
+#
+# The pending INSERT keeps the id and the indexed values that the session had
+# at tie, copied, and the list of these fields: neither the session nor its
+# arguments, as Lemonldap::NG's cache wrapper keeps the store in the
+# arguments (object_store), a cycle that would keep both until the end of the
+# program.
+
+my %PENDING;    # refaddr => store with a pending INSERT (weak)
+END { _flushPending() }
+
+sub _deferInsert {
+    my ( $self, $session ) = @_;
+
+    # A generated id is random, no row has it. An id given by the caller
+    # (setId, as Lemonldap::NG does) may be used: the tie dies then, as the
+    # INSERT at tie does, so that the caller doesn't take another session's
+    # row for its new session
+    if ( $session->{args}->{setId} ) {
+        my $id  = $session->{data}->{_session_id};
+        my $sth = $self->{dbh}->prepare_cached( 'SELECT 1 FROM '
+              . _quoteTable( $self, $self->{table_name} )
+              . ' WHERE id = ?' );
+        $sth->execute($id);
+        my $used = $sth->fetchrow_arrayref;
+        $sth->finish;
+        die "Web::Session: session $id already exists\n" if ($used);
+    }
+    my $index = $session->{args}->{Index};
+    $index = [ ref($index) ? @$index : split( /\s+/, $index // '' ) ];
+    $self->{pending_insert} = {
+        data => {
+            map { ( $_ => $session->{data}->{$_} ) } '_session_id',
+            @$index
+        },
+        serialized => $session->{serialized},
+        args       => { Index => $index },
+        pid        => $$,
+    };
+    Scalar::Util::weaken( $PENDING{ Scalar::Util::refaddr($self) } = $self );
+    return 1;
+}
+
+sub _flushPending {
+    foreach my $self ( grep { defined } values %PENDING ) {
+        my $pending = _forgetPending($self) or next;
+        _writePending( $self, $pending ) if ( $self->{dbh} );
+    }
+    %PENDING = ();
+}
+
+sub _forgetPending {
+    my ($self) = @_;
+    delete $PENDING{ Scalar::Util::refaddr($self) };
+    return delete $self->{pending_insert};
+}
+
+# A failure is reported as a warning, like a failed update at untie. Not in a
+# child created by fork(): the session and the connection are the parent's
+sub _writePending {
+    my ( $self, $pending ) = @_;
+    return
+      if ( $pending->{pid} != $$
+        or ( $self->{dbh}->{private_ws_pid} // $$ ) != $$ );
+    local $@;
+    eval { $self->_insertNow($pending); 1 }
+      or warn "Web::Session: unable to store new session "
+      . "$pending->{data}->{_session_id}: $@";
+}
+
+# Called by update(): inserts the pending session with its data. Returns
+# false if there is none
+sub _insertPending {
+    my ( $self, $session ) = @_;
+    my $pending = $self->{pending_insert} or return 0;
+
+    # Inserted under the id the session had at tie (the one checked there
+    # when given by setId): Lemonldap::NG's hashed session store changes
+    # _session_id while the session is tied and puts it back before untie.
+    # If it didn't, an UPDATE would match no row; an INSERT under the
+    # current id would create a session under another id
+    my $id = $pending->{data}->{_session_id};
+
+    # If the INSERT fails, the store tries it again when it is freed: with the
+    # data of this save, not those of the tie (an empty session)
+    $pending->{serialized} = $session->{serialized};
+    $pending->{data}       = {
+        ( map { ( $_ => $session->{data}->{$_} ) } @{ $pending->{args}->{Index} } ),
+        _session_id => $id,
+    };
+    $self->_insertNow(
+        {
+            %$session,
+            data => { %{ $session->{data} }, _session_id => $id },
+        }
+    );
+
+    # Forgotten once written only: after a failed INSERT, the row still
+    # doesn't exist, a new save() must insert it, not update another row.
+    # Remembered as written: saved again unchanged in this tie, the session
+    # is not rewritten (see _unchanged())
+    _forgetPending($self);
+    _remember( $self, $session );
+    return 1;
+}
+
+# Called by remove(): created and removed in the same tie, nothing was
+# written, so nothing is deleted. A row with this id (given by setId, inserted
+# by another process since the tie) is another session's. Returns true then
+sub _removePending {
+    return _forgetPending( $_[0] ) ? 1 : 0;
+}
+
+# Called by DESTROY: a new session untied without a successful update is
+# inserted now, as it was tied. During the global destruction, the END block
+# already did it
+sub _destroyPending {
+    my ($self) = @_;
+    my $pending = _forgetPending($self) or return;
+    _writePending( $self, $pending )
+      if ( $self->{dbh} and ${^GLOBAL_PHASE} ne 'DESTRUCT' );
+}
+
+# INSERT of a new session, see above
+sub _insertNow {
+    my ( $self, $session ) = @_;
+    return insert( $self, $session );
 }
 
 # Table name and columns of indexed fields in SQL queries, see

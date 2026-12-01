@@ -9,6 +9,12 @@
 use strict;
 use warnings;
 use Test::More;
+use Config;
+
+# creationTime is an int64 in nanoseconds. A perl with a 32-bit IV holds
+# 1735689600000000000 only as a float ("1.7356896e+18"), which no Int
+# takes; there the test uses a value its IV holds.
+my $CREATION_NS = $Config{ivsize} >= 8 ? 1735689600000000000 : 1735689600;
 use Test::Exception;
 use JSON::MaybeXS ();
 use Module::Runtime qw( require_module );
@@ -424,7 +430,7 @@ sub fixture_for {
     : {
       volumeHandle   => 'volume-handle-1',
       snapshotHandle => 'snapshot-handle-1',
-      creationTime   => 1735689600000000000,
+      creationTime   => $CREATION_NS,
       readyToUse     => 0,
       restoreSize    => 5368709120
     };
@@ -551,9 +557,9 @@ subtest 'complete typed wire round-trips stay correct for every served version' 
     } else {
       my $info = $decoded_content->{status}{volumeSnapshotInfoList}[0];
       ok(JSON::MaybeXS::is_bool($info->{readyToUse}), $track.' snapshot info readyToUse is a JSON boolean');
-      is($info->{creationTime}, 1735689600000000000, $track.' snapshot info creationTime is an unquoted Int');
+      is($info->{creationTime}, $CREATION_NS, $track.' snapshot info creationTime is an unquoted Int');
       is($info->{restoreSize}, 5368709120, $track.' snapshot info restoreSize is an unquoted Int');
-      like($content->to_json, qr/"creationTime":1735689600000000000/, $track.' JSON writes snapshot info creationTime without quotes');
+      like($content->to_json, qr/"creationTime":$CREATION_NS\b/, $track.' JSON writes snapshot info creationTime without quotes');
       like($content->to_json, qr/"restoreSize":5368709120/, $track.' JSON writes snapshot info restoreSize without quotes');
     }
   }

@@ -1,3 +1,28 @@
+Mon Nov 30 08:32:10 2026  Rob Lauer  <rclauer@gmail.com>
+
+	[1.9.6]:
+	* VERSION: bump
+	* .includes/bash-completion.mk: updated by CPAN::Maker::Bootstrapper
+	* .includes/git.mk: likewise
+	* .includes/local.mk: likewise
+	* .includes/perl.mk: likewise
+	* .includes/test.mk: likewise
+	* .includes/update.mk: likewise
+	* .includes/version.mk: likewise
+	* ChangeLog: likewise
+	* Makefile: likewise
+	* lib/Module/ScanDeps/Static.pm.in
+	- -Getopt::Long dependency
+	(parse_line): treat require/use separately
+	* t/03-suggests-recommends.t: better tests for suggest/recommends
+	* config.mk: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-LLM/role.mk: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-LLM/role.yml: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-PAUSEUpload/role.yml: new
+	* .roles/CPAN-Maker-Bootstrapper-Role-PAUSEUpload/role.mk: new
+	* .includes/release-notes.mk: replaced
+	* .includes/publish.mk: replaced
+
 Sun Oct 11 08:42:17 2026  Rob Lauer  <rclauer@gmail.com>
 
 	[1.9.5]:

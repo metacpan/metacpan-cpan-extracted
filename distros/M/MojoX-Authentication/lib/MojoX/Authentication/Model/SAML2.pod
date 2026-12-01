@@ -68,7 +68,9 @@ particular, you can pass:
 
 an object of class L<MojoX::MojoDbWrap>, in which case class
 L<MojoX::Authentication::Model::SAML2::Db> is used, passing the object
-as parameter C<wmdb>
+as parameter C<wmdb>; the cache table is created if it does not exist
+yet (PostgreSQL and SQLite only, use the hash reference form below to
+pass C<auto> for other engines)
 
 =item *
 

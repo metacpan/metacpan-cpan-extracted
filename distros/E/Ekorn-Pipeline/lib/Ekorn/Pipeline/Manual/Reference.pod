@@ -753,8 +753,8 @@ never changes a pipeline already made.
 
 =item *
 
-**Only C<pipeline_in>, which the word C<pipeline> calls, and C<named>
-read names.** C<new> doesn't, and C<is_stage> is false for a string, so
+B<Only C<pipeline_in>, which the word C<pipeline> calls, and C<named>
+read names.> C<new> doesn't, and C<is_stage> is false for a string, so
 a function finding its stages with C<is_stage> never takes a value
 such as C<'clean'> for one.
 
@@ -998,7 +998,7 @@ with a digit, as a function's must be.
 
 =item *
 
-**Mistakes croak as the C<use> compiles,** at its line: a name that
+B<Mistakes croak as the C<use> compiles,> at its line: a name that
 can't be a function's, one given twice, one the package has a
 function of already, its own or one it inherits, one a pipeline has
 already, a definition that isn't an array, pipelines that name each
@@ -2486,7 +2486,7 @@ to give one value, a count or an index; two uses read it twice.
 
 =item *
 
-**C<for (@$source)> reads every value before the loop starts.** Pull
+B<C<for (@$source)> reads every value before the loop starts.> Pull
 from an iterator to take each as it comes.
 
 =item *
@@ -2502,7 +2502,7 @@ its result, so C<@{ $source | count_items }> dereferences a number.
 
 =item *
 
-**C<@{ $source | keep_all }> is Perl's own dereference,** of the
+B<C<@{ $source | keep_all }> is Perl's own dereference,> of the
 array reference the sink gave.
 
 =back
@@ -2793,19 +2793,19 @@ only it knows which value each came from. It says so, and says which:
 
 =item *
 
-**C<< holds => 1 >>** among its parts, by name (see L<Made for a
+B<C<< holds => 1 >>> among its parts, by name (see L<Made for a
 run|/"Made for a run">), says it holds values back.
 
 =item *
 
-**C<kept_origin>,** called in its step as it keeps a value, returns the
+B<C<kept_origin>,> called in its step as it keeps a value, returns the
 value's I<origin>: an opaque object holding what C<result_original>
 answers for the value then, as later its source may answer for
 another. The stage keeps the origin with the value.
 
 =item *
 
-**C<< $origin->gives(@values) >>** marks what it made from that value, as
+B<C<< $origin->gives(@values) >>> marks what it made from that value, as
 it gives it, from its step, its flush or carried by its stop. The
 stages after it get each value unmarked, with its own original.
 
@@ -2864,8 +2864,8 @@ C<Ekorn::Pipeline::Origin::Given> object.
 
 =item *
 
-**C<kept_origin> works only in a run with a stage that holds values
-back,** and croaks elsewhere, a run nested inside such a stage's
+B<C<kept_origin> works only in a run with a stage that holds values
+back,> and croaks elsewhere, a run nested inside such a stage's
 step included: "Expected kept_origin in the step of a stage that
 holds values back". It doesn't tell one stage of the run from
 another, so a stage that doesn't hold values back mustn't call it;
@@ -2922,7 +2922,7 @@ documented job.
 
 =item *
 
-**Keep state in C<gather>,** even a count, so it starts afresh on each
+B<Keep state in C<gather>,> even a count, so it starts afresh on each
 run and two runs at once don't share it.
 
 =item *
@@ -3052,7 +3052,7 @@ C<@Ekorn::Pipeline::Errors::INTERNAL> in the module's C<@CARP_NOT>.
 
 =item *
 
-**Find the stages with C<is_stage>,** if the function takes a list
+B<Find the stages with C<is_stage>,> if the function takes a list
 of values of its own before them, so that callers can pass a
 pipeline as a stage, as they can to C<new>. The values mustn't be
 code references or pipelines themselves, or the last of them would
@@ -3060,7 +3060,7 @@ be taken for stages.
 
 =item *
 
-**Test C<is_stage> before C<is_hashref>,** if the function takes a
+B<Test C<is_stage> before C<is_hashref>,> if the function takes a
 hash reference of options before its stages. A pipeline is a blessed
 hash, so C<is_hashref> (or C<reftype($x) eq 'HASH'>) is true of it
 too, and a pipeline would be taken for the options:
@@ -3453,7 +3453,7 @@ warning.
 
 =item *
 
-**Only a C<gather> block may return a pipeline,** in place of its
+B<Only a C<gather> block may return a pipeline,> in place of its
 step, so that its stages are made for the run. A role method returns
 code references.
 

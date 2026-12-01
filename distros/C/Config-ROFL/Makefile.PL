@@ -5,8 +5,11 @@ use warnings;
 name 'Config-ROFL';
 abstract 'Yet another config module';
 author q{Nicolas Mendoza <mendoza@pvv.ntnu.no>};
-license 'perl';
-version '1.12';
+license 'restrictive';
+repository 'https://github.com/nicomen/config-rofl';
+bugtracker 'https://github.com/nicomen/config-rofl/issues';
+version_from 'lib/Config/ROFL.pm';
+perl_version '5.010';
 
 configure_requires 'Module::Install';
 

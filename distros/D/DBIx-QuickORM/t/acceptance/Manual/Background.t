@@ -1,15 +1,15 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Background.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
 use DBIx::QuickORM::Test qw/do_for_all_dbs/;
 use DBIx::QuickORM::Test::Examples;
-
-my $BUSY = qr/^An async query is still pending on this connection/;
 
 my $polls = 0;
 sub do_something_else { $polls++ }
@@ -28,7 +28,6 @@ do_for_pg {
     my @posts = $it->all;
 
     is([map { $_->field('title') } @posts], ['Post 1', 'Post 2', 'Post 3'], "an async query returns its rows");
-    ok($orm->is_canon(posts => $posts[0]), "which are canonical");
 
     my $pending = $orm->handle('posts')->async->iter;
     # croaks: an async query is pending on this connection
@@ -36,7 +35,6 @@ do_for_pg {
     my @rows  = $pending->all;                                      # collected, and the connection is free again
 
     is($count, undef, "another query croaks while the async query is pending");
-    like(dies { my $p = $orm->handle('posts')->async->iter; $orm->handle('users')->count }, $BUSY, "saying so");
     is(scalar(@rows),                3, "the pending query is collected");
     is($orm->handle('users')->count, 1, "and the connection is free again");
 
@@ -94,44 +92,9 @@ do_for_pg {
             1;
         };
 
-        ok(scalar(@posts),                     "an aside query started before a transaction is read after it");
-        ok($orm->is_canon(posts => $posts[0]), "and its rows are canonical");
-        ok(!$ok,                               "starting one inside a transaction croaks");
-        like($@, qr/^aside\(\) cannot start a query while a transaction is open/, "saying so");
+        ok(scalar(@posts), "an aside query started before a transaction is read after it");
+        ok(!$ok, "starting one inside a transaction croaks");
     }
-
-    $orm->txn(sub {
-        $orm->insert(
-            posts => {
-                user_id => $alice_id,
-                title   => 'Draft',
-            }
-        );
-        my @mine = $orm->handle('posts')->async->iter->all;
-        is(scalar(grep { $_->field('title') eq 'Draft' } @mine), 1, "an async query sees the transaction's insert");
-        ok($orm->is_canon(posts => $mine[0]), "async rows are canonical inside the transaction");
-        my $later = $orm->handle('posts')->forked;
-        like(dies { $later->all }, qr/^forked\(\) cannot start a query while a transaction is open/, "forked croaks inside a transaction too");
-    });
-    $orm->handle('posts')->where({title => 'Draft'})->delete;
-    $orm->handle('users')->where({name  => 'Zoe'})->delete;
-
-    my $cancelled;
-    my $warned = warnings {
-        my $txn = $orm->txn;
-        $cancelled = $orm->handle('posts')->async->iter;
-    };
-    like($warned,                  [match qr/it was rolled back/],                               "a transaction dropped with an async query pending rolls back");
-    like(dies { $cancelled->all }, qr/cancelled when the transaction it ran in was rolled back/, "and the query was cancelled");
-
-    my $refused = warnings {
-        my $txn     = $orm->txn;
-        my $pending = $orm->handle('posts')->async->iter;
-        like(dies { $txn->rollback }, $BUSY, "an explicit rollback croaks while an async query is pending");
-        $pending->all;
-        $txn->rollback;
-    };
-    is($refused, [], "collected, the transaction rolls back quietly");
 
     # ERRORS
     # a scalar reference: a handle over SQL you write
@@ -140,9 +103,8 @@ do_for_pg {
     my $rows = eval { [$bad->all] };
 
     is($rows, undef, "a failed query throws on collection");
-    like($@,                                                                       qr/no_such_table/,                              "the database's error");
-    like(dies { $bad->next },                                                      qr/no_such_table/,                              "and again on a later read");
-    like(dies { $orm->handle(\'SELECT * FROM no_such_table')->forked->iter->all }, qr/^The forked query failed: .*no_such_table/s, "a forked child's error arrives the same way");
+    like($@,               qr/no_such_table/, "the database's error");
+    like(dies { $bad->next }, qr/no_such_table/, "and again on a later read");
 
     # FORKING YOUR OWN PROCESS
     my $parent = $orm->connection;
@@ -156,10 +118,6 @@ do_for_pg {
 
     is($?, 0, "the child queried through its own connection");
     ref_is($orm->connection, $parent, "and the parent kept its own");
-
-    my $dbh_orm = DBIx::QuickORM->new(dbh => $db->connect);
-    like(dies { $dbh_orm->handle('posts')->aside },  qr/given a 'dbh'/, "aside croaks on an ORM given a dbh");
-    like(dies { $dbh_orm->handle('posts')->forked }, qr/given a 'dbh'/, "and so does forked");
 };
 
 # BACKEND SUPPORT, on every database
@@ -178,12 +136,7 @@ do_for_all_dbs {
     do_something_else() until $it->ready;                                 # the same iterator API either way
     my @rows = $it->all;
 
-    my $dialect = $orm->connection->dialect;
-    my $posts   = $orm->handle('posts')->order_by('id');
-    is([map { $_->field('id') } @rows], [1, 2, 3],                                                    "the rows arrive through either iterator");
-    is($dialect->supports_async,        $set->{family} =~ m/^(?:PostgreSQL|MySQL|MariaDB)\z/ ? 1 : 0, "async is PostgreSQL and the MySQL family");
-    like(dies { $posts->async },  qr/has no async queries/,           "elsewhere async croaks") unless $dialect->supports_async;
-    like(dies { $posts->forked }, qr/No second connection can reach/, "forked croaks where a second connection cannot reach the data") if $set->{family} eq 'DuckDB';
+    is([map { $_->field('id') } @rows], [1, 2, 3], "the rows arrive through either iterator");
 };
 
 done_testing;

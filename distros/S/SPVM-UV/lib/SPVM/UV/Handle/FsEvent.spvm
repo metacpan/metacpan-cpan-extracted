@@ -24,9 +24,11 @@ class UV::Handle::FsEvent extends UV::Handle {
   
   method close : void ($close_cb : UV::Callback::Close = undef) {
     
-    $self->stop;
-    
-    $self->SUPER::close($close_cb);
+    if ($self->{loop}) {
+      $self->stop;
+      
+      $self->SUPER::close($close_cb);
+    }
   }
   
 }

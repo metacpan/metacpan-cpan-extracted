@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::ACRServicePrincipal;
 # ABSTRACT: ServicePrincipal uses Azure Service Principal credentials to authenticate with Azure.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s secretRef => '+IO::K8s::ExternalSecrets::V1alpha1::AzureACRServicePrincipalAuthSecretRef', { required => 'schema' };
@@ -20,7 +20,7 @@ IO::K8s::ExternalSecrets::V1alpha1::ACRServicePrincipal - ServicePrincipal uses 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 secretRef
 

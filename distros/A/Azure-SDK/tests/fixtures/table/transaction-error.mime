@@ -1,0 +1,15 @@
+--batchresponse_fixture
+Content-Type: multipart/mixed; boundary=changesetresponse_fixture
+
+--changesetresponse_fixture
+Content-Type: application/http
+Content-Transfer-Encoding: binary
+
+HTTP/1.1 409 Conflict
+Content-ID: 2
+DataServiceVersion: 3.0;
+Content-Type: application/json;odata=minimalmetadata;charset=utf-8
+
+{"odata.error":{"code":"EntityAlreadyExists","message":{"lang":"en-US","value":"1:The specified entity already exists.\nRequestId:[REDACTED]\nTime:[REDACTED]"}}}
+--changesetresponse_fixture--
+--batchresponse_fixture--

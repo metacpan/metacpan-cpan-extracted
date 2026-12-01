@@ -26,7 +26,7 @@ BEGIN {
 
 # Quoted, not the bare number: a numeric version is stringified through %g,
 # so 0.20 would become "0.2" and compare as older than "0.15" on CPAN.
-our $VERSION = '0.1961';
+our $VERSION = '0.1962';
 
 use Cwd 'getcwd';
 use Digest::MD5 'md5_hex';
@@ -205,6 +205,15 @@ sub _clipped {
 # on a file each worker opens for itself, since workers that share one open
 # file -- the inherited log or trace handle -- share its flock too.
 our $REPORT_LOCK; # undef = not in a worker; else the lock file's path
+
+# In one of parallel()'s workers, the signal mask parallel()'s caller had.
+# A worker starts with the interrupts held back, so that one parallel()
+# passes on before task() has its handlers in place waits for them instead of
+# going to the caller's handler, which the worker has restored. _run_forked
+# gives the command this mask, and restores it once its handlers are in
+# place, in place of the mask it found. Until 0.1962 a worker unheld them at
+# once, and a TERM passed on in that window was lost.
+our $WORKER_MASK; # undef = not in a worker; else a POSIX::SigSet
 sub _report {
 	my ($r, $log_fh, $quiet, $trace_fh) = @_;
 	my $clipped = _clipped($r);
@@ -717,6 +726,7 @@ sub _run_forked {
 	my $caller_mask = POSIX::SigSet->new();
 	POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)
 		or die "cannot block signals to run \"$cmd_string\": $!";
+	$caller_mask = $WORKER_MASK if defined $WORKER_MASK; # what parallel()'s worker found is held by parallel(), not by its caller
 	my $pid = fork();
 	if (not defined $pid) {
 		my $error = $!;
@@ -2086,11 +2096,20 @@ sub parallel {
 	# that ignored TERM had left ignored in the child and the command alike, so
 	# an INT or a HUP sent to parallel()'s process alone reached no task, and
 	# each ran on to its end before the interrupt was re-raised.
+	#
+	# The interrupts are held back from before each fork until the new pid is
+	# in %running, and in the child until task() has its own handlers in
+	# place; see $WORKER_MASK. Until 0.1962 one that arrived just after the
+	# fork, in either process, reached no task, and the step ran on to its
+	# end. A CPAN smoker (perl 5.30.3, quadmath) lost that race in
+	# t/07.coverage.t; t/14.fixes.t sends the signal inside the window.
 	my %running; # pid => [index, the File::Temp its record comes back in]
 	my $report_lock = File::Temp->new; # see $REPORT_LOCK
 	my $interrupted;
 	my @interrupts = grep { not ((defined $SIG{$_}) && ($SIG{$_} eq 'IGNORE')) } qw(HUP INT QUIT TERM);
 	my %caller_sig = map { $_ => $SIG{$_} } @interrupts;
+	my %signal_number = (HUP => POSIX::SIGHUP(), INT => POSIX::SIGINT(), QUIT => POSIX::SIGQUIT(), TERM => POSIX::SIGTERM());
+	my $held = POSIX::SigSet->new(map { $signal_number{$_} } @interrupts);
 	{
 		local @SIG{@interrupts} = (sub {
 			my $signal = shift;
@@ -2103,8 +2122,15 @@ sub parallel {
 					&& ($keep_going || (scalar @failures == 0))) {
 				my $i = $next++;
 				my $result = File::Temp->new;
+				my $caller_mask = POSIX::SigSet->new();
+				POSIX::sigprocmask(POSIX::SIG_BLOCK(), $held, $caller_mask)
+					or die "cannot block signals, so parallel() cannot start task $i: $!";
 				my $pid = fork();
-				die "fork() failed, so parallel() cannot start task $i: $!" if not defined $pid;
+				if (not defined $pid) {
+					my $error = $!;
+					POSIX::sigprocmask(POSIX::SIG_SETMASK(), $caller_mask);
+					die "fork() failed, so parallel() cannot start task $i: $error";
+				}
 				if ($pid == 0) { # the child: one task, its record to the file, and out
 					# Everything up to the _exit is in the eval. Until 0.192
 					# only task() was, and a failure to store the record or
@@ -2114,6 +2140,7 @@ sub parallel {
 					eval {
 						$SIG{$_} = $caller_sig{$_} // 'DEFAULT' foreach @interrupts;
 						local $REPORT_LOCK = $report_lock->filename;
+						local $WORKER_MASK = $caller_mask; # still held; task() unholds them
 						my $record = eval { task(%{ $tasks[$i] }) };
 						my $error = $@;
 						Storable::nstore({ record => $record, error => (defined $record) ? '' : $error }, $result->filename);
@@ -2125,6 +2152,7 @@ sub parallel {
 					POSIX::_exit(0);
 				}
 				$running{$pid} = [$i, $result];
+				POSIX::sigprocmask(POSIX::SIG_SETMASK(), $caller_mask); # one held meanwhile now reaches this task too
 			}
 			last if scalar keys %running == 0;
 			# Each child is waited for by its own pid, never with waitpid(-1),
@@ -2766,7 +2794,7 @@ SimpleFlow - easy, simple workflow manager (and logger); for keeping track of an
 
 =head1 VERSION
 
-version 0.1961
+version 0.1962
 
 =head1 DESCRIPTION
 

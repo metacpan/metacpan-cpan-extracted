@@ -288,7 +288,12 @@
       cveIndex = await CPANInGitCves.download(message => { cveMessage.textContent = message; });
       onlyCves.checked = true;
       onlyCvesLabel.hidden = false;
-      cveState.hidden = true;
+      // Keep the status visible when it has to say that the list is out of date
+      const warning = CPANInGitCves.staleWarning(cveIndex);
+      cveSpinner.hidden = true;
+      cveMessage.textContent = warning ? 'Warning: ' + warning : '';
+      cveState.hidden = !warning;
+      cveState.className = warning ? 'cve-state cve-warning' : 'cve-state';
       render();
     } catch (error) {
       checkCves.hidden = false;

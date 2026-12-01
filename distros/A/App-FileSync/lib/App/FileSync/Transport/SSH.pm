@@ -28,7 +28,7 @@ use App::FileSync::I18N qw(throw strip_location);
 use App::FileSync::IO qw(read_text);
 use App::FileSync::Process;
 
-use version; our $VERSION = version->declare('0.003.0');
+use version; our $VERSION = version->declare('0.003.1');
 
 # Kept for compatibility: the protocol version sent as --proto.
 our $PROTO = $PROTOCOL_VERSION;

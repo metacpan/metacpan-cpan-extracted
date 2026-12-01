@@ -2,7 +2,7 @@ package DBIx::QuickORM::Dialect::MariaDB;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use parent 'DBIx::QuickORM::Dialect::MySQL';
 
@@ -39,6 +39,10 @@ added C<UPDATE ... RETURNING>, but it leaves out rows that matched without
 changing (MDEV-41113), so an update that writes the values a row already holds
 would look like one that matched nothing.
 
+=item @keys = $dialect->db_type_keys
+
+C<mariadb>, then C<any_mysql>, then C<any>. C<mysql> is MySQL's alone.
+
 =item \%kinds = $dialect->native_error_kinds
 
 MySQL's codes, with MariaDB's code for a failed C<CHECK> (4025) in place of
@@ -49,7 +53,9 @@ MySQL's.
 =cut
 
 sub supports_returning_insert { 1 }
+sub unsupported               { $_[0]->_too_old(10_005_000, 'MariaDB 10.5', 'RETURNING') }
 sub supports_returning_delete { 1 }
+sub db_type_keys              { ('mariadb', 'any_mysql', 'any') }
 
 # supports_returning_update stays false (inherited from MySQL). MariaDB 13.0.1+ has UPDATE ... RETURNING, but
 # https://jira.mariadb.org/browse/MDEV-41113 (open as of 2026-11-28, fix version 13.1 rolling, still present in

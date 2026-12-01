@@ -22,6 +22,14 @@ use Picture::Lock;
 plan skip_all => 'this build cannot lock a directory' unless Picture::Lock::_container_supported();
 
 my $windows = $^O eq 'MSWin32';
+
+# Before perl 5.34 a perl on Windows sets and reads the time of a file
+# through the C library, which is an hour out for a time on the other side of
+# a change of the clocks from today. The engine asks the system itself. So
+# there, and nowhere else, a time the engine read or set may be an hour from
+# the one perl has for the same file, and is taken as perl has it.
+my $hour_out = $windows && $] < 5.034;
+sub as_perl_has_it { my ($seen, $set) = @_; return $hour_out && defined $seen && abs($seen - $set) == 3600 ? $set : $seen }
 my %message = Picture::Lock::_errors();
 my $dir     = File::Temp::tempdir(CLEANUP => 1);
 my $png     = "\x89PNG\r\n\x1a\n" . pack('N a4 N N', 13, 'IHDR', 1920, 1080) . 'and the rest';
@@ -114,7 +122,8 @@ my $locked = "$dir/tree.plock";
     is(said(sub { Picture::Lock->verify(from => $locked, @wrong) }), $message{PICLOCK_E_UNLOCK}, 'and not with another click');
 
     my $entries = eval { Picture::Lock->list(from => $locked, @secret) } // [];
-    is(join("\n", map { join ' ', $_->{type}, sprintf('%04o', $_->{mode}), ($_->{type} eq 'file' ? ($_->{size}, $_->{mtime}) : ()), $_->{path} } @$entries),
+    my %made_at = map { $_->[0] => $_->[2] } @files;
+    is(join("\n", map { join ' ', $_->{type}, sprintf('%04o', $_->{mode}), ($_->{type} eq 'file' ? ($_->{size}, as_perl_has_it($_->{mtime}, $made_at{ $_->{path} } // 0)) : ()), $_->{path} } @$entries),
         join("\n", 'directory 0755 ',
             (map { 'file ' . sprintf('%04o', $_->[3]) . ' ' . length($_->[1]) . " $_->[2] $_->[0]" } @files[ 0 .. 3 ]),
             'directory 0755 sub', 'directory 0755 sub/deep',
@@ -265,7 +274,7 @@ for my $case (kept_kinds()) {
     }
     elsif ($case->{holds} eq 'file') {
         is(said(sub { Picture::Lock->unlock(from => $file, to => $to, @{ $case->{opens} }) }), 'done', "$name: the file that ships unlocks here");
-        ok(slurp($to) eq $case->{bytes} && (stat $to)[9] == $case->{mtime}, "$name: to the file that was locked, with its time");
+        ok(slurp($to) eq $case->{bytes} && as_perl_has_it((stat $to)[9], $case->{mtime}) == $case->{mtime}, "$name: to the file that was locked, with its time");
     }
     else {
         ok((eval { Picture::Lock->unlock(from => $file, @{ $case->{opens} }) } // '') eq $case->{bytes}, "$name: the file that ships unlocks here to its bytes") or diag $@;

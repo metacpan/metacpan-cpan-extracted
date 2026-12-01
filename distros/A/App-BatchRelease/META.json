@@ -1,0 +1,173 @@
+{
+   "abstract" : "Release, in one run, every Dist::Zilla distribution of a set of checkouts whose work is not all on CPAN",
+   "author" : [
+      "George S. Baugh <george@troglodyne.net>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "Dist::Zilla version 6.040, CPAN::Meta::Converter version 2.150013",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "App-BatchRelease",
+   "no_index" : {
+      "directory" : [
+         "docs",
+         "t",
+         "templates"
+      ]
+   },
+   "prereqs" : {
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "develop" : {
+         "requires" : {
+            "Test::CPAN::Changes" : "0.19",
+            "Test::CPAN::Meta" : "0",
+            "Test::CPAN::Meta::JSON" : "0.16",
+            "Test::DistManifest" : "0",
+            "Test::EOL" : "0",
+            "Test::Kwalitee" : "1.21",
+            "Test::MinimumVersion" : "0",
+            "Test::Mojibake" : "0",
+            "Test::More" : "0.88",
+            "Test::NoTabs" : "0",
+            "Test::Perl::Critic" : "0",
+            "Test::Pod" : "1.41",
+            "Test::Pod::Coverage::More" : "0.004",
+            "Test::Pod::LinkCheck" : "0",
+            "Test::Synopsis" : "0",
+            "Test::Vars" : "0",
+            "Test::Version" : "1"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Config::INI::Reader" : "0",
+            "Cpanel::JSON::XS" : "0",
+            "Dist::Conformance" : "0",
+            "Dist::Zilla::App" : "0",
+            "File::Find" : "0",
+            "Getopt::Long" : "0",
+            "Graph" : "0",
+            "IO::Interactive::Tiny" : "0",
+            "IO::Prompter" : "0",
+            "IPC::Run" : "0",
+            "List::Util" : "0",
+            "MCE::Loop" : "0",
+            "Module::Metadata" : "0",
+            "Mojo::Base" : "0",
+            "Mojo::File" : "0",
+            "Mojo::URL" : "0",
+            "Mojo::UserAgent" : "0",
+            "Mojo::Util" : "0",
+            "POSIX" : "0",
+            "Perl::PrereqScanner" : "0",
+            "Pod::Usage" : "0",
+            "Sub::Retry" : "0",
+            "YAML::XS" : "0",
+            "autovivification" : "0",
+            "perl" : "5.040",
+            "re" : "0",
+            "version" : "0",
+            "warnings" : "0"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Capture::Tiny" : "0",
+            "Cwd" : "0",
+            "Dist::Zilla::Chrome::Term" : "0",
+            "Dist::Zilla::Dist::Builder" : "0",
+            "Dist::Zilla::Plugin::UploadToCPAN" : "0",
+            "File::Spec" : "0",
+            "File::Temp" : "0",
+            "FindBin" : "0",
+            "FindBin::libs" : "0",
+            "IO::Handle" : "0",
+            "IPC::Open3" : "0",
+            "Mojo::Transaction::HTTP" : "0",
+            "Mojolicious" : "0",
+            "Test2::Plugin::NoWarnings" : "0",
+            "Test2::V0" : "0",
+            "Test::MockModule" : "0",
+            "Test::More" : "0",
+            "Time::HiRes" : "0",
+            "overload" : "0",
+            "strict" : "0"
+         }
+      }
+   },
+   "provides" : {
+      "App::BatchRelease" : {
+         "file" : "lib/App/BatchRelease.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::Credentials" : {
+         "file" : "lib/App/BatchRelease/Credentials.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::MetaCPAN" : {
+         "file" : "lib/App/BatchRelease/MetaCPAN.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::Prereqs" : {
+         "file" : "lib/App/BatchRelease/Prereqs.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::Prompt" : {
+         "file" : "lib/App/BatchRelease/Prompt.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::Release" : {
+         "file" : "lib/App/BatchRelease/Release.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::Source::Git" : {
+         "file" : "lib/App/BatchRelease/Source/Git.pm",
+         "version" : "0.001"
+      },
+      "App::BatchRelease::State" : {
+         "file" : "lib/App/BatchRelease/State.pm",
+         "version" : "0.001"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/Troglodyne-Internet-Widgets/App-BatchRelease/issues"
+      },
+      "homepage" : "https://github.com/Troglodyne-Internet-Widgets/App-BatchRelease",
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/Troglodyne-Internet-Widgets/App-BatchRelease.git",
+         "web" : "https://github.com/Troglodyne-Internet-Widgets/App-BatchRelease"
+      }
+   },
+   "version" : "0.001",
+   "x_contributors" : [
+      "troglodyne-robot <trogbot@troglodyne.net>"
+   ],
+   "x_generated_by_perl" : "v5.44.0",
+   "x_serialization_backend" : "Cpanel::JSON::XS version 4.82",
+   "x_spdx_expression" : "MIT",
+   "x_system_packages" : {
+      "aspell" : {
+         "deb" : "aspell",
+         "rpm" : "aspell",
+         "test" : "aspell --version"
+      },
+      "aspell-en" : {
+         "deb" : "aspell-en",
+         "rpm" : "aspell-en",
+         "test" : "aspell --lang=en_US -a"
+      }
+   }
+}
+

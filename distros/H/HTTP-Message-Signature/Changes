@@ -1,5 +1,23 @@
 Revision history for HTTP-Message-Signature:
 
+v0.2.0    2026-11-30 23:33:45+00:00 Europe/London
+  [Enhancements]
+  - Added has_signature method.
+
+  - Added method check_signature that returns the reason for failure, or undef on success.
+    The verify method is now a wrapper around check_signature.
+
+  - The verify and check_signature methods do not die unless there is a fatal error.
+    The verify method will show errors as warnings instead.
+
+  - Added option to check content-digests of responses.
+
+  [Bug Fixes]
+  - Changed key verification code so that it applies the max_public_keys_json_size setting before verifying public keys.
+
+  [Documentation]
+  - Added IANA page to the SEE ALSO section.
+
 v0.1.2    2026-11-28 15:16:14+00:00 Europe/London
   [Bug Fixes]
   - Fixed checks of created and expires paramaters, GH#2.

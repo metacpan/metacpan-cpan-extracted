@@ -1,5 +1,5 @@
 package Kubernetes::REST::LWPIO;
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 # ABSTRACT: HTTP client using LWP::UserAgent
 use Moo;
 use LWP::UserAgent;
@@ -166,7 +166,20 @@ sub _response {
     return Kubernetes::REST::HTTPResponse->new(
        status => $res->code,
        (defined $content && length $content) ? ( content => $content ) : (),
+       headers => $self->_headers($res),
     );
+}
+
+# Every header of the response under its lowercased name, each value in the
+# order it came - HTTP::Headers keeps a repeated Warning header as several
+# values (karr k79). A response object without ->headers, such as a test
+# double, has none.
+sub _headers {
+    my ($self, $res) = @_;
+    my %headers;
+    $res->headers->scan(sub { push @{ $headers{ lc $_[0] } }, "$_[1]" })
+      if $res->can('headers');
+    return \%headers;
 }
 
 1;
@@ -183,7 +196,7 @@ Kubernetes::REST::LWPIO - HTTP client using LWP::UserAgent
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -254,6 +267,8 @@ Execute an HTTP request. Receives a fully prepared L<Kubernetes::REST::HTTPReque
 
 A failure of L<LWP::UserAgent> itself (cannot connect, TLS error, timeout, unsupported scheme, C<LWP::Protocol::https> not installed) is returned as status C<599> with the message as content; any other status is the API server's. See L<Kubernetes::REST::Role::IO/Error contract>.
 
+The response's headers are filled in, so a C<Warning> header of the API server reaches L<Kubernetes::REST/on_warning>. See L<Kubernetes::REST::Role::IO/Response headers>.
+
 =head2 call_streaming
 
     my $response = $io->call_streaming($req, sub { my ($chunk) = @_; ... });
@@ -282,7 +297,7 @@ Transport failures, a transfer cut off in the middle of the body included, come 
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -314,5 +329,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

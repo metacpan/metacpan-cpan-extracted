@@ -23,6 +23,10 @@ my @perl    = ($^X, map { '-I' . File::Spec->rel2abs($_) } grep { !ref && -d } @
 my $dir     = File::Temp::tempdir(CLEANUP => 1);
 my $null    = File::Spec->devnull;
 
+# What may be done with a file or a directory made here is what these tests
+# say of it, whatever whoever runs them has set for their own.
+umask 022;
+
 $ENV{LC_ALL} = 'C';
 # What the system says of a thing that is not there. The words are the
 # system's own and are not the same on every one, so they are asked for, in
@@ -443,10 +447,18 @@ is(ran({ fd => "a new phrase\n" }, 'verify', $copy, '--image', "$dir/quay.png", 
 
 # ---- a name that a terminal would act on --------------------------------------------
 
-{
-    my $odd = "$dir/Named";
+SKIP: {
+    my $odd  = "$dir/Named";
+    my $name = "a\tb\\c\e[31m";
     mkdir $odd or die "cannot make $odd: $!";
-    written("$odd/a\tb\\c\e[31m", 'x');
+    # Not every disk takes the name. To some a backslash parts one name
+    # from the next, and what is made is then not this.
+    my $made = '';
+    if (eval { written("$odd/$name", 'x'); 1 } && opendir my $in, $odd) {
+        $made = join "\0", grep { !/\A\.\.?\z/ } readdir $in;
+        closedir $in;
+    }
+    skip 'this disk takes no name with a tab, a backslash and an escape in it', 2 unless $made eq $name;
     is((piclock(undef, 'lock', $odd, @with, @cost))[0], 0, 'a directory with a tab, a backslash and an escape in a name is locked');
     like((piclock(undef, 'list', "$odd.plock", @with))[1], qr/^f \d{4} 1 \S+ a\\x09b\\x5cc\\x1b\[31m$/m,
         'and list writes those three bytes out, so that a name cannot draw on the terminal or pass for another');

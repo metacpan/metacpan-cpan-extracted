@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::BGPInterfaceOptions;
 # ABSTRACT: Interface defines configuration options for the "Interface" advertisementType.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s name => Str, { required => 'schema' };
@@ -20,7 +20,7 @@ IO::K8s::Cilium::V2::BGPInterfaceOptions - Interface defines configuration optio
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 name
 

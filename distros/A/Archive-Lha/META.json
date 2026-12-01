@@ -5,7 +5,7 @@
       "Nicolas Mendoza <mendoza@pvv.ntnu.no>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.70, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.78, CPAN::Meta::Converter version 2.150010",
    "license" : [
       "perl_5"
    ],
@@ -46,7 +46,7 @@
       "test" : {
          "requires" : {
             "File::Slurp" : "0",
-            "Test::More" : "0.47",
+            "Test::More" : "0.96",
             "Test::UseAllModules" : "0.09",
             "Time::Moment" : "0"
          }
@@ -55,7 +55,7 @@
    "provides" : {
       "Archive::Lha" : {
          "file" : "lib/Archive/Lha.pm",
-         "version" : "0.23"
+         "version" : "0.24"
       },
       "Archive::Lha::CRC" : {
          "file" : "lib/Archive/Lha/CRC.pm"
@@ -126,6 +126,6 @@
          "web" : "https://github.com/nicomen/archive-lha"
       }
    },
-   "version" : "0.23",
+   "version" : "0.24",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

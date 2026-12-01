@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta2::ResourceSliceSpec;
 # ABSTRACT: ResourceSliceSpec contains the information published by the driver in one ResourceSlice.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s allNodes => Bool;
@@ -47,7 +47,7 @@ IO::K8s::Api::Resource::V1beta2::ResourceSliceSpec - ResourceSliceSpec contains 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 allNodes
 

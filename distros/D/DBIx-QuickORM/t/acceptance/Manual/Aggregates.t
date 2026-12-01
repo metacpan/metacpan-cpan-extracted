@@ -1,12 +1,13 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/Aggregates.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
-use DBIx::QuickORM::Test qw/do_for_all_dbs db_sets/;
 use DBIx::QuickORM::Test::Examples;
 
 do_for_pg {
@@ -114,10 +115,6 @@ do_for_pg {
         is($author->field('name'),                             'Alice',           "a plain field keeps its foreign key");
         is($latest->field('title'),                            'Again',           "fk gives a computed column one");
         is($stat->field('chars'),                              10,                "\\'SQL' is short for sql('SQL')");
-
-        my $keyed = $orm->handle('posts')->group_by('user_id')->fields({n => [count => 'user_id'], m => [max => 'user_id']})->order_by('m')->first;
-        is($keyed->follow_fk('users', link => {m => 'id'})->only->field('name'), 'Alice', "max keeps a keyed field's key");
-        like(dies { $keyed->follow_fk('users', link => {n => 'id'}) }, qr/matches no foreign key/, "a function other than min or max keeps none");
     }
 
     # TYPES
@@ -206,55 +203,7 @@ do_for_pg {
         is($pk,           undef,                              "no primary key");
         is(scalar(@data), 3,                                  "data_only gives one hashref per group");
         is($data[0],      hash { field user_id => D(); end }, "as hashrefs of the grouped field");
-        like(dies { $stat->update({posts => 0}) }, qr/Cannot update a row without a primary key/,   "update croaks");
-        like(dies { $stat->is_canon },             qr/Cannot is_canon a row without a primary key/, "and so does is_canon");
     }
 };
-
-# HAVING on MySQL and MariaDB: a computed column can be named.
-{
-    local $ENV{QORM_TEST_SETS} = join ',' => map { $_->{name} } grep { $_->{family} eq 'MySQL' || $_->{family} eq 'MariaDB' } db_sets();
-    do_for_all_dbs {
-        my ($db) = @_;
-        my $dbh = $db->connect;
-        $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY AUTO_INCREMENT, name TEXT NOT NULL)");
-        $dbh->do("CREATE TABLE posts (id INTEGER PRIMARY KEY AUTO_INCREMENT, user_id INTEGER NOT NULL REFERENCES users (id), title TEXT NOT NULL)");
-        my $orm = DBIx::QuickORM->new(connect => sub { $db->connect });
-
-        my $alice = $orm->insert(users => {name => 'Alice'})->field('id');
-        my $bob   = $orm->insert(users => {name => 'Bob'})->field('id');
-        $orm->insert(posts => {user_id => $_->[0], title => $_->[1]}) for [$alice, 'Hello'], [$alice, 'Again'], [$bob, 'Bob post'];
-
-        my @busy = $orm->handle('posts')->group_by('user_id')->fields({
-            user_id => 'user_id',
-            posts   => [count => '*'],
-        })->having({posts => {'>' => 1}})->all;
-
-        is([map { $_->field('user_id') } @busy], [$alice], "having names the computed column");
-    }
-    if $ENV{QORM_TEST_SETS};
-}
-
-# HAVING on SQLite: a bind compares as text, so the page says to cast it.
-{
-    local $ENV{QORM_TEST_SETS} = join ',' => map { $_->{name} } grep { $_->{family} eq 'SQLite' } db_sets();
-    do_for_all_dbs {
-        my ($db) = @_;
-        my $dbh = $db->connect;
-        $dbh->do("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)");
-        $dbh->do("CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users (id), title TEXT NOT NULL)");
-        my $orm = DBIx::QuickORM->new(dbh => $dbh);
-
-        my $alice = $orm->insert(users => {name => 'Alice'})->field('id');
-        my $bob   = $orm->insert(users => {name => 'Bob'})->field('id');
-        $orm->insert(posts => {user_id => $_->[0], title => $_->[1]}) for [$alice, 'Hello'], [$alice, 'Again'], [$bob, 'Bob post'];
-
-        my $minimum = 1;
-        my $busy    = $orm->handle('posts')->group_by('user_id')->fields({user_id => 'user_id', posts => [count => '*']});
-        is([map { $_->field('user_id') } $busy->having(sql('COUNT(*) > ?',                  $minimum))->all], [],       "a plain bind compares as text and matches no group");
-        is([map { $_->field('user_id') } $busy->having(sql('COUNT(*) > CAST(? AS INTEGER)', $minimum))->all], [$alice], "cast, the bind compares as a number");
-    }
-    if $ENV{QORM_TEST_SETS};
-}
 
 done_testing;

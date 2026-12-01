@@ -6,7 +6,7 @@ use warnings;
 use Scalar::Util ();
 use Storable ();
 
-our $VERSION = '0.001.0';
+our $VERSION = '0.001.1';
 
 # Requests and responses are a 4 byte network order length followed by a
 # Storable image of a hashref.  One frame in flight per connection.

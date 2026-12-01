@@ -8,7 +8,7 @@ use Web::Session::Store::DBI;
 
 # Only id and a_session are written: indexed fields are generated columns
 our @ISA     = qw(Apache::Session::Store::MySQL);
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 # DBD::MariaDB always uses utf8mb4. DBD::mysql only selects the connection
 # charset from attributes given to connect(): setting mysql_enable_utf8 on an
@@ -67,6 +67,7 @@ sub connection {
 # computed from a_session: unchanged too
 sub update {
     my ( $self, $session ) = @_;
+    return 1 if ( Web::Session::Store::DBI::_insertPending( $self, $session ) );
     return 1 if ( Web::Session::Store::DBI::_unchanged( $self, $session ) );
     $self->SUPER::update($session);
     Web::Session::Store::DBI::_checkStored( $self, $session );
@@ -78,6 +79,33 @@ sub materialize {
     my ( $self, $session ) = @_;
     $self->SUPER::materialize($session);
     Web::Session::Store::DBI::_remember( $self, $session );
+}
+
+# A new session is written once (see "New sessions written once" in
+# Store/DBI.pm), unless the caller gives its own Handle
+sub insert {
+    my ( $self, $session ) = @_;
+    return $self->SUPER::insert($session)
+      if ( exists $session->{args}->{Handle} );
+    $self->connection($session);
+    return Web::Session::Store::DBI::_deferInsert( $self, $session );
+}
+
+sub _insertNow {
+    my ( $self, $session ) = @_;
+    return $self->SUPER::insert($session);
+}
+
+sub remove {
+    my ( $self, $session ) = @_;
+    return 1 if ( Web::Session::Store::DBI::_removePending($self) );
+    return $self->SUPER::remove($session);
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    Web::Session::Store::DBI::_destroyPending($self);
+    $self->SUPER::DESTROY;
 }
 
 1;

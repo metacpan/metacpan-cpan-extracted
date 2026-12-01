@@ -1,9 +1,9 @@
-bin/cookbook
 bin/random-string
 Changes
 cpanfile
 doc/cookbook.md
 examples/bulk-generation
+examples/cookbook
 lib/Data/Random/String/Matches.pm
 LICENSE
 Makefile.PL
@@ -13,14 +13,22 @@ README.md
 t/30-basics.t
 t/40-advanced.t
 t/advanced-features.t
+t/analysis.t
 t/advanced_regex.t
+t/anchors-atomic-flags.t
+t/brackets.t
 t/cli.t
 t/comment-spelling.t
+t/end-and-named-refs.t
 t/eof.t
 t/eol.t
+t/extended.t
+t/escapes-posix.t
+t/g-backrefs.t
 t/generate-many.t
 t/generate.t
 t/groups-alternation.t
+t/lazy-backrefs.t
 t/literal-quantifiers.t
 t/lookarounds.t
 t/pod-cm.t
@@ -29,5 +37,6 @@ t/pod.t
 t/rfc6265.t
 t/suggest.t
 t/utility_methods.t
+t/validate-count.t
 META.yml                                 Module YAML meta-data (added by MakeMaker)
 META.json                                Module JSON meta-data (added by MakeMaker)

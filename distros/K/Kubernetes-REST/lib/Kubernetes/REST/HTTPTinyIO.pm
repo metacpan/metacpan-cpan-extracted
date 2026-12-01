@@ -1,5 +1,5 @@
 package Kubernetes::REST::HTTPTinyIO;
-our $VERSION = '1.110';
+our $VERSION = '1.113';
 # ABSTRACT: HTTP client using HTTP::Tiny
 use Moo;
 use HTTP::Tiny;
@@ -84,6 +84,7 @@ sub call {
     return Kubernetes::REST::HTTPResponse->new(
        status => $res->{ status },
        (defined $res->{ content })?( content => $res->{ content } ) : (),
+       headers => $self->_headers($res->{ headers }),
     );
   }
 
@@ -114,8 +115,23 @@ sub call_streaming {
     return Kubernetes::REST::HTTPResponse->new(
        status => $res->{ status },
        (defined $res->{ content })?( content => $res->{ content } ) : (),
+       headers => $self->_headers($res->{ headers }),
     );
   }
+
+# HTTP::Tiny's headers - lowercased names, a string for a header that came
+# once and an arrayref for a repeated one - as an arrayref of values each, in
+# the order they came (karr k79). A response without headers has none.
+sub _headers {
+    my ($self, $headers) = @_;
+    return {} unless ref $headers eq 'HASH';
+    my %headers;
+    for my $name (keys %$headers) {
+      my $value = $headers->{$name};
+      $headers{ lc $name } = [ ref $value eq 'ARRAY' ? @$value : $value ];
+    }
+    return \%headers;
+}
 
 1;
 
@@ -131,7 +147,7 @@ Kubernetes::REST::HTTPTinyIO - HTTP client using HTTP::Tiny
 
 =head1 VERSION
 
-version 1.110
+version 1.113
 
 =head1 SYNOPSIS
 
@@ -198,6 +214,8 @@ Execute an HTTP request. Receives a fully prepared L<Kubernetes::REST::HTTPReque
 
 A transport failure is returned as status C<599> with the message as content, as L<HTTP::Tiny> reports it; any other status is the API server's. See L<Kubernetes::REST::Role::IO/Error contract>.
 
+The response's headers are filled in, so a C<Warning> header of the API server reaches L<Kubernetes::REST/on_warning>. See L<Kubernetes::REST::Role::IO/Response headers>.
+
 =head2 call_streaming
 
     my $response = $io->call_streaming($req, sub { my ($chunk) = @_; ... });
@@ -224,7 +242,7 @@ Transport failures come back as status C<599>. If the callback dies, the transfe
 
 =head2 Issues
 
-Please report bugs and feature requests on GitHub at
+Please report bugs and feature requests at
 L<https://github.com/pplu/kubernetes-rest/issues>.
 
 =head2 IRC
@@ -256,5 +274,7 @@ This software is Copyright (c) 2019-2026 by Jose Luis Martinez Torres <jlmartin@
 This is free software, licensed under:
 
   The Apache License, Version 2.0, January 2004
+
+L<https://raudssus.de/>
 
 =cut

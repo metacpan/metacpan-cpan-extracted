@@ -152,6 +152,46 @@ do_for_all_dbs {
         is($dbh->selectall_arrayref("SELECT a FROM pairs WHERE a IN (50, 51)"), [[51]], "so the later write commits");
     };
 
+    subtest savepoint_over_several_statements => sub {
+        skip_all "PostgreSQL only" unless $family eq 'PostgreSQL';
+
+        my $per  = int($dialect->bind_limit / 20);
+        my @rows = map {
+            my $i = $_;
+            +{id => $i, map { $WIDE[$_] => $i + $_ } 0 .. $#WIDE}
+        } 1 .. 2 * $per + 1;
+        $rows[-1]->{id} = 1;    # a duplicate in the last statement
+
+        my $inserts = 0;
+        $orm->txn(sub {
+            $orm->insert(pairs => {a => 60, b => 'kept'});
+            local $dbh->{Callbacks} = {prepare => sub { $inserts++ if $_[1] =~ m/^INSERT/; return }};
+            my $err = dies { $orm->insert_many(wide => \@rows) };
+            is($err->kind,       'unique_violation', "A multi-statement insert_many failing inside a transaction throws");
+            is($inserts,         3,                  "after its earlier statements ran");
+            is($count->('wide'), 0,                  "and its savepoint rolls them all back");
+            ok(lives { $orm->insert(pairs => {a => 61, b => 'after'}) }, "leaving the transaction usable") or diag $@;
+        });
+        is($dbh->selectcol_arrayref("SELECT a FROM pairs WHERE a IN (60, 61) ORDER BY a"), [60, 61], "so the transaction commits its other writes");
+        $dbh->do("DELETE FROM pairs WHERE a IN (60, 61)");
+    };
+
+    subtest row_objects => sub {
+        my $objs = DBIx::QuickORM->new(dbh => $dbh);
+        my $rows = $objs->insert_many(widgets => [{id => 2001, name => 'obj1'}, {id => 2002, name => 'obj2'}]);
+
+        isa_ok($rows->[0], ['DBIx::QuickORM::Row'], "With a row class insert_many returns row objects");
+        is([map { $_->field('id') } @$rows], [2001, 2002], "with their keys");
+        if ($ret) {
+            is([map { $_->row_data } @$rows], [map { {id => $_->[0], name => $_->[1], qty => 7, extra_json => undef} } [2001, 'obj1'], [2002, 'obj2']], "holding the whole rows RETURNING gave");
+        }
+        else {
+            is([map { $_->row_data } @$rows], [{id => 2001}, {id => 2002}], "holding only their keys without RETURNING");
+        }
+        is([map { $_->field('name') } @$rows], ['obj1', 'obj2'], "and their other fields read back, fetched where not held");
+        $dbh->do("DELETE FROM widgets WHERE id IN (2001, 2002)");
+    };
+
     subtest handle => sub {
         my $h = $orm->handle('pairs');
         is($h->insert_many([{a => 5, b => 'h'}, {a => 6, b => 'h'}], count => 1), 2,                                                              "A table handle delegates insert_many");

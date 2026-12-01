@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBI;
 use DBIx::QuickORM;
 use DBIx::QuickORM::Type::UUID;
@@ -107,6 +110,14 @@ subtest through_the_orm => sub {
     my $hex  = $UUID =~ s/-//gr;
     is($orm->find(texts => $hex),             undef, "A key given as 32 hex digits does not find the held row");
     is($orm->find(texts => $hex, cache => 0), undef, "just as the database does not");
+};
+
+subtest db_type_for => sub {
+    my %d = map {
+        $_ => do { require "DBIx/QuickORM/Dialect/$_.pm"; "DBIx::QuickORM::Dialect::$_"->new(server_version => $_ eq 'MariaDB' ? 10_007_000 : $_ eq 'PostgreSQL' ? 170000 : 1) }
+    } qw/PostgreSQL MySQL MariaDB SQLite DuckDB/;
+    is({map { $_ => $T->db_type_for($d{$_}) } keys %d},                                      {PostgreSQL => 'uuid', MySQL => 'binary(16)', MariaDB => 'uuid', SQLite => 'uuid', DuckDB => 'uuid'}, "The column type for each backend");
+    is($T->db_type_for(DBIx::QuickORM::Dialect::MariaDB->new(server_version => 10_006_999)), 'binary(16)',                                                                                         "MariaDB before 10.7 has no uuid type");
 };
 
 done_testing;

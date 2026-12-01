@@ -1,0 +1,61 @@
+use alienfile;
+use File::Spec;
+
+my @inc_dirs = (
+  '/usr/include',
+  '/usr/local/include',
+  '/usr/include/onnxruntime',
+  '/usr/local/include/onnxruntime',
+);
+my @lib_dirs = (
+  '/usr/lib',
+  '/usr/local/lib',
+  '/usr/lib/x86_64-linux-gnu',
+  '/usr/lib/aarch64-linux-gnu',
+);
+
+if ($^O eq 'darwin') {
+  my $brew = `brew --prefix 2>/dev/null`;
+  chomp $brew if defined $brew;
+  if ($brew && -d $brew) {
+    unshift @inc_dirs, "$brew/include", "$brew/include/onnxruntime";
+    unshift @lib_dirs, "$brew/lib";
+  }
+}
+
+plugin 'PkgConfig' => 'arrow';
+
+probe sub {
+  for my $d (@inc_dirs) {
+    return 'system' if -f File::Spec->catfile($d, 'arrow/api.h');
+  }
+  return 'share';
+};
+
+sys {
+  gather sub {
+    my ($build) = @_;
+    return if $build->runtime_prop->{cflags} || $build->runtime_prop->{libs};
+    my $inc = '';
+    for my $d (@inc_dirs) {
+      if (-f File::Spec->catfile($d, 'arrow/api.h')) {
+        $inc = "-I$d";
+        last;
+      }
+    }
+    my $lib_flag = '';
+    for my $d (@lib_dirs) {
+      if (-d $d) {
+        $lib_flag .= " -L$d" if $d ne '/usr/lib';
+      }
+    }
+    $build->runtime_prop->{cflags}  = $inc;
+    $build->runtime_prop->{libs}    = "$lib_flag -larrow -lparquet";
+    $build->runtime_prop->{version} = 'system';
+  };
+};
+
+share {
+  start_url 'https://github.com/PDLPorters/Alien-Arrow';
+  plugin 'Build::CMake';
+};

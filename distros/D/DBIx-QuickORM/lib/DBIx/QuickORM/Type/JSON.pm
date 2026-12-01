@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::JSON;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Cpanel::JSON::XS();
 
@@ -98,12 +98,17 @@ cannot tell, so the value is sent as given.
 True: rows decode the JSON text for every read instead of caching decoded
 data and copying it.
 
+=item $db_type = $type->db_type_for($dialect)
+
+C<jsonb> on PostgreSQL 9.4 and later, C<json> elsewhere.
+
 =back
 
 =cut
 
 sub base_types           { qw/json jsonb/ }
-sub is_inflated          { ref($_[1]) ? 1 : undef }
+sub db_type_for          { $_[1]->name eq 'PostgreSQL' && ($_[1]->server_version // 0) >= 90400 ? 'jsonb' : 'json' }
+sub is_inflated          { ref($_[1])                                                           ? 1       : undef }
 sub inflate_on_each_read { 1 }
 
 =pod

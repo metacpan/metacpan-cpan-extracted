@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Join;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/refaddr/;
@@ -15,6 +15,7 @@ use Object::HashBase qw{
     +labels
     +label_of
     +records
+    +temp_records
 };
 
 use Role::Tiny::With qw/with/;
@@ -91,6 +92,7 @@ sub init {
     for my $i (0 .. $#$components) {
         my ($as, $table, $from) = @{$components->[$i]}{qw/as table from/};
         my $t = $map->table($table) or confess "The table '$table' is not in the database map";
+        push @{$self->{+TEMP_RECORDS}} => [$table, $t] if $t->{temp};
         confess "The join has no component named '$from'"      if $i && !$seen{$from};
         confess "The join already has a component named '$as'" if $seen{$as}++;
 
@@ -171,9 +173,17 @@ sub extend {
 The table of a component, the base table's for an undef name. Croaks when
 there is no such component.
 
+=item @tables = $join->tables
+
+Every component's table, in join order.
+
 =back
 
 =cut
+
+sub tables {
+    map { $_->{table} } @{$_[0]->{+COMPONENTS}};
+}
 
 sub component_table {
     my $self       = shift;
@@ -239,6 +249,7 @@ name as its alias. No binds.
 sub from_sql {
     my $self = shift;
     my ($dialect) = @_;
+    $self->_check_temps if $self->{+TEMP_RECORDS};
 
     my $q = sub {
         join '.' => map { $dialect->quote_identifier($_) } @_;
@@ -325,6 +336,30 @@ sub results {
     };
 
     return (\@rows, $build);
+}
+
+=pod
+
+=over 4
+
+=item $join->_check_temps
+
+Croaks unless every temporary table or view among the components is still
+the one the join was made for.
+
+=back
+
+=cut
+
+sub _check_temps {
+    my $self = shift;
+    my $map  = $self->{+DB_MAP};
+    for my $temp (@{$self->{+TEMP_RECORDS}}) {
+        my ($table, $was) = @$temp;
+        my $now = $map->table($table);
+        next if $now && $now == $was;
+        confess "The temporary table or view '$table' this join was made for " . ($now ? "was replaced by another of the same name" : "no longer exists (dropped, rolled back, or its connection replaced)");
+    }
 }
 
 1;

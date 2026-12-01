@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumEnvoyConfigSpec;
 # ABSTRACT: CiliumEnvoyConfigSpec
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s backendServices => ['+IO::K8s::Cilium::V2::EnvoyConfigService'];
@@ -26,7 +26,7 @@ IO::K8s::Cilium::V2::CiliumEnvoyConfigSpec - CiliumEnvoyConfigSpec
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 backendServices
 

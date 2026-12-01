@@ -253,12 +253,26 @@ my $doc = md('doc.md', join '',
     ok(scalar(runs()) > 0, 'bad: tried again');
 }
 
-# a command which is not there says nothing, and nor does one which
+# a command given which is not there is told below the diagram; the
+# default one which is not there says nothing, and nor does one which
 # fails without a word
 {
     my $md = md('none.md', "```mermaid\nBAD\n```\n");
     my $out = mdee_out("$base,image_types=mermaid,$term,mermaid_command=$dir/no-such-command", $md);
-    is(plain($out), "```mermaid\nBAD\n```\n", 'no command: the code alone');
+    my @l = split /\n/, $out;
+    my($fence) = grep { plain($l[$_]) eq '```' } 0 .. $#l;
+    my @box = map { plain($_) } @l[$fence + 1 .. $fence + 2];
+    like($box[0], qr/^\x{250C}\x{2500} no-such-command \x{2500}+\x{2510} $/, 'no command given: its name on the box');
+    like($box[1], qr/^\x{2502} not found +\x{2590}\x{258C}$/, 'no command given: not found');
+    require App::Greple::md::Mermaid;
+    {
+	local $ENV{PATH} = "$dir/none";
+	local $App::Greple::md::Mermaid::COMMAND;
+	my @errors;
+	my @f = App::Greple::md::Mermaid::diagram_files(
+	    codes => [ "graph TD\n  N1 --> N2\n" ], errors => \@errors);
+	ok(!defined $f[0] && !@errors, 'no default command: nothing, and nothing said');
+    }
     local $ENV{FAIL} = 1;
     $out = mdee_out("$base,image_types=mermaid,$img", md('silent.md', "```mermaid\ngraph TD\n  S1 --> S2\n```\n"));
     is(plain($out), "```mermaid\ngraph TD\n  S1 --> S2\n```\n", 'failed without a word: the code alone');

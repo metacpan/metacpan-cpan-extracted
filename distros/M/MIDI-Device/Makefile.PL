@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 
-use 5.006;
+use 5.040000;
 
 use ExtUtils::MakeMaker;
 
@@ -21,18 +21,22 @@ my %WriteMakefileArgs = (
   },
   "DISTNAME" => "MIDI-Device",
   "LICENSE" => "perl",
-  "MIN_PERL_VERSION" => "5.006",
+  "MIN_PERL_VERSION" => "5.040000",
   "NAME" => "MIDI::Device",
   "PREREQ_PM" => {
     "Carp" => 0,
     "File::ShareDir" => 0,
+    "File::Spec" => 0,
     "Moo" => 2,
     "YAML::XS" => 0,
     "namespace::clean" => 0,
     "strictures" => 2
   },
   "TEST_REQUIRES" => {
+    "Data::Dumper::Compact" => 0,
+    "File::Basename" => 0,
     "File::Spec" => 0,
+    "File::Temp" => 0,
     "IO::Handle" => 0,
     "IPC::Open3" => 0,
     "Test::Exception" => 0,
@@ -40,7 +44,7 @@ my %WriteMakefileArgs = (
     "strict" => 0,
     "warnings" => 0
   },
-  "VERSION" => "0.0300",
+  "VERSION" => "0.0304",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -49,8 +53,11 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => 0,
+  "Data::Dumper::Compact" => 0,
+  "File::Basename" => 0,
   "File::ShareDir" => 0,
   "File::Spec" => 0,
+  "File::Temp" => 0,
   "IO::Handle" => 0,
   "IPC::Open3" => 0,
   "Moo" => 2,

@@ -2,8 +2,9 @@ package Web::Session::Store::Redis;
 
 use strict;
 use JSON;
+use Scalar::Util ();
 
-our $VERSION = '1.1.0';
+our $VERSION = '1.2.0';
 
 # Key of the session object holding the result of update(), see "DESCRIPTION"
 use constant STATUS => 'web_session_redis_update';
@@ -16,6 +17,30 @@ our $MAX_TRIES = 5;
 
 our $redis;
 our %reused_connections;
+our %selected;    # reuse key => [ refaddr of the connection, database ]
+
+# A reused connection that lost its server (Redis restarted, network
+# failure) stays broken unless the client reconnects by itself (reconnect
+# option): Redis.pm and Redis::Fast then fail every command with "Not
+# connected to any server". After a read timeout, a late reply would be taken
+# for the one of the next command. After a Sentinel failover, it may be
+# connected to a read-only replica. So when an operation fails with such an
+# error, the connection is forgotten and the next tie opens a new one
+# (Sentinel giving the new primary). A read is tried again at once on a new
+# connection: it changes nothing; so is the write of a new session: same id,
+# same data. An update is not: the error is raised, as the update may have
+# been done.
+# The messages of Redis.pm and Redis::Fast are in English whatever the locale;
+# only the system error that may follow them is translated. READONLY is a
+# reply of the server
+our $CONNECTION_ERROR = qr/
+    Not\ connected\ to\ any\ server
+  | Could\ not\ (?:connect|write)\ to\ Redis\ server
+  | Error\ while\ reading\ from\ Redis\ server
+  | EOF\ from\ server
+  | Redis\ server\ closed\ connection
+  | \bREADONLY\b
+/x;
 
 BEGIN {
     $redis = 'Redis::Fast';
@@ -153,11 +178,44 @@ sub _ttl {
 
 sub _set {
     my ( $self, $session, @opts ) = @_;
+    return $self->{cache}->set( _setArgs( $session, @opts ) );
+}
+
+sub _setArgs {
+    my ( $session, @opts ) = @_;
     my $ttl = _ttl($session);
-    return $self->{cache}->set(
+    return (
         $session->{data}->{_session_id},
         $session->{serialized}, ( $ttl ? ( 'EX', $ttl ) : () ), @opts
     );
+}
+
+# Sends the commands [ $command, $fatal, @args ] in one round trip. Dies with
+# the error of the first $fatal command that failed; the errors of the others
+# are ignored (key of another type)
+sub _pipeline {
+    my ( $self, @cmds ) = @_;
+    my $r = $self->{cache};
+    my $err;
+    my $sent = eval {
+        foreach (@cmds) {
+            my ( $cmd, $fatal, @args ) = @$_;
+            $r->$cmd( @args,
+                sub { $err //= "[$cmd] $_[1]" if ( $fatal and defined $_[1] ) }
+            );
+        }
+        $r->wait_all_responses;
+        1;
+    };
+
+    # Replies left unread would be taken for those of the next commands
+    unless ($sent) {
+        my $e = $@;
+        eval { $r->wait_all_responses };
+        die $e;
+    }
+    die "$err\n" if ( defined $err );
+    return 1;
 }
 
 # XX: another process may have deleted the session (logout, revocation,
@@ -268,7 +326,79 @@ sub _queueHashIndex {
     }
 }
 
+# Stores of this process holding a new session not written yet (weak
+# references), written by the END block if their session is still tied when
+# the program ends: during the global destruction, the Redis client may be
+# freed before the store
+my %PENDING;
+END { _flushPending() }
+
+# A new session is written once, by update() at untie or, if it is untied
+# unmodified, when the store is freed (see "DESCRIPTION"). Neither the
+# session nor its arguments are kept: Lemonldap::NG's cache wrapper keeps
+# this store in the arguments (object_store), a cycle that would keep both
+# until the end of the program
 sub insert {
+    my ( $self, $session ) = @_;
+    my $args = $session->{args};
+    my $index =
+      ref( $args->{Index} ) ? $args->{Index} : [ split /\s+/, $args->{Index} ];
+    $self->{pending} = {
+        data => {
+            map { ( $_ => $session->{data}->{$_} ) }
+              grep { exists $session->{data}->{$_} }
+              qw(_session_id _utime _session_kind), @$index
+        },
+        serialized => $session->{serialized},
+        # The arguments open a new connection if the reused one is broken
+        # (see $CONNECTION_ERROR); objects are left out
+        args => {
+            (
+                map { ( $_ => $args->{$_} ) }
+                  grep { !Scalar::Util::blessed( $args->{$_} ) } keys %$args
+            ),
+            Index => [@$index],
+        },
+        pid => $$,
+    };
+    Scalar::Util::weaken( $PENDING{ Scalar::Util::refaddr($self) } = $self );
+    return 1;
+}
+
+sub _flushPending {
+    foreach my $self ( grep { defined } values %PENDING ) {
+        my $pending = $self->_forgetPending or next;
+        $self->_writePending($pending);
+    }
+    %PENDING = ();
+}
+
+sub _forgetPending {
+    my ($self) = @_;
+    delete $PENDING{ Scalar::Util::refaddr($self) };
+    return delete $self->{pending};
+}
+
+# A failure is reported as a warning, like a failed update at untie. A child
+# created by fork() leaves the sessions of its parent to it: the connection
+# is the parent's
+sub _writePending {
+    my ( $self, $pending ) = @_;
+    return if ( $pending->{pid} != $$ );
+    local $@;
+    return if ( eval { $self->_retried( $pending, \&_write ); 1 } );
+    warn "Web::Session: unable to store new session "
+      . "$pending->{data}->{_session_id}: $@";
+}
+
+sub DESTROY {
+    my ($self) = @_;
+    my $pending = $self->_forgetPending or return;
+    $self->_writePending($pending) unless ( ${^GLOBAL_PHASE} eq 'DESTRUCT' );
+}
+
+# Writes a new session
+sub _write {
     my ( $self, $session ) = @_;
     my $index =
       ref( $session->{args}->{Index} )
@@ -280,13 +410,14 @@ sub insert {
           // die "[exec] unexpected reply\n";
     }
     else {
-        my $id = $session->{data}->{_session_id};
-        $self->_set($session);
+        my $id   = $session->{data}->{_session_id};
+        my @cmds = ( [ 'set', 1, _setArgs($session) ] );
         foreach my $i (@$index) {
             my $t = $session->{data}->{$i};
             next unless ( defined($t) and ( length($t) > 0 ) );
-            $self->{cache}->sadd( keyName("${i}_$t"), $id );
+            push @cmds, [ 'sadd', 1, indexName( $i, $t ), $id ];
         }
+        $self->_pipeline(@cmds);
     }
     $session->{ +READ }   = $session->{serialized};
     $session->{ +STATUS } = 'written';
@@ -295,9 +426,38 @@ sub insert {
 
 # Dies if the session was deleted meanwhile: a wrapper that caches it (such
 # as the local cache of Lemonldap::NG) must not keep it
-sub update {
+sub _updateSession {
     my ( $self, $session ) = @_;
     delete $session->{ +STATUS };
+    if ( my $pending = $self->{pending} ) {
+
+        # Written under the id the session had at tie: Lemonldap::NG's hashed
+        # session store changes _session_id while the session is tied and
+        # puts it back before untie
+        my $id = $pending->{data}->{_session_id};
+
+        # If the write fails, the store tries it again when it is freed: with
+        # the data of this save, not those of the tie (an empty session that
+        # would replace what the failed write may have stored, as a
+        # transaction is not rolled back when one of its commands fails)
+        $pending->{serialized} = $session->{serialized};
+        $pending->{data}       = {
+            (
+                map { ( $_ => $session->{data}->{$_} ) }
+                  grep { exists $session->{data}->{$_} }
+                  qw(_utime _session_kind), @{ $pending->{args}->{Index} }
+            ),
+            _session_id => $id,
+        };
+        $pending->{tried} = 1;
+        local $session->{data} = { %{ $session->{data} }, _session_id => $id };
+        $self->_write($session);
+
+        # Forgotten once written only: after a failure, a new save() writes
+        # the session again, without version check
+        $self->_forgetPending;
+        return 1;
+    }
     $session->{ +STATUS } = $self->_update($session);
     die "Session '$session->{data}->{_session_id}' was deleted or expired, "
       . "not stored again\n"
@@ -321,8 +481,15 @@ sub _update {
 
     my $status = 'overwritten';
     if ( defined $session->{ +READ } ) {
-        ( $status, my $old_raw ) = $self->_writeMerged( $session, $id );
+        ( $status, my $old_raw, my $indexed, my $err ) =
+          $self->_writeMerged( $session, $id, $index );
         return $status if ( $status eq 'deleted' or !@$index );
+
+        # Index entries replaced by the Lua script (see $CAS)
+        if ($indexed) {
+            die "[sadd] $err\n" if ( defined $err );
+            return $status;
+        }
         $old_data = _decodeOld( $session, $old_raw );
     }
     else {
@@ -343,9 +510,19 @@ sub _update {
         return 'deleted' unless ( $self->_overwrite($session) );
     }
 
+    my @cmds = _indexCmds( $index, $old_data, $session->{data}, $id );
+    $self->_pipeline(@cmds) if (@cmds);
+    return $status;
+}
+
+# Commands [ srem|sadd, fatal, set, $id ] that replace the index entries of
+# $old_data (the version replaced) by those of $data
+sub _indexCmds {
+    my ( $index, $old_data, $data, $id ) = @_;
+    my @cmds;
     foreach my $i (@$index) {
         my $old_val = defined($old_data) ? $old_data->{$i} : undef;
-        my $new_val = $session->{data}->{$i};
+        my $new_val = $data->{$i};
 
         # Remove old index entry if value changed
         if ( defined($old_val) && length($old_val) > 0 ) {
@@ -353,16 +530,16 @@ sub _update {
                 || length($new_val) == 0
                 || $old_val ne $new_val )
             {
-                eval { $self->{cache}->srem( keyName("${i}_$old_val"), $id ) };
+                push @cmds, [ 'srem', 0, indexName( $i, $old_val ), $id ];
             }
         }
 
         # Add new index entry
         if ( defined($new_val) && length($new_val) > 0 ) {
-            $self->{cache}->sadd( keyName("${i}_$new_val"), $id );
+            push @cmds, [ 'sadd', 1, indexName( $i, $new_val ), $id ];
         }
     }
-    return $status;
+    return @cmds;
 }
 
 # Decoded like the session itself: Redis returns Latin-1, not UTF-8
@@ -387,20 +564,29 @@ sub _decodeOld {
 
 # Sessions aren't locked (see "DESCRIPTION"): a write is accepted only if Redis
 # still holds the version this process read, otherwise the caller's changes are
-# merged into the stored version and the write is tried again. Returns the
-# status of the update and the version replaced
+# merged into the stored version and the write is tried again. The index
+# entries of the version replaced are replaced by the Lua script (see $CAS).
+# Returns the status of the update, the version replaced and, if the script
+# replaced the index entries, a true value and the error of SADD (or undef)
 sub _writeMerged {
-    my ( $self, $session, $id ) = @_;
+    my ( $self, $session, $id, $index ) = @_;
     my $expected = $session->{ +READ };
     my $merge    = _merger( $session, $id );
     my ( $merged, $failed );
     for ( 1 .. $MAX_TRIES ) {
-        my ( $res, $cur ) =
+
+        # Index entries of the version that would be replaced
+        my @cmds =
+          ( $index and @$index )
+          ? _indexCmds( $index, _decodeOld( $session, $expected ),
+            $session->{data}, $id )
+          : ();
+        my ( $res, $cur, $err ) =
           @{ $self->_compareAndSet( $id, $expected, $session->{serialized},
-                _ttl($session) ) };
+                _ttl($session), \@cmds ) };
         if ( $res eq 'written' ) {
             $session->{ +READ } = $session->{serialized};
-            return ( $merged ? 'merged' : 'written', $expected );
+            return ( $merged ? 'merged' : 'written', $expected, $cur, $err );
         }
         return ('deleted') if ( $res eq 'deleted' );
         next if ( $res eq 'aborted' );
@@ -437,16 +623,14 @@ sub _updateHashIndex {
     my ( $cur, $done, $failed );
     eval {
         for ( 1 .. $MAX_TRIES ) {
-            unless ( eval { $r->watch($id); 1 } ) {
-                my $err = $@;
-                die $err unless ( _refused($err) );
+            ( $cur, my $err ) = $self->_watchGet($id);
+            if ( defined $err ) {
+                die "$err\n" unless ( _refused($err) );
                 _warnUnchecked($err);
                 $failed = 1;
-                $cur    = $r->get($id);
                 $done   = 0 unless ( defined $cur );
                 last;
             }
-            $cur = $r->get($id);
             unless ( defined $cur ) {
                 $r->unwatch;
                 $done = 0;
@@ -485,6 +669,28 @@ sub _updateHashIndex {
     return 'deleted' unless ($done);
     $session->{ +READ } = $session->{serialized};
     return $status;
+}
+
+# WATCH and GET of session $id in one round trip: GET runs even if WATCH is
+# refused. Returns the session and the error of WATCH; dies if GET fails
+sub _watchGet {
+    my ( $self, $id ) = @_;
+    my $r = $self->{cache};
+    my ( $cur, $watchErr, $getErr );
+    my $sent = eval {
+        $r->watch( $id,
+            sub { $watchErr = "[watch] $_[1]" if ( defined $_[1] ) } );
+        $r->get( $id, sub { ( $cur, $getErr ) = @_ } );
+        $r->wait_all_responses;
+        1;
+    };
+    unless ($sent) {
+        my $e = $@;
+        eval { $r->wait_all_responses };
+        die $e;
+    }
+    die "[get] $getErr\n" if ( defined $getErr );
+    return ( $cur, $watchErr );
 }
 
 # Refusals that a retry won't change: ACL, command renamed or not supported by
@@ -564,28 +770,47 @@ sub _same {
     return eval { $cmpJson->encode($x) eq $cmpJson->encode($y) } ? 1 : 0;
 }
 
-# KEYS[1]: session, ARGV: version read, new version, TTL or ''
+# KEYS[1]: session, then the index sets to leave, then those to join. ARGV:
+# version read, new version, TTL or '', number of sets to leave. Errors of
+# SREM are ignored; the first error of SADD is returned, the session being
+# written, as outside the script (see "DESCRIPTION" for proxies)
 our $CAS = q{local cur = redis.call('get', KEYS[1])
 if not cur then return {'deleted'} end
 if cur ~= ARGV[1] then return {'conflict', cur} end
 if ARGV[3] == '' then redis.call('set', KEYS[1], ARGV[2], 'XX')
 else redis.call('set', KEYS[1], ARGV[2], 'EX', ARGV[3], 'XX') end
-return {'written'}};
+local nrem = tonumber(ARGV[4]) or 0
+local err
+for i = 2, #KEYS do
+  if i <= nrem + 1 then redis.pcall('srem', KEYS[i], KEYS[1])
+  else
+    local r = redis.pcall('sadd', KEYS[i], KEYS[1])
+    if type(r) == 'table' and r.err and not err then err = r.err end
+  end
+end
+return {'written', 1, err}};
 
 our $lua_warned;
 
-# Write $serialized if $id still holds $expected. Returns ['written'],
-# ['deleted'], ['conflict', current version], ['aborted'] or ['refused', error].
-# Without Lua (EVAL forbidden by ACL, proxy...), WATCH the session so that a
-# concurrent write aborts EXEC
+# Write $serialized if $id still holds $expected, and replace its index
+# entries with the commands @$cmds of _indexCmds(). Returns ['written', 1,
+# error of SADD or undef], ['written'] if the index entries were not replaced
+# (without Lua), ['deleted'], ['conflict', current version], ['aborted'] or
+# ['refused', error]. Without Lua (EVAL forbidden by ACL, proxy...), WATCH the
+# session so that a concurrent write aborts EXEC
 sub _compareAndSet {
-    my ( $self, $id, $expected, $serialized, $ttl ) = @_;
+    my ( $self, $id, $expected, $serialized, $ttl, $cmds ) = @_;
     my $redisObj = $self->{cache};
+    my @rem      = map { $_->[2] } grep { $_->[0] eq 'srem' } @{ $cmds || [] };
+    my @add      = map { $_->[2] } grep { $_->[0] eq 'sadd' } @{ $cmds || [] };
     my $res      = eval {
-        $redisObj->eval( $CAS, 1, $id, $expected, $serialized,
-            ( $ttl ? $ttl : '' ) );
+        $redisObj->eval( $CAS, 1 + @rem + @add, $id, @rem, @add, $expected,
+            $serialized, ( $ttl ? $ttl : '' ), scalar(@rem) );
     };
     return $res if ( ref($res) eq 'ARRAY' and !$@ );
+
+    # Lost connection or failover: not a refusal of EVAL
+    die $@ if ( $@ =~ $CONNECTION_ERROR );
     unless ($lua_warned) {
         $lua_warned = 1;
 
@@ -625,15 +850,20 @@ sub _compareAndSet {
     return $res;
 }
 
-sub materialize {
+sub _read {
     my ( $self, $session ) = @_;
     $session->{serialized} =
       $self->{cache}->get( $session->{data}->{_session_id} )
       or die 'Object does not exist in data store.';
 }
 
-sub remove {
+sub _removeSession {
     my ( $self, $session ) = @_;
+
+    # Created and removed in the same tie: nothing was written, so nothing is
+    # deleted, unless a write was tried
+    my $pending = $self->_forgetPending;
+    return 1 if ( $pending and !$pending->{tried} );
     my $index =
       ref( $session->{args}->{Index} )
       ? $session->{args}->{Index}
@@ -641,14 +871,70 @@ sub remove {
 
     my $id   = $session->{data}->{_session_id};
     my $hash = hashIndex( $session->{args} );
+    my @cmds;
     foreach my $i (@$index) {
         my $t;
         next unless ( $t = $session->{data}->{$i} );
-        eval { $self->{cache}->srem( indexName( $i, $t ), $id ); };
-        eval { $self->{cache}->hdel( hashIndexName( $i, $t ), $id ); }
-          if ($hash);
+        push @cmds, [ 'srem', 0, indexName( $i, $t ), $id ];
+        push @cmds, [ 'hdel', 0, hashIndexName( $i, $t ), $id ] if ($hash);
     }
-    $self->{cache}->del($id);
+    $self->_pipeline( @cmds, [ 'del', 1, $id ] );
+}
+
+# Errors of a reused connection, see $CONNECTION_ERROR
+sub materialize {
+    my ( $self, $session ) = @_;
+    return $self->_retried( $session, \&_read );
+}
+
+# The write of a new session is tried again at once on a new connection: it
+# writes the same data under the same id. An update is not (see
+# $CONNECTION_ERROR)
+sub update {
+    my ( $self, $session ) = @_;
+    return $self->_retried( $session, \&_updateSession )
+      if ( $self->{pending} );
+    return $self->_onConnection( $session, \&_updateSession );
+}
+
+# Runs $code; on a connection error, runs it again once on a new connection
+sub _retried {
+    my ( $self, $session, $code ) = @_;
+    my $res;
+    return $res if ( eval { $res = $self->$code($session); 1 } );
+    my $err = $@;
+    die $err unless ( $self->_forgetBroken( $session->{args}, $err ) );
+    $self->{cache} = ref($self)->_getRedis( $session->{args} );
+    return $self->_onConnection( $session, $code );
+}
+
+sub remove {
+    my ( $self, $session ) = @_;
+    return $self->_onConnection( $session, \&_removeSession );
+}
+
+sub _onConnection {
+    my ( $self, $session, $code ) = @_;
+    my $res;
+    return $res if ( eval { $res = $self->$code($session); 1 } );
+    my $err = $@;
+    $self->_forgetBroken( $session->{args}, $err );
+    die $err;
+}
+
+# Forgets the reused connection of this store if $err is a connection error.
+# Returns true then
+sub _forgetBroken {
+    my ( $self, $args, $err ) = @_;
+    my $key = $args->{reuse} or return 0;
+    return 0 unless ( $err =~ $CONNECTION_ERROR );
+    my $cached = $reused_connections{$key} or return 0;
+    return 0
+      unless ( Scalar::Util::refaddr($cached) ==
+        Scalar::Util::refaddr( $self->{cache} ) );
+    delete $reused_connections{$key};
+    delete $selected{$key};
+    return 1;
 }
 
 sub _getRedis {
@@ -670,21 +956,41 @@ sub _getRedis {
           [ split /[,\s]+/, $args->{sentinels} ];
     }
 
-    if (    $args->{reuse}
-        and $reused_connections{ $args->{reuse} } )
-    {
-        $redisObj = $reused_connections{ $args->{reuse} };
+    my $key = $args->{reuse};
+    my $db  = $args->{database};
+    if ( $key and my $cached = $reused_connections{$key} ) {
+
+        # A reused connection stays on the database it selected (Redis.pm and
+        # Redis::Fast select it again when they reconnect): no SELECT round
+        # trip at each tie
+        my $sel = $selected{$key};
+        return $cached
+          if (
+            !defined $db
+            or (    $sel
+                and $sel->[0] == Scalar::Util::refaddr($cached)
+                and $sel->[1] eq $db )
+          );
+        if ( eval { $cached->select($db); 1 } ) {
+            $selected{$key} = [ Scalar::Util::refaddr($cached), $db ];
+            return $cached;
+        }
+        die $@ unless ( $@ =~ $CONNECTION_ERROR );
+
+        # Broken (see $CONNECTION_ERROR): replaced
+        delete $reused_connections{$key};
     }
-    else {
-        $redisObj = $redis->new( %{$args} );
-        if ( $args->{reuse} ) {
-            $reused_connections{ $args->{reuse} } = $redisObj;
+    $redisObj = $redis->new( %{$args} );
+    $redisObj->select($db) if ( defined $db );
+    if ($key) {
+        $reused_connections{$key} = $redisObj;
+        if ( defined $db ) {
+            $selected{$key} = [ Scalar::Util::refaddr($redisObj), $db ];
+        }
+        else {
+            delete $selected{$key};
         }
     }
-
-    # Manage database
-    $redisObj->select( $args->{database} )
-      if defined $args->{database};
     return $redisObj;
 }
 
@@ -703,7 +1009,7 @@ Apache::Session::Store
 =head1 SYNOPSIS
 
  use Web::Session::Redis;
- 
+
  tie %hash, 'Web::Session::Redis', $id, {
     # optional: default to localhost
     server => '127.0.0.1:6379',
@@ -731,6 +1037,35 @@ session, then C<MULTI>/C<EXEC>, aborted if it changes meanwhile), without
 Lua: the index entries replaced are those of the version replaced. Each
 update thus transfers the session about twice: the version read is sent with
 the new one, or read back with C<GET>.
+
+A new session is written once, at untie, with its index entries: tying it
+sends nothing, and its untie writes it in one round trip, without the version
+check of an update. A session untied unmodified is written when the store is
+freed (one still tied when the program ends is written by an C<END> block; a
+child process created by C<fork()> leaves those of its parent to it), and a
+session deleted in its own tie is never written. Until its untie, a new
+session can't be read nor found by another process. The Redis connection is
+still opened when the session is tied (unless C<reuse> gives one already
+open), so an unreachable server still makes the tie fail. If the write fails
+at untie (L<Apache::Session> doesn't propagate the error, an explicit
+C<save()> dies), it is tried again with the same data when the store is
+freed, with a warning if it fails again; deleting the session deletes what
+the failed write may have stored. With C<setId>, a session that already has
+this id is overwritten.
+
+The Lua script of an update also replaces the index entries of the session,
+in the same round trip and only if the session is written. So no proxy that
+spreads the keys between several Redis servers (twemproxy, Envoy...) must
+stand between this module and Redis: it would send the index sets to the
+server of the session. Redis Sentinel is fine. Without C<EVAL>, the index
+entries are replaced in one round trip after the session is written.
+
+Commands that don't depend on each other's reply are pipelined: a new session
+and its index entries are written in one round trip, and a session and its
+index entries are deleted in one round trip. With C<utimeOffset> and
+C<Index>, C<WATCH> and C<GET> are sent together. Failing to add an index
+entry or to write or delete the session is an error, failing to remove an old
+index entry is not.
 
 If another process updated the session meanwhile, the changes made since the
 read are applied, key by key, to the stored version, and the write is tried

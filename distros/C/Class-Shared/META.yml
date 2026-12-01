@@ -33,16 +33,16 @@ no_index:
 provides:
   Class::Shared:
     file: lib/Class/Shared.pm
-    version: 0.001.0
+    version: 0.001.1
   Class::Shared::Backend:
     file: lib/Class/Shared/Backend.pm
-    version: 0.001.0
+    version: 0.001.1
   Class::Shared::Frontend:
     file: lib/Class/Shared/Frontend.pm
-    version: 0.001.0
+    version: 0.001.1
   Class::Shared::Protocol:
     file: lib/Class/Shared/Protocol.pm
-    version: 0.001.0
+    version: 0.001.1
 recommends:
   IO::Socket::SSL: '2.0'
 requires:
@@ -69,5 +69,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Class-Shared
   homepage: https://metacpan.org/pod/Class::Shared
   repository: https://github.com/nigelhorne/Class-Shared.git
-version: 0.001.0
+version: 0.001.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

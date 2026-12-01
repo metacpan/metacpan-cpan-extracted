@@ -3,28 +3,20 @@ manufacturer: "MIDI Rock"
 port:
     in: "MIDI ROCK Joystick"
     out: "MIDI ROCK Joystick"
-pitch_wheel_change:
-  - min: -1892
-    max: 8192
 note_on:
-  - number: 85
-    note: "green"
-  - number: 86
-    note: "red"
-  - number: 87
-    note: "blue"
-  - number: 88
-    note: "yellow"
-  - number: 85
-    note: "green"
-  - number: 81
-    note: "encoder 1"
-  - number: 82
-    note: "encoder 2"
-  - number: 83
-    note: "encoder 3"
-  - number: 84
-    note: "encoder 4"
+  min: 81
+  max: 88
+  # 81: encoder 1
+  # 82: encoder 2
+  # 83: encoder 3
+  # 84: encoder 4
+  # 85: green
+  # 86: red
+  # 87: blue
+  # 88: yellow
+pitch_wheel_change:
+  min: -8192
+  max: 8192
 control_change:
   - number: 9
     note: "potentiometer"

@@ -1,0 +1,32 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kvset+json"
+      },
+      "method" : "GET",
+      "path_and_query" : "/kv?key=phase5-fixture-*&label=*&api-version=1.0&after=<continuation>"
+   },
+   "response" : {
+      "body" : {
+         "@nextLink" : "/kv?key=phase5-fixture-*&label=*&api-version=1.0&after=<continuation>",
+         "items" : [
+            {
+               "content_type" : null,
+               "etag" : "fixture-etag",
+               "key" : "phase5-fixture-alpha",
+               "label" : "integration",
+               "last_modified" : "2024-01-01T00:00:00+00:00",
+               "locked" : false,
+               "tags" : {},
+               "value" : "captured labeled alpha"
+            }
+         ]
+      },
+      "headers" : {
+         "content-type" : "application/vnd.microsoft.appconfig.kvset+json; charset=utf-8",
+         "link" : "</kv?key=phase5-fixture-*&label=*&api-version=1.0&after=<continuation>>; rel=\"next\""
+      },
+      "status" : 200
+   }
+}

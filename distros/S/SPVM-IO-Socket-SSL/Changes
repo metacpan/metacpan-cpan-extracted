@@ -1,3 +1,9 @@
+0.029 2026-12-01
+  [Test Improvement]
+    * Use Go::Context::Error instead of Go::Error::IOTimeout.
+  [Document Improvement]
+    * Rewrite document.
+    
 0.028 2026-11-30
   [Requirement Changes]
     * Require SPVM::Go 0.057.

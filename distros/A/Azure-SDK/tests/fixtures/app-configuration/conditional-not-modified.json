@@ -1,0 +1,16 @@
+{
+   "request" : {
+      "body" : null,
+      "headers" : {
+         "accept" : "application/vnd.microsoft.appconfig.kv+json",
+         "if-none-match" : "\"fixture-etag\""
+      },
+      "method" : "GET",
+      "path_and_query" : "/kv/phase5-fixture-alpha?api-version=1.0"
+   },
+   "response" : {
+      "body" : null,
+      "headers" : {},
+      "status" : 304
+   }
+}

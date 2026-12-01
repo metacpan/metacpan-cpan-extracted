@@ -252,15 +252,17 @@ async function run() {
   assert.equal(bulkError.elements['load-all'].disabled, false, 'bulk loading can be retried after an error');
   assert.match(bulkError.elements['module-status'].textContent, /Could not load/);
 
-  const advisoryFeed = JSON.stringify({Example: [{cpansa_id: 'CPANSA-Example-2026-01',
-    cves: ['CVE-2026-0001', 'CVE-2026-0002'], affected_versions: ['<2.00']},
-    {cpansa_id: 'CPANSA-Example-2026-02', cves: ['CVE-2026-0001'], affected_versions: ['<2.00']}]});
+  const advisoryList = epoch => JSON.stringify({meta: {epoch}, dists: {Example: {advisories: [
+    {id: 'CPANSA-Example-2026-01', cves: ['CVE-2026-0001', 'CVE-2026-0002'], affected_versions: ['<2.00']},
+    {id: 'CPANSA-Example-2026-02', cves: ['CVE-2026-0001'], affected_versions: ['<2.00']}]}}});
+  const advisoryFeed = advisoryList(Math.floor(Date.now() / 1000) - 3600);
   const cves = setup({modules: [row('Bundled::Affected', '99.00', 'L/LO/LOCAL/Example-1.00.tar.gz'),
     row('Unaffected', '0.01', 'L/LO/LOCAL/Example-2.00.tar.gz')], next_after: 'Unaffected'});
   assert.equal(cves.requests.length, 0, 'no CVE download until requested');
   assert.equal(cves.elements['cve-column'].hidden, true, 'CVE column hidden before checking');
   cves.elements['check-cves'].fire('click');
-  assert.match(cves.requests[0].url.href, /^https:\/\/cpan-security\.github\.io\//);
+  assert.equal(cves.requests[0].url.href,
+    'https://raw.githubusercontent.com/briandfoy/cpan-security-advisory/master/cpan-security-advisory.json');
   assert.equal(cves.elements['check-cves'].hidden, true, 'button replaced while downloading');
   assert.equal(cves.elements['cve-state'].hidden, false);
   assert.equal(cves.elements['cve-spinner'].hidden, false);
@@ -321,6 +323,17 @@ async function run() {
   failedCves.requests[2].respondText('{}');
   await tick();
   assert.equal(failedCves.elements['only-cves-label'].hidden, false, 'successful retry enables CVE filtering');
+
+  const staleCves = setup({modules: [row('Bundled::Affected', '99.00', 'L/LO/LOCAL/Example-1.00.tar.gz')], complete: true});
+  staleCves.elements['check-cves'].fire('click');
+  staleCves.requests[0].respondText(advisoryList(Math.floor(Date.now() / 1000) - 45 * 86400));
+  await tick();
+  assert.deepEqual(staleCves.names(), ['Bundled::Affected'], 'an old CVE list is still used');
+  assert.equal(staleCves.elements['cve-state'].hidden, false, 'an old CVE list keeps the status visible');
+  assert.equal(staleCves.elements['cve-spinner'].hidden, true);
+  assert.equal(staleCves.elements['cve-state'].className, 'cve-state cve-warning');
+  assert.match(staleCves.elements['cve-message'].textContent,
+    /^Warning: The CVE list may be out of date: its newest update is from \d{4}-\d\d-\d\d \(45 days ago\)\.$/);
 
   const distB = 'B/BB/BOB/Other-1.00.tar.gz';
   const big = Array.from({length: 13}, (_, i) => row('Big::M' + String(i).padStart(2, '0')));

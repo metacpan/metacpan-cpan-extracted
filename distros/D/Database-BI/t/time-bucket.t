@@ -154,17 +154,19 @@ subtest 'a count above one widens the bucket and keeps the calendar' => sub {
 	is _bucket('2026-10-27T00:00:00', '2w'), _bucket('2026-10-26T00:00:00', '2w'),
 		'and the two weeks of a 2w one are Monday-aligned as well';
 
-	# Sub-day intervals are floored out of the epoch, as the specification says,
-	# so a bucket is checked the way it is defined: it contains its value, and
-	# it is at most one step wide.  That holds in every time zone, which a
-	# 'starts at local midnight' assertion for 6h would not.
+	# Sub-day intervals are floored on the local clock, so a bucket is checked
+	# the way it is defined: it contains its value, it is at most one step wide,
+	# and the clock reading it starts at is a whole number of steps.  The date
+	# has no daylight-saving change, so this holds in every time zone.
 	for my $case ([ '1s', 1 ], [ '30s', 30 ], [ '15m', 900 ], [ '1h', 3600 ], [ '6h', 21_600 ]) {
 		my ($interval, $step) = @$case;
 		my $value = _local(2026, 10, 27, 14, 37, 21);
 		my $lo    = _bucket_epoch($value, $interval);
 		cmp_ok $lo, '<=', $value, "span('$interval') does not start after its value";
 		cmp_ok $value - $lo, '<', $step, "and is less than one $interval wide";
-		is $lo % $step, 0, "and starts on a multiple of $interval from the epoch";
+		my @lt = localtime($lo);
+		is((($lt[2] * 3600 + $lt[1] * 60 + $lt[0]) % $step), 0,
+			"and starts on a multiple of $interval on the local clock");
 	}
 };
 
@@ -527,7 +529,9 @@ subtest 'a relative range and a bucket in one URL' => sub {
 	# hours: a row must not sit in the future (the window's upper bound would cut
 	# it off), and two hours apart keeps them in separate buckets through a DST
 	# change, when a wall clock can repeat an hour an hour later.
-	my $top   = time() - (time() % 3600);
+	my $now   = time();
+	my ($sec, $min) = localtime($now);
+	my $top   = $now - $min * 60 - $sec;	# the local hour, not the UTC one
 	my @hours = ($top - 10_800, $top - 3600);
 
 	my @recent = ('id,when,amount');

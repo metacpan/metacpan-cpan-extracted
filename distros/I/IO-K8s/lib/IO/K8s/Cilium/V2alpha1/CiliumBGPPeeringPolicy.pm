@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2alpha1::CiliumBGPPeeringPolicy;
 # ABSTRACT: Cilium BGP peering policy
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'cilium.io/v2alpha1',
     resource_plural => 'ciliumbgppeeringpolicies';
@@ -22,7 +22,7 @@ IO::K8s::Cilium::V2alpha1::CiliumBGPPeeringPolicy - Cilium BGP peering policy
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 DESCRIPTION
 

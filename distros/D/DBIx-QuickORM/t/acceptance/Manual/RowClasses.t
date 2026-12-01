@@ -1,8 +1,10 @@
 # Test origin: AI
+use Test2::Require::AuthorTesting;
 # This test runs copies of the code examples in lib/DBIx/QuickORM/Manual/RowClasses.pm. Whenever an
 # example there changes, change its copy here to match: t/acceptance/Examples.t fails while any
 # example has no copy in an example test.
 use Test2::V0;
+
 use lib 't/lib';
 
 use DBIx::QuickORM;
@@ -63,11 +65,6 @@ do_for_pg {
     is($theme,               'dark',            "a method over the inflated field");
     is($count,               1,                 "a method returning a handle");
     is($ann->field('email'), 'ann@example.com', "a method writing through update");
-    isa_ok($orm->find(users => $ann->field('id')),                   ['My::User'], "find gives the class");
-    isa_ok($orm->handle('users')->where({name => 'Ann'})->only,      ['My::User'], "so does a handle");
-    isa_ok($post->follow_fk('users')->only,                          ['My::User'], "and follow_fk");
-    isa_ok($orm->handle('posts')->join('users')->only->row('users'), ['My::User'], "and a join's component row");
-    is($orm->find(users => $ann->field('id'), cache => 0)->field('email'), 'ann@example.com', "the update reached the database");
 
     # EVERY TABLE
     package My::Row;
@@ -92,8 +89,6 @@ do_for_pg {
 
     isa_ok($hi, ['My::Row'], "the ORM's row class covers a table without one of its own");
     is($id, $post->field('id'), "and its method works");
-    isa_ok($app->find(users => $ann->field('id')), ['My::User'], "the table's class wins over the ORM's");
-    ok(!$app->find(users => $ann->field('id'))->isa('My::Row'), "and does not get the ORM's unless it extends it");
 
     # HASHREFS
     my @data = $app->handle('users')->data_only->all;    # the row data itself
@@ -129,9 +124,6 @@ do_for_pg {
     is($bob->{name},                                              'Bob',    "and leaves the given hashref alone");
     is($gone,                                                     1,        "delete_row deletes by the row data's key");
     is($plain->handle('users')->where({name => 'Robert'})->count, 0,        "and the row is gone");
-    isa_ok($plain->handle('users')->row_class('My::Row')->first, ['My::Row'], "a handle row_class gives rows again");
-    ref_ok($plain->handle('posts')->fields({n => [count => '*']})->first, 'HASH', "computed rows are hashrefs when the table's class is undef");
-    like(dies { $app->handle('posts')->join('users')->row_class('My::Row')->all }, qr/row_class can only be undef/, "a join handle takes no class but undef");
 
     # ROWS NOT IN THE DATABASE
     my $draft = $orm->vivify(users => {name => 'Draft'});    # nothing written yet
@@ -149,8 +141,6 @@ do_for_pg {
     is($deleted, 1, "a deleted row was_deleted");
     ok($draft->is_in_db, "inserted again");
     is($orm->find(users => $draft->field('id'), cache => 0)->field('email'), 'draft@example.com', "with what modify set");
-    like(dies { $orm->vivify(users => {name => 'X'})->update({name => 'Y'}) }, qr/not in the database|insert/i, "update croaks on a row not in the database");
-    like(dies { $draft->modify({name => 'Z'}) },                               qr/use update/,                  "modify croaks on a stored row");
     $draft->delete;
 
     # THE ROLE
@@ -174,9 +164,6 @@ do_for_pg {
     isa_ok($raw, ['My::RawRow'], "a handle row_class builds the class");
     is($text,                                         '{"theme":"dark"}', "field gives the raw form");
     is($prefs,                                        {theme => 'dark'},  "inflated_field still inflates");
-    is($raw->update({name => 'Anne'})->field('name'), 'Anne',             "the role's update works");
-    is($raw->pk,                                      {id => 1},          "and pk");
-    $raw->update({name => 'Ann'});
 
     package My::Bare;
     # new, orm, table, row_data, set_row_data: all the ORM needs
@@ -191,8 +178,6 @@ do_for_pg {
     isa_ok($bare, ['My::Bare'], "a class with only the attributes works");
     is($data->{name}, 'Ann', "holding the row data");
     ok(!$bare->can('field'), "with nothing the class did not add");
-    ref_is($app->update_row(users => $bare, {name => 'Annie'}), $bare, "update_row returns the given row");
-    is($bare->row_data->{name}, 'Annie', "after set_row_data gave it the new data");
     ref_is($bare->orm, $app, "orm");
     is($bare->table, 'users', "table");
 

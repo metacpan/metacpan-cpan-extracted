@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::GcpIDTokenAuthCredentials;
 # ABSTRACT: GcpIDTokenAuthCredentials represents the credentials for GCP ID token authentication.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s identityId => '+IO::K8s::ExternalSecrets::V1::SecretKeySelector', { required => 'schema' };
@@ -20,7 +20,7 @@ IO::K8s::ExternalSecrets::V1::GcpIDTokenAuthCredentials - GcpIDTokenAuthCredenti
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 identityId
 

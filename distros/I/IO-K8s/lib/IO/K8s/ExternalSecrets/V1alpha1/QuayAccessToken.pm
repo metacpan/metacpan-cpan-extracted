@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1alpha1::QuayAccessToken;
 # ABSTRACT: QuayAccessToken generates Quay oauth token for pulling/pushing images
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject
     api_version     => 'generators.external-secrets.io/v1alpha1',
     resource_plural => 'quayaccesstokens',
@@ -24,7 +24,7 @@ IO::K8s::ExternalSecrets::V1alpha1::QuayAccessToken - QuayAccessToken generates 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 spec
 

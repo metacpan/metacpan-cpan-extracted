@@ -1,0 +1,9 @@
+[Unit]
+Description=teai NATS hub
+
+[Service]
+ExecStart=/usr/sbin/nats-server -c %h/.config/teai/nats.conf
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

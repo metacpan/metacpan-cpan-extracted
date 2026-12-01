@@ -2,7 +2,7 @@
 package AWS::S3::Request::ListAllMyBuckets;
 
 use Moose;
-use AWS::S3::Signer;
+
 
 with 'AWS::S3::Roles::BucketAction';
 

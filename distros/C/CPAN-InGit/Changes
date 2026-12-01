@@ -1,3 +1,19 @@
+0.009 - 2026-11-30
+  - Change default CVE list to the one used by CPANSA::DB (cpan-security-advisory.json
+    of https://github.com/briandfoy/cpan-security-advisory) instead of the
+    cpansa-feed of CPAN-Security, which stopped being updated in July 2026.
+  - Warn when the newest information in the CVE list is more than 30 days old,
+    in cpangit-audit (on STDERR and in `cve_list.warning` of the JSON) and in
+    the web interface.
+  - load_advisories remembers the ETag of the CVE list (in a file beside it)
+    so that an unchanged list is not downloaded again from a server which
+    ignores If-Modified-Since.
+  - Advisories: new attribute `generated`, new methods `data_date` and
+    `stale_warning`.  An affected version without a comparison operator
+    means exactly that version.
+  - Web interface: a range which can't be understood now marks the release as
+    affected, like cpangit-audit, instead of failing the whole CVE check.
+
 0.008 - 2026-11-28
   - CPAN::InGit:
      - lookup_branch: new method that finds local branches *or* remote

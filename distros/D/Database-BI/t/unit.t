@@ -2678,6 +2678,22 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 			'json_lists: a file that is a list of rows holds no lists');
 		delete $ledger{'api.DataSource.json_lists'};
 
+		SKIP: {
+			skip 'Excel::Writer::XLSX is not installed', 1
+				unless eval { require Excel::Writer::XLSX; require Spreadsheet::ParseXLSX; 1 };
+			my $xdir = File::Temp::tempdir(CLEANUP => 1);
+			my $book = Excel::Writer::XLSX->new("$xdir/wb.xlsx");
+			$book->add_worksheet('One')->write_row(0, 0, ['a']);
+			$book->add_worksheet('Two')->write_row(0, 0, ['b']);
+			$book->close;
+			message_ok(DataSource => 'error_sheet_not_found',
+				$err->(directory => $xdir, table => 'wb', internal_table => 'Three'), ['wb', 'Three', 'One, Two']);
+			is_deeply(Database::BI::Model::DataSource->xlsx_sheets("$xdir/wb.xlsx"),
+				[ { name => 'One', columns => ['a'] }, { name => 'Two', columns => ['b'] } ],
+				'xlsx_sheets: each sheet, with its columns');
+		}
+		delete $ledger{'api.DataSource.xlsx_sheets'};
+
 		my $odd = unit_sqlite('odd.sqlite', 'CREATE TABLE "bad name" (id INTEGER)', 'CREATE TABLE good (id INTEGER)');
 		my $unsafe = $err->(directory => $dir_of->($odd), table => 'odd', internal_table => 'bad name');
 		like $unsafe, qr/\AThe table "bad name" in /, 'error_table_name_unsafe says which table';
@@ -3283,6 +3299,12 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		$tm->get_ok('/view/nosuch_table')->status_is(404);
 		message_ok(Dashboard => 'error_table_missing', $tm->tx->res->body, ['nosuch_table'], 1);
 
+		$tm->app->config->{print_pdf_max_rows} = 1;
+		$tm->get_ok("/export?l=$SPEC&format=pdf")->status_is(413);
+		my ($pdf_rows) = $tm->tx->res->body =~ /\AThis view has ([0-9]+) rows/;
+		message_ok(Dashboard => 'error_pdf_too_many', $tm->tx->res->body, [ $pdf_rows, 1 ]);
+		delete $tm->app->config->{print_pdf_max_rows};
+
 		$tm->get_ok('/api/stat')->status_is(400);
 		message_ok(Dashboard => 'error_path_required', $tm->tx->res->json->{error});
 		$tm->post_ok("/export?l=$SPEC&dir=/no/such/dir&filename=x.csv")->status_is(404);
@@ -3338,6 +3360,25 @@ subtest 'Geocode.models_with_cache -- does not mutate the caller hashref' => sub
 		message_ok(Dashboard => 'error_upload_none', $tm->tx->res->json->{error});
 		$tm->post_ok('/upload' => form => { file => { content => 'x', filename => 'x.exe' } })->status_is(415);
 		message_ok(Dashboard => 'error_upload_ext', $tm->tx->res->json->{error});
+		$tm->post_ok('/upload' => form => { file => { content => "a,b\ncaf\xe9,1\n", filename => 'latin.csv' } })->status_is(200);
+		message_ok(Dashboard => 'upload_encoding_note', $tm->tx->res->json->{note}, ['Windows-1252']);
+
+		# The Alerts panel's check: no limits, unreadable data, no model folder.
+		my $ta = Test::Mojo->new('Database::BI', { data_dir => tempdir(CLEANUP => 1), model_dir => tempdir(CLEANUP => 1) });
+		$ta->post_ok('/api/analyses' => json => { name => 'A', datasets => [ { spec => 'table:nothing' } ],
+			visuals => [ { kind => 'bar', encode => { cat => 'a', value => 'b' } } ] })->status_is(201);
+		my $aid = $ta->tx->res->json->{id};
+		$ta->post_ok("/api/analyses/$aid/alerts/check" => json => {})->status_is(400);
+		message_ok(Dashboard => 'error_alerts_none', $ta->tx->res->json->{error});
+		$ta->patch_ok("/api/analyses/$aid" => json => { alerts => { thresholds => [ { measure => 'count', op => 'gt', value => 1 } ] } })->status_is(200);
+		$ta->post_ok("/api/analyses/$aid/alerts/check" => json => {})->status_is(400);
+		message_ok(Dashboard => 'error_alerts_data', $ta->tx->res->json->{error});
+		{
+			no warnings qw(redefine once);
+			local *Database::BI::Controller::Dashboard::_alert_files = sub { () };
+			$ta->post_ok("/api/analyses/$aid/alerts/check" => json => {})->status_is(503);
+			message_ok(Dashboard => 'error_alerts_store', $ta->tx->res->json->{error});
+		}
 		# The size is what is mocked, not the body.  A really oversized body has the
 		# server answer and close while the client still writes, which on Windows can
 		# lose the answer; the subtest for POST /upload above sends a real one.

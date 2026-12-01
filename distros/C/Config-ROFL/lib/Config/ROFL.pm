@@ -1,5 +1,5 @@
 package Config::ROFL;
-our $VERSION = '1.09';
+our $VERSION = '1.13';
 
 use strict;
 use warnings;
@@ -279,8 +279,13 @@ L<Config::JFDI>
 
 L<Config::ZOMG>
 
-=head1 COPYRIGHT
+=head1 COPYRIGHT AND LICENSE
 
-Nicolas Mendoza 2023 - All rights reserved
+Copyright (c) 2023-2026, Nicolas Mendoza.
+
+This library is released under the MIT NON-AI License: MIT, except that it
+may not be used to train or improve machine learning or AI, nor be included
+in a dataset for that. See the F<LICENSE> file in the distribution for the
+full text.
 
 =cut

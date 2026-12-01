@@ -2,7 +2,7 @@ package DBIx::QuickORM::Txn;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Object::HashBase qw{
     <connection
@@ -148,19 +148,19 @@ in a process other than the one that opened it.
 
 =cut
 
-# Each sets the lookup table's caller slot, which records who cleared the row cache of a transaction whose outcome
-# is unknown (see DBIx::QuickORM::LookupTable, "Who made a hash stop being canon").
+# Each sets the Debug object's caller slot, which records who cleared the row cache of a transaction whose outcome
+# is unknown (see DBIx::QuickORM::Debug, "The caller slot").
 sub commit {
-    my $self   = shift;
-    my $lookup = $self->{+CONNECTION}->debug && $self->{+CONNECTION}->lookup;
-    local $lookup->{caller} = [(CORE::caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+CONNECTION}->debug;
+    local $debug->{caller} = [(CORE::caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $self->{+CONNECTION}->commit_txn($self);
 }
 
 sub rollback {
-    my $self   = shift;
-    my $lookup = $self->{+CONNECTION}->debug && $self->{+CONNECTION}->lookup;
-    local $lookup->{caller} = [(CORE::caller(0))[0 .. 3]] if $lookup && !$lookup->{caller};
+    my $self  = shift;
+    my $debug = $self->{+CONNECTION}->debug;
+    local $debug->{caller} = [(CORE::caller(0))[0 .. 3]] if $debug && !$debug->{caller};
     return $self->{+CONNECTION}->rollback_txn($self);
 }
 

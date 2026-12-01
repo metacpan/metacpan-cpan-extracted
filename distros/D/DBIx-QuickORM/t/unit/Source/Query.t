@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBIx::QuickORM::Source::Query;
 
 my $q = DBIx::QuickORM::Source::Query->new(sql => 'SELECT a FROM t WHERE b = ?', binds => [1]);

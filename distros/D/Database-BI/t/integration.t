@@ -4055,11 +4055,14 @@ subtest 'SFTP: an unreachable or misbehaving host is a message' => sub {
 };
 
 subtest 'Redis: an unreachable server is a message, and is given timeouts' => sub {
-	plan skip_all => 'needs Redis' unless eval { require Redis; 1 };
+	# The class to mock is the one the app loads: Redis::Fast when it is
+	# installed, else Redis.  Mocking Redis alone saw nothing where both are.
+	my ($class) = grep { (my $file = "$_.pm") =~ s{::}{/}g; eval { require $file; 1 } } qw(Redis::Fast Redis);
+	plan skip_all => 'needs Redis::Fast or Redis' unless $class;
 	my $tm = _isolated_app();
 	my $server = 'redis://127.0.0.1:1';
 	my @built;
-	my $guard = mock_scoped('Redis', new => sub {
+	my $guard = mock_scoped($class, new => sub {
 		my ($class, %args) = @_;
 		push @built, \%args;
 		die "Could not connect to Redis server at 127.0.0.1:1: Connection refused\n";

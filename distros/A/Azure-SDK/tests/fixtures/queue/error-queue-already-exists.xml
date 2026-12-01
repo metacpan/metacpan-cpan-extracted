@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Error>
+  <Code>QueueAlreadyExists</Code>
+  <Message>The specified queue already exists.
+RequestId:4fd952a9-f3b6-4238-9116-7af0c45bc6a7
+Time:2026-08-25T03:14:06.605Z</Message>
+</Error>

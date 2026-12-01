@@ -2,6 +2,25 @@ Revision history for Ekorn-Pipeline-Futures
 
 Unreleased
 
+v0.1.1 2026-11-30
+
+    The docs warn of a local over an await, and their bold is as written.
+
+    Only the docs change. A block with a local in force at an await that
+    waits ends the whole program, which the POD and both manuals now
+    say (Ekorn-Pipeline 2026-0064), and bold around code reads as bold
+    on MetaCPAN (Ekorn-Pipeline 2026-0069).
+
+    - The POD, the reference and the how-to say not to keep $_, or any
+      other package variable, with local in a block that then waits at
+      an await: Future::AsyncAwait, as of version 0.71, panics and
+      aborts the whole program, which try can't catch (Ekorn-Pipeline
+      2026-0064).
+    - In the manuals' POD, and so on MetaCPAN, bold that starts or ends
+      with code, or has it within, is bold, rather than left with its
+      asterisks, or the text between two such bolds made bold instead
+      (Ekorn-Pipeline 2026-0069).
+
 v0.1.0 2026-11-29
 
     Stages that wait on Futures and promises, for concurrent I/O, with a

@@ -17,7 +17,7 @@ use Ekorn::Pipeline::Workers::Wire qw(
     write_frame read_frame unplaced
     token_variable);
 
-our $VERSION = 'v0.1.0';
+our $VERSION = 'v0.1.2';
 
 # Croak at the line that called Ekorn::Pipeline.
 our @CARP_NOT

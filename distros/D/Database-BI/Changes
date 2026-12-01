@@ -1,5 +1,77 @@
 Revision history for Database-BI
 
+0.025.0	Mon Nov 30 09:07:38 PM EST 2026
+	[ Security ]
+	- On Windows, characters cmd.exe would act on are taken out of
+	  BI_ALERT_SUBJECT before the delivery command runs.
+
+	[ Enhancements ]
+	- Time buckets: span=1dec and span=1c group by decade and century
+	  (2dec, 5c and so on count from year 0).  A column that holds only a
+	  year, such as 1887, now takes the year, decade and century buckets;
+	  it gave (unparseable) before.  The Time bucket menus offer both.
+	- Time range, for historical data: first and last decade and year in
+	  the data, counted from the chosen column's own earliest and latest
+	  day, not from today.  They add ordinary date filters, so links keep
+	  the dates.  /api/range lists them as windows.
+	- Print: every printout has a heading naming the view's filters, time
+	  range and duplicate setting.  New Print shown prints only the rows on
+	  the screen.  New PDF button (GET /export?format=pdf, Latin-1 text, up to 50,000 rows) makes
+	  the PDF on the server, and Print offers it past 10,000 rows.
+	- Alerts without cron: a saved canvas's Alerts panel sets limits on its
+	  numbers, checks them (Check now, Try it) and lists recent alerts.  Set
+	  alert_every to have the server check on a timer and alert_notify_cmd to
+	  deliver what it announces.  script/bi-alert shares its throttle.
+	- Uploading a CSV, TSV, PSV or JSON file that is not UTF-8 (Excel's plain
+	  CSV on Windows is Windows-1252) now reads it correctly, and the table
+	  page says which encoding was used.  UTF-16 files with a BOM work too.
+	- Excel workbooks with several sheets: /open sends you to the table
+	  picker, which lists each sheet; ?sheet=NAME (or it=NAME) opens one,
+	  including a sheet whose name has spaces.
+
+	[ Bug fixes ]
+	- Hour, minute and second buckets start on the local clock.  They were
+	  counted in UTC: 30 or 45 minutes out in zones such as India and Nepal,
+	  and 6h and other wide buckets did not start at midnight.
+	- On macOS and Windows, dates before 1900 or 1970 are read: weekday,
+	  week, hour and time buckets gave (unparseable) or nothing for them.
+	- On Windows, a canvas alert's delivery command (and bi-alert's) is
+	  started without fork, which could end the running server.
+	- On perl 5.28 every save (an export, a calculated field, a canvas) was
+	  a 500 error, "Undefined subroutine called", and so was bi-extract.
+	  A stray "no autodie" in the file that takes the save lock left flock
+	  and unlink undefined there.  It is gone, and a test stops it coming
+	  back.
+	  Fixes https://matrix.perl-magpie.org/results/07fdfa68-e6ea-11f1-a97f-a124ff86eec4
+	- Calc fields: a formula that cannot be read, such as "amount +", is
+	  refused when you save it, with a message that names the field.  It
+	  was saved, and found out each time the table was drawn.  A formula
+	  that names a column the file does not have yet is still kept: it
+	  may come from a lookup, an extraction or a cross-row column.
+	- Group values: a group with no values is refused.  It matched no row,
+	  so every row showed as (other).
+
+	[ Documentation ]
+	- Tutorial: a five-minute tour, and a new chapter, Map: colours,
+	  outlines and shading, which takes the advanced options out of the
+	  Map chapter.
+	- Tutorial: the two chapters called "Add columns from another file" are
+	  now Merge and Lookups, and the glossary and FAQ explain the words and
+	  the buttons a new reader meets first.
+
+	[ Other ]
+	- New prerequisite PDF::API2 2.042 or later, which writes the
+	  server-side PDF.
+	- A PDF of more than 2,000 rows is made in a separate process, so the
+	  server goes on answering (not on Windows).
+	- The column headings' tooltip says a column can be dragged.
+	- CI tests the oldest PDF::API2 allowed, and Perl 5.42 on Windows.
+	- New t/first-time-user.t: first-use flows from an empty install, with
+	  bare, empty and untidy input, repeated calls, and each saved-model
+	  panel given input it cannot use.
+	- A test failed where Redis::Fast is installed.
+	  Fixes https://matrix.perl-magpie.org/results/890e4078-e89c-11f1-a7a2-04e96d8775ea
+
 0.024.0	Sun Nov 22 09:10:13 PM EST 2026
 	[ Enhancements ]
 	- JSON Lines (.jsonl, .ndjson) files open as a table, a row to a
@@ -1206,7 +1278,7 @@ Revision history for Database-BI
       _detect_file_info tests whether any value looks like a date (YYYY-MM-DD,
       M/D/YYYY) or a signed/accounting-notation number.  If so, the file is
       treated as header-less: all rows (including the first) are read directly
-      and column names are synthesised from the inferred data types — date
+      and column names are synthesised from the inferred data types -- date
       values become "Date", numeric/currency values become "Amount", and free
       text becomes "Description".  Duplicate types are disambiguated with a
       numeric suffix (Date2, Amount2, ...).  This allows bank and accounting
@@ -1217,7 +1289,7 @@ Revision history for Database-BI
       using a TTL-based key, so repeated visits to the same /import URL avoid
       a network round-trip on every page load.  File-backed tables are cached
       using a key that encodes the file's mtime, so a changed file naturally
-      produces a cache miss without any explicit invalidation — the stale entry
+      produces a cache miss without any explicit invalidation -- the stale entry
       is orphaned and reclaimed when the process restarts or the CHI Memory
       driver's GC runs.  The cache TTL and driver can be overridden in
       database_bi.conf via the "cache" key: { driver => 'File', ttl_url => '5 min' }.
@@ -1226,7 +1298,7 @@ Revision history for Database-BI
       delegating to Database::Abstraction's columns().  D::A fetches URL data
       lazily (in _open(), not in new()), so calling _db->columns() after a CHI
       cache hit (which bypasses _open()) would trigger an unexpected live network
-      request — failing with a non-200 error even when valid cached data was
+      request -- failing with a non-200 error even when valid cached data was
       available.  Returning undef lets _get_columns derive column names from the
       cached data records, which is correct since URL/HTML tables have no
       canonical column order anyway.
@@ -1243,7 +1315,7 @@ Revision history for Database-BI
     - Line graphs now animate on initial page load (requires HTML::D3 >= 0.13).
       The line draws left-to-right via a stroke-dashoffset transition (1200 ms,
       easeLinear); data-point circles fade in after the line finishes (300 ms
-      fade, 1200 ms delay).  Zoom and reset redraws are not animated — a
+      fade, 1200 ms delay).  Zoom and reset redraws are not animated -- a
       per-page initialDrawDone flag ensures the effect fires only once.
       When the viewer's OS has prefers-reduced-motion enabled the animation
       is skipped entirely and the chart appears instantly.
@@ -1462,8 +1534,8 @@ Revision history for Database-BI
 
 0.003.2	Wed Aug 26 09:24:45 PM EDT 2026
     [ Bug Fixes ]
-    - Large CSV files (> 16 KB) with column names containing spaces — such as
-      bank-export files with an "Account Number" column — now render correctly.
+    - Large CSV files (> 16 KB) with column names containing spaces -- such as
+      bank-export files with an "Account Number" column -- now render correctly.
       Files exceeding Database::Abstraction's default 16 KB slurp threshold
       previously fell through to the DBD::CSV SQL path, which sanitizes column
       names (lowercases them and replaces spaces with underscores, so "Account
@@ -1551,7 +1623,7 @@ Revision history for Database-BI
       Config values (platform, language) remain as fallbacks for when a
       module is unavailable, the header is absent, or no template directory
       exists for the detected value.
-    - Add "Refresh" button (↻) to the toolbar next to Export.  Pressing it
+    - Add "Refresh" button (reload) to the toolbar next to Export.  Pressing it
       reloads the current view from disk, picking up any changes to the
       source file(s) since the page was last loaded.  All URL state (joins,
       filters, dedup) is preserved because location.reload() reuses the

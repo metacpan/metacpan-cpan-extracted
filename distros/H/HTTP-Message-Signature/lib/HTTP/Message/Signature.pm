@@ -6,6 +6,7 @@ use v5.24;
 use Moo;
 
 use Carp qw( carp croak );
+use Crypt::Digest;
 use Crypt::PK::Ed25519;
 use Crypt::PK::RSA;
 use Hash::Ordered;
@@ -14,7 +15,7 @@ use HTTP::Request;
 use HTTP::StructuredField v0.0.5;
 use LWP::UserAgent;
 use JSON          qw( decode_json ); # used by CryptX
-use List::Util    1.29 qw( first max pairmap );
+use List::Util    1.29 qw( any first max pairmap );
 use MIME::Base64  qw( decode_base64 );
 use PerlX::Maybe  qw( maybe );
 use Ref::Util     qw( is_blessed_ref is_plain_hashref );
@@ -31,7 +32,7 @@ use experimental qw( lexical_subs signatures );
 
 use namespace::autoclean;
 
-our $VERSION = 'v0.1.2';
+our $VERSION = 'v0.2.0';
 
 
 
@@ -94,7 +95,7 @@ has signature_agent => (
         }
         if ( $agent =~ /\A [a-z\*][a-z0-1_\-\.\*]* = /ax ) {
             my ($key) = $self->headers->header("signature-agent-key") || $self->signature_labels;
-            my $agents = HTTP::StructuredField->parse_dictionary(  $agent );
+            my $agents = HTTP::StructuredField->parse_dictionary( $agent );
             $agent = $agents->get( unquote($key) )->value;
         }
         return $agent;
@@ -151,14 +152,17 @@ has public_keys_json => (
         my $req = HTTP::Request->new(
             GET => $uri,
             [
-                Accept       => join( ",", keys $types->%* ),
+                'Accept'     => join( ",", keys $types->%* ),
                 'User-Agent' => sprintf( 'Perl-%s-%s', __PACKAGE__, $VERSION ),
+                'Want-Content-Digest' => 'sha-512=10, sha-256=9',
             ]
         );
 
         my $res = $self->user_agent->request($req);
 
         if ( $res->is_success && $types->{ $res->content_type } ) {
+
+            $res->max_body_size( $self->max_public_keys_json_size );
 
             if ( $self->verify_public_keys ) {
 
@@ -171,7 +175,7 @@ has public_keys_json => (
                         public_keys_json => $res->decoded_content,
                     );
 
-                    $check->verify or croak "signatures-directory was not signed";
+                    $check->verify( { check_digest => 1 } ) or croak "signatures-directory was not signed";
 
                 }
                 else {
@@ -179,8 +183,6 @@ has public_keys_json => (
                 }
 
             }
-
-            $res->max_body_size( $self->max_public_keys_json_size );
 
             return $res->decoded_content;
         }
@@ -214,6 +216,9 @@ has public_keys => (
             splice( $pks->{keys}->@*, $max );
             carp "public_keys truncated to the first ${max} keys";
         }
+
+        # TODO cache keys here, by signature_agent_uri->authority and key id
+
         return $pks;
     },
 );
@@ -234,6 +239,15 @@ has require_tag => (
 );
 
 
+sub has_signature($self) {
+
+    my $headers = $self->headers;
+    return $headers->header('signature-input') # check for this first as per RFC
+        && $headers->header('signature');
+
+}
+
+
 sub is_expired( $self, $label = undef ) {
     my $input = $self->_get_input_from_label( $label // $self->_get_default_label );
     my $expires = $input->params->get("expires") or return undef;
@@ -243,6 +257,18 @@ sub is_expired( $self, $label = undef ) {
 
 sub verify( $self, $options = undef ) {
 
+    if ( my $err = $self->check_signature($options) ) {
+        carp $err;
+        return 0;
+    }
+
+    return 1;
+}
+
+sub check_signature( $self, $options = undef ) {
+
+    return "no signature" unless $self->has_signature;
+
     $options //= {};
     $options = { label => $options } unless is_plain_hashref($options);
 
@@ -250,22 +276,19 @@ sub verify( $self, $options = undef ) {
     my $input = $self->_get_input_from_label($label);
 
     if ( $options->{check_expires} //= 1 ) {
-        croak "signature is expired" if $self->is_expired;
+        return "signature is expired" if $self->is_expired;
     }
 
     if ( $options->{check_created} //= 1 ) {
         my $created = $input->params->get("created");
-        croak "signature is postdated" if $created && $created->value > time;
+        return "signature is postdated" if $created && $created->value > time;
     }
 
     if ( $self->has_require_tag ) {
         my $check = $input->params->get("tag");
         my $tag = $self->require_tag;
-        croak "tag is not '${tag}'" unless $check && $check->value eq $tag;
+        return "tag is not '${tag}'" unless $check && $check->value eq $tag;
     }
-
-    my $keyid = $input->params->get("keyid") or croak "no keyid was found in the signature-input";
-    my $kid   = unquote( $keyid->value );
 
     state $algs = {
         "ed25519"        => { class => "Crypt::PK::Ed25519", key => { kty => "OKP", crv => "Ed25519" } },
@@ -275,8 +298,11 @@ sub verify( $self, $options = undef ) {
     my $alg  = eval { $input->params->get("alg")->value } or croak "missing alg parameter";
     my $meta = $algs->{ $alg } or croak "unsupported algorithm";
 
-    my $key = first { $_->{kid} eq $kid } $self->public_keys->{keys}->@*
-      or croak "keyid '${kid}' was not found in the public keys";
+    my $keyid = $input->params->get("keyid") or croak "no keyid was found in the signature-input";
+    my $kid   = unquote( $keyid->value );
+
+    my $key = $self->_get_key($kid)
+      or return "keyid '${kid}' was not found in the public keys";
 
     # TODO: add support for looking up keys from a cache based on agent URL and key id, and alg
 
@@ -294,7 +320,38 @@ sub verify( $self, $options = undef ) {
 
     my $base = $self->_generate_signature_base($options);
 
-    return $pk->verify_message( $sig, $base, @params );
+    $pk->verify_message( $sig, $base, @params )
+        or return "signature failed";
+
+    if ( $self->is_response && $options->{check_digest} ) {
+
+        if (my @digests = $self->headers->header("content-digest") ) {
+
+            unless ( any { $_->value eq "content-digest" } $input->value->@* ) {
+                carp "content-digest is not part of the signature-input";
+            }
+
+            my $digests = HTTP::StructuredField->parse_dictionary( join(",", @digests ) );
+
+            my $alg = first { $digests->exists($_) } qw/ sha-512 sha-256 /;
+
+            my $d = Crypt::Digest->new( uc $alg =~ s/\-//g );
+            # Note: RFC 9530 the Content-Digest is of the encoded content
+            $d->add( $self->message->content );
+            unless ( $d->digest eq $digests->get($alg)->value ) {
+                return "content-digest ${alg} does not match";
+            }
+
+        }
+    }
+
+    return undef;
+}
+
+sub _get_key( $self, $kid ) {
+
+    return first { $_->{kid} eq $kid } $self->public_keys->{keys}->@*;
+
 }
 
 sub _get_default_label($self) {
@@ -441,7 +498,7 @@ __END__
 
 =encoding UTF-8
 
-=for stopwords Auth JWK pss rsa sha512
+=for stopwords Auth JWK
 
 =head1 NAME
 
@@ -449,7 +506,7 @@ HTTP::Message::Signature - Verify HTTP Message Signatures (RFC 9421)
 
 =head1 VERSION
 
-version v0.1.2
+version v0.2.0
 
 =head1 SYNOPSIS
 
@@ -611,6 +668,12 @@ A predicate for L</require_tag>.
 
 =head1 METHODS
 
+=head2 has_signature
+
+Returns true if the L</message> has a signature.
+
+Added in v0.2.0.
+
 =head2 is_expired
 
   $sig->is_expired($label);
@@ -624,6 +687,20 @@ By default this is checked by L</verify> since v0.1.0 unless the C<check_expires
   $sig->verify( \%options ) or die "Signature did not verify";
 
 Returns true if the signature was verified.
+
+This is not a wrapper around L</check_signature>.
+
+Warning will be emitted on failure.
+
+=head2 check_signature
+
+  if ( my $error = $sig->check_signature( \%options ) ) {
+     croak "signature check failed: ${error}";
+  }
+
+This returns false if the signature check succeeded, or the reason why it failed.
+
+Added in v0.2.0.
 
 Options contains the following:
 
@@ -641,6 +718,14 @@ When true (by default), the expiration is checked.
 
 When true (by default), the created time is checked.
 
+=item C<check_digest>
+
+When true, a digest of the encoded content is checked against the C<Content-Digest> header, if there is one.
+
+It is not enabled by default, and is only called for responses, if there is a header.
+
+Added in v0.2.0.
+
 =back
 
 Note: C<\%options> were added in v0.1.0.
@@ -652,7 +737,7 @@ The C<label> was passed as the second argument in earlier versions,
 
 =head2 Signature Algorithms
 
-The current version only supports the "ed25519" and "rsa-pss-sha512" algorithms.
+The current version only supports the C<ed25519> and C<rsa-pss-sha512> algorithms.
 
 =head2 Missing Signature-Agent headers
 
@@ -664,8 +749,8 @@ The current version of this module does not support multiple signatures.
 
 =head2 Content Digests
 
-The L</verify> method only checks the signature.
-If the signature includes a C<Content-Digest> header, then the digest of the message body will need to be validated separately.
+Only the C<sha-256> and C<sha-512> algorithms are supported when checking C<Content-Digest> headers.
+However, these are the only active algorithms in L<RFC 9530|https://www.rfc-editor.org/info/rfc9530/>.
 
 =head1 SECURITY CONSIDERATIONS
 
@@ -706,7 +791,11 @@ L<RFC 7517: JSON Web Key (JWK)|https://www.rfc-editor.org/info/rfc7517>
 
 L<RFC 9421: HTTP Message Signatures|https://www.rfc-editor.org/info/rfc9421>
 
+L<RFC 9530: Digest Fields|https://www.rfc-editor.org/info/rfc9530/>
+
 L<RFC 9651: Structured Field Values for HTTP|https://www.rfc-editor.org/info/rfc9651>
+
+L<https://www.iana.org/assignments/http-message-signature>
 
 =head1 SOURCE
 

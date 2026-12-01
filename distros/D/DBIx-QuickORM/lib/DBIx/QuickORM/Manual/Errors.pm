@@ -2,7 +2,7 @@ package DBIx::QuickORM::Manual::Errors;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 =pod
 

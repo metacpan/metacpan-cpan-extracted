@@ -11,7 +11,7 @@ use Business::OnlinePayment::HTTPS;
 use vars qw($VERSION $DEBUG @ISA $me);
 
 @ISA = qw(Business::OnlinePayment::HTTPS);
-$VERSION = '0.12';
+$VERSION = '0.13';
 $VERSION = eval $VERSION; # modperlstyle: convert the string into a number
 
 $DEBUG = 0;
@@ -418,7 +418,11 @@ sub submit {
   $self->order_number($response->{TransactionID} || '');
   $self->authorization($response->{Approval} || '');
   $self->cvv2_response($response->{CVV2} || '');
-  $self->avs_code($response->{AVS} || '');
+  if ( ref($response->{AVS}) eq 'HASH' && ! keys(%{$response->{AVS}}) ) { #empty
+    $self->avs_code('');
+  } else {
+    $self->avs_code($response->{AVS} || '');
+  }
 
   $self->is_success($self->result_code() eq '000' ? 1 : 0);
 

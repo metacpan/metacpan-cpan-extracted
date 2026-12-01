@@ -1,0 +1,57 @@
+Revision history for Config-ROFL
+
+1.13  2026-12-01
+    - The license is now the MIT NON-AI License; see LICENSE.
+    - Fix: the module's $VERSION matches the distribution again; it was
+      stuck at 1.09.
+    - New: a README, and META links to the GitHub repository and issues.
+    - New: META declares that perl 5.10 is needed.
+
+1.12  2024-06-23
+    - Fix: require a File::Share recent enough to find the share dir
+      under blib.
+
+1.11  2024-06-20
+    - New: Strawberry Perl's site share dir can be given explicitly.
+
+1.10  2024-06-19
+    - New: config values can be overridden by environment variables with
+      a given prefix.
+    - New: the module declares its $VERSION and abstract.
+
+1.09  2024-03-24
+    - Fix: require Config::Any 0.33; Config::ZOMG allows broken versions.
+
+1.08  2024-02-26
+    - Fix: no "Found config via" warning on every load; debug output only
+      with CONFIG_ROFL_DEBUG set.
+    - Fix: the relative share dir is also found when run from a share/
+      folder.
+    - CONFIG_ROFL_RELATIVE_DIR is no longer read; use the relative_dir
+      attribute.
+
+1.07  2023-10-08
+    - Internal cleanup.
+
+1.06  2023-10-08
+    - Fix: declare the test requirements.
+
+1.05  2023-10-07
+    - Fix: require namespace::clean.
+
+1.04  2023-10-07
+    - Fix: subclasses look up their own config paths.
+
+1.03  2023-10-03
+    - Fix: require Path::Tiny.
+
+1.02  2023-10-03
+    - Fix: require Types::Standard.
+
+1.01  2023-10-02
+    - New: documentation.
+    - New: the relative share dir is set with the relative_dir attribute
+      instead of CONFIG_ROFL_RELATIVE_DIR.
+
+1.0   2023-10-01
+    - First release.

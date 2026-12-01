@@ -1,5 +1,5 @@
 package CPAN::InGit::Advisories;
-our $VERSION = '0.008'; # VERSION
+our $VERSION = '0.009'; # VERSION
 # ABSTRACT: Look up security advisories (CVEs) that affect a release of a distribution
 
 
@@ -9,10 +9,13 @@ use JSON::PP;
 use Log::Any '$log';
 use CPAN::InGit::DistTree;
 use version ();
+use POSIX ();
+use Time::Local ();
 use v5.36;
 
 
 has data        => ( is => 'ro', required => 1 );
+has generated   => ( is => 'ro' );
 has source_path => ( is => 'ro' );
 has fetched     => ( is => 'ro' );
 has _compiled   => ( is => 'ro', default => sub { +{} } );
@@ -23,6 +26,15 @@ sub new_from_json($class, $bytes, %attrs) {
    $start >= 0 or croak "Missing CPANSA JSON";
    my $data= JSON::PP->new->utf8->decode(substr $bytes, $start);
    ref $data eq 'HASH' or croak "Invalid CPANSA database";
+   # The feed maps every name to an array, so a hash named 'dists' is the CPANSA::DB format
+   if (ref $data->{dists} eq 'HASH') {
+      my ($dists, $meta)= @{$data}{'dists','meta'};
+      $attrs{generated} //= $meta->{epoch}
+         if ref $meta eq 'HASH' && ($meta->{epoch} // '') =~ /\A\d+\z/;
+      ref $dists->{$_} eq 'HASH' or croak "Invalid CPANSA distribution '$_'"
+         for keys %$dists;
+      $data= { map +( $_ => $dists->{$_}{advisories} // [] ), keys %$dists };
+   }
    ref $data->{$_} eq 'ARRAY' or croak "Invalid CPANSA advisory list for '$_'"
       for keys %$data;
    return $class->new(%attrs, data => $data);
@@ -41,7 +53,8 @@ sub _compile_range($class, $range) {
    return sub { 1 } if $range eq '*';
    my @conditions;
    for (split /,/, $range) {
-      my ($op, $ver)= /\A\s*(<=|>=|==|!=|=|<|>)\s*(\S+)\s*\z/
+      # The database lists some affected versions one by one, without an operator
+      my ($op, $ver)= /\A\s*(<=|>=|==|!=|=|<|>|)\s*(\S+)\s*\z/
          or die "Unsupported affected-version range '$range'\n";
       my $v= $class->parse_version($ver) // die "Unsupported version '$ver' in range '$range'\n";
       push @conditions, [ $op, $v ];
@@ -108,6 +121,35 @@ sub affecting($self, $dist_name, $version) {
 }
 
 
+sub data_date($self) {
+   return $self->generated if defined $self->generated;
+   return $self->{_newest_report} //= do {
+      my $newest= '';
+      for my $list (values %{ $self->data }) {
+         for (grep ref eq 'HASH', @$list) {
+            my $date= $_->{reported};
+            $newest= $date if defined $date && !ref $date
+               && $date =~ /\A\d{4}-\d\d-\d\d\z/ && $date gt $newest;
+         }
+      }
+      my ($y, $m, $d)= split /-/, $newest;
+      length $newest? eval { Time::Local::timegm(0, 0, 0, $d, $m-1, $y) } : undef;
+   };
+}
+
+
+sub stale_warning($self, $max_age= 30*86400) {
+   my $date= $self->data_date;
+   return "The CVE list has no dates, so it can't be checked for being out of date"
+      unless defined $date;
+   my $age= time - $date;
+   return undef if $age <= $max_age;
+   return sprintf "The CVE list may be out of date: its newest %s is from %s (%d days ago)",
+      (defined $self->generated? 'update' : 'advisory'),
+      POSIX::strftime('%Y-%m-%d', gmtime $date), $age / 86400;
+}
+
+
 sub affecting_path($self, $author_path) {
    my ($dist_name, $version)= CPAN::InGit::DistTree->parse_release($author_path)
       or return ();
@@ -138,11 +180,15 @@ CPAN::InGit::Advisories - Look up security advisories (CVEs) that affect a relea
 
 =head1 DESCRIPTION
 
-This is an index of the L<CPAN Security Advisory|https://github.com/CPAN-Security> feed, the
-same file which the web interface of L<CPAN::InGit::Server> downloads for its "Check CVEs"
-button.  The semantics of the affected-version ranges follow L<Test::CVE>: an advisory
+This is an index of the L<CPAN Security Advisory database|https://github.com/briandfoy/cpan-security-advisory>
+(the data of L<CPANSA::DB> and L<CPAN::Audit>), the same file which the web interface of
+L<CPAN::InGit::Server> downloads for its "Check CVEs" button.  The older format of the
+L<cpansa-feed|https://github.com/CPAN-Security/cpansa-feed> is also understood.  The semantics
+of the affected-version ranges follow L<Test::CVE>: an advisory
 affects a version when I<any> of its ranges match, and a range matches when I<all> of its
-comma-separated comparisons match.  An advisory without ranges affects every version.
+comma-separated comparisons match.  An advisory without ranges affects every version.  A
+version without a comparison operator means exactly that version, and a range which can't be
+understood is treated as matching, so that a person looks at the advisory.
 
 Advisories apply to releases of a distribution, so versions are always the version of the
 distribution file, not the C<$VERSION> of a module in it.
@@ -151,7 +197,12 @@ distribution file, not the C<$VERSION> of a module in it.
 
 =head2 data
 
-The decoded feed: a hashref of C<< { $distribution_name => [ \%advisory, ... ] } >>
+The advisories: a hashref of C<< { $distribution_name => [ \%advisory, ... ] } >>
+
+=head2 generated
+
+The epoch time when the database was generated, according to the database itself.  This is
+C<undef> for the older feed format, which doesn't say.
 
 =head2 source_path
 
@@ -167,8 +218,10 @@ The epoch time when the feed was last downloaded or confirmed current, if known.
 
   my $advisories= CPAN::InGit::Advisories->new_from_json($bytes, %attributes);
 
-Parse the text of the feed.  Some revisions of the feed have a plain-text warning before the
-JSON, which is ignored.  Dies if the text is not a feed.
+Parse the text of the database, in either the format of C<cpan-security-advisory.json>
+(C<< { dists => { $name => { advisories => [...] } }, meta => {...} } >>) or the format of
+the cpansa-feed (C<< { $name => [...] } >>).  Some revisions of the feed have a plain-text
+warning before the JSON, which is ignored.  Dies if the text is neither.
 
 =head2 parse_version
 
@@ -196,6 +249,23 @@ C<< ->affecting('Example', '1.02') >>.  Each is a hashref of plain data:
 
 Returns an empty list if the version can't be parsed.
 
+=head2 data_date
+
+  my $epoch= $advisories->data_date;
+
+The epoch time of the newest information in the database: L</generated> if the database
+says when it was generated, and otherwise the latest C<reported> date of any advisory.
+Returns C<undef> if neither is known.
+
+=head2 stale_warning
+
+  my $message= $advisories->stale_warning($max_age_seconds = 30 days);
+
+Return a message if the database looks like it is no longer being updated: its L</data_date>
+is more than C<$max_age_seconds> ago, or unknown.  Returns C<undef> otherwise.  New advisories
+for CPAN are published every few days, so a database with nothing recent is one that has
+stopped tracking them, and would silently report releases as unaffected.
+
 =head2 affecting_path
 
   my @advisories= $advisories->affecting_path('A/AU/AUTHOR/Example-1.02.tar.gz');
@@ -204,7 +274,7 @@ Same as L</affecting>, for the name and version in the file name of a distributi
 
 =head1 VERSION
 
-version 0.008
+version 0.009
 
 =head1 AUTHOR
 

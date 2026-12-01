@@ -7,8 +7,8 @@ use File::Basename ();
 use File::Spec ();
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.001.0 into META; a plain dotted string becomes v0.001.0 there.
-use version; our $VERSION = version->declare('0.001.0');
+# writes 0.001.1 into META; a plain dotted string becomes v0.001.1 there.
+use version; our $VERSION = version->declare('0.001.1');
 
 # Bumped whenever the wire protocol changes in an incompatible way.  2 added
 # the HMAC-SHA-256 digest every frame carries when a token is in use.

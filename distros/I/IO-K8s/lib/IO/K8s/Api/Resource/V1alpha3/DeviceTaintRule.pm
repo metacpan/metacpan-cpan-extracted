@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1alpha3::DeviceTaintRule;
 # ABSTRACT: DeviceTaintRule adds one taint to all devices which match the selector. This has the same effect as if the taint was specified directly in the ResourceSlice by the DRA driver.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::APIObject;
 
 
@@ -24,7 +24,7 @@ IO::K8s::Api::Resource::V1alpha3::DeviceTaintRule - DeviceTaintRule adds one tai
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 DESCRIPTION
 

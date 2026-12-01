@@ -2,6 +2,12 @@ use strict;
 use warnings;
 no warnings 'once';
 use Test::More;
+
+# DSNs are compared as given: no default timeout added (tested apart)
+BEGIN {
+    require Web::Session::_common;
+    %Web::Session::_common::PG_TIMEOUTS = ();
+}
 use Scalar::Util ();
 
 # Connection pool of Web::Session::Store::Postgres (used by default with
@@ -225,10 +231,10 @@ reset_pool();
 {
     my $store = $class->new;
     $store->insert( session() );
-    Web::Session::Store::Postgres::_flushPending();
+    Web::Session::Store::DBI::_flushPending();
     is( scalar @FakeDbh::sql, 1, 'END: pending INSERT written' );
     like( $FakeDbh::sql[0], qr/^INSERT INTO/, 'END: it is the INSERT' );
-    Web::Session::Store::Postgres::_flushPending();
+    Web::Session::Store::DBI::_flushPending();
     is( scalar @FakeDbh::sql, 1, 'END run twice: inserted once' );
 }
 is( scalar @FakeDbh::sql, 1, 'END: not inserted again by DESTROY' );
@@ -254,7 +260,7 @@ reset_pool();
         $freed->insert( session() );
     }
     @FakeDbh::sql = ();
-    Web::Session::Store::Postgres::_flushPending();
+    Web::Session::Store::DBI::_flushPending();
     is( scalar @FakeDbh::sql, 0, 'END: nothing else inserted' );
 }
 is( scalar @FakeDbh::sql, 0, 'END: forked store not inserted by DESTROY' );

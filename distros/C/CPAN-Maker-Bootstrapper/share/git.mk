@@ -4,19 +4,30 @@ PERL_MODULES_IN = $(PERL_MODULES:.pm=.pm.in)
 BIN_FILES_IN = $(BIN_FILES:=.in)
 
 RECOMMENDED_ARTIFACTS = \
-     Makefile \
-     $(PERL_MODULES_IN) \
-     $(BIN_FILES_IN) \
-     $(TESTS) \
-     ChangeLog \
-     buildspec.yml \
-     VERSION \
-     README.md \
-     requires \
-     test-requires \
-     .gitignore \
-     .includes/ \
-     .prompts/
+    Makefile \
+    $(PERL_MODULES_IN) \
+    $(BIN_FILES_IN) \
+    $(TESTS) \
+    ChangeLog \
+    buildspec.yml \
+    build-mirrors \
+    VERSION \
+    README.md \
+    requires \
+    test-requires \
+    suggests \
+    recommends \
+    test-requires \
+    .gitignore \
+    .includes/ \
+    .prompts/ \
+    builder \
+    cpanfile \
+    builder.env \
+    config.mk \
+    project.mk \
+    share/ \
+    t/
 
 .PHONY: git
 git: ## initializes a git repository and commits artifacts (NO_COMMIT=1 to stop commit)
@@ -30,7 +41,10 @@ git: ## initializes a git repository and commits artifacts (NO_COMMIT=1 to stop 
 	  fi; \
 	done; \
 	changelog_files=$$(mktemp); trap 'rm -f $$changelog_files' EXIT; \
-	for a in $$(find . -type d -path "./.git" -prune -o -type f -print); do \
+	for a in $$(find . -type d \( \
+	    -name .git \
+	    -o -name local \
+	  \) -prune -o -type f -print); do \
 	  echo -e "\t* $${a#./}: new" >>$$changelog_files; \
 	done; \
 	sort $$changelog_files >>ChangeLog; \

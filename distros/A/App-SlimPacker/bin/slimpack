@@ -922,6 +922,13 @@ if ($subcmd eq 'minify') {
     if ($help) { print _usage(); exit 0; }
 }
 
+# File::Find flattens backslashes to forward slashes in the directories it
+# is handed on Windows, so every ^\Q$lib\E/ prefix match must see the same
+# form its names will have.
+if ($^O eq 'MSWin32') {
+    $O{$_} =~ tr{\\}{/} for grep { defined $O{$_} } qw(lib fatlib);
+}
+
 if ($subcmd eq 'pack') {
     cmd_pack(@ARGV);
 } elsif ($subcmd eq 'trace') {

@@ -146,6 +146,42 @@ do_for_all_dbs {
         is($parent->dbh->selectrow_array('SELECT 1'), 1, "and the parent's session survives");
         $GLOBAL_ORM = undef;
     };
+
+    subtest release_inherited_live_pg => sub {
+        skip_all "PostgreSQL only" unless $set->{family} eq 'PostgreSQL';
+        my $orm  = DBIx::QuickORM->new(connect => sub { $db->connect });
+        my $conn = $orm->connection;
+        my $dbh  = $conn->dbh;
+        is($dbh->selectrow_array('SELECT 1'), 1, "The parent's session is live before the fork");
+
+        # The child reports each state over a pipe: AutoInactiveDestroy would set InactiveDestroy at exit anyway.
+        pipe(my $read, my $write) or die "pipe: $!";
+        my $status = in_child(sub {
+            close($read);
+            my $state = sub {
+                join ',' => map { $_ ? 1 : 0 } $dbh->{InactiveDestroy}, $dbh->{Active};
+            };
+            my @seen = ($state->());
+            $conn->release_inherited;
+            push @seen => $state->();
+            $conn->release_inherited;
+            push @seen => $state->();
+            print $write join(' ' => @seen), "\n";
+            close($write);
+            return 0;
+        });
+        close($write);
+        chomp(my $seen = <$read> // '');
+        close($read);
+
+        is($status, 0, "The child exited cleanly");
+        my ($before, $first, $second) = split / / => $seen;
+        is($before, '0,1', "In the child the inherited handle is live and not yet released");
+        like($first, qr/^1,/, "release_inherited sets InactiveDestroy right after the call");
+        is($second,                           $first, "and a second call leaves that state unchanged");
+        is($dbh->selectrow_array('SELECT 1'), 1,      "The parent's session still works");
+        ref_is($orm->connection, $conn, "and the ORM keeps that connection");
+    };
 };
 
 done_testing;

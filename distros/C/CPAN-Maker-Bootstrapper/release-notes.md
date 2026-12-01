@@ -1,117 +1,141 @@
-# Release Notes — CPAN::Maker::Bootstrapper 2.5.0
+# CPAN::Maker::Bootstrapper 2.6.1 Release Notes
 
 ## Overview
 
-This release introduces a new LLM-assisted `change-log` command and a
-dedicated `import` command, refactors release-notes and prompt handling
-to be more consistent, and makes several build-system adjustments to
-dependency reconciliation and test-target source handling. Existing
-projects that upgrade the build system should refresh their managed
-files with `make update`.
+This is a patch release containing targeted improvements to build
+system robustness, the `provides` command, and configuration output
+behavior. The changes fall into three areas: making several build
+behaviors unconditional rather than conditionally guarded, reducing
+unnecessary file rewrites, and strengthening the `provides` command
+with deduplication and explicit `buildspec.yml` integration.
 
-## New `change-log` Command
+---
 
-A new `change-log` command generates a draft ChangeLog entry for a
-release using an LLM and the same release artifacts produced for
-release notes (Git status, diffs, file inventory, and the distribution
-tarball).
+## Build System Changes
 
-- Implemented in the new role
-  `CPAN::Maker::Bootstrapper::Role::LLM::ChangeLog`, registered in
-  `cpan-maker-bootstrapper.yml` as the `change-log` command.
-- Driven by a new managed make fragment, `.includes/change-log.mk`,
-  and exposed through the `make change-log` target.
-- Uses the new `.prompts/change-log.prompt`, which has been restructured
-  into directive sections consistent with the project's other prompt
-  files.
-- The generated entry is written to `ChangeLog-VERSION.tmp`; the
-  existing `ChangeLog` is not modified. Review and incorporate the entry
-  manually before finalizing a release.
-- `make change-log` supports `MODEL=<model-name>` to override the
-  configured LLM model and `DRYRUN=1` to prepare the request without
-  submitting it.
+### `SYNTAX_CHECKING` now defaults to `on`
 
-The `change-log` output is a file-oriented engineering record and is
-distinct from the developer-facing `release-notes` output.
+In `perl.mk`, `SYNTAX_CHECKING` previously had no default value,
+leaving it unset unless explicitly configured. It now defaults to `on`
+unconditionally via `?=`. Projects relying on syntax checking being
+absent by default will now have it enabled unless they explicitly set
+`SYNTAX_CHECKING=off` in `config.mk` or on the command line.
 
-## New `import` Command
+### `deps.mk` include and recipe are now always active
 
-An `import` command has been added, mapped to the new
-`CPAN::Maker::Bootstrapper::Role::Importer` role in
-`cpan-maker-bootstrapper.yml`. This provides manifest-driven project
-imports as a counterpart to the existing `--import` option, which
-performs automatic file discovery.
+The `ifneq`/`endif` guard around the `deps.mk` include and its
+regeneration recipe has been removed from `perl.mk`. Inter-module
+dependency discovery now runs unconditionally rather than only under
+certain build configurations. This prevents the `deps.mk` include
+from silently being skipped in configurations where `SCAN` was
+disabled or similar conditions held.
 
-Alongside this, `Role::Installer` was refactored so that project
-construction is extracted from `cmd_install` into a new
-`_import_project` method that accepts `module`, `stub`, and
-`import_paths` as named arguments. This shared construction path is the
-basis for both the `install` and `import` commands.
+### Avoidance of unnecessary file rewrites
 
-## MODEL Support for Release and ChangeLog Generation
+Both the `cpanfile.runtime` target in the `Makefile` and the
+`test-requires.cpanfile` target in `test.mk` now write to a
+temporary file and move it into place only when the content has
+actually changed. This prevents downstream `make` targets from
+seeing an updated timestamp on these files when nothing substantive
+changed, avoiding spurious rebuilds.
 
-`.includes/release-notes.mk` now honors a `MODEL` variable and passes
-`--model` to `cmb release-notes` when it is set. The `change-log`
-fragment supports the same variable. This allows the LLM model to be
-overridden per invocation without changing the configured default.
+### `provides` target gains `buildspec.yml` as a prerequisite
 
-## Release-Notes and Prompt Handling Changes
+The `provides` target in the `Makefile` now lists `buildspec.yml` as
+an explicit prerequisite. The `provides` file is rebuilt whenever
+`buildspec.yml` changes, which matters now that the `provides`
+command reads explicit module names from that file (see below).
 
-`Role::LLM::ReleaseNotes` received several internal changes affecting
-behavior:
+### Dynamic `MANAGED_MK_FILES` derivation
 
-- `_extract_changelog_section` and the renamed
-  `_strip_pod_from_content` (previously `_strip_pod`) are now methods
-  rather than plain functions, and `cmd_release_notes` calls them
-  accordingly.
-- `cmd_release_notes` now installs `release-notes.prompt` via
-  `_install_prompts` when it is absent, so the prompt is available on
-  first use.
-- The dry-run guard around prompt construction has been consolidated
-  into a single block.
+Both `update.mk` and the `Makefile` now derive `MANAGED_MK_FILES`
+dynamically via a `wildcard` over `BOOTSTRAPPER_DIST_DIR` rather than
+maintaining a static list. `INCLUDES_FILES` is derived from
+`MANAGED_MK_FILES`. Projects that add or remove managed `.mk` files
+through bootstrapper upgrades no longer require manual list updates.
 
-`Role::LLM::Reviewer`'s `_install_prompts` now accepts an optional list
-of prompt names, defaulting to `code-review.prompt` and
-`pod-review.prompt` when none are supplied. This generalization is what
-allows `ReleaseNotes` to request installation of a specific prompt.
+---
 
-## Build and Dependency Reconciliation Changes
+## `provides` Command
 
-- `Makefile` gains `DEPENDENCY_FILES` and `MISSING_DEPENDENCY_FILES`
-  variables and a `force-reconcile` phony target. The grouped
-  reconciliation recipe now treats a missing dependency file as a
-  reason to reconcile, and the reconcile loop checks for a missing
-  target file (`! -e "$$type"`) in addition to the stale-sentinel
-  check. These changes cause dependency files to be regenerated when
-  they are absent, not only when their inputs are newer.
-- `local/.installed` is now an optional tarball prerequisite when
-  `SKIP_TESTS` is set.
-- The `test-requires.scan` scandeps invocation no longer passes
-  `--log-level info`.
-- `change-log.mk` was added to `MANAGED_MK_FILES` and the `MANIFEST`,
-  and recorded in `buildspec.yml` extra-files and `cmb_md5sums.txt`.
+`cmd_provides` in `CPAN::Maker::Bootstrapper::Role::Provides` has
+been revised in several ways:
 
-## Test Target Source Handling
+- The internal storage switches from an array (`@provides`) to a
+  hash (`%provides`), deduplplicating entries that appear in both
+  `buildspec.yml` and the `lib/` tree.
+- When `buildspec.yml` is present and contains a `provides` list,
+  those module names are read and used to seed `%provides`. This
+  allows distributions to declare provides for modules that are not
+  discovered automatically from `lib/`.
+- Each explicitly declared module name is validated against a Perl
+  package name pattern. Invalid names cause the command to die with a
+  diagnostic message.
+- `Scalar::Util::reftype` is used to validate that the `provides`
+  value in `buildspec.yml` is an array reference rather than some
+  other structure.
 
-`.includes/test.mk` now uses `SOURCE_FILES` in place of
-`GSOURCE_FILES` for the `test`, `test-all`, and `check` targets.
+---
 
-## Managed Include Variable Definitions
+## `CreateBuildConfig` Role
 
-`.includes/update.mk` now defines `INCLUDES_DIR` and
-`BOOTSTRAPPER_DIST_DIR` locally rather than relying on them being set
-elsewhere.
+`_build_config` in `CPAN::Maker::Bootstrapper::Role::CreateBuildConfig`
+no longer unconditionally emits a `SYNTAX_CHECKING` key in the
+generated `build-config.mk`. The key is now only emitted when
+`$defaults{syntax_checking}` is set. When no syntax-checking default
+is configured, the key is omitted entirely, allowing the
+`perl.mk`-level default of `on` to take effect without interference.
 
-## Dependency Graph
+---
 
-`deps.mk` records the new `ChangeLog` role's dependency on `Constants`
-and `Git::ReleaseDiffs`.
+## `local.mk`: `CPM_CONFIG` default renamed
 
-## Upgrade Notes
+The default value of `CPM_CONFIG` has changed from `cpm-config.yaml`
+to `cpm-config.json`. Projects using a `cpm` configuration file under
+the old name will need to rename it or override `CPM_CONFIG` in
+`config.mk`.
 
-Projects tracking this build system should run `make update` to pick up
-`.includes/change-log.mk` and the revised `release-notes.mk`,
-`test.mk`, and `update.mk` fragments, along with the updated
-`Makefile`. The managed-file drift check will report drift until this
-is done.
+---
+
+## `git.mk`: Expanded `RECOMMENDED_ARTIFACTS`
+
+The `RECOMMENDED_ARTIFACTS` list used by `make git` to stage files for
+the initial commit now includes `build-mirrors`, `builder`, `cpanfile`,
+`builder.env`, `config.mk`, `project.mk`, `share/`, and `t/`. Items
+that exist in the project are staged; items that do not exist are
+silently skipped.
+
+---
+
+## `version.mk`: New `next-release` Target
+
+A new `next-release` target automates the mechanics of starting a new
+release cycle. It checks out `main`, bumps the patch version, creates
+a branch named after the new version, prepends a ChangeLog stub
+(including the new version header and a `VERSION: bump` entry), and
+commits `VERSION` and `ChangeLog`. This replaces a manual sequence of
+steps that was previously performed by hand at the start of each
+release.
+
+---
+
+## Dependency Cleanup (`deps.mk`)
+
+The `ConfigReader` dependency has been removed from
+`Role/Init.pm`'s entry in `deps.mk`. All `tmp/Bedrock`
+intra-project dependency entries that were added in 2.6.0 from an
+imported project scan have been removed.
+
+---
+
+## Changes Requiring User Action
+
+- **`SYNTAX_CHECKING` now defaults to `on`**: If your project
+  previously relied on syntax checking being absent by default and
+  lacks the dependencies required for hermetic checking (a local
+  `cpm` or `carton` install), set `SYNTAX_CHECKING=off` in
+  `config.mk` until the environment is configured.
+- **`CPM_CONFIG` default is now `cpm-config.json`**: Rename any
+  existing `cpm-config.yaml` file or add `CPM_CONFIG = cpm-config.yaml`
+  to `config.mk` to preserve the previous behavior.
 

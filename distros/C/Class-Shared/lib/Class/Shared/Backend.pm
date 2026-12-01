@@ -22,8 +22,8 @@ use Class::Shared ();
 use Class::Shared::Protocol ();
 
 # version->declare here alone: this is VERSION_FROM, and with it MakeMaker
-# writes 0.001.0 into META; a plain dotted string becomes v0.001.0 there.
-use version; our $VERSION = version->declare('0.001.0');
+# writes 0.001.1 into META; a plain dotted string becomes v0.001.1 there.
+use version; our $VERSION = version->declare('0.001.1');
 
 our $DEFAULT_MAX_CLIENTS = 128;
 our $DEFAULT_MAX_OBJECTS = 4096;

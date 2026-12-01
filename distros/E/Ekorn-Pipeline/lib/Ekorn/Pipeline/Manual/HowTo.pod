@@ -2291,7 +2291,7 @@ meaningless number, with no error.
 
 =item *
 
-**C<|> binds more loosely than C<.> and C<+>,** so put a chain inside
+B<C<|> binds more loosely than C<.> and C<+>,> so put a chain inside
 a larger expression in parentheses: C<'Blur: ' . ($source | $blur |
 count_items)>.
 
@@ -3161,14 +3161,14 @@ incremental parser, so a document can span lines.
 
 =item *
 
-**C<from_jsonl>'s stage is made with C<gather>,** not C<stage>, as the
+B<C<from_jsonl>'s stage is made with C<gather>,> not C<stage>, as the
 incremental parser holds what it has read: each run gets a parser of
 its own, made in the gather's block, so two runs never share one.
 State that lasts between values is the sign a part needs a set-up.
 
 =item *
 
-**C<to_json>'s stage needs a flush:** it holds every value until
+B<C<to_json>'s stage needs a flush:> it holds every value until
 they've all come, and passes on one array then, which is C<gather>'s
 flush, the stage's counterpart of a sink's.
 
@@ -3200,7 +3200,7 @@ export C<skip>; and C<keep_first>, not C<first>, because of List::Util.
 
 =item *
 
-**Put C<@Ekorn::Pipeline::Errors::INTERNAL> in your C<@CARP_NOT>,** so
+B<Put C<@Ekorn::Pipeline::Errors::INTERNAL> in your C<@CARP_NOT>,> so
 your users' mistakes are reported at their lines.
 
 =item *

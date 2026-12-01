@@ -4,7 +4,7 @@
       "Rob Lauer <rclauer@gmail.com>"
    ],
    "dynamic_config" : 1,
-   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "generated_by" : "ExtUtils::MakeMaker version 7.7901, CPAN::Meta::Converter version 2.150015",
    "license" : [
       "perl_5"
    ],
@@ -36,6 +36,7 @@
          "requires" : {
             "CLI::Simple" : "v2.3.0",
             "CPAN::Maker" : "v2.0.11",
+            "CPAN::Meta" : "2.150010",
             "Class::Accessor::Fast" : "0.51",
             "Config::Tiny" : "2.30",
             "Email::Valid" : "1.204",
@@ -45,14 +46,12 @@
             "File::Which" : "1.27",
             "HTTP::Tiny" : "0",
             "IO::Interactive" : "1.027",
-            "IO::Scalar" : "2.113",
             "IO::Socket::SSL" : "0",
             "JSON" : "4.10",
             "Log::Log4perl" : "0",
             "Module::Metadata" : "1.000038",
             "Module::ScanDeps::Static" : "v1.9.3",
             "Net::SSLeay" : "0",
-            "Pod::Extract" : "v1.0.2",
             "Readonly" : "2.05",
             "Role::Tiny" : "2.002004",
             "Text::ASCIITable" : "0.22",
@@ -61,14 +60,13 @@
          },
          "suggests" : {
             "Git::Raw" : "0.90",
-            "LLM::API" : "v1.0.1",
             "Perl::Critic" : "1.156",
-            "Perl::Tidy" : "20260204",
-            "Term::ANSI::Color" : "0"
+            "Perl::Tidy" : "20260204"
          }
       },
       "test" : {
          "requires" : {
+            "JSON::PP" : "0",
             "Role::Tiny" : "2.002005"
          }
       }
@@ -76,7 +74,7 @@
    "provides" : {
       "CPAN::Maker::Bootstrapper" : {
          "file" : "lib/CPAN/Maker/Bootstrapper.pm",
-         "version" : "v2.5.0"
+         "version" : "2.6.2"
       },
       "CPAN::Maker::Bootstrapper::ConfigReader" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/ConfigReader.pm",
@@ -85,6 +83,10 @@
       "CPAN::Maker::Bootstrapper::Constants" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Constants.pm",
          "version" : "0"
+      },
+      "CPAN::Maker::Bootstrapper::Role::AddPlugin" : {
+         "file" : "lib/CPAN/Maker/Bootstrapper/Role/AddPlugin.pm",
+         "version" : "2.6.2"
       },
       "CPAN::Maker::Bootstrapper::Role::CreateBuildConfig" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/CreateBuildConfig.pm",
@@ -114,9 +116,13 @@
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/DistFile.pm",
          "version" : "0"
       },
+      "CPAN::Maker::Bootstrapper::Role::DistImporter" : {
+         "file" : "lib/CPAN/Maker/Bootstrapper/Role/DistImporter.pm",
+         "version" : "2.6.2"
+      },
       "CPAN::Maker::Bootstrapper::Role::ExtraFiles" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/ExtraFiles.pm",
-         "version" : "v2.5.0"
+         "version" : "2.6.2"
       },
       "CPAN::Maker::Bootstrapper::Role::Filter" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/Filter.pm",
@@ -124,7 +130,7 @@
       },
       "CPAN::Maker::Bootstrapper::Role::Importer" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/Importer.pm",
-         "version" : "v2.5.0"
+         "version" : "2.6.2"
       },
       "CPAN::Maker::Bootstrapper::Role::Init" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/Init.pm",
@@ -132,35 +138,7 @@
       },
       "CPAN::Maker::Bootstrapper::Role::Installer" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/Installer.pm",
-         "version" : "v2.5.0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::Annotator" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/Annotator.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::ChangeLog" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/ChangeLog.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::Models" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/Models.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::ReleaseNotes" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/ReleaseNotes.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::Reviewer" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/Reviewer.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::LLM::Utils" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/LLM/Utils.pm",
-         "version" : "0"
-      },
-      "CPAN::Maker::Bootstrapper::Role::PAUSEUpload" : {
-         "file" : "lib/CPAN/Maker/Bootstrapper/Role/PAUSEUpload.pm",
-         "version" : "0"
+         "version" : "2.6.2"
       },
       "CPAN::Maker::Bootstrapper::Role::PerlCritic" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/PerlCritic.pm",
@@ -190,6 +168,10 @@
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/ShowDefaults.pm",
          "version" : "0"
       },
+      "CPAN::Maker::Bootstrapper::Role::Uninstall" : {
+         "file" : "lib/CPAN/Maker/Bootstrapper/Role/Uninstall.pm",
+         "version" : "0"
+      },
       "CPAN::Maker::Bootstrapper::Role::UpdateAvailable" : {
          "file" : "lib/CPAN/Maker/Bootstrapper/Role/UpdateAvailable.pm",
          "version" : "0"
@@ -204,7 +186,7 @@
       },
       "Text::ASCIITable::FixANSI" : {
          "file" : "lib/Text/ASCIITable/FixANSI.pm",
-         "version" : "v1.0.0"
+         "version" : "1.0.0"
       }
    },
    "release_status" : "stable",
@@ -220,6 +202,6 @@
          "web" : "http://github.com/rlauer6/CPAN-Maker-Bootstrapper"
       }
    },
-   "version" : "v2.5.0",
+   "version" : "v2.6.2",
    "x_serialization_backend" : "JSON::PP version 4.16"
 }

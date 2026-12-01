@@ -18,7 +18,7 @@ my %WriteMakefileArgs = (
   "NAME" => "File::Information",
   "PREREQ_PM" => {
     "Carp" => "1.35",
-    "Data::Identifier" => "0.28.0",
+    "Data::Identifier" => "0.39.0",
     "File::Spec" => "3.6301",
     "Scalar::Util" => "1.47",
     "Sys::Hostname" => "1.20"
@@ -28,7 +28,7 @@ my %WriteMakefileArgs = (
     "Test::More" => "1.3",
     "Test::Warn" => "0.30"
   },
-  "VERSION" => "v0.17",
+  "VERSION" => "v0.18",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -37,7 +37,7 @@ my %WriteMakefileArgs = (
 
 my %FallbackPrereqs = (
   "Carp" => "1.35",
-  "Data::Identifier" => "0.28.0",
+  "Data::Identifier" => "0.39.0",
   "File::Spec" => "3.6301",
   "Scalar::Util" => "1.47",
   "Sys::Hostname" => "1.20",

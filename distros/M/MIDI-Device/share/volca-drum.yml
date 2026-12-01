@@ -4,12 +4,8 @@ port:
     in: "generic"
     out: "generic"
 note_on:
-  - 60 # part 1
-  - 62 # part 2
-  - 64 # part 3
-  - 65 # part 4
-  - 67 # part 5
-  - 69 # part 6
+    min: 60
+    max: 69
 control_change:
   - number: 10
     note: "Pan"

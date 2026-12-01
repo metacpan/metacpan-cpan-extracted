@@ -1,5 +1,56 @@
 Revision history for Perl extension Web::Session (formerly Apache::Session::Browseable).
 
+1.2.0
+    - Security: Web::Session::Generate::SHA256 no longer falls back to a
+      predictable session ID (derived from time, rand() and the PID) when the
+      system random source can't be read: creating the session dies instead
+      (see Web::Session::Generate::SHA256)
+    - Redis, with reuse: a connection broken by a restart of Redis, a
+      network failure or a Sentinel failover is replaced by a new one,
+      instead of making every following session fail until the process
+      restarts; the database is selected once, not at each tie (see
+      "PERSISTENT CONNECTION" in Web::Session::Redis)
+    - PostgreSQL backends: connections get connect_timeout=5 and
+      tcp_user_timeout=10000 unless the DataSource sets them, so that a
+      request fails within seconds instead of waiting about 15 minutes
+      when the server stops answering (see "TIMEOUTS" in Web::Session)
+    - Patroni: when the leader cache is empty or expired, the Patroni API is
+      asked before connecting, instead of failing first on a DataSource
+      that points to a replica (see Web::Session::Patroni)
+    - Redis: fewer round trips. A new session is written once, at untie,
+      with its index entries, in one round trip (instead of an empty session
+      at tie, then a checked update); until its untie, other processes can't
+      read it. An update and its index entries are written by one Lua
+      script; a session is deleted in one round trip. No proxy spreading
+      keys between Redis servers must stand in front of Redis (see
+      Web::Session::Store::Redis)
+    - Redis: full scans (get_key_from_all_sessions(), searches on fields not
+      indexed, searchLt(), searchGt(), deleteIfLowerThan()) read the
+      sessions by batches of 1000 keys with MGET, instead of a TYPE and a GET
+      for each key, and the purge deletes sessions and index entries by
+      pipelines: on 100,000 sessions, a full scan went from 8.8 to 1.3
+      seconds and a purge from 19 to 3 seconds with Redis on the same host,
+      much more over a network. A Redis failure during deleteIfLowerThan()
+      (lost connection, read-only replica) prints the error and returns a
+      false status with the number of sessions deleted before, so that
+      LemonLDAP::NG falls back to its own purge (see "ERRORS" in
+      Web::Session)
+    - MySQLJSON and MariaDBJSON: a new session is written once, at untie:
+      one INSERT and one commit instead of two writes; until its untie,
+      other processes can't read it (see "New sessions" in
+      Web::Session::MySQLJSON)
+    - SQL backends: a reused connection is no longer pinged at each tie when
+      it was used less than 30 seconds ago and the server didn't close it,
+      saving a round trip per session access (see "PERSISTENT DATABASE
+      CONNECTIONS" in Web::Session)
+    - Patroni: a tie that wrote nothing ends with a ROLLBACK instead of a
+      COMMIT, which waited for the WAL to be flushed to disk because of the
+      row lock: reading a session no longer costs a disk write (see
+      "Unchanged sessions" in Web::Session::Patroni)
+    - PgJSON (connection pool): when the INSERT of a new session fails at
+      untie, it is tried again when the store is freed with the data of the
+      session, not with its empty data of the tie
+
 1.1.0
     - Redis: new utimeOffset option (Redis >= 7.4 or Valkey >= 9): sessions
       and their index entries expire at _utime + utimeOffset (persistent

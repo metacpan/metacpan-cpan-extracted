@@ -121,6 +121,21 @@ do_for_all_dbs {
         like($dbh->selectrow_array("SELECT key_uuid FROM pair_keys WHERE n = 1"), $V7, "The typed part of a compound key is generated");
     };
 
+    subtest datetime_key_not_generated => sub {
+        my %type = (PostgreSQL => 'TIMESTAMPTZ', MySQL => 'DATETIME', MariaDB => 'DATETIME', SQLite => 'TIMESTAMP', DuckDB => 'TIMESTAMP');
+        $dbh->do("CREATE TABLE snapshots (taken $type{$family} NOT NULL PRIMARY KEY, note VARCHAR(20))");
+        my $snaps = DBIx::QuickORM->new(rescan => 1, dbh => $dbh, row_class => undef, types => {snapshots => {taken => 'DateTime'}});
+
+        my @sql;
+        my $guard = DBIx::QuickORM::Test::on_execute(sub { push @sql => $_[0] if $_[0] =~ m/^\s*INSERT/i });
+        my $err   = dies { $snaps->insert(snapshots => {note => 'no key'}) };
+        undef $guard;
+
+        is($err->kind, 'not_null_violation', "$family: an unsupplied DateTime key fails as a NOT NULL violation");
+        unlike($sql[0] // '', qr/\btaken\b/, "the ORM sent no value for it: it never generates a DateTime key");
+        is(scalar $dbh->selectrow_array("SELECT COUNT(*) FROM snapshots"), 0, "and nothing went in");
+    };
+
     subtest refused => sub {
         skip_all "GENERATED ALWAYS AS IDENTITY needs PostgreSQL 10" unless $family eq 'PostgreSQL' && $dbh->{pg_server_version} >= 100000;
         $dbh->do("CREATE TABLE ident_keys (id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY)");

@@ -29,7 +29,8 @@ package SQLBackendTests;
 #               return non-ASCII values yet (marks this test as TODO)
 #  - exact:   1 to check that searches are case and accent sensitive
 #  - deferredInsert: 1 if the backend inserts a new session at its untie,
-#             not at its tie (PgJSON with the connection pool)
+#             not at its tie (PgJSON with the connection pool, MySQLJSON,
+#             MariaDBJSON)
 #  - explain: sub( $class, $dbh, $args ) returning a list of
 #             [ description, WHERE clause, index or array ref of indexes,
 #               statement ]:
@@ -224,6 +225,39 @@ sub run_tests {
     # A session deleted while it is tied is not written back: update() dies,
     # so that a wrapper that caches sessions doesn't keep it. It returns true
     # when the session is written or unchanged
+    # A connection closed by the server (restart, timeout, KILL) while the
+    # process keeps it: the next tie opens a new one. The handle is reused
+    # without ping when it is recent and its socket has nothing to read: a
+    # closed connection has an end of file to read
+    $group->(
+        killedConnection => sub {
+            my $id = $newSession->( uid => 'killed' );
+            my %s;
+            tie %s, $class, $id, $args;
+            my $h = tied(%s)->{object_store}->{dbh};
+            my ( $kill, @bind );
+            if ( $o{driver} eq 'Pg' ) {
+                ( $kill, @bind ) =
+                  ( 'SELECT pg_terminate_backend(?)', $h->{pg_pid} );
+            }
+            else {
+                my $tid = $h->{ lc( $o{driver} ) . '_thread_id' };
+                $kill = 'KILL ' . int($tid);
+            }
+            untie %s;
+            $dbh->do( $kill, undef, @bind );
+            select( undef, undef, undef, 0.3 );
+            ok( eval { tie %s, $class, $id, $args; 1 },
+                'Connection killed by the server: next tie succeeds' )
+              or diag $@;
+            is( $s{uid}, 'killed', 'Connection killed: session read' );
+            $s{uid} = 'again';
+            untie %s;
+            is( $newSession->( uid => 'new' ) ? 1 : 0,
+                1, 'Connection killed: then new sessions are written' );
+        }
+    ) unless ( $o{driver} eq 'SQLite' );
+
     $group->(
         deletedWhileTied => sub {
             my $id = $newSession->( uid => 'dwho' );
@@ -1124,9 +1158,13 @@ EOS
     {
         local $Web::Session::_common::BatchSize = 2;
         my $queries = 0;
+        my $count   = { execute => sub { $queries++; return } };
         my $cdbh    = $nextClassDbh->($args);
-        local $cdbh->{Callbacks} =
-          { ChildCallbacks => { execute => sub { $queries++; return } } };
+
+        # A handle of the PostgreSQL pool keeps its Callbacks; connect_cached()
+        # sets them again at each call: they are those of _forkSafeAttr()
+        local $cdbh->{Callbacks} = { ChildCallbacks => $count };
+        local $Web::Session::_common::CALLBACKS{ChildCallbacks} = $count;
         foreach my $n ( 4, 5 ) {
             $newSession->( uid => 'extra' ) if ( $n == 5 );
             $queries = 0;

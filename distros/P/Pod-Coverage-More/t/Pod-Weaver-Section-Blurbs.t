@@ -46,14 +46,32 @@ subtest a_script_whose_package_has_no_module_file => sub {
     like( $woven, qr/^Returns[ ]Str,[ ]the[ ]greeting[.]$/m, "from the blurbs of the script" );
 };
 
-subtest a_module_that_does_not_load => sub {
+# A weaver with [Blurbs], and the input of a module that the child perl cannot load.
+sub unloadable {
     my $dir = tempdir( CLEANUP => 1 );
     open( my $ini, '>', "$dir/weaver.ini" ) or die "weaver.ini: $!";
     print {$ini} "[\@CorePrep]\n[Blurbs]\n";
     close($ini) or die "weaver.ini: $!";
     my $weaver = Pod::Weaver->new_from_config( { root => $dir } );
     my $input  = { pod_document => Pod::Elemental->read_string("=head1 NAME\n\nNo::Such::Module\n\n=cut\n"), ppi_document => PPI::Document->new( \"package No::Such::Module;\n1;\n" ), filename => 't/lib/No/Such/Module.pm' };
+    return ( $weaver, $input );
+}
+
+subtest a_module_that_does_not_load => sub {
+    my ( $weaver, $input ) = unloadable();
     like( dies { $weaver->weave_document($input) }, qr/\ACannot[ ]generate[ ]the[ ]POD[ ]of[ ]No::Such::Module/, "the build stops, naming the module" );
+};
+
+# What dzil listdeps calls, with the munging of the files under it.
+package Dist::Zilla::App::Command::listdeps {    ## no critic (NamingConventions::Capitalization) the name of the dzil command
+    sub prereqs { my ( $weaver, $input ) = @_; return $weaver->weave_document($input) }
+}
+
+subtest under_dzil_listdeps => sub {
+    my ( $weaver, $input ) = unloadable();
+    my $woven;
+    ok( lives { $woven = Dist::Zilla::App::Command::listdeps::prereqs( $weaver, $input ) }, "listdeps does not stop on a module whose prerequisites are missing" ) or note($@);
+    unlike( $woven->as_pod_string, qr/^=head1[ ]METHODS$/m, "and the sections are left out" );
 };
 
 done_testing;

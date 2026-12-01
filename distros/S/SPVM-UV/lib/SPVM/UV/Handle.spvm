@@ -27,8 +27,10 @@ class UV::Handle : pointer {
   
   method close : void ($close_cb : UV::Callback::Close = undef) {
     
-    unless ($self->is_closing) {
-      $self->close_raw($close_cb);
+    if ($self->{loop}) {
+      unless ($self->is_closing) {
+        $self->close_raw($close_cb);
+      }
     }
   }
   

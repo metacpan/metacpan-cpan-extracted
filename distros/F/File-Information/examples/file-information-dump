@@ -52,6 +52,8 @@ my $instance;
             $config{peek_limit} = int(shift(@ARGV));
         } elsif ($opt =~ /^--skip-(?:inode|deep|filesystem|tagpool|chunk)$/) {
             $config{$opt =~ s/^--//r =~ s/-/_/gr} = 1;
+        } elsif ($opt =~ /^--by-ise$/) {
+            $config{by_ise} = 1;
         } elsif ($opt eq '--tagpool-rc' && scalar(@ARGV)) {
             push(@{$settings{tagpool_rc} //= []}, shift(@ARGV));
         } elsif ($opt eq '--tagpool-path' && scalar(@ARGV)) {
@@ -81,6 +83,7 @@ my $instance;
             say '                                 The value is in bytes.';
             say ' * --store-path PATH           - Sets the path to a file store';
             say '                                 Will be opened via File::FStore';
+            say '   --by-ise                    - Will look up files by ISE not filename';
             say '   --help                      - Show this help';
             say '';
             say 'Options marked with * can be given multiple times.';
@@ -96,9 +99,16 @@ my $instance;
 shift(@ARGV) if scalar(@ARGV) && $ARGV[0] eq '--';
 
 foreach my $filename (@ARGV) {
-    my $link = $instance->for_link(path => $filename, symlinks => 'follow');
+    my $link;
     my %chunks;
     my %chunks_seen;
+
+    if ($config{by_ise}) {
+        require Data::Identifier;
+        $link = $instance->for_identifier(Data::Identifier->new(ise => $filename));
+    } else {
+        $link = $instance->for_link(path => $filename, symlinks => 'follow');
+    }
 
     say $filename;
     say '-' x length($filename);

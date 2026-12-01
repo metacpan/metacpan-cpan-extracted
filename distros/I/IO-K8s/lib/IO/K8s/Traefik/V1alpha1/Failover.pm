@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::Failover;
 # ABSTRACT: Failover defines the Failover service configuration.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s errors   => '+IO::K8s::Traefik::V1alpha1::FailoverError', { required => 'schema' };
@@ -24,7 +24,7 @@ IO::K8s::Traefik::V1alpha1::Failover - Failover defines the Failover service con
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 errors
 

@@ -32,12 +32,21 @@ our $COMMAND;
 
 sub default_command {
     for my $name (@COMMANDS) {
-	for my $dir (File::Spec->path) {
-	    my $file = File::Spec->catfile($dir, $name);
-	    return $name if -f $file and -x _;
-	}
+	return $name if found($name);
     }
     $COMMANDS[0];
+}
+
+# True when the command can be run: a name with a slash is the file of
+# that path, and any other is looked for in PATH.
+sub found {
+    my $name = shift;
+    return -f $name && -x _ if $name =~ m{/};
+    for my $dir (File::Spec->path) {
+	my $file = File::Spec->catfile($dir, $name);
+	return 1 if -f $file and -x _;
+    }
+    return;
 }
 
 # Whether the command is mmdr, by its name: mmdr has other options
@@ -181,6 +190,15 @@ sub diagram_files {
     my $dir = cache_dir() // return (undef) x @codes;
     my @cmd = shellwords($opt{command} || $COMMAND || default_command());
     @cmd or return (undef) x @codes;
+    # a command which is not there: nothing is drawn, and nothing is
+    # said of it, unless it is the one given (mermaid_command), which
+    # is shown below each diagram
+    if (not found($cmd[0])) {
+	if ($opt{errors} and ($opt{command} || $COMMAND)) {
+	    $opt{errors}[$_] = [ basename($cmd[0]), 'not found' ] for 0 .. $#codes;
+	}
+	return (undef) x @codes;
+    }
     my $kind = kind($cmd[0]);
     my $mmdr = $kind eq 'mmdr';
     my $background = $opt{background} || 'transparent';
@@ -499,8 +517,11 @@ next time.  With B<errors>, what the command wrote to the standard
 error then is put in the array, at the index of the code, as
 C<[NAME, LINE, ...]>: the name of the command and the lines, without
 control characters and escape sequences, and without the stack of
-JavaScript that B<mmdc> writes after its error, ten at most.  A command that
-is not installed, or that fails without a word, puts nothing.
+JavaScript that B<mmdc> writes after its error, ten at most.  A command given
+(by I<command> or C<$COMMAND>) that is not found puts C<not found>; the
+default one that is not found, or a command that fails without a
+word, puts nothing, and the line of progress is not written when the
+command is not found.
 
 I<COMMAND> is C<mmdr> of
 L<mermaid-rs-renderer|https://github.com/1jehuang/mermaid-rs-renderer>

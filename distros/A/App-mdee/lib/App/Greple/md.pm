@@ -6,7 +6,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "1.34";
+our $VERSION = "1.35";
 
 =encoding utf-8
 
@@ -72,7 +72,11 @@ Code blocks, front matter, HTML comments, and tables are
 excluded from folding.  The fold width is controlled by the
 C<fold_width> config parameter (default: 80), and the run-in and
 run-out widths for line breaking (kinsoku) by C<fold_runin> and
-C<fold_runout> (default: 4, as in ansifold).
+C<fold_runout> (default: 4, as in ansifold), and where a line may be
+broken by C<fold_boundary>: C<word> (default) does not break inside
+an alphanumeric word, C<space> not inside a sequence of non-space
+characters, and C<none> breaks anywhere, as the C<--boundary> option
+of ansifold.
 
     greple -Mmd -- --fold file.md
     greple -Mmd::config(fold_width=60) -- --fold file.md
@@ -257,6 +261,8 @@ Available parameters:
     fold_width      fold width in columns (default: 80)
     fold_runin      run-in width in folded lines (default: 4)
     fold_runout     run-out width in folded lines (default: 4)
+    fold_boundary   where a folded line may be broken: word, space or
+                    none (default: word)
     refill          join the lines of paragraphs (default: 0)
     refill_parser   cmark (the CommonMark module), mdperl (Markdown::Perl)
                     or pandoc (default: the first that is there, in
@@ -293,7 +299,9 @@ Available parameters:
                     png, jpeg and gif; the rows of an image are put
                     below a line which is an image, and its data is
                     sent to the terminal (default: none, no images);
-                    see Text::ANSI::Image; mermaid draws the diagrams
+                    the width and height of an HTML <img> are its
+                    size in pixels of CSS, as in a browser; see
+                    Text::ANSI::Image; mermaid draws the diagrams
                     of fenced code blocks of mermaid below them
                     (App::Greple::md::Mermaid)
     image_rows      maximum rows of an image (default: 0, the
@@ -512,7 +520,7 @@ body.
 =head2 Block Elements
 
     LABEL            LIGHT / DARK
-    blockquote       ${base}
+    blockquote       L20 / L10
     horizontal_rule  L15
     comment          ${base}+r60
     definition_mark  L20 / L10
@@ -553,7 +561,8 @@ terminal), with the name of the command on its top, in the
 C<message> color; a long line is folded in the box, and the box is
 kept in one pane, as an image is (C<intact=image>).  Only a command
 that fails with something written to the standard error has one; a
-command that is not installed has none.  The message of B<mmdr>,
+command that is not installed has none, but one given by
+C<mermaid_command> has C<not found>.  The message of B<mmdr>,
 when a Mermaid diagram cannot be drawn, goes below the closing
 fence, in place of the diagram:
 
@@ -680,6 +689,7 @@ my $config = Getopt::EX::Config->new(
     fold_width      => 80,       # fold width
     fold_runin      => 4,        # run-in width in folded lines (ansifold default)
     fold_runout     => 4,        # run-out width in folded lines (ansifold default)
+    fold_boundary   => 'word',   # where a folded line may be broken
     table           => 1,        # table formatting
     table_trim      => 1,        # trim cell content whitespace
     table_width     => 0,        # table width; wrap over-wide cells (0 = off)
@@ -752,7 +762,7 @@ my %default_colors = (
     strike          => 'X',
     emphasis_mark   => 'L18',
     definition_mark => 'L20',
-    blockquote      => '${base}',
+    blockquote      => 'L20',        # as dim as the fence of a code block
     horizontal_rule => 'L15',
 );
 
@@ -774,6 +784,7 @@ my %dark_overrides = (
     h6              => '${base}D',
     emphasis_mark   => 'L10',
     definition_mark => 'L10',
+    blockquote      => 'L10',
 );
 
 sub default_theme {
@@ -804,7 +815,7 @@ sub finalize {
     no_user_settings(qw(ansicolumn ansifold));
     $config->deal_with($argv,
                        "mode|m=s", "base_color|B=s",
-                       "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i",
+                       "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
                        "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f",
@@ -819,7 +830,9 @@ sub finalize {
         $config->{heading_markup} = 'all';
     }
     if (my $w = $config->{fold_width}) {
-        my $fold = join ' ', '--fold-by', $w, @{$config}{qw(fold_runin fold_runout)};
+        $config->{fold_boundary} =~ /^(?:word|space|none)$/
+            or die "fold_boundary: word, space or none expected: $config->{fold_boundary}\n";
+        my $fold = join ' ', '--fold-by', $w, @{$config}{qw(fold_runin fold_runout fold_boundary)};
         $mod->setopt('--fold', $fold);
         if ($config->{fold}) {
             my @default = $mod->default;
@@ -1174,6 +1187,12 @@ sub shift_refill_lines {
     }
 }
 
+# Before an opening _: not a word character nor a backslash, as
+# CommonMark has it, or the end of a sequence of color (\e[m, \e[K),
+# which a span colored before (bold, code) ends with: the mark (** or a
+# backtick) before it is punctuation, not a part of a word.
+my $US_OPEN = qr/(?:(?<![\\\w])|(?<=\e\[[mK]))/;
+
 my %colorize = (
 
     front_matter => Step(sub {
@@ -1344,13 +1363,20 @@ my %colorize = (
             my $at = @App::Greple::md::refill_lines
                 ? 1 + (restore(substr($_, 0, $-[0])) =~ tr/\n//) : 0;
             my($line, $url, $attr) = @+{qw(line url attr)};
+            # the width and height of an <img> are its size in pixels of
+            # CSS, as a browser shows it; a percentage is not taken
+            my @size;
             if (defined $attr) {
                 ($url) = $attr =~ m{\bsrc\h*=\h*(?|"([^"]*)"|'([^']*)'|([^\s"'>]+))}i;
+                @size = map {
+                    $attr =~ m{(?<![-\w])$_\h*=\h*(["']?)\h*(\d+(?:\.\d+)?)(?:px)?\h*\1(?=[\s/>]|\z)}i ? $2 : undef
+                } qw(width height);
             }
             my $file = defined $url ? local_path($url, $dir) : undef;
             my @rows = $file ? $img->rows($file,
                 width => $width,
                 rows  => $config->{image_rows},
+                (grep { defined } @size) ? (size => \@size) : (),
             ) : ();
             @rows = align_rows($img, $width, @rows);
             if (@rows) {
@@ -1418,7 +1444,7 @@ my %colorize = (
         s{$SKIP_CODE|(?<!\\)(?<m>\*\*\*)(?<t>.*?)(?<!\\)\g{m}}{
             protect(mark_color('bold', $+{m}) . md_color('bold', md_color('italic', $+{t})) . mark_color('bold', $+{m}))
         }gep;
-        s{$SKIP_CODE|(?<![\\\w])(?<m>___)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>___)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
             protect(mark_color('bold', $+{m}) . md_color('bold', md_color('italic', $+{t})) . mark_color('bold', $+{m}))
         }gep;
     }),
@@ -1429,14 +1455,14 @@ my %colorize = (
         s{$SKIP_CODE|(?<!\\)(?<m>$open)(?<t>(?:(?!$open).)*?)(?<!\\)$close}{
             mark_color('bold', $+{m}) . md_color('bold', $+{t}) . mark_color('bold', $+{m})
         }gep;
-        s{$SKIP_CODE|(?<![\\\w])(?<m>__)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>__)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
             mark_color('bold', $+{m}) . md_color('bold', $+{t}) . mark_color('bold', $+{m})
         }gep;
     }),
 
     italic => Step(italic => sub {
         my($open, $close) = flanking('*');
-        s{$SKIP_CODE|(?<![\\\w])(?<m>_)(?<t>(?:(?!_).)+)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>_)(?<t>(?:(?!_).)+)(?<!\\)\g{m}(?!\w)}{
             mark_color('italic', $+{m}) . md_color('italic', $+{t}) . mark_color('italic', $+{m})
         }gep;
         s{$SKIP_CODE|(?<![\\*])(?<m>$open)(?<t>(?:(?!\*).)+)(?<!\\)$close(?!\*)}{
@@ -2077,7 +2103,7 @@ define {LIST_ITEM}   ^\h*{LIST_MARKER}\h+.*\n
 define {QUOTE_LINE}  ^ {0,3}(?:{SGR}>\h?)+.*\n
 # The quote markers with their colors, and the mark of a list item or
 # of a definition, colored or not
-define {QUOTE_MARKS} (?:{SGR}>\h?)*{SGR_END}
+define {QUOTE_MARKS} (?:{SGR}>[\x20\t]?)*{SGR_END}
 define {DEF_MARK}    {SGR}[:~]{SGR_END}
 define {ITEM_MARK}   (?:{LIST_MARKER}|{DEF_MARK})
 # The prefix of a folded line's continuation lines: the quote markers
@@ -2088,7 +2114,9 @@ define {ITEM_MARK}   (?:{LIST_MARKER}|{DEF_MARK})
 # After the markers only reset and erase sequences (SGR_END) belong to
 # the group: any sequence (SGR) would take the opening of a span that
 # follows, and every continuation line would start inside that span.
-define {AUTOINDENT}  ^\h*(?<q>{QUOTE_MARKS})(?:\h*{ITEM_MARK}\h+|\h+)?
+# Spaces and tabs only, not \h, which takes the full-width space
+# (U+3000) too: it starts a paragraph in Japanese and is not an indent.
+define {AUTOINDENT}  ^[\x20\t]*(?<q>{QUOTE_MARKS})(?:[\x20\t]*{ITEM_MARK}[\x20\t]+|[\x20\t]+)?
 # \h++ does not give the spaces back one by one, each to read the rest
 # of the line again, when the last line has no newline
 define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?( {0,2}{DEF_MARK}\h++.*\n)
@@ -2097,7 +2125,7 @@ option --fold-by \
     -Mtee "&ansifold" --crmode \
         --autoindent='{AUTOINDENT}' \
         --keepindent=named \
-        --smart --width=$<shift> --runin=$<shift> --runout=$<shift> \
+        --smart --width=$<shift> --runin=$<shift> --runout=$<shift> --boundary=$<shift> \
     -- \
     --exclude {CODE_BLOCK} \
     --exclude {COMMENT} \

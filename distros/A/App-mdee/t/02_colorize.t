@@ -63,6 +63,20 @@ SKIP: {
     like($wb_line, qr/x___y___z/, "___ not applied inside word x___y___z");
 }
 
+# An opening _ right after a span colored before (bold, code): the mark
+# before it is punctuation, as in CommonMark (pandoc agrees), not the
+# letter that ends the sequence of color (\e[m, \e[K)
+{
+    use File::Temp qw(tempfile);
+    my ($fh, $file) = tempfile(SUFFIX => '.md', UNLINK => 1);
+    print $fh "as _W_**x**_H_ and `c`_d_ and **b**word_x_\n";
+    close $fh;
+    my $out = run("-Mmd $file")->stdout;
+    like($out, qr/\e\[[0-9;]*3[;m][^\e]*H\e\[m/, "_H_ after **x** is italic");
+    like($out, qr/\e\[[0-9;]*3[;m][^\e]*d\e\[m/, "_d_ after a code span is italic");
+    like($out, qr/word_x_/, "_x_ after a letter is not italic");
+}
+
 # Closing code fence: the same character, at least as long (CommonMark)
 {
     use File::Temp qw(tempfile);

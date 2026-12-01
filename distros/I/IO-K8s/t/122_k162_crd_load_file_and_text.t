@@ -90,6 +90,26 @@ subtest 'GUARD: empty / whitespace-only text gives []' => sub {
     is_deeply(IO::K8s->new->add_crd(''), {}, "add_crd('') registers nothing");
 };
 
+# Claim: whitespace-only text is never looked up as a path. Windows drops
+# trailing spaces from a path, so there '   ' names the current directory; a
+# directory named '   ' in the current directory does the same here.
+subtest 'GUARD: whitespace-only text is text even where it names a directory' => sub {
+    my $cwd  = Path::Tiny->cwd;
+    my $here = tempdir();
+    mkdir "$here/   " or plan skip_all => "no directory named '   ' here: $!";
+    chdir $here or die "chdir $here: $!";
+    my ($crds, $added, $err);
+    eval {
+        $crds  = IO::K8s::CRD->load('   ');
+        $added = IO::K8s->new->add_crd('   ');
+        1;
+    } or $err = $@;
+    chdir $cwd or die "chdir $cwd: $!";
+    is($err, undef, "'   ' does not die as a directory");
+    is_deeply($crds,  [], "load('   ') gives []");
+    is_deeply($added, {}, "add_crd('   ') registers nothing");
+};
+
 # Claim: a one-line flow mapping -- YAML or JSON -- is still CRD text, and a
 # one-line sequence is text too (only a scalar-only line reads as a path).
 subtest 'GUARD: one-line YAML and JSON text still load' => sub {

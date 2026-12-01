@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1alpha3::ShareableCapacityStatus;
 # ABSTRACT: ShareableCapacityStatus reports aggregate amounts for a single shareable capacity key.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s available => Quantity, 'required';
@@ -29,7 +29,7 @@ IO::K8s::Api::Resource::V1alpha3::ShareableCapacityStatus - ShareableCapacitySta
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 available
 

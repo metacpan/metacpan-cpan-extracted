@@ -1,6 +1,6 @@
 package IO::K8s::ExternalSecrets::V1::OpenBaoAppRole;
 # ABSTRACT: AppRole authenticates with OpenBao using the [App Role auth mechanism], with the role and secret stored in a Kubernetes Secret resource.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s path      => Str, { required => 'schema', default => 'approle' };
@@ -26,7 +26,7 @@ IO::K8s::ExternalSecrets::V1::OpenBaoAppRole - AppRole authenticates with OpenBa
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 path
 

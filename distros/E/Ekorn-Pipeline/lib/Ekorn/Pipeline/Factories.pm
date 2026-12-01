@@ -11,7 +11,7 @@ use Ekorn::Pipeline::Sink   qw();
 use Ekorn::Pipeline::Source qw();
 use Ekorn::Pipeline::Stage  qw();
 
-our $VERSION = 'v0.5.2';
+our $VERSION = 'v0.5.3';
 
 our @EXPORT_OK
     = qw(pipeline stage gather source generator yield sink_one sink_many);

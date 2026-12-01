@@ -1,6 +1,9 @@
 # Test origin: AI
 use Test2::V0;
 
+use lib 't/lib';
+use DBIx::QuickORM::Test::SQLite;
+
 use DBIx::QuickORM::Dialect;
 use DBIx::QuickORM::Map;
 use DBIx::QuickORM::Source::Table;

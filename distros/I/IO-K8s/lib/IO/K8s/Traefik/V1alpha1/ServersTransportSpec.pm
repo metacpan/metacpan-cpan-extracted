@@ -1,6 +1,6 @@
 package IO::K8s::Traefik::V1alpha1::ServersTransportSpec;
 # ABSTRACT: ServersTransportSpec defines the desired state of a ServersTransport.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s certificatesSecrets => [Str];
@@ -44,7 +44,7 @@ IO::K8s::Traefik::V1alpha1::ServersTransportSpec - ServersTransportSpec defines 
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 certificatesSecrets
 

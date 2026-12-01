@@ -123,6 +123,8 @@ t/data/cross/i686-linux-5.36.3.password
 t/data/cross/i686-linux-5.36.3.plock
 t/data/cross/i686-linux-gnu-thread-multi-64int-5.36.0.password
 t/data/cross/i686-linux-gnu-thread-multi-64int-5.36.0.plock
+t/data/cross/s390x-linux-gnu-thread-multi-5.36.0.password
+t/data/cross/s390x-linux-gnu-thread-multi-5.36.0.plock
 t/data/cross/x86_64-linux-ld-5.40.2.password
 t/data/cross/x86_64-linux-ld-5.40.2.plock
 t/data/images/bmp-header-13.bmp

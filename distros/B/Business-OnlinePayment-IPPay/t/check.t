@@ -34,7 +34,7 @@ my $voidable;
     is_success    => 1,
     result_code   => '000',
     error_message => 'CHECK ACCEPTED',
-    authorization => qr/^000000$/,
+    authorization => qr/^00000$/,
     name          => 'Tofu Beast',
   );
   $voidable = $ctx->order_number if $ctx->is_success;
@@ -65,7 +65,7 @@ my $voidable;
     is_success    => 1,
     result_code   => '000',
     error_message => 'CHECK ACCEPTED',
-    authorization => qr/^000000$/,
+    authorization => qr/^00000$/,
   );
 }
 

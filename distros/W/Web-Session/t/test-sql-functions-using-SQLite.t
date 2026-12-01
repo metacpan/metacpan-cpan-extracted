@@ -336,9 +336,9 @@ ok( $class->deleteIfLowerThan( $args, { or => { _utime => '-1' } } ),
     no warnings 'once';
     local $Web::Session::_common::BatchSize = 2;
     my $queries = 0;
-    my $cdbh    = $class->_classDbh($args);
-    local $cdbh->{Callbacks} =
-      { ChildCallbacks => { execute => sub { $queries++; return } } };
+    # connect_cached() sets the Callbacks of the handle at each call
+    local $Web::Session::_common::CALLBACKS{ChildCallbacks} =
+      { execute => sub { $queries++; return } };
     foreach my $n ( 4, 5 ) {
         $ids = reset_sessions( map { ( "s$_" => { uid => "u$_" } ) } 1 .. $n );
         $queries = 0;
@@ -479,10 +479,8 @@ $ids = reset_sessions(
 %rev = reverse %$ids;
 my @sql;
 {
-    my $cdbh = $class->_classDbh($args);
-    local $cdbh->{Callbacks} = {
-        prepare => sub { push @sql, $_[1]; return }
-    };
+    local $Web::Session::_common::CALLBACKS{prepare} =
+      sub { push @sql, $_[1]; return };
     foreach (
         [ searchLt =>  250,    'a,b,str' ],
         [ searchGt =>  200,    'c,pre' ],
@@ -558,10 +556,8 @@ $ids = reset_sessions(
 my $quoteArgs = { %$args, Index => [ 'uid', "a'b" ] };
 {
     my @sql;
-    my $cdbh = $class->_classDbh($quoteArgs);
-    local $cdbh->{Callbacks} = {
-        prepare => sub { push @sql, $_[1]; return }
-    };
+    local $Web::Session::_common::CALLBACKS{prepare} =
+      sub { push @sql, $_[1]; return };
     foreach my $m (qw(searchLt searchGt)) {
         @sql = ();
         quiet_err { eval { $class->$m( $quoteArgs, "a'b", 200 ) } };

@@ -85,7 +85,7 @@
    "provides" : {
       "Ekorn::Pipeline::Futures" : {
          "file" : "lib/Ekorn/Pipeline/Futures.pm",
-         "version" : "v0.1.0"
+         "version" : "v0.1.1"
       }
    },
    "release_status" : "stable",
@@ -100,7 +100,7 @@
          "web" : "https://github.com/nukopian/Ekorn-Pipeline-Futures"
       }
    },
-   "version" : "v0.1.0",
+   "version" : "v0.1.1",
    "x_serialization_backend" : "JSON::PP version 4.18",
    "x_static_install" : 1
 }

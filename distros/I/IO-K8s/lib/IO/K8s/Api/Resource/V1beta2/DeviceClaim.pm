@@ -1,6 +1,6 @@
 package IO::K8s::Api::Resource::V1beta2::DeviceClaim;
 # ABSTRACT: DeviceClaim defines how to request devices with a ResourceClaim.
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s config => ['Resource::V1beta2::DeviceClaimConfiguration'];
@@ -26,7 +26,7 @@ IO::K8s::Api::Resource::V1beta2::DeviceClaim - DeviceClaim defines how to reques
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 config
 

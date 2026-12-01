@@ -1,5 +1,11 @@
 Revision history for Dist-Zilla-Plugin-LicenseFile
 
+0.003     2026-11-30 23:37:31Z
+  - Declare perl 5.022 as the minimum. Dist::Zilla 6.040 loads
+    Dist::Zilla::Pragmas with 'use v5.22.0', so below that the
+    prerequisites cannot be installed; smokers reported DEPFAIL instead
+    of NA.
+
 0.002     2026-10-25 18:16:38Z
   - When only the copyright line of LICENSE differs from copyright_holder
     and copyright_year, the failure says so and shows both lines, instead

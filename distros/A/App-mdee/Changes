@@ -1,5 +1,23 @@
 Revision history for Perl extension App-mdee
 
+1.35 2026-11-30T18:11:12Z
+
+    - An image takes as much of the width of the text as in a web
+      browser, and grows with the font (Text::ANSI::Image 0.06); the
+      width and height of an HTML <img> are taken as its size in pixels
+      of CSS, so that an image of a README is as large as on GitHub
+    - --boundary is given to the folding of lists, quotes and the
+      paragraphs joined by --refill too (fold_boundary of the md module)
+    - A full-width space at the start of a paragraph is not taken as an
+      indent of its continuation lines
+    - _ right after a colored span, as in **x**_y_, starts emphasis
+    - The mark of a blockquote is as dim as the fence of a code block
+    - A command given by mermaid_command which is not found tells "not
+      found" below each diagram
+    - The manual explains images first in --image, and the Mermaid
+      diagrams in a section of their own; the README shows Alice in
+      Wonderland with its illustrations
+
 1.34 2026-11-29T15:41:45Z
 
     - Security: a theme is taken from a file only when its name has a

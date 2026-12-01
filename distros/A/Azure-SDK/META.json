@@ -1,0 +1,377 @@
+{
+   "abstract" : "Perl Azure SDK core foundations",
+   "author" : [
+      "Omnideth <omnideth@gmail.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.76, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "mit"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "Azure-SDK",
+   "no_index" : {
+      "directory" : [
+         "t",
+         "inc",
+         "apphosts",
+         "commands",
+         "data",
+         "docs",
+         "dotnet",
+         "local",
+         "skills",
+         "tests",
+         ".agents",
+         ".vscode"
+      ],
+      "file" : [
+         "Directory.Build.props",
+         "Directory.Packages.props",
+         "aspire.config.json",
+         "nuget.config",
+         "pr-comments.md"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "6.64"
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Carp" : "1.54",
+            "Digest::SHA" : "6.04",
+            "HTTP::Tiny" : "0.090",
+            "IO::Socket::SSL" : "2.095",
+            "JSON::PP" : "4.18",
+            "MIME::Base64" : "3.16",
+            "Net::SSLeay" : "1.94",
+            "Scalar::Util" : "1.70",
+            "Time::HiRes" : "1.9778",
+            "Time::Local" : "1.35",
+            "URI" : "5.32",
+            "XML::LibXML" : "2.0210",
+            "perl" : "5.042000"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "Test::More" : "1.302214"
+         }
+      }
+   },
+   "provides" : {
+      "Azure::SDK" : {
+         "file" : "src/lib/Azure/SDK.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationLabel" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationLabel.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationLabelPage" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationLabelPage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationSetting" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationSetting.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationSettingPage" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationSettingPage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationSnapshot" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationSnapshot.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConfigurationSnapshotPage" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConfigurationSnapshotPage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::ConnectionString" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/ConnectionString.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::CreateSnapshotOperation" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/CreateSnapshotOperation.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::Hmac" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/Hmac.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::Serializer" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/Serializer.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::SnapshotFilter" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/SnapshotFilter.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::SyncToken" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/SyncToken.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::AppConfiguration::Uri" : {
+         "file" : "src/lib/Azure/SDK/AppConfiguration/Uri.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core" : {
+         "file" : "src/lib/Azure/SDK/Core.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::ClientOptions" : {
+         "file" : "src/lib/Azure/SDK/Core/ClientOptions.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Context" : {
+         "file" : "src/lib/Azure/SDK/Core/Context.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Credential" : {
+         "file" : "src/lib/Azure/SDK/Core/Credential.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Credential::Sas" : {
+         "file" : "src/lib/Azure/SDK/Core/Credential/Sas.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Credential::SharedKey" : {
+         "file" : "src/lib/Azure/SDK/Core/Credential/SharedKey.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Credential::StaticToken" : {
+         "file" : "src/lib/Azure/SDK/Core/Credential/StaticToken.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Error" : {
+         "file" : "src/lib/Azure/SDK/Core/Error.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Headers" : {
+         "file" : "src/lib/Azure/SDK/Core/Headers.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Page" : {
+         "file" : "src/lib/Azure/SDK/Core/Page.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Pager" : {
+         "file" : "src/lib/Azure/SDK/Core/Pager.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Pipeline" : {
+         "file" : "src/lib/Azure/SDK/Core/Pipeline.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy::Credential" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy/Credential.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy::Diagnostics" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy/Diagnostics.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy::Headers" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy/Headers.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy::Retry" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy/Retry.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Policy::Telemetry" : {
+         "file" : "src/lib/Azure/SDK/Core/Policy/Telemetry.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Request" : {
+         "file" : "src/lib/Azure/SDK/Core/Request.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Response" : {
+         "file" : "src/lib/Azure/SDK/Core/Response.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::SecretString" : {
+         "file" : "src/lib/Azure/SDK/Core/SecretString.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Transport" : {
+         "file" : "src/lib/Azure/SDK/Core/Transport.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Core::Transport::Default" : {
+         "file" : "src/lib/Azure/SDK/Core/Transport/Default.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::BlobItem" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/BlobItem.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::BlobPage" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/BlobPage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::ConnectionString" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/ConnectionString.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::Serializer" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/Serializer.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::SharedKey" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/SharedKey.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Blobs::Uri" : {
+         "file" : "src/lib/Azure/SDK/Storage/Blobs/Uri.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::ConnectionString" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/ConnectionString.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::Message" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/Message.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::QueueItem" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/QueueItem.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::QueuePage" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/QueuePage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::QueueProperties" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/QueueProperties.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::Serializer" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/Serializer.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::SharedKey" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/SharedKey.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Queues::Uri" : {
+         "file" : "src/lib/Azure/SDK/Storage/Queues/Uri.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::ConnectionString" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/ConnectionString.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::Entity" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/Entity.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::EntityContinuation" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/EntityContinuation.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::EntityPage" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/EntityPage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::EntityProperty" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/EntityProperty.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::Filter" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/Filter.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::Serializer" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/Serializer.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::SharedKey" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/SharedKey.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TableItem" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TableItem.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TablePage" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TablePage.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::Transaction" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/Transaction.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TransactionError" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TransactionError.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TransactionOperation" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TransactionOperation.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TransactionResult" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TransactionResult.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::TransactionResultItem" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/TransactionResultItem.pm",
+         "version" : "0.002"
+      },
+      "Azure::SDK::Storage::Tables::Uri" : {
+         "file" : "src/lib/Azure/SDK/Storage/Tables/Uri.pm",
+         "version" : "0.002"
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "mailto" : "omnideth@gmail.com",
+         "web" : "https://github.com/Omnideth/perl-azure-sdk/blob/main/CONTRIBUTING.md#support-and-reports"
+      },
+      "homepage" : "https://github.com/Omnideth/perl-azure-sdk",
+      "license" : [
+         "https://opensource.org/license/mit"
+      ],
+      "repository" : {
+         "type" : "git",
+         "url" : "https://github.com/Omnideth/perl-azure-sdk.git",
+         "web" : "https://github.com/Omnideth/perl-azure-sdk"
+      }
+   },
+   "version" : "0.002",
+   "x_serialization_backend" : "JSON::PP version 4.18"
+}

@@ -3,7 +3,7 @@ our $AUTHORITY = 'cpan:GENE';
 
 # ABSTRACT: Real-time MIDI clock client/server
 
-our $VERSION = '0.0102';
+our $VERSION = '0.0202';
 
 use v5.40;
 use strictures 2;
@@ -15,34 +15,36 @@ use IO::Socket::INET;
 use MIDI::RtMidi::Util qw(out_port);
 use Moo;
 use Socket qw(pack_sockaddr_in inet_aton);
+use Types::Standard qw(ArrayRef Bool InstanceOf Str);
+use Types::Common::Numeric qw(IntRange PositiveInt);
+use Data::Validate::IP qw(is_ip);
 use namespace::clean;
-# TODO use Types
 
 
 has bpm => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a valid bpm" unless $_[0] =~ /^\d+$/ && $_[0] > 0 },
+    isa     => PositiveInt,
     default => 60,
 );
 
 
 has host => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a valid host name" unless $_[0] =~ /^[\d.]+$/ }, # TODO use IP type
+    isa     => Str->where(sub { is_ip($_) }),
     default => '127.0.0.1',
 );
 
 
 has loop => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a valid loop object" unless builtin::blessed($_[0]) && $_[0]->isa('IO::Async::Loop') },
+    isa     => InstanceOf['IO::Async::Loop'],
     default => sub { IO::Async::Loop->new },
 );
 
 
 has midi_out => (
     is  => 'lazy',
-    isa => sub { croak "$_[0] is not a valid midi_out object" unless builtin::blessed($_[0]) && $_[0]->isa('MIDI::RtMidi::FFI::Device::Out') },
+    isa => InstanceOf['MIDI::RtMidi::FFI::Device::Out'],
 );
 sub _build_midi_out ($self) {
   my $midi_out = out_port($self->port_name);
@@ -52,7 +54,7 @@ sub _build_midi_out ($self) {
 
 has port_num => (
     is  => 'lazy',
-    isa => sub { croak "$_[0] is not a valid port number" unless $_[0] =~ /^\d+$/ && $_[0] > 0 },
+    isa => PositiveInt,
 );
 sub _build_port_num ($self) {
   return $self->port_range->[0];
@@ -61,27 +63,27 @@ sub _build_port_num ($self) {
 
 has port_name => (
     is  => 'ro',
-    isa => sub { croak "$_[0] is not a valid port name" unless length $_[0] }, # XXX lame
+    isa => Str,
 );
 
 
 has port_range => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a valid port range" unless ref $_[0] eq 'ARRAY' },
+    isa     => ArrayRef[IntRange[9000, 9015]],
     default => sub { [9000 .. 9015] },
 );
 
 
 has send_clock => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a boolean" unless $_[0] =~ /^[01]$/ },
+    isa     => Bool,
     default => 1,
 );
 
 
 has ppqn => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a whole number" unless $_[0] =~ /^\d+$/ && $_[0] > 0 },
+    isa     => PositiveInt,
     default => 24,
 );
 
@@ -97,7 +99,7 @@ sub _build_tick_interval {
 
 has verbose => (
     is      => 'ro',
-    isa     => sub { croak "$_[0] is not a boolean" unless $_[0] =~ /^[01]$/ },
+    isa     => Bool,
     default => sub { 0 },
 );
 
@@ -138,9 +140,9 @@ sub invoke_daemon ($self) {
   $self->loop->add($timer);
   $timer->start;
 
-  say 'IO::Async Clock Daemon running at ',
+  say 'Async Clock daemon running at ',
     $self->bpm, ' BPM, sending to ', $self->host,
-    ' ports ', $self->port_range->[0], '-', $self->port_range->[-1]
+    ' on ports ', $self->port_range->[0], '-', $self->port_range->[-1]
     if $self->verbose;
 
   $self->loop->run;
@@ -198,7 +200,7 @@ MIDI::ClockDaemon - Real-time MIDI clock client/server
 
 =head1 VERSION
 
-version 0.0102
+version 0.0202
 
 =head1 SYNOPSIS
 
@@ -326,7 +328,7 @@ Show progress.
 
 =head2 new
 
-  $c = MIDI::ClockDaemon->new(verbose => 1);
+  $c = MIDI::ClockDaemon->new(%attribute_settings);
 
 Create a new C<MIDI::ClockDaemon> object.
 
@@ -346,11 +348,31 @@ Start a worker with a callback code reference.
 
 =head1 SEE ALSO
 
+L<IO::Async::Loop>
+
+L<IO::Async::Timer::Periodic>
+
+L<IO::Async::Socket>
+
+L<IO::Socket::INET>
+
+L<MIDI::RtMidi::Util>
+
 L<Moo>
+
+L<Socket>
+
+L<Types::Standard>
+
+L<Types::Common::Numeric>
+
+L<Data::Validate::IP>
 
 L<https://en.wikipedia.org/wiki/MIDI_beat_clock>
 
 L<https://en.wikipedia.org/wiki/MIDI_timecode>
+
+L<https://github.com/ology/Music/blob/master/interval-hop-beats-worker.pl> is a real-world example
 
 =cut
 

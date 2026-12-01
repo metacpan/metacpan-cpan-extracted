@@ -13,9 +13,11 @@ eg/midi-worker.pl
 lib/MIDI/ClockDaemon.pm
 t/00-compile.t
 t/01-methods.t
+t/02-clock.t
 t/author-eol.t
 t/author-no-tabs.t
 t/author-pod-coverage.t
 t/author-pod-spell.t
 t/author-pod-syntax.t
 t/author-synopsis.t
+t/lib/Test/FakeMidiOut.pm

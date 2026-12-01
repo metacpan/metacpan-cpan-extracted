@@ -1,19 +1,29 @@
 {
-  "rules/engineering-discipline": {
+  "rules/agent-delegation": {
     "source": "getty",
     "version": "local",
     "files": {
-      "rules/.local.engineering-discipline.md": "sha256:227e9dfd51f57c4232f4a06f726fa466115d98993cb7b4f51d1cae60d1f78aed"
+      "rules/.local.agent-delegation.md": "sha256:8bf456d1ba6af3b52280a249691b23147056e5dbf78c239341c933d1aa8b7859"
     },
     "via": [
       "bundle:getty-cpan-dist@getty"
     ]
   },
-  "rules/getty-agent-delegation": {
+  "rules/board-karr": {
     "source": "getty",
     "version": "local",
     "files": {
-      "rules/.local.getty-agent-delegation.md": "sha256:f845dc54a1f0d7d8939b92188e9afa8a12cbf64f4ab711039ac0d5804ece7d1a"
+      "rules/.local.board-karr.md": "sha256:d2625183700555025909df0868acfd8b9a8ca87f488459889a671114bcffe417"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "rules/engineering-discipline": {
+    "source": "getty",
+    "version": "local",
+    "files": {
+      "rules/.local.engineering-discipline.md": "sha256:177d01585bdd5fa273685e3f65aeafe9d8c0d2fdfaa94916f9f6fa74234615b8"
     },
     "via": [
       "bundle:getty-cpan-dist@getty"
@@ -23,27 +33,17 @@
     "source": "getty",
     "version": "local",
     "files": {
-      "rules/.local.getty-cpan-release.md": "sha256:75d7276cc52501c364ad7e05ac2d2f074ea4d4f140183f4fe912210a4c6705a5"
+      "rules/.local.getty-cpan-release.md": "sha256:f0a3fb481dc5ca68179b17eaf36a85f76c5b709fd66e1b9bbb19f500f7189738"
     },
     "via": [
       "bundle:getty-cpan-dist@getty"
     ]
   },
-  "rules/getty-publish-gate": {
+  "rules/publish-gate": {
     "source": "getty",
     "version": "local",
     "files": {
-      "rules/.local.getty-publish-gate.md": "sha256:8a76ad23df25309f4e9a6d38976c855c8c4c7fa98d04e59f20d63f82af7f5a9b"
-    },
-    "via": [
-      "bundle:getty-cpan-dist@getty"
-    ]
-  },
-  "rules/karr-coordination": {
-    "source": "getty",
-    "version": "local",
-    "files": {
-      "rules/.local.karr-coordination.md": "sha256:9340245e20b192afd627152566b7c09cf524abc805fb50867586e54ab1d17b72"
+      "rules/.local.publish-gate.md": "sha256:c0546fba12454e42a0ba791dfa69f1489bd951e24105dae3cfd04a058fafba50"
     },
     "via": [
       "bundle:getty-cpan-dist@getty"
@@ -54,16 +54,22 @@
     "version": "local",
     "files": {
       "skills/getty-git-commit-style/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
-      "skills/getty-git-commit-style/SKILL.md": "sha256:d69e6b556e277975e08cdea82471ac0689dd3418791e9cccc9bbe54f04b73c4d"
-    }
+      "skills/getty-git-commit-style/SKILL.md": "sha256:1d1461c31b5986e21c440e27c3c2ea8492cfb60ce19ff4ca4f9295ebe05def29"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
   },
   "skills/getty-git-usage": {
     "source": "getty",
     "version": "local",
     "files": {
       "skills/getty-git-usage/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
-      "skills/getty-git-usage/SKILL.md": "sha256:d822ec8cba6bd63bd9fd7c0e3bb0c73268f101f931d8fae82b3a553b64756989"
-    }
+      "skills/getty-git-usage/SKILL.md": "sha256:5223f6a93e947b5a7b554141235fc663da3f093c6d1e7c57501a0f9de7c4688a"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
   },
   "skills/getty-perl-core": {
     "source": "getty",
@@ -81,5 +87,29 @@
       "skills/getty-perl-moose/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
       "skills/getty-perl-moose/SKILL.md": "sha256:1b8f63c667e03d98eb676b2c9dc12f9997d1640dd784dcc0e6b64eda0605e7e0"
     }
+  },
+  "skills/getty-perl-pod": {
+    "source": "getty",
+    "version": "local",
+    "files": {
+      "skills/getty-perl-pod/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-pod/SKILL.md": "sha256:1d581608ebe7341dbbc69c5b3a70b3645d6f1eb810ba2a9555ee920d252b9f8f"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
+  },
+  "skills/getty-perl-release-author-getty": {
+    "source": "getty",
+    "version": "local",
+    "files": {
+      "skills/getty-perl-release-author-getty/.gitignore": "sha256:fc8e72cc019d4536c45df00567078e36003f1d7183747e03283549741c3424c9",
+      "skills/getty-perl-release-author-getty/SKILL.md": "sha256:0425dd6bfc3c2ac53d73625b8b96ca0cfb9f3dbae913810af3672b44691c4052",
+      "skills/getty-perl-release-author-getty/references/bundle-options.md": "sha256:fd2e147f125607d747ca4e94756a04fffd5ffedffb41ce50f0676e5cb19520a0",
+      "skills/getty-perl-release-author-getty/references/license.md": "sha256:a74b6496b2400cb854123e0aae128a75764e905b2046fba6f32c080825514cca"
+    },
+    "via": [
+      "bundle:getty-cpan-dist@getty"
+    ]
   }
 }

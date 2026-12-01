@@ -1,6 +1,6 @@
 package IO::K8s::Cilium::V2::CiliumNodeConfigSpec;
 # ABSTRACT: Spec is the desired Cilium configuration overrides for a given node
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s defaults     => HashRef[Str], { required => 'schema' };
@@ -22,7 +22,7 @@ IO::K8s::Cilium::V2::CiliumNodeConfigSpec - Spec is the desired Cilium configura
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 defaults
 

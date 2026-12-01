@@ -62,13 +62,14 @@ requires:
   POSIX: '0'
   Pod::Usage: '0'
   Scalar::Util: '0'
+  Time::Local: '0'
   Time::Piece: '0'
   perl: v5.36.0
   version: '0'
 resources:
   bugtracker: https://github.com/nrdvana/perl-CPAN-InGit/issues
   repository: https://github.com/nrdvana/perl-CPAN-InGit.git
-version: '0.008'
+version: '0.009'
 x_generated_by_perl: v5.40.0
 x_serialization_backend: 'YAML::Tiny version 1.74'
 x_spdx_expression: 'Artistic-1.0-Perl OR GPL-1.0-or-later'

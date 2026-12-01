@@ -2,7 +2,7 @@ package DBIx::QuickORM::Map;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak confess/;
 use Scalar::Util qw/blessed/;
@@ -75,6 +75,11 @@ table. The ORM sets it only when a key field has a type.
 A scanned field record also holds its own C<table> and C<name> (left out
 above), so messages can name the field.
 
+A view's record has C<view> set to 1, and a PostgreSQL materialized view's
+also C<materialized>. A temporary table's or view's record has C<temp> set to
+1. Temporary records live only in a Connection's own map (see
+L<DBIx::QuickORM::Connection>).
+
 Names are exact and case-sensitive, and a table or field named C<0> works. A
 foreign key may name a table that is not in the map.
 
@@ -86,6 +91,7 @@ foreign key may name a table that is not in the map.
     my $pk = $map->pk('users');
 
     my $copy = $map->clone;
+    my $own  = $map->shallow_copy;
 
 =head1 ATTRIBUTES
 
@@ -125,6 +131,55 @@ array croaks.
 sub clone {
     my $self = shift;
     return ref($self)->new(tables => $self->_copy($self->{+TABLES}));
+}
+
+=pod
+
+=over 4
+
+=item $copy = $map->shallow_copy
+
+A new map over a copy of the table hash only. The table records are shared
+with this map, so adding or removing a table in one does not touch the other,
+but nothing may change a shared record.
+
+=back
+
+=cut
+
+sub shallow_copy {
+    my $self = shift;
+    return ref($self)->new(tables => {%{$self->{+TABLES}}});
+}
+
+=pod
+
+=over 4
+
+=item $map->add_table($name, \%record)
+
+=item $map->remove_table($name)
+
+Add or remove one table. Only a Connection's own copy changes this way, for
+its temporary tables and views. C<add_table> croaks when the name is taken.
+
+=back
+
+=cut
+
+sub add_table {
+    my $self = shift;
+    my ($name, $record) = @_;
+    croak "The table '$name' is already in the database map" if $self->{+TABLES}->{$name};
+    $self->{+TABLES}->{$name} = $record;
+    return;
+}
+
+sub remove_table {
+    my $self = shift;
+    my ($name) = @_;
+    delete $self->{+TABLES}->{$name};
+    return;
 }
 
 =pod

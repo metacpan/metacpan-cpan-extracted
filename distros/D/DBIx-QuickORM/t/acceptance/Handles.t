@@ -145,7 +145,7 @@ do_for_all_dbs {
 
     subtest bulk_delete_mark_deleted => sub {
         my $marks = $orm->handle('marks');
-        my $state = sub { DBIx::QuickORM::LookupTable->row_state($_[0]) // 'live' };
+        my $state = sub { DBIx::QuickORM::RowState->state($_[0]) // 'live' };
         my $depth = sub { scalar @{$orm->connection->txns} };
         my $mysql = !$orm->connection->dialect->supports_returning_delete;
         $marks->insert({id => $_, name => "m$_"}) for 1 .. 8;

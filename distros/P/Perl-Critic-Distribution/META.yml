@@ -27,7 +27,7 @@ no_index:
 provides:
   Perl::Critic::Distribution:
     file: lib/Perl/Critic/Distribution.pm
-    version: '0.003'
+    version: '0.004'
 requires:
   Cpanel::JSON::XS: '0'
   Cwd: '0'
@@ -54,7 +54,7 @@ resources:
   bugtracker: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution/issues
   homepage: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution
   repository: https://github.com/Troglodyne-Internet-Widgets/perl-critic-distribution.git
-version: '0.003'
+version: '0.004'
 x_contributors:
   - 'troglodyne-bot <troglodyne-bot@users.noreply.github.com>'
   - 'troglodyne-robot <trogbot@troglodyne.net>'

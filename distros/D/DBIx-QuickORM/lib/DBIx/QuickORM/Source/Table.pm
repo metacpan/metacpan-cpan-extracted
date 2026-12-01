@@ -2,7 +2,7 @@ package DBIx::QuickORM::Source::Table;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 

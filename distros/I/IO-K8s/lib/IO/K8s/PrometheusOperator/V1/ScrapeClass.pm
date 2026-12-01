@@ -1,6 +1,6 @@
 package IO::K8s::PrometheusOperator::V1::ScrapeClass;
 # ABSTRACT: ScrapeClass
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 use IO::K8s::Resource;
 
 k8s attachMetadata         => '+IO::K8s::PrometheusOperator::V1::AttachMetadata';
@@ -34,7 +34,7 @@ IO::K8s::PrometheusOperator::V1::ScrapeClass - ScrapeClass
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head2 attachMetadata
 

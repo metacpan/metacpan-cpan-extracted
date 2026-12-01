@@ -6,6 +6,8 @@ use FindBin;
 use File::Temp qw(tempdir);
 
 use lib "$FindBin::Bin/../lib";
+use lib "$FindBin::Bin/lib";
+use ShellQuote qw(shq);
 
 my $LIB    = "$FindBin::Bin/../lib";
 my $CLI    = "$FindBin::Bin/../bin/slimpack";
@@ -16,7 +18,7 @@ my $MINIFY = "$FindBin::Bin/../bin/minify";
 # share App::SlimPacker::minify_file.
 sub run_cli {
     my ($bin, @args) = @_;
-    my $cmd = join ' ', (qq{'$^X'} . " -I'$LIB'", "'$bin'"), map { "'$_'" } @args;
+    my $cmd = join ' ', map { shq($_) } $^X, "-I$LIB", $bin, @args;
     my $out = `$cmd 2>&1`;
     my $rc  = $? >> 8;
     return ($out, $rc);

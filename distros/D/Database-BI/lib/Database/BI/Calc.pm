@@ -10,7 +10,7 @@ use Readonly;
 use Database::BI::Util ();
 use Scalar::Util	qw(looks_like_number);
 
-our $VERSION = '0.024.0';
+our $VERSION = '0.025.0';
 
 Readonly my $MAX_EXPR_LEN => 512;
 Readonly my $MAX_DEPTH    => 20;
@@ -68,7 +68,7 @@ our %MESSAGES = (
 	error_time_format       => "Unsupported time format token %s",
 	error_time_format_date  => "Time format '%s' must name a date, with a year, a month and a day token",
 	error_const_arg         => "The second argument of %s() must be a quoted literal",
-	error_span_interval     => "Unknown time bucket '%s'; use a count and one of s, m, h, d, w, mon, q or y, for example 1h or 15m",
+	error_span_interval     => "Unknown time bucket '%s'; use a count and one of s, m, h, d, w, mon, q, y, dec or c, for example 1h or 15m",
 	error_pattern_too_long  => "Pattern '%s' is longer than %d characters",
 	error_pattern_construct => "Pattern '%s' uses %s, which is not allowed",
 	error_pattern_invalid   => "Pattern '%s' does not compile: %s",
@@ -189,7 +189,7 @@ my %FUNCTIONS = (
 		return undef unless defined $_[0] && $_[0] =~ /\A(\d{4})-(\d\d)-(\d\d)/;
 		my $t = _epoch_of($1 + 0, $2 + 0, $3 + 0, 12, 0, 0);
 		return undef unless defined $t;
-		my @lt = localtime($t);
+		my @lt = Database::BI::Util::local_wall($t);
 		# Not strftime('%V'): the Windows C runtime does not have it, and
 		# gives ''.
 		_iso_week($lt[5] + 1900, $lt[6], $lt[7]);
@@ -206,7 +206,7 @@ my %FUNCTIONS = (
 		return undef unless defined $_[0] && $_[0] =~ /\A(\d{4})-(\d\d)-(\d\d)/;
 		my $t = _epoch_of($1 + 0, $2 + 0, $3 + 0, 12, 0, 0);
 		return undef unless defined $t;
-		my $wd = (localtime($t))[6];	# 0 = Sunday
+		my $wd = (Database::BI::Util::local_wall($t))[6];	# 0 = Sunday
 		$wd == 0 ? 7 : $wd;
 	},
 	now => sub {
@@ -219,17 +219,17 @@ my %FUNCTIONS = (
 	hour => sub {
 		my $t = _parse_time($_[0]);
 		return undef unless $t && $t->{has_time};
-		(localtime($t->{epoch}))[2] + 0;
+		(Database::BI::Util::local_wall($t->{epoch}))[2] + 0;
 	},
 	minute => sub {
 		my $t = _parse_time($_[0]);
 		return undef unless $t && $t->{has_time};
-		(localtime($t->{epoch}))[1] + 0;
+		(Database::BI::Util::local_wall($t->{epoch}))[1] + 0;
 	},
 	second => sub {
 		my $t = _parse_time($_[0]);
 		return undef unless $t && $t->{has_time};
-		(localtime($t->{epoch}))[0] + 0;
+		(Database::BI::Util::local_wall($t->{epoch}))[0] + 0;
 	},
 
 	# --- grouping / binning ---
@@ -384,11 +384,10 @@ sub _epoch_of {
 	# mktime and localtime run the C library's tzset, which on FreeBSD can
 	# leave errno set (EILSEQ) when it succeeds: the caller's $! is kept.
 	local $!;
-	require POSIX;
-	my $epoch = POSIX::mktime($s, $mi, $h, $day, $mon - 1, $y - 1900);
+	my $epoch = Database::BI::Util::local_epoch($s, $mi, $h, $day, $mon - 1, $y - 1900);
 	return undef unless defined $epoch;
 
-	my @lt = localtime($epoch);
+	my @lt = Database::BI::Util::local_wall($epoch);
 	return undef
 		unless $lt[5] + 1900 == $y && $lt[4] + 1 == $mon && $lt[3] == $day;
 
@@ -450,7 +449,7 @@ sub _time_from_format {
 
 # _iso_second_label($epoch) -> 'YYYY-MM-DDTHH:MM:SS' in local time
 sub _iso_second_label {
-	my @lt = localtime($_[0]);
+	my @lt = Database::BI::Util::local_wall($_[0]);
 	return sprintf '%04d-%02d-%02dT%02d:%02d:%02d',
 		$lt[5] + 1900, $lt[4] + 1, $lt[3], $lt[2], $lt[1], $lt[0];
 }
@@ -481,8 +480,8 @@ sub _shift_days {
 	my ($y, $mon, $day, $delta) = @_;
 	return ($y, $mon, $day) unless $delta;
 	local $!;	# mktime and localtime may set errno; see _epoch_of
-	require POSIX;
-	my @lt = localtime(POSIX::mktime(12, 0, 0, $day, $mon - 1, $y - 1900) + $delta * 86_400);
+	my $noon = Database::BI::Util::local_epoch(12, 0, 0, $day, $mon - 1, $y - 1900);
+	my @lt   = Database::BI::Util::local_wall($noon + $delta * 86_400);
 	return ($lt[5] + 1900, $lt[4] + 1, $lt[3]);
 }
 
@@ -492,15 +491,23 @@ sub _shift_days {
 #          lives: a count and a unit, 'mon' for months (because 'm' is
 #          minutes) and 'q' for quarters.  A count below one and an unknown
 #          unit are both undef rather than a bucket that quietly means
-#          something else.  Public because the span= sugar validates an
+#          something else.  'dec' (ten years) and 'c' (a hundred) come back as
+#          years, so { n => 10, unit => 'y' } is both '1dec' and '10y'.  Public because the span= sugar validates an
 #          interval before it builds the expression, and one rule with two
 #          callers beats two rules that drift apart.
 sub span_interval {
 	my ($interval) = @_;
 	return undef unless defined $interval && !ref $interval && length $interval;
-	my ($n, $unit) = $interval =~ /\A(\d+)(mon|s|m|h|d|w|q|y)\z/ or return undef;
+	my ($n, $unit) = $interval =~ /\A(\d+)(mon|dec|s|m|h|d|w|q|y|c)\z/ or return undef;
 	$n += 0;
 	return undef if $n < 1;
+
+	# A decade and a century are only a count of years, so the label code below
+	# has one rule for all three.
+	if ($unit eq 'dec' || $unit eq 'c') {
+		$n *= $unit eq 'dec' ? 10 : 100;
+		$unit = 'y';
+	}
 
 	my $secs = $unit eq 's' ? 1
 		: $unit eq 'm' ? 60
@@ -590,24 +597,41 @@ sub capture_of {
 #          out in the right order with no second sort path.  A pretty name is a
 #          presentation step (month_name() already reads a month number); it is
 #          never the key.
-#          The intervals below a day are floored out of the epoch, and 'd'
-#          downwards are counted in calendar units, because a day is not always
-#          86,400 seconds and a month never is.
+#          The intervals below a day are floored on the local clock, never on
+#          the epoch: that is the UTC clock, which put 14:05 in India into a
+#          13:30 bucket.  'd' and upwards are counted in calendar units, because
+#          a day is not always 86,400 seconds and a month never is.
 sub _span_label {
 	my ($value, $interval) = @_;
 	my $t = _parse_time($value);
+
+	# A column of years -- 1887, with no month or day -- is not a time, but a
+	# year bucket (1y, a decade, a century) is exactly what one is for.  Only
+	# a year unit reads it: a month or a day of "1887" would be made up.
+	if (!$t && $interval->{unit} eq 'y' && defined $value && !ref $value
+		&& $value =~ /\A\s*([0-9]{3,4})\s*\z/) {
+		my $year = $1 + 0;
+		return sprintf('%04d-01-01', $year - ($year % $interval->{n}));
+	}
 	return undef unless $t;
 
 	my $n    = $interval->{n};
 	my $unit = $interval->{unit};
 
-	if (defined $interval->{secs}) {
-		my $step = $n * $interval->{secs};
-		return _iso_second_label(floor($t->{epoch} / $step) * $step);
-	}
-
-	my @lt = localtime($t->{epoch});
+	my @lt = Database::BI::Util::local_wall($t->{epoch});
 	my ($y, $mon, $day) = ($lt[5] + 1900, $lt[4] + 1, $lt[3]);
+
+	if (defined $interval->{secs}) {
+		my $step   = $n * $interval->{secs};
+		my $day_no = _civil_day($y, $mon, $day);
+		# The clock reading as seconds, counted as if no zone existed.
+		my $wall   = $day_no * 86_400 + $lt[2] * 3_600 + $lt[1] * 60 + $lt[0];
+		my $start  = floor($wall / $step) * $step;
+		my $secs   = $start % 86_400;
+		return sprintf('%04d-%02d-%02dT%02d:%02d:%02d',
+			_shift_days($y, $mon, $day, floor($start / 86_400) - $day_no),
+			int($secs / 3_600), int($secs / 60) % 60, $secs % 60);
+	}
 
 	if ($unit eq 'd') {
 		return sprintf('%04d-%02d-%02d', $y, $mon, $day) if $n == 1;
@@ -618,9 +642,9 @@ sub _span_label {
 	if ($unit eq 'w') {
 		# Monday is the first day of the ISO week, and 1970-01-05 is the
 		# Monday the week count runs from.
-		require POSIX;
 		local $!;	# mktime and localtime may set errno; see _epoch_of
-		my $dow    = (localtime(POSIX::mktime(12, 0, 0, $day, $mon - 1, $y - 1900)))[6];
+		my $dow    = (Database::BI::Util::local_wall(
+			Database::BI::Util::local_epoch(12, 0, 0, $day, $mon - 1, $y - 1900)))[6];
 		my $day_no = _civil_day($y, $mon, $day);
 		my $monday = $day_no - ($dow == 0 ? 6 : $dow - 1);
 		my $weeks  = floor(($monday - 4) / 7);
@@ -1173,7 +1197,7 @@ sub _parse_colref {
 
 # _iso_day_label($epoch) -> 'YYYY-MM-DD' in local time
 sub _iso_day_label {
-	my @lt = localtime($_[0]);
+	my @lt = Database::BI::Util::local_wall($_[0]);
 	return sprintf '%04d-%02d-%02d', $lt[5] + 1900, $lt[4] + 1, $lt[3];
 }
 
@@ -1262,7 +1286,7 @@ Database::BI::Calc - Safe recursive-descent expression evaluator for Database::B
 
 =head1 VERSION
 
-0.024.0
+0.025.0
 
 =head1 SYNOPSIS
 
@@ -1468,7 +1492,8 @@ for C<hour()>, C<minute()> and C<second()> rather than a made-up zero.
     span(v, '<n><unit>')     the ISO label of the bucket v falls in
 
 The unit is C<s>, C<m>, C<h>, C<d>, C<w>, C<mon> (months, because C<m> is
-minutes), C<q> (quarters) or C<y>, and the count is one or more.  The label is
+minutes), C<q> (quarters), C<y>, C<dec> (decades) or C<c> (centuries), and the
+count is one or more.  The label is
 the start of the half-open interval containing the value:
 
     span(v, '1s')    2026-10-27T14:05:03
@@ -1480,6 +1505,17 @@ the start of the half-open interval containing the value:
     span(v, '1mon')  2026-10-01        the first of that month
     span(v, '1q')    2026-10-01        the first day of that quarter
     span(v, '1y')    2026-01-01
+    span(v, '1dec')  2020-01-01        a decade starts in a year ending 0; 10y is the same
+    span(v, '1c')    2000-01-01        a century starts in a year ending 00; 100y is the same
+
+A column that holds only a year -- C<1887> -- is read as the first of January of
+that year by the year units (C<y>, C<dec>, C<c>), so C<span(year, '1dec')> is
+C<1880-01-01>.  The other units give C<undef> for it, because a month or a day
+would be made up.
+
+Buckets shorter than a day are counted on the local clock, so an hour starts
+on the hour in every time zone, including those a half or three quarters of an
+hour from UTC, and C<6h> starts at 00:00, 06:00, 12:00 and 18:00.
 
 A count above one widens the bucket without moving the calendar: C<3mon>
 aligns to January, April, July and October because a month count runs from
@@ -1502,6 +1538,7 @@ The interval rule is also a function:
 
     Database::BI::Calc::span_interval('1mon')   # { n => 1, unit => 'mon' }
     Database::BI::Calc::span_interval('15m')    # { n => 15, unit => 'm', secs => 60 }
+    Database::BI::Calc::span_interval('1dec')   # { n => 10, unit => 'y' }
     Database::BI::Calc::span_interval('0h')     # undef
 
 =head3 API SPECIFICATION

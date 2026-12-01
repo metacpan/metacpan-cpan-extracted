@@ -1,5 +1,5 @@
 package IO::K8s::Role::Namespaced;
-our $VERSION = '1.112';
+our $VERSION = '1.113';
 # ABSTRACT: Role for Kubernetes resources that live in a namespace
 use Moo::Role;
 
@@ -17,7 +17,7 @@ IO::K8s::Role::Namespaced - Role for Kubernetes resources that live in a namespa
 
 =head1 VERSION
 
-version 1.112
+version 1.113
 
 =head1 SYNOPSIS
 

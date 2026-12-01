@@ -57,11 +57,11 @@ WriteMakefile(
       'provides'=>{
                       'Module::ScanDeps::FindRequires'=>{
                                                             'file'=>'lib/Module/ScanDeps/FindRequires.pm',
-                                                            'version'=>'1.9.5'
+                                                            'version'=>'1.9.6'
                                                           },
                       'Module::ScanDeps::Static'=>{
                                                       'file'=>'lib/Module/ScanDeps/Static.pm',
-                                                      'version'=>'1.9.5'
+                                                      'version'=>'1.9.6'
                                                     }
                     },
       'resources'=>{

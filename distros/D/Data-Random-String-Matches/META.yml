@@ -4,19 +4,12 @@ author:
   - 'Nigel Horne <njh@nigelhorne.com>'
 build_requires:
   ExtUtils::MakeMaker: '0'
-  File::Glob: '0'
-  File::Slurp: '0'
   File::Temp: '0'
-  File::stat: '0'
   IPC::Run3: '0'
-  IPC::System::Simple: '0'
-  JSON::MaybeXS: '0'
-  POSIX: '0'
-  Readonly: '0'
-  Test::Compile: '0'
   Test::DescribeMe: '0'
+  Test::More: '0'
   Test::Most: '0'
-  Test::NoWarnings: '0'
+  Test::Needs: '0'
   strict: '0'
   warnings: '0'
 configure_requires:
@@ -34,8 +27,8 @@ no_index:
     - inc
 requires:
   Carp: '0'
-  ExtUtils::MakeMaker: '6.64'
   Getopt::Long: '0'
+  IPC::System::Simple: '0'
   Params::Get: '0.13'
   Pod::Usage: '0'
   perl: '5.014'
@@ -43,5 +36,5 @@ resources:
   bugtracker: https://rt.cpan.org/Public/Dist/Display.html?Name=Data-Random-String-Matches
   homepage: https://metacpan.org/pod/Data::Random::String::Matches
   repository: git://github.com/nigelhorne/Data-Random-String-Matches.git
-version: '0.05'
+version: '0.06'
 x_serialization_backend: 'CPAN::Meta::YAML version 0.020'

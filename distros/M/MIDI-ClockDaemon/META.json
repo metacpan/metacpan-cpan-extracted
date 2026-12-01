@@ -35,6 +35,7 @@
       "runtime" : {
          "requires" : {
             "Carp" : "0",
+            "Data::Validate::IP" : "0",
             "IO::Async::Loop" : "0",
             "IO::Async::Socket" : "0",
             "IO::Async::Timer::Periodic" : "0",
@@ -42,6 +43,8 @@
             "MIDI::RtMidi::Util" : "0",
             "Moo" : "2",
             "Socket" : "0",
+            "Types::Common::Numeric" : "0",
+            "Types::Standard" : "0",
             "namespace::clean" : "0",
             "perl" : "v5.40.0",
             "strictures" : "2"
@@ -50,9 +53,13 @@
       "test" : {
          "requires" : {
             "File::Spec" : "0",
+            "IO::Async::Timer::Countdown" : "0",
             "IO::Handle" : "0",
             "IPC::Open3" : "0",
+            "MIDI::RtMidi::FFI::Device::Out" : "0",
             "Test::More" : "0.88",
+            "lib" : "0",
+            "parent" : "0",
             "perl" : "v5.40.0",
             "strict" : "0",
             "warnings" : "0"
@@ -68,7 +75,7 @@
          "web" : "https://github.com/ology/MIDI-ClockDaemon"
       }
    },
-   "version" : "0.0102",
+   "version" : "0.0202",
    "x_Dist_Zilla" : {
       "perl" : {
          "version" : "5.044000"

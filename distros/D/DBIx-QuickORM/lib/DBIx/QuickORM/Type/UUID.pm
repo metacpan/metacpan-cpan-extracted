@@ -2,7 +2,7 @@ package DBIx::QuickORM::Type::UUID;
 use strict;
 use warnings;
 
-our $VERSION = '0.000032';
+our $VERSION = '0.000033';
 
 use Carp qw/croak/;
 use UUID();
@@ -74,6 +74,28 @@ sub inflated_is_immutable_for_cache { 1 }
 
 =over 4
 
+=item $db_type = $type->db_type_for($dialect)
+
+C<uuid> where the database has the type (PostgreSQL, SQLite as a declared
+name, DuckDB, MariaDB 10.7 and later), else C<binary(16)>.
+
+=back
+
+=cut
+
+sub db_type_for {
+    my $self      = shift;
+    my ($dialect) = @_;
+    my $name      = $dialect->name;
+    return 'binary(16)' if $name eq 'MySQL';
+    return 'binary(16)' if $name eq 'MariaDB' && ($dialect->server_version // 0) < 10_007_000;
+    return 'uuid';
+}
+
+=pod
+
+=over 4
+
 =item $bool = $type->is_inflated($value)
 
 True for a 36-character UUID string.
@@ -123,6 +145,7 @@ sub matches {
 =item $uuid = $type->inflate($raw, \%field, $conn)
 
 The lowercase string for the 16 bytes of a binary field, or text as stored.
+The example under C<deflate> shows both.
 
 A binary value that is not 16 bytes croaks, naming the field when its
 record has its C<table> and C<name>.
@@ -165,6 +188,15 @@ sub inflate_is_identity { ($_[1]->{affinity} // '') ne 'binary' ? 1 : 0 }
 
 The 16 bytes for a binary field, or the value as given for any other field.
 
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+    my $type = 'DBIx::QuickORM::Type::UUID';
+
+    my $bytes = $type->deflate($uuid, {affinity => 'binary'});    # 16 bytes
+    my $back  = $type->inflate($bytes, {affinity => 'binary'});   # $uuid again
+
+    my $text = $type->deflate($uuid, {affinity => 'string'});     # $uuid as given
+    my $same = $type->inflate($text, {affinity => 'string'});     # $uuid as stored
+
 A reference croaks. For a binary field, so does anything but a UUID string.
 The croak names the field when its record has its C<table> and C<name>.
 
@@ -205,9 +237,19 @@ sub generate_key_value { UUID::uuid7() }
 
 =item $key = $type->canonical_key_value($value, \%field, $conn)
 
-The lowercase hyphenated string for a key value given as that string, in
-upper case, or as 16 bytes, told apart by length alone (the digits are not
-checked). Any other length is returned as given.
+The lowercase hyphenated string for a key value.
+
+    my $type = 'DBIx::QuickORM::Type::UUID';
+    my $uuid = '0190a6e8-1d2c-7c3b-9f00-123456789abc';
+
+    # each gives $uuid
+    my $from_text  = $type->canonical_key_value($uuid);
+    my $from_upper = $type->canonical_key_value(uc $uuid);
+    my $from_bytes = $type->canonical_key_value($type->deflate($uuid, {affinity => 'binary'}));
+
+The value may be that string, in upper case, or 16 bytes, told apart by
+length alone (the digits are not checked). Any other length is returned as
+given.
 
 =back
 

@@ -27,7 +27,7 @@ no_index:
 provides:
   Ekorn::Pipeline::Futures:
     file: lib/Ekorn/Pipeline/Futures.pm
-    version: v0.1.0
+    version: v0.1.1
 requires:
   Carp: '0'
   Ekorn::Pipeline: '>= v0.5.1, < v0.6.0'
@@ -40,6 +40,6 @@ resources:
   bugtracker: https://github.com/nukopian/Ekorn-Pipeline-Futures/issues
   homepage: https://github.com/nukopian/Ekorn-Pipeline-Futures
   repository: https://github.com/nukopian/Ekorn-Pipeline-Futures.git
-version: v0.1.0
+version: v0.1.1
 x_serialization_backend: 'CPAN::Meta::YAML version 0.018'
 x_static_install: 1

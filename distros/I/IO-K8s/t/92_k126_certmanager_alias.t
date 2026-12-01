@@ -139,6 +139,9 @@ sub run_command {
   my (@command) = @_;
   my $stderr = gensym;
   my $pid = open3(undef, my $stdout, $stderr, @command);
+  # The child prints text; on Windows its lines end in CRLF and the pipe
+  # passes them through as bytes. :crlf reads them back as plain newlines.
+  binmode $_, ':crlf' for $stdout, $stderr;
   local $/;
   my $out = <$stdout> // '';
   my $err = <$stderr> // '';

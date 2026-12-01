@@ -28,6 +28,7 @@ my %WriteMakefileArgs = (
     "PPI::Document" => 0,
     "PPI::Token::Attribute" => 0,
     "PPI::Token::Operator" => 0,
+    "PPIx::Literal" => 0,
     "Path::Tiny" => "0.119",
     "Pod::Usage" => 0,
     "constant" => 0,
@@ -46,7 +47,7 @@ my %WriteMakefileArgs = (
     "Test::More" => 0,
     "lib" => 0
   },
-  "VERSION" => "0.277",
+  "VERSION" => "0.289",
   "test" => {
     "TESTS" => "t/*.t"
   }
@@ -67,6 +68,7 @@ my %FallbackPrereqs = (
   "PPI::Document" => 0,
   "PPI::Token::Attribute" => 0,
   "PPI::Token::Operator" => 0,
+  "PPIx::Literal" => 0,
   "Path::Tiny" => "0.119",
   "Pod::Usage" => 0,
   "Test2::Tools::Exception" => 0,

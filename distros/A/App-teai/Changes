@@ -1,0 +1,36 @@
+Revision history for App-teai
+
+0.08  2026-11-30
+    - teai round keeps round records in the hub; sessions carry a project and role; teai who; send to live:P and role:P/R
+    - project:P mailbox read by a leased lead, with fencing; teai dash, a local web console (needs Feersum); teai help; App::teai::Cookbook
+    - teai init adds teai_rounds and teai_leads (run it again); the hook waiter and teai wait end cleanly on signals
+
+0.07  2026-11-27
+    - session rm marks a session removed and refuses one in use without --force; session list shows who is live
+    - teai init adds teai_removed and teai_peers (run it again); faster, clearer connect and server errors
+    - eg/teai-codex-wake; exec and lock exit codes fixed
+
+0.06  2026-11-26
+    - requires EV::Nats 0.09; inbox --wait, ask and exec ride out a hub that is down at start
+    - teai wait, session list and session rm; stricter config checks; exec runs COMMAND only after its intake ack
+    - teai mcp fixes; LICENSE, eg/teai-agent and eg/teai-skill.md
+
+0.05  2026-11-26
+    - teai hook wakes an idle Claude session on new mail; eg/teai-claude-hook removed
+    - Linux only
+
+0.04  2026-11-25
+    - teai mcp: an MCP server giving an agent CLI its session's mail as six tools
+    - teai pending; a publish while disconnected fails with not connected
+
+0.03  2026-11-25
+    - requires EV::Nats 0.07
+    - the size error is flagged whenever stdout was cut
+
+0.02  2026-11-25
+    - exec --timeout, --seq and HUP forwarding; inbox --re collects one reply per brief
+    - malformed messages are dropped; a publish is retried once, then reported as unknown outcome
+    - teai lock serialises test runs per project
+
+0.01  2026-11-25
+    - first release: mail between agent sessions over NATS JetStream, exec adapter, thread log, test lock
